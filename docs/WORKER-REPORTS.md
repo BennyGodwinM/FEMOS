@@ -127,3 +127,59 @@ Assumptions / open: curved-panel shear (Donnell Galerkin) has no independent
 curvature check; shells are elastic except cylinders; factors default 1.0;
 the three-way interaction form is the worker's own combination; nothing was
 compared with a printed source.
+
+## M2 fatigue (crates/sf-fatigue, docs/theory/fatigue.md) — received 2026-12-22
+
+Worker's claim: `cargo test -p sf-fatigue` 48/48 pass, clippy clean, nothing
+committed.
+
+Files: `crates/sf-fatigue/src/{lib,numeric,spectrum,stress_life,notch,strain_life,sif,surface_crack,growth,residual}.rs`,
+`crates/sf-fatigue/tests/`, `docs/theory/fatigue.md`.
+
+API: turning_points, gate_filter, rainflow, rearrange_repeating, range_pair,
+level_crossings, scale, truncate, clip, repeat, exceedance; StressState,
+SnCurve, MeanStress, equivalent_amplitude, miner, spectrum_life;
+fatigue_notch_factor, circular_hole, elliptical_hole, finite_width_hole;
+CyclicCurve (strain/stress/notch), track, StrainLife, block_life;
+centre_factor, single_edge_factor, double_edge_factor, hole_factor,
+table_factor, Geometry, stress_intensity; surface_crack, corner_crack;
+GrowthLaw, Closure, newman_coefficients, grow, life_constant_amplitude,
+inspection_interval; NetSection, residual_strength, critical_length,
+r_curve_instability; bisect, integrate.
+
+Verification the worker reports (all pass; test name prefixes):
+- Rainflow E1049 example, conservation, offset invariance: `rainflow_*`.
+- n/N, zero mean, hand case, ordering, scaling: `constant_amplitude_*`,
+  `mean_stress_corrections_*`, `goodman_gerber_*`, `doubling_amplitude_*`.
+- Kf, Kt: `kf_limits_*`, `analytic_kt_cases`.
+- Neuber, hysteresis loops, Basquin limit: `neuber_solution_*`,
+  `symmetric_cycle_*`, `elastic_limit_*`.
+- SIF: `centre_crack_*`, `centre_width_*`, `edge_crack_factors`.
+- Paris, Walker, Forman, NASGRO, step size: `paris_life_*`, `walker_*`,
+  `forman_*`, `nasgro_reduces_*`, `step_size_*`.
+- Critical length: `critical_length_round_trip`.
+- Hand values: Paris N = 776 636; Goodman 166.667.
+
+Read from primary NASA documents (public, scanned pages): Newman-Raju
+(TM-85793); NASGRO 2.0 equation, Newman A0-A3, arctan threshold
+(NTRS 19950008059).
+
+FROM MEMORY, NOT COMPARED WITH PRINT — review before trusting:
+- Checked numerically against limits or a second formula: centre-crack secant,
+  Tada, Isida (1, 0.128, -0.288, 1.525), Koiter, Irwin; SENT polynomial
+  (1.12, -0.231, 10.55, -21.72, 30.38) and Tada (0.752, 2.02, 0.37), agree
+  within 1.3%; DENT (1.122, -0.561, -0.205, 0.471, -0.190) and
+  (1 + 0.122 cos^4), differ up to 1.9%; Bowie/Grandt (0.8733, 0.3245, 0.6762;
+  0.6866, 0.2772, 0.9439), limits only, within 6%; Heywood and Pilkey
+  (3, -3.14, 3.667, -1.527).
+- Definitions only, hand values at most: Peterson, Neuber q, mean-stress
+  forms, Masing/Neuber/Glinka, Manson-Halford, SWT, Walker, Forman, Wheeler.
+
+User inputs: all material constants, alpha, Smax/sigma0, Kc, Wheeler zone
+coefficient; geometry table for other solutions. The later NASGRO `Cth`
+threshold is not implemented.
+
+Assumptions: total plate widths; linear Miner; spectra applied in listed order.
+
+Unresolved: no embedded or hole part-through cracks, no coupled a-c growth, no
+composite fatigue; long lives with short spectra integrate slowly.

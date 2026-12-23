@@ -188,7 +188,7 @@ solver results (each with margins, intermediate values and a theory page):
 | S1 | `sf-laminate` | lamination theory, ply failure, ILS, ILT | done, tests re-run (42 pass) |
 | S2 | `sf-joints` | fasteners, bolt groups, bearing/bypass, bonded joints | done |
 | M1 | `sf-metallic` | Ramberg-Osgood curves, static margins, plastic bending, columns, plate and curved-panel buckling, crippling, inter-rivet buckling, effective width, beam-columns | done, tests re-run by session 2 (37 pass); Gerard, Needham, SP-8007 and rivet-fixity constants read by the lead from memory, not against a printed source |
-| M2 | `sf-fatigue` | rainflow counting, S-N with mean-stress corrections, Miner, notch factors, strain-life, stress intensity solutions, crack growth laws, residual strength | wave 1c |
+| M2 | `sf-fatigue` | rainflow counting, S-N with mean-stress corrections, Miner, notch factors, strain-life, stress intensity solutions, crack growth laws, residual strength | done, tests re-run by session 2 (48 pass); SIF polynomials (Isida, Koiter, Tada, SENT, DENT, Bowie/Grandt, Howland-Heywood Kt) read by the lead from memory and one SENT coefficient corrected (30.38 to 30.39); none compared with print. Not built: embedded and hole part-through cracks, coupled a-c growth, NASGRO Cth threshold, composite fatigue |
 | M3 | `sf-panels` | orthotropic and laminate panel buckling, sandwich wrinkling/dimpling/crimping/core shear, notched laminates (point and average stress) | done, tests re-run by session 2 (31 pass); wrinkling/dimpling coefficients and shear k values read by the lead from memory, not against printed sources |
 | later | — | lugs, diagonal tension, Puck and LaRC criteria, progressive failure, thermal stress, creep, margin summary report | open |
 
