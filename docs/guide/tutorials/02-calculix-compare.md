@@ -41,16 +41,19 @@ location before concluding that solvers disagree.
 
 ## A second comparison you should know about: solid hexahedra
 
-Stressfield writes 8-node hexahedra to CalculiX as **C3D8 by default**, which is
-stiff in bending. The benchmark tables use **C3D8I**. On
-`fixtures/solid_block/solid_block.inp` (two elements through the depth) the mean
-tip deflection is:
+The element formulation matters as much as the solver. Stressfield writes 8-node
+hexahedra to CalculiX as **C3D8I by default**, as the benchmarks do. On
+`fixtures/solid_block/solid_block.inp` (two elements through the depth) the tip
+deflection is:
 
-| CalculiX element | Tip deflection, mm | Against 0.012276 mm |
-|---|---|---|
-| C3D8 (default) | 0.010510 | −14.4 % |
-| C3D8I | 0.011915 | −2.9 % |
+| CalculiX element | Tip deflection, mm (closed form 0.012276) |
+|---|---|
+| C3D8I (default)<!-- bench: =Hexa8 10x2x2; =calculix; =C3D8I --> | 0.011914 |
+| C3D8<!-- bench: =Hexa8 10x2x2; =calculix; =C3D8 --> | 0.010510 |
+| C3D8R<!-- bench: =Hexa8 10x2x2; =calculix; =C3D8R --> | 0.014109 |
 
-To use C3D8I, open *File > Export > CalculiX input...*, set the 8-node
-hexahedron to C3D8I and export once. The choice is remembered and analysis runs
-use it too.
+C3D8 is about 14 % stiff here (shear locking) and C3D8R about 15 % soft. To
+change the formulation, open the Analysis Manager and set **Element formulation**
+for the analysis, or set the choice for new analyses in *Preferences > Solvers*.
+An export of the mesh *without* an analysis is different: it uses the 8-node
+choice in the export dialog, which also starts at C3D8I.

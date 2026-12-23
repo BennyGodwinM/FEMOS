@@ -29,6 +29,7 @@ pub(crate) fn convert(
     };
     if let Some(model) = ctx.model {
         expand::from_model(&frd, model, &model.node_positions(), &mut map);
+        crate::shell::map_layered(&frd, model, &mut map);
     }
     let mapped = !map.is_empty();
     if frd.elements.iter().any(|e| (7..=12).contains(&e.kind)) {

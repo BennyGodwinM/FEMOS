@@ -124,6 +124,34 @@ impl Solver for Mystran {
                 out.push(Issue::error("MYSTRAN needs separate solid properties for 10-node tetrahedra and 8-node hexahedra / 6-node wedges").on(EntityKind::Property, p.id));
             }
         }
+        let loads: std::collections::BTreeSet<u32> = analysis
+            .subcases
+            .iter()
+            .filter_map(|s| s.load_set)
+            .flat_map(|id| match model.load_combinations.get(&id) {
+                Some(c) => c.terms.iter().map(|t| t.1).collect(),
+                None => vec![id],
+            })
+            .collect();
+        let on_solid = loads
+            .iter()
+            .filter_map(|id| model.load_sets.get(id))
+            .flat_map(|s| &s.loads)
+            .find_map(|l| match l {
+                sf_model::Load::Pressure { element, .. } => model
+                    .elements
+                    .get(element)
+                    .filter(|e| e.kind.shape() == sf_model::topology::Shape::Solid),
+                _ => None,
+            });
+        if let Some(e) = on_solid {
+            out.push(
+                Issue::error(
+                    "MYSTRAN 19.0.0 does not read a pressure on a solid element face (PLOAD4 G1 G3/G4): use CalculiX, or apply nodal forces",
+                )
+                .on(EntityKind::Element, e.id),
+            );
+        }
         if settings.checks.mystran_solid_buckling
             && matches!(analysis.kind, AnalysisKind::Buckling { .. })
         {
@@ -183,6 +211,11 @@ impl Solver for Mystran {
                 "MYSTRAN has no coupled mass: lumped mass is used",
             ));
         }
+        out.extend(
+            crate::formulation::unknown_choices("mystran", solution)
+                .into_iter()
+                .map(Issue::warning),
+        );
         out
     }
 
@@ -229,16 +262,25 @@ impl Solver for Mystran {
         }
         let mut options = settings.nastran.clone();
         options.flavor = sf_nastran::Flavor::Mystran;
+        let mut model = std::borrow::Cow::Borrowed(model);
+        if crate::formulation::apply_mystran(&mut options, solution)
+            && !model.solid_options.is_empty()
+        {
+            // The analysis chose: what the properties hold does not apply.
+            for own in model.to_mut().solid_options.values_mut() {
+                own.integration.clear();
+                own.isop.clear();
+            }
+        }
         let buckling = matches!(a.kind, AnalysisKind::Buckling { .. })
             .then_some(method.as_deref())
             .flatten();
-        let written = sf_nastran::write_bdf_solution(model, Some(&a), &options, buckling)
+        let written = sf_nastran::write_bdf_solution(&model, Some(&a), &options, buckling)
             .map_err(|e| Error::Deck(e.to_string()))?;
         warnings.extend(written.warnings);
-        Ok(DeckText {
-            text: written.text,
-            warnings,
-        })
+        let text = crate::formulation::mystran_corner_requests(&written.text, solution)
+            .unwrap_or(written.text);
+        Ok(DeckText { text, warnings })
     }
 
     fn environment(&self, _settings: &JobSettings) -> Vec<(String, String)> {

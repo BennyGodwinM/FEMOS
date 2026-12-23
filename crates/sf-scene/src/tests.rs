@@ -358,6 +358,7 @@ fn contour_scalars() {
             min: 0.0,
             max: 10.0,
             average_at_nodes: average,
+            corners: &[],
         }),
     };
     let s = build_scene(&m, &SceneOptions::default(), Some(&contour(&nodal, false)));

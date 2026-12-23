@@ -74,6 +74,7 @@ impl TreeState {
             Kind::Load => vec!["model".into(), "loads".into(), format!("loadset:{}", r.id)],
             Kind::ConstraintSet => vec!["model".into(), "constraints".into()],
             Kind::Group => vec!["groups".into()],
+            Kind::Connection => vec!["conn".into()],
             Kind::Analysis => vec!["analyses".into()],
             Kind::OutputSet => vec!["results".into()],
             Kind::OutputVector => vec!["results".into(), format!("output:{}", r.id)],
@@ -312,8 +313,12 @@ impl Builder<'_> {
             "conn",
             format!("Connections  ({})", rigid.len() + interp.len()),
             None,
-            Vec::new(),
+            entity::all_of(self.doc, Kind::Connection),
         ) {
+            for r in entity::all_of(self.doc, Kind::Connection) {
+                self.push(1, None, entity::title(self.doc, r), Some(r), vec![r]);
+                self.set_icon(Icon::Connection);
+            }
             self.push(1, None, format!("Rigid  ({})", rigid.len()), None, rigid);
             self.set_icon(Icon::Rigid);
             self.push(

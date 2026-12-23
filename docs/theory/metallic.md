@@ -250,8 +250,9 @@ Per angle unit `Fcs = Ce sqrt(Fcy E)/(b'/t)^0.75`, `b' = (a+b)/2`, `Ce` =
 0.316 / 0.342 / 0.366 for two / one / no free edges; cut off per unit; section
 value is the area-weighted mean with unit area `t(a+b)`.
 
-The Gerard and Needham constants and design-manual cut-offs below yield are
-empirical and **unverified**.
+The Gerard straight-edge constants (0.67, 0.40) and any design-manual cut-off below yield are
+empirical and **unverified**. The distorted-edge and two-corner Gerard constants and the Needham
+constants were compared with a secondary source only (see Source status), not with the originals.
 
 ### Inter-rivet buckling
 

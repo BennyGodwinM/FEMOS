@@ -1,17 +1,18 @@
 //! The menu bar, laid out like FEMAP's. Menus are data, drawn in one place.
 
-use crate::commands::{Command, Stage};
+use crate::commands::{Command, Reason};
 use crate::dock::Action as Dock;
 use crate::entity::Kind;
 use crate::geometry::{Action as Geo, FormKind as Form};
 use crate::icons::Icon;
 use crate::interop::Format;
-use crate::meshing::{form::Motion, Action as Mesh, CheckKind, Preset, Tool};
+use crate::meshing::{form::Motion, Action as Mesh, Preset, Tool};
 use crate::model_ops::PropKind;
 use crate::panes::entity_editor::draft::DraftKind;
 use crate::post;
 use crate::settings::Pane;
 use crate::state::AppState;
+use crate::tools::{Action as Tools, Dialog};
 use eframe::egui::{self, text::LayoutJob};
 
 pub enum Item {
@@ -32,10 +33,10 @@ pub const MENUS: [&str; 13] = [
     "View", "Window", "Help",
 ];
 
-fn planned(stage: Stage, names: &[&'static str]) -> Vec<Item> {
+fn planned(reason: Reason, names: &[&'static str]) -> Vec<Item> {
     names
         .iter()
-        .map(|n| Item::Do(Command::Planned(n, stage)))
+        .map(|n| Item::Do(Command::Planned(n, reason)))
         .collect()
 }
 
@@ -63,7 +64,7 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
     use crate::solve::Action as Analyses;
     use Command as C;
     use Item::{Do, Sep, Sub};
-    let plan = |n: &'static str, st: Stage| Do(C::Planned(n, st));
+    let dialog = |label, d| Item::As(label, C::Tool(Tools::Open(d)));
     match name {
         "File" => {
             let mut recent: Vec<Item> = s
@@ -140,11 +141,8 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
                 ],
             ));
             v.push(Sep);
-            v.extend(planned(Stage::Later, &["Measure..."]));
-            v.push(Item::As(
-                "Mass Properties...",
-                C::Mesh(Mesh::Check(CheckKind::Mass)),
-            ));
+            v.push(dialog("Measure...", Dialog::Measure));
+            v.push(dialog("Mass Properties...", Dialog::MassProperties));
             v.push(Item::As(
                 "Check Model...",
                 C::Mesh(Mesh::Open(Tool::Check, Preset::Keep)),
@@ -191,18 +189,17 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
                     open("From Surfaces...", Form::Solid),
                 ],
             ));
-            v.extend(planned(Stage::Geometry, &["Volume"]));
+            v.extend(planned(Reason::SolidVolume, &["Volume"]));
             v
         }
-        "Connect" => planned(
-            Stage::Editors,
-            &[
-                "Automatic...",
-                "Connection Property...",
-                "Connection Region...",
-                "Connector...",
-            ],
-        ),
+        "Connect" => vec![
+            dialog("Automatic...", Dialog::AutoConnect),
+            dialog("Connection Property...", Dialog::ConnectionProperty),
+            dialog("Connection Region...", Dialog::ConnectionRegion),
+            dialog("Connector...", Dialog::Connector),
+            Sep,
+            dialog("Fastener...", Dialog::Fastener),
+        ],
         "Model" => vec![
             Sub(
                 "Coord Sys",
@@ -276,9 +273,9 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
             Sub(
                 "Output",
                 vec![
-                    plan("Vector...", Stage::Results),
-                    plan("Set...", Stage::Results),
-                    plan("Calculate...", Stage::Later),
+                    dialog("Vector...", Dialog::OutputVector),
+                    dialog("Set...", Dialog::OutputSet),
+                    dialog("Calculate...", Dialog::Calculate),
                     Item::As("Summary", C::Post(post::Action::Summary)),
                 ],
             ),
@@ -293,7 +290,7 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
                 form("Geometry - Surface...", Form::MeshSurface),
                 form("Geometry - Solid...", Form::MeshSolid),
             ];
-            v.extend(planned(Stage::Geometry, &["Region..."]));
+            v.extend(planned(Reason::MeshRegion, &["Region..."]));
             v.extend([
                 Sep,
                 open("Between...", Tool::Between, Preset::Keep),
@@ -318,10 +315,12 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
                 Sep,
             ];
             let open = |label, tool, preset| Item::As(label, C::Mesh(Mesh::Open(tool, preset)));
-            v.extend(planned(
-                Stage::Mesh,
-                &["Move To...", "Rotate To...", "Project...", "Color..."],
-            ));
+            v.extend([
+                dialog("Move To...", Dialog::MoveTo),
+                dialog("Rotate To...", Dialog::RotateTo),
+                dialog("Project...", Dialog::Project),
+                dialog("Color...", Dialog::Color),
+            ]);
             v.extend([
                 open(
                     "Move By...",
@@ -360,8 +359,8 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
             Item::As("New Group", C::Create(Kind::Group)),
             Item::As("Activate Selected", C::ActivateSelected),
             Sep,
-            plan("Operations...", Stage::Later),
-            plan("Automatic Add...", Stage::Later),
+            dialog("Operations...", Dialog::GroupOperations),
+            dialog("Automatic Add...", Dialog::AutoGroup),
         ],
         "View" => {
             use crate::gfx::config::{DisplayMode, SelectMode, View, ViewItem};
@@ -407,7 +406,7 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
         }
         "Window" => window(s),
         "Help" => vec![
-            plan("User Guide", Stage::Release),
+            Item::As("User Guide", C::Tool(Tools::Help(None))),
             Do(C::OpenExample),
             Sep,
             Do(C::OpenLogFolder),

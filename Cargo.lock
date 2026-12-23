@@ -2667,6 +2667,7 @@ dependencies = [
  "sf-f06",
  "sf-model",
  "sf-nastran",
+ "sf-solve",
 ]
 
 [[package]]
@@ -2744,6 +2745,7 @@ dependencies = [
  "sf-calculix",
  "sf-f06",
  "sf-frd",
+ "sf-laminate",
  "sf-mesh",
  "sf-model",
  "sf-n95",

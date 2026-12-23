@@ -6,6 +6,7 @@ mod app;
 mod charting;
 mod checks;
 mod commands;
+mod connect;
 mod crash;
 mod demo;
 mod diagnostics;
@@ -34,6 +35,8 @@ mod solve;
 mod state;
 mod theme;
 mod toolbars;
+mod tools;
+mod update;
 mod viewport;
 
 use commands::Command;

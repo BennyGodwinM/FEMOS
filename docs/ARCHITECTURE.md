@@ -32,7 +32,14 @@ NASTRAN-95, and more later). Written from scratch in Rust with egui.
 | `crates/sf-metallic` | Material curves, static margins, plastic bending, column/plate/shell stability, crippling | serde |
 | `crates/sf-fatigue` | Cycle counting, S-N and strain-life fatigue, stress intensity, crack growth, residual strength | serde |
 | `crates/sf-panels` | Orthotropic plate buckling, sandwich failure modes, notched laminate strength | serde |
-| `crates/sf-solve` | Solver registry, solution-method options, job runner (deck out, process, results in), benchmark suite | model, nastran, calculix, f06, frd |
+| `crates/sf-solve` | Solver registry, solution-method options, job runner (deck out, process, results in), benchmark suite | model, nastran, calculix, f06, frd, n95 |
+| `crates/sf-n95` | NASA NASTRAN-95 deck writer and listing reader | sf-model, sf-nastran |
+| `crates/sf-mesh` | Hand-built mesh operations, element quality and model checks | sf-model |
+| `crates/sf-geom` | Geometry: points, curves, surfaces, solids (`docs/GEOMETRY.md`) | serde, spade |
+| `crates/sf-automesh` | Built-in mesher: curves, surfaces and solids into the model | sf-geom, sf-model, sf-mesh, robust |
+| `crates/sf-gmsh` | Meshing and CAD import through Gmsh run as a separate program | sf-geom, sf-model, sf-automesh, sf-mesh |
+| `crates/sf-step` | Built-in STEP reader | sf-geom, sf-model, sf-automesh |
+| `crates/sf-script` | Scripting API (Rhai) and its sandbox | model, deck and result crates, strength crates |
 | `app` (binary `stressfield`) | Window, panes, GPU viewport, solver runner, settings | all of the above |
 
 Shared dependency versions live in the root `Cargo.toml` under

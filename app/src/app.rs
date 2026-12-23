@@ -1,6 +1,6 @@
 //! The window: lays out the bars, docks and dialogs, and turns keys into commands.
 
-use crate::commands::{self, Command, Stage};
+use crate::commands::{self, Command};
 use crate::dock;
 use crate::panes::chrome;
 use crate::settings::Pane;
@@ -49,7 +49,7 @@ fn shortcuts() -> [(KeyboardShortcut, Command); 15] {
         (plain(Key::F6), Command::Window(dock::Action::NextPane)),
         (
             plain(Key::F1),
-            Command::Planned("User Guide", Stage::Release),
+            Command::Tool(crate::tools::Action::Help(None)),
         ),
         (plain(Key::Delete), Command::DeleteSelected),
         (plain(Key::Escape), Command::ClearSelection),
@@ -278,6 +278,12 @@ impl eframe::App for App {
         if crate::crash::guard(|| self.draw(ui)).is_none() {
             self.fail();
         }
+        crate::update::show(
+            ui.ctx(),
+            &self.state.settings.update,
+            &mut self.state.log,
+            self.shot.is_none(),
+        );
     }
 
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
@@ -385,6 +391,7 @@ impl App {
         }
         crate::geometry::form::window(&ctx, &mut self.state);
         crate::gmsh::windows(&ctx, &mut self.state);
+        crate::tools::window(&ctx, &mut self.state);
         panes::analysis_manager::show(&ctx, &mut self.state);
         dialogs::preferences::show(&ctx, &mut self.state);
         dialogs::about::show(&ctx, &mut self.state);
@@ -393,6 +400,9 @@ impl App {
         dialogs::recovery::show(&ctx, &mut self.state);
         self.files(&ctx);
 
+        if let Some(url) = self.state.open_url.take() {
+            ctx.open_url(egui::OpenUrl::new_tab(url));
+        }
         if let Some(text) = self.state.clipboard.take() {
             ctx.copy_text(text);
         }

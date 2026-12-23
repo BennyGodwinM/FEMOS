@@ -16,6 +16,7 @@ use crate::{
     FailureSettings, IlsResult, LamError, Lamina, Laminate, LaminateStrength, PlyDef, Recovery,
     Strengths,
 };
+use crate::{recover_from_strains, ShellStrain};
 
 /// Sign of the moments in the source of the resultants.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -157,6 +158,69 @@ pub fn laminate_from_property<'a>(
     Laminate::new(&expand_layup(&defs, layup)?, *z0)
 }
 
+/// The criterion and factors of one element: those of the options, with the
+/// property's failure theory where the options ask for it.
+pub fn failure_settings(
+    property: &PropertyData,
+    options: &BridgeOptions,
+) -> Result<FailureSettings, LamError> {
+    let PropertyData::Laminate { failure_theory, .. } = property else {
+        return Err(LamError::InvalidInput("property is not a laminate".into()));
+    };
+    let mut failure = options.failure;
+    if options.criterion_from_property {
+        match failure_theory.trim().to_ascii_uppercase().as_str() {
+            "" => {}
+            "HILL" => failure.criterion = Criterion::TsaiHill,
+            "HOFF" => failure.criterion = Criterion::Hoffman,
+            "TSAI" => failure.criterion = Criterion::TsaiWu,
+            "STRN" => failure.criterion = Criterion::MaxStrain,
+            other => return Err(LamError::Unsupported(format!("failure theory {other}"))),
+        }
+    }
+    Ok(failure)
+}
+
+/// Ply results of one element from the strains of its reference surface in
+/// element axes (see [`crate::shell_strain`]). The resultants of the result are
+/// those of classical lamination theory. Nothing gives the transverse shear, so
+/// interlaminar shear is not checked.
+pub fn analyze_element_strains<'a>(
+    property: &PropertyData,
+    materials: impl Fn(Id) -> Option<&'a MaterialData>,
+    strain: ShellStrain,
+    temperature: Option<f64>,
+    options: &BridgeOptions,
+) -> Result<ElementResult, LamError> {
+    let laminate = laminate_from_property(property, materials, &options.strengths)?;
+    let failure = failure_settings(property, options)?;
+    let PropertyData::Laminate { tref, .. } = property else {
+        return Err(LamError::InvalidInput("property is not a laminate".into()));
+    };
+    require_finite(&[options.material_angle], "material angle")?;
+    let strain = strain.rotated(options.material_angle);
+    let delta_t = temperature.map_or(0.0, |t| t - tref);
+    let recovery = recover_from_strains(&laminate, strain.eps0, strain.kappa, delta_t)?;
+    let strength = check_recovery(&laminate, &recovery, &failure)?;
+    let ils = interlaminar_shear(&laminate, 0.0, 0.0, None, failure.factor_of_safety)?;
+    let resultants = ShellResultants {
+        n: recovery.n,
+        m: recovery.m,
+        q: [0.0; 2],
+    };
+    let margin = strength.margin;
+    let governing = GoverningCheck::Ply(strength.critical_ply);
+    Ok(ElementResult {
+        laminate,
+        resultants,
+        recovery,
+        strength,
+        ils,
+        margin,
+        governing,
+    })
+}
+
 /// Ply results, interlaminar shear and governing margin of one element.
 /// `temperature` is the element temperature; the change is taken from the
 /// property's TREF. `None` means no thermal effect.
@@ -170,7 +234,6 @@ pub fn analyze_element<'a>(
     let laminate = laminate_from_property(property, materials, &options.strengths)?;
     let PropertyData::Laminate {
         allowable_shear,
-        failure_theory,
         tref,
         ..
     } = property
@@ -180,17 +243,7 @@ pub fn analyze_element<'a>(
     require_finite(&[options.material_angle], "material angle")?;
     require_finite(&forces.q, "Q")?;
 
-    let mut failure = options.failure;
-    if options.criterion_from_property {
-        match failure_theory.trim().to_ascii_uppercase().as_str() {
-            "" => {}
-            "HILL" => failure.criterion = Criterion::TsaiHill,
-            "HOFF" => failure.criterion = Criterion::Hoffman,
-            "TSAI" => failure.criterion = Criterion::TsaiWu,
-            "STRN" => failure.criterion = Criterion::MaxStrain,
-            other => return Err(LamError::Unsupported(format!("failure theory {other}"))),
-        }
-    }
+    let failure = failure_settings(property, options)?;
 
     let mut r = *forces;
     if options.moment_sign == MomentSign::PositiveCompressionTop {

@@ -9,23 +9,23 @@ nav_order: 1
 Each value goes through the whole chain: fixture deck read, deck written, solver
 run, results read back. Percentages are (value − closed form) / closed form.
 Units N, mm, s. CalculiX runs solve linear shells as S8R/S6, bars as B31 and
-hexahedra as **C3D8I** (the application's default is C3D8, see
+hexahedra as **C3D8I**, the application's default for analyses (see
 [limitations](limitations.md)).
 
 | Case | Quantity | Closed form | MYSTRAN | % | CalculiX | % |
 |---|---|---|---|---|---|---|
-| Beam cantilever | tip deflection | 1.4881 | 1.4881 | −0.00 | 1.4855 | −0.18 |
-| Beam cantilever | frequency 1, Hz | 16.71 | 16.63 | −0.45 | 16.75 | +0.21 |
-| Plate cantilever | tip deflection | 4.7620 | 4.6719 | −1.89 | 4.6021 | −3.36 |
-| Plate cantilever | frequency 1, Hz | 41.78 | 42.11 | +0.79 | 42.72 | +2.24 |
-| Plate cantilever | buckling factor 1 | 345.40 | 350.87 | +1.59 | 353.96 | +2.48 |
-| Plate, pressure | centre deflection | 0.4225 | 0.4362 | +3.23 | 0.4224 | −0.02 |
-| Plate, pressure | frequency 1, Hz | 245.90 | 241.90 | −1.63 | 246.01 | +0.04 |
-| Solid block | tip deflection | 0.012276 | 0.011547 | −5.94 | 0.011916 | −2.93 |
-| Solid block | frequency 1, Hz | 1671.00 | 1678.99 | +0.48 | 1653.16 | −1.07 |
-| Solid block | buckling factor 1 | 673.60 | 700.64 | +4.01 | 678.08 | +0.67 |
-| Tet block | tip deflection | 0.012276 | 0.012004 | −2.22 | 0.012004 | −2.22 |
-| Tet block | frequency 1, Hz | 1671.00 | 1643.66 | −1.64 | 1643.66 | −1.64 |
+| Beam cantilever<!-- bench: =beam_cantilever; tip deflection --> | tip deflection | 1.4881 | 1.4881 | −0.00 | 1.4855 | −0.18 |
+| Beam cantilever<!-- bench: =beam_cantilever; frequency 1 --> | frequency 1, Hz | 16.71 | 16.63 | −0.45 | 16.75 | +0.21 |
+| Plate cantilever<!-- bench: =plate_cantilever; tip deflection --> | tip deflection | 4.7620 | 4.6719 | −1.89 | 4.6021 | −3.36 |
+| Plate cantilever<!-- bench: =plate_cantilever; frequency 1 --> | frequency 1, Hz | 41.78 | 42.11 | +0.79 | 42.72 | +2.24 |
+| Plate cantilever<!-- bench: =plate_cantilever; buckling factor --> | buckling factor 1 | 345.40 | 350.87 | +1.59 | 353.96 | +2.48 |
+| Plate, pressure<!-- bench: =plate_pressure; centre deflection --> | centre deflection | 0.4225 | 0.4362 | +3.23 | 0.4224 | −0.02 |
+| Plate, pressure<!-- bench: =plate_pressure; frequency 1 --> | frequency 1, Hz | 245.90 | 241.90 | −1.63 | 246.01 | +0.04 |
+| Solid block<!-- bench: =solid_block; tip deflection --> | tip deflection | 0.012276 | 0.011547 | −5.94 | 0.011916 | −2.93 |
+| Solid block<!-- bench: =solid_block; frequency 1 --> | frequency 1, Hz | 1671.00 | 1678.99 | +0.48 | 1653.16 | −1.07 |
+| Solid block<!-- bench: =solid_block; buckling factor --> | buckling factor 1 | 673.60 | 700.64 | +4.01 | 678.08 | +0.67 |
+| Tet block<!-- bench: =solid_block_tet; tip deflection --> | tip deflection | 0.012276 | 0.012004 | −2.22 | 0.012004 | −2.22 |
+| Tet block<!-- bench: =solid_block_tet; frequency 1 --> | frequency 1, Hz | 1671.00 | 1643.66 | −1.64 | 1643.66 | −1.64 |
 
 **Closed forms.** Beam and plate cantilevers: tip load F L³/(3 E I) and
 Euler-Bernoulli frequencies; plate buckling: the Euler column (the wide-plate
@@ -33,6 +33,29 @@ value 379.6 N is an upper bound). Pressure plate: thin plate theory, simply
 supported, 0.00406235 p a⁴/D. Solid column buckling: Euler with the Engesser shear
 correction (formula recalled, not checked against its source). Solid frequencies
 are against Euler-Bernoulli theory, which is slightly high for so short a block.
+
+## Further analysis types
+
+CalculiX 2.24 except where a solver is named; hexahedra C3D8I. Limits and full
+rows are in `docs/BENCHMARKS.md`. *Recalled* means the reference value or formula
+was not read from a document: see the [audit list](../theory/audit.md).
+
+| Case | Result | Reference | Error % |
+|---|---|---|---|
+| Large deflection of a cantilever, deflection/L (elastica, recalled)<!-- bench: Cantilever large deflection --> | 0.301692 | 0.30172 | -0.009 |
+| Same at three times the load<!-- bench: P L^2/(EI) = 3, deflection --> | 0.603190 | 0.60325 | -0.010 |
+| Plastic bar, elongation<!-- bench: Plastic bar; elongation --> | 3.133333 | 3.133333 | 0.000 |
+| Conduction with film, end temperature<!-- bench: Conduction + film --> | 31.0345 | 31.0345 | 0.000 |
+| Conduction with surface flux<!-- bench: surface flux q --> | 120.000 | 120.000 | 0.000 |
+| Transient conduction at 100 s (series, recalled)<!-- bench: Transient conduction --> | 9.1592 | 9.0343 | +1.38 |
+| Same at 200 s<!-- bench: same at 200 s --> | 31.2775 | 31.3290 | -0.16 |
+| Held bar, thermal stress, MYSTRAN<!-- bench: Bar held at both ends --> | 252.000 | 252 | 0.000 |
+| Frequency response at resonance, peak<!-- bench: Single freedom --> | 0.100000 | 0.1 | 0.000 |
+| Step load, modal, peak<!-- bench: Step load, undamped --> | 0.020000 | 0.02 | -0.002 |
+| Damped step load, peak<!-- bench: Step load, zeta --> | 0.018536 | 0.018545 | -0.048 |
+| Ramp load, half way, modal<!-- bench: Ramp over --> | 0.005025 | 0.005 | +0.51 |
+| Pinned beam frequency, Hz (recalled)<!-- bench: Pinned beam 1000 --> | 23.4775 | 23.4533 | +0.10 |
+| Same under axial tension, Hz (recalled)<!-- bench: axial tension P --> | 33.1847 | 33.1680 | +0.05 |
 
 ## Stress concentration
 

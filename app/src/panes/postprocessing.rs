@@ -9,7 +9,7 @@ use crate::log::Level;
 use crate::post::anim::{Mode, Swing};
 use crate::post::format::{NumberFormat, Style, MOST_DIGITS};
 use crate::post::settings::{PostSettings, Separator};
-use crate::post::{summary, vectors, Action};
+use crate::post::{averaging, summary, vectors, Action};
 use crate::settings::Pane;
 use crate::state::AppState;
 use crate::viewport::{DeformScale, Range, Viewport};
@@ -369,6 +369,19 @@ fn contour_section(
                 SplitChoice::label,
             );
         }
+        if view.contour_average {
+            tick(ui, "Common direction", &mut view.contour_common_axes);
+        }
+        let corners = vector
+            .as_deref()
+            .is_some_and(|n| !averaging::corners_of(shown.set, n).is_empty());
+        if corners {
+            tick(ui, "Corner values", &mut view.contour_corners);
+        } else {
+            row(ui, "", |ui| {
+                ui.weak("Centre values: this set has no corner values.");
+            });
+        }
     } else if vector
         .as_deref()
         .is_some_and(|n| shown.set.vector(n).is_none())
@@ -530,6 +543,8 @@ pub fn restore_defaults(s: &mut AppState) {
     v.contour_average = d.contour_average;
     v.contour_conversion = d.contour_conversion;
     v.contour_split = d.contour_split;
+    v.contour_corners = d.contour_corners;
+    v.contour_common_axes = d.contour_common_axes;
     v.deform_fraction = d.deform_fraction;
     v.show_undeformed = d.show_undeformed;
     v.show_legend = d.show_legend;

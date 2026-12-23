@@ -68,6 +68,44 @@ pub fn format_scale(s: f32) -> String {
     format!("x {}", format_value(f64::from(s), f64::from(s)))
 }
 
+/// The legend of a colour-by view: a title and a colour square per entry, in
+/// the top right corner.
+pub fn swatches(
+    painter: &Painter,
+    rect: Rect,
+    title: &str,
+    rows: &[([u8; 3], String)],
+    p: &Palette,
+    size: f32,
+) {
+    let font = FontId::proportional(size);
+    let title = painter.layout_no_wrap(title.to_string(), font.clone(), rgb(p.text));
+    let texts: Vec<_> = rows
+        .iter()
+        .map(|r| painter.layout_no_wrap(r.1.clone(), font.clone(), rgb(p.text)))
+        .collect();
+    let line = size + 6.0;
+    let width = texts
+        .iter()
+        .map(|t| t.size().x + size + 6.0)
+        .fold(title.size().x, f32::max)
+        + 16.0;
+    let panel = Rect::from_min_size(
+        Pos2::new(rect.right() - width - 8.0, rect.top() + 8.0),
+        egui::vec2(width, line * (rows.len() as f32 + 1.0) + 10.0),
+    );
+    painter.rect_filled(panel, 3.0, rgb(p.panel).gamma_multiply(0.82));
+    let mut at = panel.min + egui::vec2(8.0, 5.0);
+    painter.galley(at, title, rgb(p.text));
+    for (row, text) in rows.iter().zip(texts) {
+        at.y += line;
+        let [r, g, b] = row.0;
+        let square = Rect::from_min_size(at + egui::vec2(0.0, 1.0), egui::vec2(size, size));
+        painter.rect_filled(square, 1.0, egui::Color32::from_rgb(r, g, b));
+        painter.galley(at + egui::vec2(size + 6.0, 0.0), text, rgb(p.text));
+    }
+}
+
 /// Draws the legend in the top right corner and returns the width it takes.
 pub fn legend(
     painter: &Painter,

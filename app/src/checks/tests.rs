@@ -101,7 +101,7 @@ fn isotropic_margin_at_the_root_is_the_hand_value() {
 }
 
 #[test]
-fn isotropic_runs_on_calculix_nodal_stresses_and_laminate_says_why_not() {
+fn isotropic_and_laminate_checks_run_on_calculix_results() {
     let (model, _) = plate();
     let results = sf_frd::read_job(fixture("calculix"), "plate_cantilever_static", Some(&model))
         .expect("frd")
@@ -111,8 +111,15 @@ fn isotropic_runs_on_calculix_nodal_stresses_and_laminate_says_why_not() {
     assert!(r.critical().unwrap().eval.margin > 0.0);
 
     let (laminated, _) = laminated_plate(&[0.0, 90.0]);
-    let why = go(&def(CheckType::Laminate, LAMINATE), &laminated, &results).unwrap_err();
-    assert!(why.contains("CalculiX"), "{why}");
+    // No shell resultants in CalculiX output: the strains come from the
+    // displacements and the rotations the reader works out.
+    let r = go(&def(CheckType::Laminate, LAMINATE), &laminated, &results).expect("laminate");
+    assert_eq!(r.location, Location::Element);
+    assert!(
+        r.warnings.iter().any(|w| w.contains("nodal displacements")),
+        "{:?}",
+        r.warnings
+    );
 }
 
 const LAMINATE: &[(&str, &str)] = &[

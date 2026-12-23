@@ -114,6 +114,13 @@ fn shape(kind: &str, dims: &[f64]) -> (BarSection, Option<SectionShape>) {
 pub fn full_model(x: f64) -> Model {
     use ElementKind as K;
     let mut m = Model {
+        solid_options: BTreeMap::from([(
+            9,
+            SolidOptions {
+                integration: "2".into(),
+                ..SolidOptions::default()
+            },
+        )]),
         title: "Every card: $ and = kept".into(),
         units: "N, mm, t, s".into(),
         ..Default::default()

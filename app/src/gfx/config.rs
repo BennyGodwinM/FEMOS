@@ -43,6 +43,8 @@ choice!(ColorBy {
     Type = "type", "Element type";
     Property = "property", "Property";
     Material = "material", "Material";
+    Group = "group", "Group";
+    Id = "id", "Element id";
     Single = "single", "One colour";
 });
 
@@ -111,6 +113,7 @@ impl ConversionChoice {
 }
 
 choice!(SplitChoice {
+    Breaks = "breaks", "Property, thickness and normal breaks";
     None = "none", "Nothing";
     Property = "property", "Property boundaries";
     Material = "material", "Material boundaries";
@@ -122,6 +125,7 @@ impl SplitChoice {
             SplitChoice::None => sf_scene::Split::None,
             SplitChoice::Property => sf_scene::Split::Property,
             SplitChoice::Material => sf_scene::Split::Material,
+            SplitChoice::Breaks => sf_scene::Split::Breaks,
         }
     }
 }
@@ -478,6 +482,10 @@ pub struct ViewConfig {
     pub contour_conversion: ConversionChoice,
     /// Boundaries averaging does not cross.
     pub contour_split: SplitChoice,
+    /// Contour the corner values where the solver reports them.
+    pub contour_corners: bool,
+    /// Average shell components after turning them to a common direction.
+    pub contour_common_axes: bool,
     pub no_data: [u8; 3],
     pub legend_width: f32,
     /// Legend bar height as a fraction of the window.
@@ -579,7 +587,9 @@ impl Default for ViewConfig {
             contour_reversed: false,
             contour_average: true,
             contour_conversion: ConversionChoice::Average,
-            contour_split: SplitChoice::None,
+            contour_split: SplitChoice::Breaks,
+            contour_corners: false,
+            contour_common_axes: true,
             no_data: [128, 128, 128],
             legend_width: 18.0,
             legend_height: 0.6,

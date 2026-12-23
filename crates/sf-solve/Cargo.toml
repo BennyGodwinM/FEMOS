@@ -19,3 +19,6 @@ serde_json.workspace = true
 # Job objects: cancelling a run takes the solver's whole process tree with it.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
+
+[dev-dependencies]
+sf-laminate.workspace = true

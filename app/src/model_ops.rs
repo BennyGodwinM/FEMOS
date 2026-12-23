@@ -287,6 +287,8 @@ pub fn copy(m: &mut Model, r: EntityRef) -> Option<EntityRef> {
         }
         Kind::ConstraintSet => dup!(constraint_sets),
         Kind::Group => dup!(groups),
+        // A copy would join the same nodes twice.
+        Kind::Connection => None,
         Kind::Analysis => dup!(analyses),
         Kind::Load => {
             let set = m.load_sets.get_mut(&r.id)?;
@@ -344,6 +346,7 @@ pub fn delete(m: &mut Model, items: &[EntityRef]) -> Result<usize, Vec<String>> 
             Kind::LoadCombination => out.load_combinations.remove(&r.id).is_some(),
             Kind::ConstraintSet => out.constraint_sets.remove(&r.id).is_some(),
             Kind::Group => out.groups.remove(&r.id).is_some(),
+            Kind::Connection => sf_mesh::connect::delete(&mut out, r.id).is_ok(),
             Kind::Analysis => out.analyses.remove(&r.id).is_some(),
             Kind::Load | Kind::OutputSet | Kind::OutputVector => false,
             // Removed together below, surfaces first.

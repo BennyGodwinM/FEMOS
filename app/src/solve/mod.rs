@@ -2,6 +2,7 @@
 //! attaching results to the document. The pane is `panes/analysis_manager.rs`.
 
 pub mod forms;
+pub mod formulation;
 pub mod run;
 pub mod setup;
 #[cfg(test)]
@@ -54,6 +55,9 @@ pub struct AnalysisSettings {
     pub default_solver: String,
     /// New CalculiX analyses solve linear shells as quadratic ones.
     pub quadratic_shells: bool,
+    /// Element formulations of a new analysis, as
+    /// `sf_model::SolutionOptions::elements`; no entry is the default.
+    pub formulations: BTreeMap<String, String>,
     /// Ask before closing the program or the model while jobs are running.
     pub ask_before_closing_with_jobs: bool,
     /// Rules about known solver weaknesses.
@@ -74,6 +78,7 @@ impl Default for AnalysisSettings {
             log_lines: 100_000,
             default_solver: "mystran".into(),
             quadratic_shells: sf_solve::QUADRATIC_SHELLS_DEFAULT,
+            formulations: BTreeMap::new(),
             ask_before_closing_with_jobs: true,
             checks: Default::default(),
             trusted: Vec::new(),
@@ -327,6 +332,7 @@ pub fn new_analysis(s: &mut AppState) -> Id {
         solver: s.settings.analysis.default_solver.clone(),
         solution: sf_model::SolutionOptions {
             quadratic_shells: Some(s.settings.analysis.quadratic_shells),
+            elements: s.settings.analysis.formulations.clone(),
             ..Default::default()
         },
         subcases: vec![Subcase {
@@ -437,9 +443,14 @@ pub fn analyze(s: &mut AppState, id: Id) -> bool {
         analysis.title.chars().take(40).collect()
     };
     settings.name = Some(format!("{title}-{}", crate::log::now().compact()));
+    let (prepared, notes) = crate::connect::prepared(&s.doc.model, &analysis.solver);
+    let prepared = prepared.into_owned();
+    for note in notes {
+        say(s, Level::Warning, note);
+    }
     let spec = run::Spec {
         registry: s.solve.registry.clone(),
-        model: Arc::new(s.doc.model.clone()),
+        model: Arc::new(prepared),
         config: setup::solver_config(&s.settings, &s.solve.solver_dirs, def.key),
         analysis,
         settings,

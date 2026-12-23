@@ -34,6 +34,10 @@ pub struct CheckRules {
     /// Ask CalculiX for that many when the analysis asks for fewer, and keep
     /// only the lowest ones it asked for.
     pub calculix_request_min_modes: bool,
+    /// Largest difference between applied load and reactions of a static run,
+    /// in parts per million of the gross load, before it is flagged; 0 turns
+    /// the check off.
+    pub equilibrium_tolerance_ppm: u32,
 }
 
 impl Default for CheckRules {
@@ -43,6 +47,7 @@ impl Default for CheckRules {
             calculix_few_buckling_modes: true,
             calculix_min_buckling_modes: CALCULIX_MIN_BUCKLING_MODES,
             calculix_request_min_modes: true,
+            equilibrium_tolerance_ppm: 1000,
         }
     }
 }

@@ -20,6 +20,8 @@ pub enum Kind {
     Load,
     ConstraintSet,
     Group,
+    /// A rigid, interpolation, spring, glued or fastener connection.
+    Connection,
     Analysis,
     /// `id` is the result set index + 1.
     OutputSet,
@@ -33,7 +35,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Kind; 17] = [
+    pub const ALL: [Kind; 18] = [
         Kind::CoordSys,
         Kind::Node,
         Kind::Element,
@@ -44,6 +46,7 @@ impl Kind {
         Kind::Load,
         Kind::ConstraintSet,
         Kind::Group,
+        Kind::Connection,
         Kind::Analysis,
         Kind::OutputSet,
         Kind::OutputVector,
@@ -65,6 +68,7 @@ impl Kind {
             Kind::Load => "Load",
             Kind::ConstraintSet => "Constraint Set",
             Kind::Group => "Group",
+            Kind::Connection => "Connection",
             Kind::Analysis => "Analysis",
             Kind::OutputSet => "Output Set",
             Kind::OutputVector => "Output Vector",
@@ -88,6 +92,7 @@ impl Kind {
             Kind::Load => "load",
             Kind::ConstraintSet => "constraintset",
             Kind::Group => "group",
+            Kind::Connection => "connection",
             Kind::Analysis => "analysis",
             Kind::OutputSet => "outputset",
             Kind::OutputVector => "outputvector",
@@ -318,6 +323,7 @@ pub fn title(doc: &Document, r: EntityRef) -> String {
             .map(load_description),
         Kind::ConstraintSet => m.constraint_sets.get(&r.id).map(|e| e.title.clone()),
         Kind::Group => m.groups.get(&r.id).map(|e| e.title.clone()),
+        Kind::Connection => m.connections.get(&r.id).map(|e| e.title.clone()),
         Kind::Analysis => m.analyses.get(&r.id).map(|e| e.title.clone()),
         Kind::Point => m
             .geometry
@@ -370,6 +376,7 @@ pub fn all_of(doc: &Document, kind: Kind) -> Vec<EntityRef> {
             .collect(),
         Kind::ConstraintSet => of(m.constraint_sets.keys().copied().collect()),
         Kind::Group => of(m.groups.keys().copied().collect()),
+        Kind::Connection => of(m.connections.keys().copied().collect()),
         Kind::Analysis => of(m.analyses.keys().copied().collect()),
         Kind::Point => of(m.geometry.points.keys().copied().collect()),
         Kind::Curve => of(m.geometry.curves.keys().copied().collect()),
@@ -404,6 +411,7 @@ pub fn exists(doc: &Document, r: EntityRef) -> bool {
             .is_some_and(|s| (r.sub as usize) < s.loads.len()),
         Kind::ConstraintSet => m.constraint_sets.contains_key(&r.id),
         Kind::Group => m.groups.contains_key(&r.id),
+        Kind::Connection => m.connections.contains_key(&r.id),
         Kind::Analysis => m.analyses.contains_key(&r.id),
         Kind::Point => m.geometry.points.contains_key(&r.id),
         Kind::Curve => m.geometry.curves.contains_key(&r.id),

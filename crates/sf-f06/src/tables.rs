@@ -67,6 +67,8 @@ pub const NODAL: &[Nodal] = &[
 pub enum Kind {
     Force,
     Stress,
+    PlyStress,
+    PlyStrain,
 }
 
 #[derive(Clone, Copy)]
@@ -81,6 +83,8 @@ pub enum Layout {
     ShellStress,
     /// `id CENTER` and six components, usually followed by von Mises.
     SolidStress,
+    /// One row per ply of a layered element.
+    Ply,
 }
 
 pub struct ElementTable {
@@ -97,6 +101,16 @@ const SOLIDS: &[&str] = &[
 ];
 
 pub const ELEMENT: &[ElementTable] = &[
+    ElementTable {
+        kind: Kind::PlyStress,
+        types: SHELLS,
+        layout: Layout::Ply,
+    },
+    ElementTable {
+        kind: Kind::PlyStrain,
+        types: SHELLS,
+        layout: Layout::Ply,
+    },
     ElementTable {
         kind: Kind::Force,
         types: &["BAR"],

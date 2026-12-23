@@ -46,6 +46,8 @@ stressfield [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo]
 | `--analyze <id|all>` | Run the analysis (may be repeated) before the picture is taken, or, without `--shot`, run without a window, print the messages and exit. Exit code non-zero if a job fails |
 | `--run <script>` | Run a script without a window, print its output and exit (0 success, 1 failed, 2 bad command line); with `--shot`, run it and then take the picture. See `docs/SCRIPTING.md` |
 | `--arg <name>=<value>`, `--allow <folder>` | For `--run`: a value the script reads from `args`; a further folder it may use |
+| `--help`, `-h` | Print the command line and exit |
+| `--crash-test <kind>` | For testing crash handling: makes the program fail on purpose |
 
 With `--settings`, `--shot` or `--data`, job folders, logs, recovery and crash files never go to the user's own
 folders or beside the model: they go to the `--data` folder, else beside the settings file, else (a picture) into a
@@ -56,16 +58,17 @@ recovery copy. It reads settings only if `--settings` is
 given. It exits non-zero if the picture could not be saved. The picture is the
 window's client area (without the Windows title bar) in physical pixels.
 
-`--show` specs:
+`--show` specs (53 spec names; several take arguments):
 
 | Spec | Effect |
 |---|---|
-| `prefs` or `prefs:<tab>` | Preferences dialog: `appearance`, `general`, `solvers`, `graphics`, `layout`, `safety` |
+| `prefs` or `prefs:<tab>` | Preferences dialog: `appearance`, `general`, `solvers`, `meshing`, `graphics`, `layout`, `safety` |
 | `recovery` | Crash recovery dialog for the configured recovery folder (with `--shot` it needs `--settings`, and only looks) |
 | `menu:<name>` | Hold a menu open: `file`, `tools`, `model`, ... |
-| `select:<kind>:<id>` | Select and edit: `coordsys`, `node`, `element`, `material`, `property`, `loadset`, `constraintset`, `group`, `analysis`, `outputset` |
-| `pane:<name>` | Show and front: `model-info`, `entity-editor`, `meshing-toolbox`, `messages`, `data-table` |
+| `select:<kind>:<id>` | Select and edit: `coordsys`, `node`, `element`, `material`, `property`, `loadset`, `loadcombination`, `load`, `constraintset`, `group`, `analysis`, `outputset`, `outputvector`, `point`, `curve`, `surface`, `solid`, `connection` |
+| `pane:<name>` | Show and front: `model-info`, `entity-editor`, `meshing-toolbox`, `messages`, `data-table`, `post`, `strength`, `script` |
 | `about` | About dialog |
+| `tool:<name>` | A dialog of Connect, Tools, Modify, Output or Group, filled in and applied on a small lap-joint model: `connect-auto`, `connect-fastener`, `tools-measure`, `tools-mass-properties`, `modify-project`, `view-color-by-property`, `output-calculate`, `output-envelope`, `group-auto` |
 | `toolbars` | The toolbar show/hide list, held open |
 | `icons` | Every icon with its name at 16 and 20 points |
 | `view:<name>` | Standard view: `iso`, `top`, `bottom`, `front`, `back`, `left`, `right`, `dimetric`, `trimetric` |
@@ -73,17 +76,17 @@ window's client area (without the Windows title bar) in physical pixels.
 | `contour:<output set id>:<vector name>` | Contour that vector, with the legend |
 | `deform:<scale>` or `deform:auto` | Deformed shape of the shown output set |
 | `labels:nodes`, `labels:elements` | Entity numbers |
-| `on:<item>`, `off:<item>` | `nodes`, `elements`, `node-labels`, `element-labels`, `loads`, `constraints`, `coord-systems`, `view-axes`, `legend`, `perspective` |
-| `pick:element` or `pick:node` | What the mouse picks |
+| `on:<item>`, `off:<item>` | `nodes`, `elements`, `node-labels`, `element-labels`, `loads`, `constraints`, `coord-systems`, `view-axes`, `legend`, `perspective`, `points`, `curves`, `surfaces` |
+| `pick:<kind>` | What the mouse picks: `element`, `node`, `point`, `curve`, `surface`, `solid` |
 | `add:<kind>:<id>` | Add to the selection (after `select`) |
 | `hide:<kind>:<id>` | Hide an entity |
 | `click:<x>:<y>`, `box:<x0>:<y0>:<x1>:<y1>` | Pick in the graphics window; fractions of it from the top left |
 | `viewselect` | Open the View Select window |
 | `export-nastran`, `export-calculix` | Export dialog (needs a model) |
-| `pane:post` | Front the PostProcessing pane |
 | `bands:<n>` | `n` colour bands, `0` for continuous |
 | `map:<key>` | `rainbow`, `femap`, `viridis`, `turbo`, `grey`, `coolwarm` |
 | `convert:average`, `max`, `min`, `none` | How elemental values are shown |
+| `corners` | Contour the corner values where the solver reports them |
 | `markers:on`, `markers:off` | Minimum and maximum markers |
 | `range:<min>:<max>` | Manual contour range |
 | `anim:<frame>`, `anim-sets:<frame>` | Animation paused at a frame (from 1): one set swinging, or across the output sets |
@@ -104,11 +107,12 @@ window's client area (without the Windows title bar) in physical pixels.
 | `geom:<scenario>` | Geometry built with the Geometry commands: `curves`, `surface-hole`, `mesh-free`, `mesh-mapped`, `size-on-curve`, `solved-hole` (needs `--solvers`); solids and STEP: `step-bracket`, `step-options`, `solid-extrude`, `solid-tetmesh`, `solid-section`, `solid-solved` (needs `--solvers`) |
 | `geom:form:<name>` | A geometry form, floating: `point`, `line`, `mesh-surface`, `load-on-geometry`, `geometry-options` and so on (the title in lower case with dashes) |
 | `gmsh:<name>` | Gmsh (needs `--solvers`): `mesh-hole`, `import-step`, `tetmesh`, `solved`, `options`, `form` |
-| `pane:script` | Front the Script pane |
 | `script:load:<file>`, `script:run`, `script:start` | Put a script in the editor; run it to the end, or run it while frames are drawn |
 | `script:record`, `script:stop-recording`, `script:command:<name>` | Recording, and a command by its script name |
 | `script:width:<points>`, `script:settings` | Width of the right-hand panes; the script settings |
 | `dock:<name>` | Window arrangement: `floating`, `autohide`, `guides`, `tiled`, `cascade`, `vertical`, `customize`, `layout:femap`, `layout:classic`, `native` (a floating pane as a window of the operating system) |
+| `study:<name>` | A solved case of an analysis type and the chart or form that goes with it (needs `--solvers`): `types`, `nonlinear`, `function`, `transient`, `frequency`, `temperature`, `large`, `plastic` |
+| `tool:<name>` | A Connect, Tools, Modify, Output or Group form on a model made for it: `connect-auto`, `connect-fastener`, `tools-measure`, `tools-mass-properties`, `modify-project`, `view-color-by-property`, `output-calculate`, `output-envelope`, `group-auto` |
 
 `tools\shots.sh` (Git Bash) regenerates the reference pictures in `dist\shots`.
 
@@ -290,6 +294,10 @@ that, or a file that is not JSON, is reported and the file is copied to
 `crash_dir`, `log_dir` (empty = default folder), `backups`, `log_max_kb`,
 `log_files`, `crash_log_lines`, `allow_outside_includes`.
 
+`update` entries: `check` (off), `include_prereleases`, `url` (empty = the
+project's release list; `https` only). The check is the only network connection
+Stressfield makes itself. All keys are listed in the guide's Preferences page.
+
 ## Windows, views and toolbars
 
 * Drag a pane by its caption or tab onto a guide to dock or tab it; anywhere
@@ -329,6 +337,11 @@ that, or a file that is not JSON, is reported and the file is copied to
 | `panes/chrome.rs` | Caption bars, tabs, edge strips, status bar |
 | `viewport.rs` | Graphics window: camera, mouse, picking, rebuild triggers |
 | `gfx/` | `config` (settings), `geometry` (vertex lists), `renderer` (OpenGL), `overlay` (legend, labels, axes, min/max markers), `panels`, `prefs` |
+| `solve/`, `panes/analysis_manager.rs` | Job queue, executables, analysis forms, attaching results |
+| `tools/` | Connect, Measure, Mass Properties, Move/Rotate/Project/Color, output and group forms, hex mesh, mid-surface, F1 help |
+| `charting/`, `panes/charting.rs` | Result charts |
+| `checks/`, `panes/strength.rs` | Strength checks and calculators |
+| `update.rs` | The opt-in check for a newer release |
 | `post/` | Post-processing logic, testable without a window: vector groups, animation frames, results table, summary, query, settings |
 | `panes/postprocessing.rs` | The PostProcessing pane and its commands |
 | `panes/entity_editor/` | Property grids for every entity; `ops` holds each change with its checks, `draft` the creation forms |
@@ -336,8 +349,8 @@ that, or a file that is not JSON, is reported and the file is copied to
 | `log.rs` | Message log and rotating log file |
 | `safeio.rs`, `recovery.rs`, `crash.rs`, `diagnostics.rs`, `includes.rs` | Atomic saves and backups; autosave and recovery; crash reports; diagnostics zip; deck include check |
 | `demo.rs` | The example model |
-| `panes/` | Model Info, Entity Editor, Meshing Toolbox, Messages, Data Table |
-| `dialogs/` | Preferences, About, unsaved-changes question, export |
+| `panes/` | The panes and windows: Model Info, Messages, Data Table and those listed above |
+| `dialogs/` | Preferences, About, unsaved-changes question, export, recovery |
 
 ## Graphics window
 

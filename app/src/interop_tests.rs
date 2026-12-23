@@ -285,3 +285,21 @@ fn export_choices_survive_the_settings_file() {
     assert_eq!(crate::settings::Settings::load(&path), (s, None));
     std::fs::remove_file(path).ok();
 }
+
+/// A mesh exported without an analysis gets the formulation an analysis would.
+#[test]
+fn export_without_analysis_writes_the_analysis_default_hexa8() {
+    let deck = fixtures().join("solid_block/solid_block.inp");
+    let model = import_deck(&deck, Format::CalculiX)
+        .unwrap_or_else(|e| panic!("{e}"))
+        .model;
+    let default =
+        sf_solve::formulation("calculix", sf_model::ElementKind::Hexa8).map(|f| f.default);
+    let (text, _) = deck_text(&model, None, Format::CalculiX, &ExportSettings::default())
+        .unwrap_or_else(|e| panic!("{e}"));
+    let written = text.lines().find_map(|l| {
+        let kind = l.strip_prefix("*ELEMENT, TYPE=")?.split(',').next()?;
+        kind.starts_with("C3D8").then_some(kind)
+    });
+    assert_eq!(written, default, "{text}");
+}

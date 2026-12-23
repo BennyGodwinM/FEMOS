@@ -3,7 +3,7 @@
 //! the boundaries averaging must not cross.
 
 use sf_model::topology::Shape;
-use sf_model::{Element, Id, Location, Model, OutputVector, PropertyData};
+use sf_model::{Element, ElementExtra, Id, Location, Model, OutputVector, PropertyData, V3};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// How elemental values meeting at a node are combined.
@@ -30,6 +30,10 @@ pub enum Split {
     Property,
     /// Only elements with the same material.
     Material,
+    /// Stop at every break: a different property (and with it material), a
+    /// different thickness at the node, or a shell normal turned more than a
+    /// right angle from its neighbour's.
+    Breaks,
 }
 
 /// Where a shown value sits.
@@ -57,10 +61,71 @@ pub(crate) fn material_of(model: &Model, pid: Id) -> Option<Id> {
 /// The values of one output vector as a contour shows them.
 pub struct ContourValues<'a> {
     vector: &'a OutputVector,
-    /// Elemental vectors with a conversion: the combined value per node and group.
-    nodal: Option<HashMap<(Id, Id), f64>>,
-    /// Group of each element; empty without a split.
-    groups: HashMap<Id, Id>,
+    /// Elemental vectors with a conversion: the combined value per node, group
+    /// and side.
+    nodal: Option<HashMap<(Id, Id, Id), f64>>,
+    /// Group and side of an element at one of its nodes; absent is (0, 0).
+    groups: HashMap<(Id, Id), (Id, Id)>,
+    /// Values per element and node, where the solver reports corners.
+    corners: HashMap<(Id, Id), f64>,
+}
+
+/// Sorts the elements meeting at each node into sets that may be averaged
+/// together for [`Split::Breaks`].
+#[derive(Default)]
+struct Breaks {
+    /// A number for every (property, thickness at the node) met.
+    kinds: HashMap<(Id, u64), Id>,
+    /// Per node and number: one normal for each side met.
+    sides: HashMap<(Id, Id), Vec<V3>>,
+}
+
+impl Breaks {
+    fn place(&mut self, e: &Element, index: usize, node: Id, normal: Option<V3>) -> (Id, Id) {
+        let thickness = match &e.extra {
+            ElementExtra::Shell {
+                corner_thickness: Some(t),
+                ..
+            } => t.get(index).copied().filter(|&t| t > 0.0).unwrap_or(0.0),
+            _ => 0.0,
+        };
+        let next = self.kinds.len() as Id + 1;
+        let kind = *self
+            .kinds
+            .entry((e.pid, thickness.to_bits()))
+            .or_insert(next);
+        let Some(n) = normal else {
+            return (kind, 0);
+        };
+        let met = self.sides.entry((node, kind)).or_default();
+        let dot = |a: &V3| a[0] * n[0] + a[1] * n[1] + a[2] * n[2];
+        let side = met.iter().position(|a| dot(a) > 0.0).unwrap_or_else(|| {
+            met.push(n);
+            met.len() - 1
+        });
+        (kind, side as Id + 1)
+    }
+}
+
+/// Normal of a shell element from its corners (Newell); `None` for other kinds.
+fn shell_normal(model: &Model, e: &Element) -> Option<V3> {
+    if e.kind.shape() != Shape::Surface {
+        return None;
+    }
+    let points: Vec<V3> = e
+        .nodes
+        .iter()
+        .take(e.kind.corner_count())
+        .filter_map(|n| model.nodes.get(n).map(|n| n.xyz))
+        .collect();
+    let mut n = [0.0; 3];
+    for (i, a) in points.iter().enumerate() {
+        let b = points[(i + 1) % points.len()];
+        n[0] += (a[1] - b[1]) * (a[2] + b[2]);
+        n[1] += (a[2] - b[2]) * (a[0] + b[0]);
+        n[2] += (a[0] - b[0]) * (a[1] + b[1]);
+    }
+    Some(n)
 }
 
 impl<'a> ContourValues<'a> {
@@ -72,32 +137,71 @@ impl<'a> ContourValues<'a> {
         split: Split,
         visible: &dyn Fn(&Element) -> bool,
     ) -> Self {
+        Self::with_corners(model, vector, &[], conversion, split, visible)
+    }
+
+    /// As [`ContourValues::new`], with the values an element has at its
+    /// corners: `corners[i]` for its node `i`. Where one is missing the value of
+    /// `vector` stands.
+    pub fn with_corners(
+        model: &Model,
+        vector: &'a OutputVector,
+        corners: &[&OutputVector],
+        conversion: Conversion,
+        split: Split,
+        visible: &dyn Fn(&Element) -> bool,
+    ) -> Self {
+        let elemental = vector.location == Location::Element;
+        let mut own = HashMap::new();
+        if elemental && !corners.is_empty() {
+            for e in model.elements.values().filter(|e| visible(e)) {
+                for (i, &node) in e.nodes.iter().enumerate() {
+                    let value = corners
+                        .get(i)
+                        .and_then(|c| c.get(e.id))
+                        .or_else(|| vector.get(e.id));
+                    if let Some(v) = value {
+                        own.entry((e.id, node)).or_insert(v);
+                    }
+                }
+            }
+        }
         let mut groups = HashMap::new();
         let mut nodal = None;
-        if vector.location == Location::Element && conversion != Conversion::None {
-            let mut sums: HashMap<(Id, Id), (f64, u32)> = HashMap::new();
+        if elemental && conversion != Conversion::None {
+            let mut sums: HashMap<(Id, Id, Id), (f64, u32)> = HashMap::new();
+            let mut breaks = Breaks::default();
             for e in model.elements.values().filter(|e| visible(e)) {
-                let group = match split {
-                    Split::None => 0,
-                    Split::Property => e.pid,
-                    Split::Material => material_of(model, e.pid).unwrap_or(0),
-                };
-                if group != 0 {
-                    groups.insert(e.id, group);
-                }
-                let Some(v) = vector.get(e.id).filter(|v| v.is_finite()) else {
-                    continue;
+                let normal = match split {
+                    Split::Breaks => shell_normal(model, e),
+                    _ => None,
                 };
                 // A node listed twice by one element counts once.
-                for (i, node) in e.nodes.iter().enumerate() {
-                    if e.nodes[..i].contains(node) {
+                for (i, &node) in e.nodes.iter().enumerate() {
+                    if e.nodes[..i].contains(&node) {
                         continue;
                     }
-                    let s = sums.entry((*node, group)).or_insert(match conversion {
-                        Conversion::Max => (f64::NEG_INFINITY, 0),
-                        Conversion::Min => (f64::INFINITY, 0),
-                        _ => (0.0, 0),
-                    });
+                    let group = match split {
+                        Split::None => (0, 0),
+                        Split::Property => (e.pid, 0),
+                        Split::Material => (material_of(model, e.pid).unwrap_or(0), 0),
+                        Split::Breaks => breaks.place(e, i, node, normal),
+                    };
+                    if group != (0, 0) {
+                        groups.insert((e.id, node), group);
+                    }
+                    let value = own.get(&(e.id, node)).copied();
+                    let value = value.or_else(|| vector.get(e.id));
+                    let Some(v) = value.filter(|v| v.is_finite()) else {
+                        continue;
+                    };
+                    let s = sums
+                        .entry((node, group.0, group.1))
+                        .or_insert(match conversion {
+                            Conversion::Max => (f64::NEG_INFINITY, 0),
+                            Conversion::Min => (f64::INFINITY, 0),
+                            _ => (0.0, 0),
+                        });
                     s.0 = match conversion {
                         Conversion::Max => s.0.max(v),
                         Conversion::Min => s.0.min(v),
@@ -117,6 +221,7 @@ impl<'a> ContourValues<'a> {
             vector,
             nodal,
             groups,
+            corners: own,
         }
     }
 
@@ -124,10 +229,19 @@ impl<'a> ContourValues<'a> {
     pub fn at(&self, element: Id, node: Id) -> Option<f64> {
         let v = match (self.vector.location, &self.nodal) {
             (Location::Node, _) => self.vector.get(node),
-            (Location::Element, Some(nodal)) => nodal
-                .get(&(node, self.groups.get(&element).copied().unwrap_or(0)))
-                .copied(),
-            (Location::Element, None) => self.vector.get(element),
+            (Location::Element, Some(nodal)) => {
+                let (group, side) = self
+                    .groups
+                    .get(&(element, node))
+                    .copied()
+                    .unwrap_or_default();
+                nodal.get(&(node, group, side)).copied()
+            }
+            (Location::Element, None) => self
+                .corners
+                .get(&(element, node))
+                .copied()
+                .or_else(|| self.vector.get(element)),
         };
         v.filter(|v| v.is_finite())
     }
@@ -154,16 +268,20 @@ impl<'a> ContourValues<'a> {
                     .collect()
             }
             (Location::Element, Some(nodal)) => {
-                let ordered: BTreeMap<(Id, Id), f64> =
+                let ordered: BTreeMap<(Id, Id, Id), f64> =
                     nodal.iter().map(|(k, v)| (*k, *v)).collect();
                 ordered
                     .into_iter()
                     .filter(|(_, v)| v.is_finite())
-                    .map(|((n, _), v)| (ValueAt::Node(n), v))
+                    .map(|((n, _, _), v)| (ValueAt::Node(n), v))
                     .collect()
             }
-            (Location::Element, None) => elements()
+            (Location::Element, None) if self.corners.is_empty() => elements()
                 .filter_map(|e| finite(self.vector.get(e.id)).map(|v| (ValueAt::Element(e.id), v)))
+                .collect(),
+            (Location::Element, None) => elements()
+                .flat_map(|e| e.nodes.iter().map(move |&n| (e.id, n)))
+                .filter_map(|(e, n)| finite(self.at(e, n)).map(|v| (ValueAt::Element(e), v)))
                 .collect(),
         }
     }
@@ -184,7 +302,7 @@ pub fn extremes(shown: &[(ValueAt, f64)]) -> Option<((ValueAt, f64), (ValueAt, f
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sf_model::{ElementExtra, ElementKind, Quantity};
+    use sf_model::{ElementKind, Quantity};
 
     fn two_triangles() -> (Model, OutputVector) {
         let mut m = Model::default();
@@ -245,5 +363,95 @@ mod tests {
         v.values = vec![f64::NAN, f64::INFINITY];
         let x = ContourValues::new(&m, &v, Conversion::None, Split::None, &all);
         assert!(extremes(&x.shown(&m, &all)).is_none());
+    }
+}
+
+#[cfg(test)]
+mod break_tests {
+    use super::*;
+    use sf_model::{ElementKind, Node, Quantity};
+
+    /// Two triangles on a shared edge; `flipped` turns the second one's normal.
+    fn pair(flipped: bool) -> (Model, OutputVector) {
+        let mut m = Model::default();
+        for (id, xyz) in [
+            (1, [0.0, 0.0, 0.0]),
+            (2, [1.0, 0.0, 0.0]),
+            (3, [0.0, 1.0, 0.0]),
+            (4, [1.0, 1.0, 0.0]),
+        ] {
+            m.nodes.insert(
+                id,
+                Node {
+                    id,
+                    xyz,
+                    ..Node::default()
+                },
+            );
+        }
+        let second = if flipped { [2, 3, 4] } else { [2, 4, 3] };
+        for (id, nodes) in [(1, vec![1, 2, 3]), (2, second.to_vec())] {
+            m.elements.insert(
+                id,
+                Element {
+                    id,
+                    kind: ElementKind::Tria3,
+                    pid: 1,
+                    nodes,
+                    extra: ElementExtra::None,
+                },
+            );
+        }
+        let v = OutputVector {
+            name: "s".into(),
+            quantity: Quantity::Stress,
+            location: Location::Element,
+            ids: vec![1, 2],
+            values: vec![10.0, 30.0],
+        };
+        (m, v)
+    }
+
+    fn at(m: &Model, v: &OutputVector, split: Split, element: Id) -> Option<f64> {
+        ContourValues::new(m, v, Conversion::Average, split, &|_| true).at(element, 2)
+    }
+
+    #[test]
+    fn breaks_stop_at_normal_reversals_and_thickness_steps() {
+        let (m, v) = pair(false);
+        assert_eq!(at(&m, &v, Split::Breaks, 1), Some(20.0));
+        let (m, v) = pair(true);
+        assert_eq!(at(&m, &v, Split::Breaks, 1), Some(10.0));
+        assert_eq!(at(&m, &v, Split::Breaks, 2), Some(30.0));
+        assert_eq!(at(&m, &v, Split::None, 1), Some(20.0));
+        let (mut m, v) = pair(false);
+        if let Some(e) = m.elements.get_mut(&2) {
+            e.extra = ElementExtra::Shell {
+                material_angle: sf_model::MaterialAngle::Theta(0.0),
+                z_offset: 0.0,
+                corner_thickness: Some([2.0, 2.0, 2.0, 0.0]),
+            };
+        }
+        assert_eq!(at(&m, &v, Split::Breaks, 1), Some(10.0));
+    }
+
+    #[test]
+    fn corner_values_replace_the_centre() {
+        let (m, v) = pair(false);
+        let corner = |values: Vec<f64>| OutputVector {
+            values,
+            ..v.clone()
+        };
+        let (a, b, c) = (
+            corner(vec![1.0, 2.0]),
+            corner(vec![3.0, 4.0]),
+            corner(vec![5.0, 6.0]),
+        );
+        let corners = [&a, &b, &c];
+        let values =
+            ContourValues::with_corners(&m, &v, &corners, Conversion::None, Split::None, &|_| true);
+        // Node 2 is the second node of element 1 and the first of element 2.
+        assert_eq!(values.at(1, 2), Some(3.0));
+        assert_eq!(values.at(2, 2), Some(2.0));
     }
 }

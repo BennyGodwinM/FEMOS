@@ -18,22 +18,29 @@ and of the post-processing (averaging, extremes, totals).
 
 * Nastran bulk data and CalculiX/Abaqus input decks, in and out; MYSTRAN F06 and
   CalculiX FRD/DAT results in.
-* Static, normal modes and linear buckling runs on MYSTRAN and CalculiX;
-  nonlinear static and steady heat decks for CalculiX.
+* Static, normal modes, linear buckling and thermal stress on MYSTRAN and
+  CalculiX.
+* On CalculiX also prestressed modes, nonlinear static (large displacement,
+  plasticity), steady and transient heat transfer, modal frequency response and
+  modal and direct transient response
+  ([what each solver can run](../theory/finite-elements.md#analysis-types)).
 * Hand-built meshes, 2D geometry and simple solids, meshing with Gmsh or a
   built-in mesher, STEP/IGES/BREP import through Gmsh.
-* Contours, deformed shapes, animation, tables, strength margins, HTML reports.
+* Contours, deformed shapes, animation, charts, tables, strength margins, HTML
+  reports.
 * Scripting (Rhai), recording, running without a window.
 
 ## What it does not do
 
-* No installer and no released version.
-* No connections/contact tools (the Connect menu is not yet available).
-* No mass properties from CAD, no measure tool, no output-vector calculator.
-* Frequency response and transient analyses can be set up, but CalculiX cannot
-  run them and a Nastran deck needs a hand-written `SOL` line.
+* No released version: the installer is scripted (see [`docs/RELEASING.md`](https://github.com/BennyGodwinM/stressfield/blob/main/docs/RELEASING.md)) but nothing is published.
+* Connections tie parts together (rigid, interpolation, spring, glued,
+  fastener); there is no sliding contact.
+* No separate volume entity and no per-region mesh controls.
+* No direct frequency response, response spectrum, complex modes or contact
+  analysis.
 * It does not convert units.
-* NASTRAN-95 appears among the solver settings but is not built or working.
+* NASA NASTRAN-95 does not run: the translator is written but no executable has
+  been built.
 
-The full list of commands marked *not yet available* is in
+The few commands marked *not yet available* are listed in
 [Menus and commands](../reference/menus.md).

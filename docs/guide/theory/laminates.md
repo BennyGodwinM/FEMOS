@@ -312,6 +312,20 @@ The default plane for solver moments is the reference plane; this was not
 verified against a solver with an offset laminate. Interlaminar tension is not
 part of the bridge: it needs corner geometry that a shell element does not have.
 
+### Strains recovered from nodal displacements
+
+`kinematics::shell_strain` finds `eps0` and `kappa` at the centre of a shell
+from the motion of its corner nodes, with the first-order (Reissner-Mindlin)
+displacement field `u(z) = u + z theta_y`, `v(z) = v - z theta_x`, so
+`kappa_x = d theta_y / dx`, `kappa_y = -d theta_x / dy`,
+`kappa_xy = d theta_y / dy - d theta_x / dx`, and bilinear (triangles: linear)
+shape functions differentiated at the element centre. Formulas recalled (R. M.
+Jones, "Mechanics of Composite Materials"; T. J. R. Hughes, "The Finite
+Element Method"), not checked against the source. Exact for constant strain and
+curvature (tests in `kinematics.rs`); transverse shear is not recovered.
+Where the CalculiX result file holds no rotations they are fitted from the
+expanded solid nodes (`sf-frd`, `shell.rs`).
+
 ## 9. Sources
 
 * R. M. Jones, *Mechanics of Composite Materials*: lamination theory, Q̄.

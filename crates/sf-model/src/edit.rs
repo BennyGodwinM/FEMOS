@@ -274,6 +274,7 @@ pub fn delete_nodes(model: &mut Model, ids: &[Id], force: bool) -> Result<(), In
 /// Removes elements together with their pressures and group memberships.
 fn remove_elements(model: &mut Model, gone: &BTreeSet<Id>) {
     model.elements.retain(|id, _| !gone.contains(id));
+    model.bush_data.retain(|id, _| !gone.contains(id));
     for set in model.load_sets.values_mut() {
         set.loads
             .retain(|l| !l.face_target().is_some_and(|(e, _)| gone.contains(&e)));
@@ -309,6 +310,7 @@ pub fn delete_property(model: &mut Model, id: Id, force: bool) -> Result<(), InU
         e.pid = 0;
     }
     model.properties.remove(&id);
+    model.solid_options.remove(&id);
     Ok(())
 }
 
@@ -522,6 +524,10 @@ pub fn renumber_elements(
     let map = numbering(model.elements.keys().copied(), start, step, &referred)?;
     let new = |id: Id| map.get(&id).copied().unwrap_or(id);
     rekey(&mut model.elements, &map, |e, id| e.id = id);
+    model.bush_data = std::mem::take(&mut model.bush_data)
+        .into_iter()
+        .map(|(id, data)| (new(id), data))
+        .collect();
     for load in model.load_sets.values_mut().flat_map(|s| &mut s.loads) {
         if let Some((element, _)) = load.face_target_mut() {
             *element = new(*element);

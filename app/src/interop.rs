@@ -4,7 +4,7 @@
 use crate::log::Level;
 use crate::state::AppState;
 use serde::{Deserialize, Serialize};
-use sf_calculix::{BarType, Hexa20Type, Hexa8Type, Quad4Type, Quad8Type, RigidStyle};
+use sf_calculix::{BarType, Hexa20Type, Hexa8Type, Quad4Type, Quad8Type, RigidStyle, Tetra10Type};
 use sf_model::validate::Severity;
 use sf_model::{Dialect, Id, Location, Model, Passthrough, Results};
 use sf_nastran::{FieldFormat, Flavor};
@@ -381,6 +381,12 @@ enum Hexa20Def {
     C3D20R,
 }
 #[derive(Serialize, Deserialize)]
+#[serde(remote = "Tetra10Type")]
+enum Tetra10Def {
+    C3D10,
+    C3D10T,
+}
+#[derive(Serialize, Deserialize)]
 #[serde(remote = "BarType")]
 enum BarDef {
     B31,
@@ -408,6 +414,7 @@ pub struct NastranExport {
     pub comments: bool,
     pub nastran95_time: u32,
     pub mystran_solid_in: Option<u32>,
+    pub mystran_solid_isop: Option<String>,
 }
 
 impl Default for NastranExport {
@@ -421,6 +428,7 @@ impl Default for NastranExport {
             comments: o.comments,
             nastran95_time: o.nastran95_time,
             mystran_solid_in: o.mystran_solid_in,
+            mystran_solid_isop: o.mystran_solid_isop,
         }
     }
 }
@@ -435,6 +443,7 @@ impl NastranExport {
             comments: self.comments,
             nastran95_time: self.nastran95_time,
             mystran_solid_in: self.mystran_solid_in,
+            mystran_solid_isop: self.mystran_solid_isop.clone(),
         }
     }
 }
@@ -451,6 +460,8 @@ pub struct CalculixExport {
     pub hexa8: Hexa8Type,
     #[serde(with = "Hexa20Def")]
     pub hexa20: Hexa20Type,
+    #[serde(with = "Tetra10Def")]
+    pub tetra10: Tetra10Type,
     #[serde(with = "BarDef")]
     pub bar: BarType,
     #[serde(with = "RigidDef")]
@@ -468,6 +479,7 @@ impl Default for CalculixExport {
             quad8: o.quad8,
             hexa8: o.hexa8,
             hexa20: o.hexa20,
+            tetra10: o.tetra10,
             bar: o.bar,
             rigid: o.rigid,
             precision: o.precision,
@@ -484,6 +496,7 @@ impl CalculixExport {
             quad8: self.quad8,
             hexa8: self.hexa8,
             hexa20: self.hexa20,
+            tetra10: self.tetra10,
             bar: self.bar,
             rigid: self.rigid,
             precision: self.precision,
@@ -554,8 +567,9 @@ fn solver_deck(
         calculix,
         ..sf_solve::JobSettings::default()
     };
-    sf_solve::deck_for(solver.as_ref(), model, a, &job)
-        .map(|(deck, _)| Some((deck.text, deck.warnings)))
+    let (model, notes) = crate::connect::prepared(model, &a.solver);
+    sf_solve::deck_for(solver.as_ref(), &model, a, &job)
+        .map(|(deck, _)| Some((deck.text, deck.warnings.into_iter().chain(notes).collect())))
         .map_err(|e| e.to_string())
 }
 
@@ -601,10 +615,18 @@ pub fn deck_text(
         }
         (a, _) => a,
     };
+    let dialect = if format == Format::CalculiX {
+        "calculix"
+    } else {
+        "nastran"
+    };
+    let (model, notes) = crate::connect::prepared(model, dialect);
+    left_out.extend(notes);
+    let model = model.as_ref();
     match format {
         Format::Nastran => {
             sf_nastran::write_bdf_with_warnings(model, analysis, &settings.nastran.options())
-                .map(|w| (w.text, w.warnings))
+                .map(|w| (w.text, left_out.into_iter().chain(w.warnings).collect()))
                 .map_err(|e| e.to_string())
         }
         Format::CalculiX => sf_calculix::write_inp(model, analysis, &settings.calculix.options())

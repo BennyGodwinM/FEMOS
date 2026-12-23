@@ -27,7 +27,9 @@
 mod calculix;
 mod catalog;
 mod config;
+mod equilibrium;
 mod error;
+mod formulation;
 mod job;
 mod mystran;
 mod nastran95;
@@ -42,7 +44,12 @@ pub use catalog::{
     end_time, progress, AnalysisType, Progress, StartValues, DEFAULT_ANALYSIS_STEPS,
 };
 pub use config::{find_executable, SolverConfig, SOLVERS_ENV};
+pub use equilibrium::{balance, Balance};
 pub use error::Error;
+pub use formulation::{
+    apply_calculix, apply_mystran, chosen as chosen_formulation, element_type, formulation,
+    formulations, key as formulation_key, Choice, Formulation,
+};
 pub use job::{
     deck_for, job_name, options_text, run_environment, version_in, Job, JobEnd, JobEvent,
     JobOutcome, JobSettings,

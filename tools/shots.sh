@@ -80,8 +80,14 @@ demo=tools/strength-demo
 shot strength-pane $plate --results $f06 --show "checks:$demo/plate.checks.json,strength:run,strength:select:1"
 shot strength-margin-contour $plate --results $f06 \
     --show "view:top,checks:$demo/plate.checks.json,strength:run,strength:select:1"
-shot strength-edit-laminate $demo/plate_laminate.bdf --results $f06 \
-    --show "checks:$demo/laminate.checks.json,strength:run,strength:select:1"
+# A composite plate solved here: the check reads the solver's own ply stresses.
+lam="$out/work-laminate"
+mkdir -p "$lam"
+cp $demo/composite_cantilever.bdf "$lam/"
+shot strength-laminate-solved "$lam/composite_cantilever.bdf" --solvers solvers --analyze 1 \
+    --show "view:top,checks:$demo/composite.checks.json,strength:run,strength:select:1,contour:2:Failure Index"
+shot strength-edit-laminate "$lam/composite_cantilever.bdf" --solvers solvers --analyze 1 \
+    --show "view:top,checks:$demo/composite.checks.json,strength:run,strength:select:1"
 shot strength-calculators --show strength:calc:flexibility
 shot strength-light $plate --results $f06 --theme light \
     --show "checks:$demo/plate.checks.json,strength:run,strength:select:1,strength:report:$out/strength-report.html"
@@ -164,3 +170,31 @@ shot post-freq-response --solvers solvers --show study:frequency
 shot post-temperature --solvers solvers --show study:temperature
 shot post-large-deflection --solvers solvers --show study:large
 shot post-plastic --solvers solvers --show study:plastic
+# Connect, Tools, Modify, Output, Group and Help (see app/src/tools/shot.rs).
+shot connect-auto --show tool:connect-auto,view:iso
+shot connect-fastener --show tool:connect-fastener,view:iso
+shot tools-measure --show tool:tools-measure,view:top
+shot tools-mass-properties --show tool:tools-mass-properties,view:iso
+shot modify-project --show tool:modify-project,view:iso
+shot view-color-by-property --show tool:view-color-by-property,view:iso
+shot output-calculate --show "tool:output-calculate,view:iso,contour:1:In-plane magnitude"
+shot output-envelope --show "tool:output-envelope,view:iso,contour:3:T3 Translation"
+shot group-auto --show tool:group-auto,view:iso
+shot help-about --show about
+# Element formulation per analysis, the averaging choices (with the corner
+# stresses of a MYSTRAN run) and "applied load versus reactions".
+extra="$out/work-results"
+mkdir -p "$extra"
+cp fixtures/solid_block/solid_block.inp fixtures/plate_pressure/plate_pressure.inp "$extra/"
+sed 's/^ *STRESS.*/STRESS(CORNER) = ALL/' \
+    fixtures/plate_cantilever/plate_cantilever_static.bdf >"$extra/corner.bdf"
+mystran=$(ls solvers/mystran/mystran*.exe 2>/dev/null | head -1)
+if [ -n "$mystran" ]; then
+    mystran=$(pwd)/$mystran
+    (cd "$extra" && "$mystran" corner.bdf </dev/null >corner.log 2>&1)
+fi
+shot analysis-element-formulation "$extra/solid_block.inp" --solvers solvers --show analysis-manager:1
+shot post-averaging-options "$plate" --results "$extra/corner.F06" \
+    --show "view:top,contour:1:Plate Top X Normal Stress,corners,pane:post"
+shot post-equilibrium "$extra/plate_pressure.inp" --solvers solvers --analyze 1 \
+    --show "summary,bottom:520"

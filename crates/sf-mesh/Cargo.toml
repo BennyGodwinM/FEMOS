@@ -11,3 +11,4 @@ sf-model.workspace = true
 [dev-dependencies]
 sf-nastran.workspace = true
 sf-f06.workspace = true
+sf-solve.workspace = true

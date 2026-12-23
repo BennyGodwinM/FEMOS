@@ -665,9 +665,13 @@ impl Viewport {
         };
         let Some(vector) = vector else { return };
         let v = &graphics.view;
+        let common = v.contour_common_axes && geometry::converted(v) != sf_scene::Conversion::None;
+        let drawn =
+            crate::post::averaging::shown(&doc.model, set, vector, v.contour_corners, common);
         let said = query::describe(
             &doc.model,
-            vector,
+            &drawn.vector,
+            &drawn.corner_refs(),
             geometry::converted(v),
             v.contour_split.split(),
             picked,
@@ -1078,6 +1082,11 @@ impl Viewport {
                     self.fit_wanted = true;
                     ui.ctx().request_repaint();
                 }
+            }
+        }
+        if built.contour.is_none() && v.show_legend {
+            if let Some((title, rows)) = crate::tools::color::legend(&doc.model, v) {
+                overlay::swatches(painter, rect, &title, &rows, palette, size);
             }
         }
         if post.show_markers && built.contour.is_some() {

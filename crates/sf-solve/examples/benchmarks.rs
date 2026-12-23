@@ -4,6 +4,8 @@
 
 #[path = "../tests/common/mod.rs"]
 mod common;
+#[path = "parts/formulations.rs"]
+mod formulations_section;
 
 use std::fmt::Write as _;
 use std::path::PathBuf;
@@ -49,7 +51,8 @@ fn main() -> std::io::Result<()> {
          Each value went through the whole chain: fixture deck read into the model, deck written for the solver,\n\
          solver run, results read back. Percentages are (value - closed form) / closed form. Units: N, mm, s.\n\
          Closed forms and tolerances: `fixtures/README.md` and `crates/sf-solve/tests/common/mod.rs`.\n\
-         CalculiX runs solve linear shells as S8R/S6 (the default), bars as B31 and hexahedra as C3D8I.\n\n\
+         CalculiX runs solve linear shells as S8R/S6, bars as B31, and every element takes the formulation a new analysis\n\
+         takes in the program (see \"Solid element formulations\").\n\n\
          | Case | Quantity | Closed form | MYSTRAN | % | CalculiX | % | CalculiX vs MYSTRAN % | Result |\n\
          |---|---|---|---|---|---|---|---|---|\n",
     );
@@ -113,9 +116,17 @@ fn main() -> std::io::Result<()> {
             );
         }
     }
+    text.push_str(&formulations_section::section(
+        mystran.as_ref(),
+        calculix.as_ref(),
+    ));
     // Sections written by hand stay.
     if let Ok(old) = std::fs::read_to_string(&out) {
-        const OWN: [&str; 2] = ["## Notes", "## CalculiX shells as modelled"];
+        const OWN: [&str; 3] = [
+            "## Notes",
+            "## CalculiX shells as modelled",
+            "## Solid element formulations",
+        ];
         let mut keep = false;
         for line in old.lines() {
             if line.starts_with("## ") {

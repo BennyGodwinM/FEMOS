@@ -22,7 +22,9 @@ Check it against the source before relying on it.
 | [Metallic strength](metallic.md) | Yield, plasticity, columns, crippling |
 | [Panels](panels.md) | Panel buckling and stiffened panels |
 | [Composite laminates](laminates.md) | Lamination theory and failure criteria |
+| [Connections and fasteners](connections.md) | What Connect builds and what each solver is given |
 | [Joints](joints.md) | Fasteners, bolt groups, bonded joints, lugs |
 | [Fatigue and damage tolerance](fatigue.md) | S-N, strain-life, crack growth |
 | [Mesh quality metrics](mesh-quality.md) | Definitions of the checks |
 | [Sources and their status](sources.md) | Audit of formulas and constants |
+| [Audit list](audit.md) | What is still to be checked against printed sources |

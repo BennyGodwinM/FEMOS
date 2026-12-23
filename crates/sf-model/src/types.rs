@@ -100,6 +100,61 @@ pub struct Model {
     /// constraints applied to them. Left out of files that have none.
     #[serde(default, skip_serializing_if = "sf_geom::Geometry::is_empty")]
     pub geometry: sf_geom::Geometry,
+    /// Connections between parts (rigid, interpolation, spring, glued, fastener).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub connections: BTreeMap<Id, crate::assembly::Connection>,
+    /// Groups whose members follow rules, by group id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub group_rules: BTreeMap<Id, Vec<crate::assembly::GroupRule>>,
+    /// Colours given to elements and properties.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::assembly::EntityColors::is_empty"
+    )]
+    pub colors: crate::assembly::EntityColors,
+    /// Solid element options of `PSOLID` beyond the material, by property id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub solid_options: BTreeMap<Id, SolidOptions>,
+    /// Coordinate system and spring location of bush elements, by element id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub bush_data: BTreeMap<Id, BushData>,
+}
+
+/// `PSOLID` fields 5 to 8, kept as written. An empty field is the solver's
+/// default.
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SolidOptions {
+    /// `IN`: integration network or order ("2", "3", "TWO", "BUBBLE", ...).
+    pub integration: String,
+    /// `STRESS`: where stresses are reported ("GRID", "GAUSS", ...).
+    pub stress: String,
+    /// `ISOP`: integration scheme ("REDUCED", "FULL", ...).
+    pub isop: String,
+    /// `FCTN`: "SMECH" or "PFLUID".
+    pub fctn: String,
+}
+
+impl SolidOptions {
+    pub fn is_blank(&self) -> bool {
+        self == &SolidOptions::default()
+    }
+}
+
+/// `CBUSH` fields that place the element system and the spring.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BushData {
+    /// `CID`: element coordinate system, which replaces the orientation vector.
+    pub cid: Option<Id>,
+    /// `S`: location of the spring along the line from end A to end B (0.5 when
+    /// not given).
+    pub s: Option<f64>,
+    /// `OCID`: system of `offset`; `None` (or -1 on the card) places the spring
+    /// by `s` on the line between the ends.
+    pub ocid: Option<Id>,
+    /// `S1`..`S3`: location of the spring in `ocid`, from end A.
+    pub offset: V3,
 }
 
 // ---------------------------------------------------------------- geometry
@@ -709,6 +764,11 @@ pub struct SolutionOptions {
     /// The bundled build then gives wrong results now and then.
     #[serde(default)]
     pub allow_multithreaded_spooles: bool,
+    /// Element formulation by solver and element kind, keyed "<solver>:<Kind>"
+    /// (`"calculix:Hexa8"` = `"C3D8I"`, `"mystran:Hexa8"` = `"IN=3"`). A kind with
+    /// no entry takes the default of `sf_solve::formulations`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub elements: BTreeMap<String, String>,
 }
 
 // -------------------------------------------------- time and frequency data

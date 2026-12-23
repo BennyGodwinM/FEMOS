@@ -196,6 +196,8 @@ fn is_property_card(name: &str) -> bool {
             | "PBEAM"
             | "PBEAML"
             | "PSHELL"
+            | "PQUAD1"
+            | "PTRIA1"
             | "PCOMP"
             | "PSOLID"
             | "PSHEAR"
@@ -217,6 +219,8 @@ fn is_element_card(name: &str) -> bool {
             | "CONM2"
             | "CTRIA3"
             | "CQUAD4"
+            | "CQUAD1"
+            | "CTRIA1"
             | "CTRIA6"
             | "CQUAD8"
             | "CSHEAR"
@@ -247,6 +251,24 @@ pub(crate) fn import(lines: Vec<Line>, opts: &ReadOptions) -> Result<Imported, E
             }
             &lines
         }
+    };
+
+    // Replicator lines are written out before the entries are put together.
+    let written_out;
+    let expanded: Vec<Line>;
+    let bulk = if bulk.iter().any(|l| l.text.starts_with('=')) {
+        written_out = deck::replicate(bulk, &mut budget)?;
+        expanded = written_out
+            .iter()
+            .map(|l| Line {
+                file: l.file,
+                number: l.number,
+                text: &l.text,
+            })
+            .collect();
+        &expanded[..]
+    } else {
+        bulk
     };
 
     let head: &[Line] = begin.map_or(&[], |i| &lines[..i]);
@@ -644,12 +666,27 @@ impl Import {
             }
             "CBUSH" => {
                 // CID, S, OCID, S1-S3. S = 0.5 and OCID = -1 are the defaults
-                // (S1-S3 are then ignored); anything else has nowhere to go.
-                let default_location =
-                    v.opt_real(8)?.is_none_or(|s| s == 0.5) && matches!(v.text(9), "" | "-1");
-                if !v.text(7).is_empty() || !default_location || !v.blank(13..v.len().max(13)) {
-                    self.unsupported(k, "CBUSH: element system (CID) or location fields cannot be held, kept unchanged");
+                // (S1-S3 are then ignored).
+                if !v.blank(13..v.len().max(13)) {
+                    self.unsupported(k, "CBUSH: fields after S3 cannot be held, kept unchanged");
                     return Ok(());
+                }
+                let ocid = match v.text(9) {
+                    "" | "-1" => None,
+                    _ => v.opt_id(9)?,
+                };
+                let data = sf_model::BushData {
+                    cid: v.opt_id(7)?,
+                    s: v.opt_real(8)?.filter(|&s| s != 0.5),
+                    ocid,
+                    offset: if ocid.is_some() {
+                        v.reals(10)?
+                    } else {
+                        [0.0; 3]
+                    },
+                };
+                if data != sf_model::BushData::default() {
+                    self.model.bush_data.insert(id, data);
                 }
                 let mut nodes = vec![v.id(2)?];
                 nodes.extend(v.opt_id(3)?.filter(|&g| g > 0));
@@ -692,6 +729,15 @@ impl Import {
             "CONM2" => return self.mass(v, v.id0(2)?, v.reals(4)?),
             "CTRIA3" => self.shell(v, ElementKind::Tria3, ids(2, 3)?, 5, 6, 9, 10)?,
             "CQUAD4" => self.shell(v, ElementKind::Quad4, ids(2, 4)?, 6, 7, 9, 10)?,
+            // NASTRAN-95 plate elements: read as the CQUAD4 / CTRIA3 of today.
+            "CQUAD1" => {
+                self.warnings.add("CQUAD1: read as CQUAD4");
+                self.shell(v, ElementKind::Quad4, ids(2, 4)?, 6, 7, 9, 10)?
+            }
+            "CTRIA1" => {
+                self.warnings.add("CTRIA1: read as CTRIA3");
+                self.shell(v, ElementKind::Tria3, ids(2, 3)?, 5, 6, 9, 10)?
+            }
             "CTRIA6" => {
                 let (kind, nodes) =
                     self.midsides(v, 3, 6, ElementKind::Tria3, ElementKind::Tria6)?;
@@ -1056,6 +1102,38 @@ impl Import {
                     mid_coupling: v.opt_id(10)?,
                 }
             }
+            "PQUAD1" | "PTRIA1" => {
+                let thickness = v.real(2)?;
+                // PID MID1 T1 MID2 I MID3 T3 NSM Z1 Z2. PSHELL states the
+                // bending stiffness as 12 I / T^3, which needs a membrane.
+                if thickness.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+                    return Err(v.error("a plate without membrane thickness cannot be held"));
+                }
+                self.warnings
+                    .add("PQUAD1 / PTRIA1: read as PSHELL (12I/T^3, T3/T)");
+                let mid_bend = v.opt_id(3)?;
+                let mid_shear = v.opt_id(5)?;
+                let shear = v.real(6)?;
+                PropertyData::Shell {
+                    mid: v.id0(1)?,
+                    thickness,
+                    mid_bend,
+                    bend_ratio: match mid_bend {
+                        Some(_) => 12.0 * v.real(4)? / thickness.powi(3),
+                        None => 1.0,
+                    },
+                    mid_shear,
+                    shear_ratio: if shear > 0.0 {
+                        shear / thickness
+                    } else {
+                        0.833333
+                    },
+                    nsm: v.real(7)?,
+                    z1: v.opt_real(8)?,
+                    z2: v.opt_real(9)?,
+                    mid_coupling: None,
+                }
+            }
             "PCOMP" => {
                 let mut plies: Vec<Ply> = Vec::new();
                 let mut i = 8;
@@ -1106,8 +1184,17 @@ impl Import {
                     }
                     _ => v.opt_id(2)?,
                 };
-                if !v.blank(3..6) || !matches!(v.text(6), "" | "SMECH") {
-                    self.warnings.add("PSOLID: IN / STRESS / ISOP are not kept (the writer's own solid options apply)");
+                let options = sf_model::SolidOptions {
+                    integration: v.text(3).to_string(),
+                    stress: v.text(4).to_string(),
+                    isop: v.text(5).to_string(),
+                    fctn: match v.text(6) {
+                        "SMECH" => String::new(),
+                        other => other.to_string(),
+                    },
+                };
+                if !options.is_blank() {
+                    self.model.solid_options.insert(id, options);
                 }
                 PropertyData::Solid {
                     mid: v.id(1)?,

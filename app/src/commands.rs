@@ -15,28 +15,22 @@ use crate::theme::ThemeChoice;
 use crate::viewport::Viewport;
 use std::path::{Path, PathBuf};
 
-/// The roadmap work that will bring a command that is not available yet.
+/// Why a menu entry cannot be used.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Stage {
-    Results,
-    Editors,
-    Mesh,
-    Geometry,
-    Cad,
-    Release,
-    Later,
+pub enum Reason {
+    SolidVolume,
+    MeshRegion,
 }
 
-impl Stage {
+impl Reason {
     pub fn note(self) -> &'static str {
         match self {
-            Stage::Results => "Stage 1: result readers (packages E and F)",
-            Stage::Editors => "Stage 1: entity editors and post-processing (package K)",
-            Stage::Mesh => "Stage 2: hand-built mesh",
-            Stage::Geometry => "Stage 3: solid geometry and solid meshing",
-            Stage::Cad => "Stage 4: CAD import",
-            Stage::Release => "Stage 7: user guide and release",
-            Stage::Later => "Not yet scheduled on the roadmap",
+            Reason::SolidVolume => {
+                "A solid here is a closed set of surfaces: make one with Geometry > Solid; there is no separate volume entity"
+            }
+            Reason::MeshRegion => {
+                "The meshers take no per-region (attribute) controls yet: size curves and surfaces in the Meshing Toolbox instead"
+            }
         }
     }
 }
@@ -127,7 +121,9 @@ pub enum Command {
     /// Shown in its place in the menus, disabled, until its stage lands.
     /// Views, panes and layouts.
     Window(crate::dock::Action),
-    Planned(&'static str, Stage),
+    Planned(&'static str, Reason),
+    /// The dialogs of Connect, Tools, Modify, Output and Group, and Help.
+    Tool(crate::tools::Action),
 }
 
 fn kind_word(k: Kind) -> &'static str {
@@ -226,6 +222,7 @@ impl Command {
             Script(a) => a.label(),
             Window(a) => a.label(),
             Planned(name, _) => (*name).into(),
+            Tool(a) => a.label(),
         }
     }
 
@@ -257,6 +254,7 @@ impl Command {
         let selected_of = |k: Kind| s.doc.selection.items.iter().any(|r| r.kind == k);
         match self {
             Planned(..) => false,
+            Tool(crate::tools::Action::Open(d)) => crate::tools::can_open(s, *d),
             NewDraft(_) => !s.doc.model.nodes.is_empty(),
             Post(a) => crate::panes::postprocessing::enabled(s, a),
             Script(crate::script::Action::Stop) => s.script.running(),
@@ -301,7 +299,8 @@ impl Command {
     /// Why a disabled command is disabled.
     pub fn disabled_note(&self) -> String {
         match self {
-            Command::Planned(_, stage) => format!("Not available yet. {}.", stage.note()),
+            Command::Planned(_, reason) => format!("Not available. {}.", reason.note()),
+            Command::Tool(crate::tools::Action::Open(d)) => crate::tools::needs(*d).into(),
             Command::Undo | Command::Redo => "Nothing to do.".into(),
             Command::DeleteKind(k) => format!("Select one or more of: {}.", kind_word(*k)),
             Command::List(k) | Command::SelectKind(k) => {
@@ -335,9 +334,9 @@ impl Command {
 
 /// Runs a command, first asking about unsaved changes when it would lose them.
 pub fn dispatch(s: &mut AppState, cmd: Command) {
-    if let Command::Planned(name, stage) = cmd {
+    if let Command::Planned(name, reason) = cmd {
         s.log
-            .warn(format!("{name} is not available yet. {}.", stage.note()));
+            .warn(format!("{name} is not available. {}.", reason.note()));
         return;
     }
     // Nothing may change the document while a file is being read.
@@ -627,6 +626,7 @@ fn execute(s: &mut AppState, cmd: Command) {
         Analysis(a) => crate::solve::command(s, a),
         Script(a) => crate::script::command(s, a),
         Planned(..) => {}
+        Tool(a) => crate::tools::act(s, a),
     }
 }
 

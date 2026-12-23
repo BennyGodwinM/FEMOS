@@ -24,6 +24,10 @@ pub struct AppState {
     pub editor: crate::panes::entity_editor::EditorState,
     pub prefs: Option<crate::dialogs::preferences::Preferences>,
     pub about_open: bool,
+    /// A web page to open in the default browser.
+    pub open_url: Option<String>,
+    /// The dialogs of `tools`.
+    pub tools: crate::tools::ToolsState,
     /// A command waiting for the user to decide about unsaved changes.
     pub pending: Option<crate::commands::Command>,
     pub quit: bool,
@@ -78,6 +82,8 @@ impl AppState {
             editor: Default::default(),
             prefs: None,
             about_open: false,
+            open_url: None,
+            tools: Default::default(),
             pending: None,
             quit: false,
             clipboard: None,
@@ -147,6 +153,7 @@ impl AppState {
     /// Replaces the document, keeping the user's undo depth.
     pub fn set_document(&mut self, mut doc: Document) {
         doc.undo_levels = self.settings.undo_levels;
+        self.tools = Default::default();
         self.doc = doc;
         self.strength.reset();
         self.meshing = Default::default();

@@ -4,10 +4,13 @@
 //! spans: its fields are split again, into a reused buffer, when it is read.
 //! That keeps a million-node deck in little more than its own size.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use crate::control::Budget;
 use crate::include::{Guard, ReadOptions};
+use crate::num;
 use crate::Error;
 
 #[derive(Clone, Copy, Debug)]
@@ -457,7 +460,9 @@ fn take_field(chars: &[char], at: &mut usize, width: usize) -> String {
 fn head_of(column: &str, out: &mut Fields) -> (Span, bool) {
     let first = out.store(column.split_whitespace().next().unwrap_or(""));
     let text = out.of(first);
-    (first, text.starts_with('*') || text.ends_with('*'))
+    // `+NAME*` is a continuation marker that happens to end in an asterisk.
+    let large = text.starts_with('*') || (text.ends_with('*') && !text.starts_with('+'));
+    (first, large)
 }
 
 fn parse_fixed(code: &str, out: &mut Fields) -> Head {
@@ -803,4 +808,135 @@ mod tests {
             Err(Error::Parse { line: 2, .. })
         ));
     }
+}
+
+/// One line of the bulk data after replication.
+pub(crate) struct Replicated<'a> {
+    pub file: Option<&'a Path>,
+    pub number: u32,
+    pub text: Cow<'a, str>,
+}
+
+/// What a replicator line does to one field of the entry before it.
+#[derive(Clone)]
+enum Step {
+    Copy,
+    Add(String),
+    Literal(String),
+}
+
+/// Writes out replicator lines: `=` in the first field repeats the entry before
+/// it, field by field (`=` the same, `==` the rest the same, `*x` or `*(x)`
+/// increased by x, anything else as written), and `=(n)` or `=n` does the last
+/// of those steps n more times. Only one-line entries are replicated; a
+/// replicator that cannot be applied stays as it is, to be reported.
+pub(crate) fn replicate<'a>(
+    lines: &[Line<'a>],
+    budget: &mut Budget,
+) -> Result<Vec<Replicated<'a>>, Error> {
+    let mut out = Vec::with_capacity(lines.len());
+    let mut fields = Fields::default();
+    // Name and data fields of the last one-line entry, and the last steps.
+    let mut previous: Option<(String, Vec<String>)> = None;
+    let mut steps: Vec<Step> = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        let as_written = Replicated {
+            file: line.file,
+            number: line.number,
+            text: Cow::Borrowed(line.text),
+        };
+        let code = line.code();
+        if code.trim().is_empty() {
+            out.push(as_written);
+            continue;
+        }
+        fields.clear();
+        let head = parse_line(code, &mut fields);
+        let first = fields.of(head.first).to_string();
+        let data: Vec<String> = fields
+            .spans
+            .iter()
+            .map(|&s| fields.of(s).to_string())
+            .collect();
+        let Some(count) = first.strip_prefix('=') else {
+            let continued = lines
+                .get(i + 1..)
+                .unwrap_or_default()
+                .iter()
+                .find(|l| !l.code().trim().is_empty())
+                .is_some_and(|l| l.code().starts_with([' ', '+', '*', ',', '\t']));
+            let continuation = first.is_empty() || first.starts_with(['+', '*']);
+            previous =
+                (!continued && !continuation && !first.ends_with('*')).then_some((first, data));
+            steps.clear();
+            out.push(as_written);
+            continue;
+        };
+        let Some((name, last)) = previous.clone() else {
+            out.push(as_written);
+            continue;
+        };
+        let count = count.trim_start_matches('(').trim_end_matches(')');
+        let times = if count.is_empty() {
+            steps = data
+                .iter()
+                .map(|f| match f.as_str() {
+                    "=" | "==" => Step::Copy,
+                    f => match f.strip_prefix('*') {
+                        Some(x) => {
+                            Step::Add(x.trim_start_matches('(').trim_end_matches(')').to_string())
+                        }
+                        None => Step::Literal(f.to_string()),
+                    },
+                })
+                .collect();
+            if let Some(rest) = data.iter().position(|f| f == "==") {
+                steps.truncate(rest);
+                steps.resize(last.len().max(rest), Step::Copy);
+            }
+            1
+        } else {
+            match count.parse::<usize>() {
+                Ok(n) if !steps.is_empty() => n,
+                _ => {
+                    out.push(as_written);
+                    continue;
+                }
+            }
+        };
+        budget.charge(times).map_err(|m| line.error("=", m))?;
+        let mut current = last;
+        for _ in 0..times {
+            let next = steps
+                .iter()
+                .enumerate()
+                .map(|(j, step)| {
+                    let before = current.get(j).map_or("", String::as_str);
+                    match step {
+                        Step::Copy => Ok(before.to_string()),
+                        Step::Literal(s) => Ok(s.clone()),
+                        Step::Add(x) => increased(before, x).ok_or_else(|| {
+                            line.error("=", format!("cannot add '{x}' to '{before}'"))
+                        }),
+                    }
+                })
+                .collect::<Result<Vec<String>, Error>>()?;
+            out.push(Replicated {
+                file: line.file,
+                number: line.number,
+                text: Cow::Owned(format!("{name},{}", next.join(","))),
+            });
+            current = next;
+        }
+        previous = Some((name, current));
+    }
+    Ok(out)
+}
+
+fn increased(value: &str, by: &str) -> Option<String> {
+    if let (Some(a), Some(b)) = (num::parse_int(value), num::parse_int(by)) {
+        return a.checked_add(b).map(|v| v.to_string());
+    }
+    let sum = num::parse_real(value)? + num::parse_real(by)?;
+    num::format_real(sum, 16)
 }

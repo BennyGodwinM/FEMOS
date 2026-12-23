@@ -268,6 +268,69 @@ impl<'a> Builder<'a> {
             .collect()
     }
 
+    /// Rotations of shell nodes from the displacements of their expanded nodes
+    /// (see `shell`).
+    fn rotations(&self, block: &Block, out: &mut Vec<OutputVector>) {
+        let Some(model) = self.model else { return };
+        let mut shells: BTreeSet<Id> = BTreeSet::new();
+        let mut lines: BTreeSet<Id> = BTreeSet::new();
+        for e in model.elements.values() {
+            if expand::corner_total(e.kind) > 0 {
+                shells.extend(e.nodes.iter().copied());
+            } else if matches!(e.kind.shape(), sf_model::topology::Shape::Line) {
+                lines.extend(e.nodes.iter().copied());
+            }
+        }
+        let positions = model.node_positions();
+        // Per node: count, sum of s, of s s, of u, of s u.
+        type Fit = (f64, f64, f64, V3, V3);
+        let mut fits: BTreeMap<Id, Fit> = BTreeMap::new();
+        for (id, row) in &block.rows {
+            let Some(link) = self.map.get(id) else {
+                continue;
+            };
+            if link.part == Part::Line || !shells.contains(&link.node) || lines.contains(&link.node)
+            {
+                continue;
+            }
+            let (Some(n), Some(at), Some(p), [x, y, z, ..]) = (
+                self.normals.get(&link.node),
+                positions.get(&link.node),
+                self.frd.nodes.get(id),
+                row.as_slice(),
+            ) else {
+                continue;
+            };
+            let s: f64 = (0..3).map(|k| (p[k] - at[k]) * n[k]).sum();
+            let u = [*x, *y, *z];
+            let f = fits.entry(link.node).or_default();
+            f.0 += 1.0;
+            f.1 += s;
+            f.2 += s * s;
+            f.3 = std::array::from_fn(|k| f.3[k] + u[k]);
+            f.4 = std::array::from_fn(|k| f.4[k] + s * u[k]);
+        }
+        let rotations: BTreeMap<Id, V3> = fits
+            .into_iter()
+            .filter_map(|(node, (count, s, ss, u, su))| {
+                let spread = ss - s * s / count;
+                let n = self.normals.get(&node)?;
+                if spread <= 1e-12 * ss.max(f64::MIN_POSITIVE) {
+                    return None;
+                }
+                let d: V3 = std::array::from_fn(|k| (su[k] - s * u[k] / count) / spread);
+                Some((node, crate::shell::cross(*n, d)))
+            })
+            .collect();
+        if !rotations.is_empty() {
+            out.extend(triple(
+                &rotations,
+                [names::R1, names::R2, names::R3, names::R_TOTAL],
+                Quantity::Rotation,
+            ));
+        }
+    }
+
     /// The vectors of one block, read as if it had `name`.
     fn block(&mut self, block: &Block, name: &str, out: &mut Vec<OutputVector>) {
         let triples = |rows: BTreeMap<Id, Vec<f64>>| -> BTreeMap<Id, V3> {
@@ -283,6 +346,7 @@ impl<'a> Builder<'a> {
                     [names::T1, names::T2, names::T3, names::T_TOTAL],
                     Quantity::Displacement,
                 ));
+                self.rotations(block, out);
             }
             "FORC" if block.comps.len() == 3 => {
                 let forces = self.forces;

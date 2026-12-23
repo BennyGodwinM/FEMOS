@@ -17,9 +17,75 @@ nav_order: 2
 | Strength Checks | *Checks* on results and *Calculators* for hand calculations |
 | Script | Editor, output, recorder, script settings |
 
-The **Analysis Manager** is a window, not a pane: a setup page (title, solver,
-type, subcases, output requests, solution method), extra deck text, a deck
-preview and a job monitor.
+The **Analysis Manager** is a window, not a pane, with five tabs: *Setup* (title,
+solver, type, subcases, output requests, solution method and the fields of the
+chosen type), *Functions* (tables of value against time or frequency used by
+loads), *Extra deck text*, *Deck preview* and *Jobs / Monitor*.
+
+**Charting** (*Model > Analysis > Charting...*, or *Chart...* in the
+PostProcessing pane) is also a window. It plots up to six series against time or
+load factor, frequency, mode frequency, buckling mode or subcase, shows complex
+results as magnitude and phase or as real and imaginary parts, saves the series
+as CSV, and can make output sets at a chosen number of phase angles.
+
+![Charting a transient response](../assets/img/chart-transient.png)
+
+![The analysis types offered for CalculiX](../assets/img/analysis-types.png)
+
+Commands of the Connect menu, *Tools > Measure* and *Mass Properties*, *Modify >
+Move To, Rotate To, Project* and *Color*, *Model > Output*, *Group* operations
+and the hex mesh and mid-surface tools each open a floating form. F1 opens this
+guide at the page for what is open.
+
+## Features behind the commands
+
+**Connect and fasteners.** *Automatic* finds parts (one per property, or per
+group) within a tolerance and ties them as rigid, interpolation, spring or glued
+connections; *Find Connections* previews the pairs. *Connection Region* does the
+same between chosen groups and *Connector* between chosen slave nodes and master
+elements. *Fastener* puts a spider on each plate and a bush between them, with
+stiffness typed in or taken from the joint calculator. *Connection Property*
+edits or deletes one, and Model Info lists each. See
+[Connections and fasteners](../theory/connections.md).
+
+**Measure.** Distance from node to node, point to point, or node to a line or
+plane; the angle at three typed nodes (the vertex second); or the angle between
+two element normals.
+
+**Mass Properties.** Length, area, volume, mass, centre of gravity and inertia
+(about the centre of gravity and the system origin) of the picked elements, else
+the whole model, in the chosen coordinate system.
+
+**Project.** Moves the picked nodes onto a plane, a line through two nodes,
+element faces, a geometry surface or a geometry curve, as one undo step.
+
+**Colour by.** *Colour elements by* offers element type, property, material,
+group (the first that holds the element), element id or one colour, with a legend
+for property, material and group. A colour set with *Modify > Color* wins.
+
+**Output Calculate and Envelope.** *Expression* makes a vector from others, such
+as `sqrt([T1]^2 + [2:T2]^2)`, using `+ - * / ^`, `abs`, `sqrt`, `min` and `max`.
+*Envelope* makes a new output set with the maximum, minimum or absolute maximum
+over chosen sets, plus the governing set of each value. *Linear combination*
+adds sets with factors, such as `1:1.5, 2:-1`.
+
+**Automatic groups.** *Group > Automatic Add* makes one group per property,
+material or element type. Their rules keep the members following the model.
+
+**Help.** F1 opens the page for the open dialog, else for Preferences or About,
+else for the pane under the pointer.
+
+**Element formulation.** Each analysis chooses it in the Analysis Manager, under
+*Element formulation*; *Preferences > Solvers* sets the choice for new analyses.
+The defaults include C3D8I for CalculiX 8-node hexahedra and PSOLID `IN=2` for
+MYSTRAN.
+
+**Averaging options.** The PostProcessing pane sets the conversion, where not to
+average, the common direction of shell components and corner values: see
+[Results, averaging and recovery](../theory/results.md).
+
+**Equilibrium check.** Static results record applied load against reactions and
+warn above the tolerance set in *Preferences > Solvers*.
 
 # Toolbars
 

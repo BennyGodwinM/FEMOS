@@ -124,6 +124,9 @@ pub struct Contour<'a> {
     pub max: f64,
     /// Elemental vectors only: average the element values at each node.
     pub average_at_nodes: bool,
+    /// Elemental vectors only: the values at element corners, entry `i` for
+    /// node `i`. Empty where the solver reports the centre only.
+    pub corners: &'a [&'a OutputVector],
 }
 
 /// Result display settings.
@@ -465,7 +468,14 @@ pub fn build_scene(model: &Model, options: &SceneOptions, post: Option<&Post<'_>
         };
         (
             c,
-            ContourValues::new(model, c.vector, conversion, options.split, &visible),
+            ContourValues::with_corners(
+                model,
+                c.vector,
+                c.corners,
+                conversion,
+                options.split,
+                &visible,
+            ),
         )
     });
 

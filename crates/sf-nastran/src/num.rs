@@ -33,6 +33,13 @@ pub(crate) fn parse_real(s: &str) -> Option<f64> {
     if digits == 0 {
         return None;
     }
+    // NASTRAN-95 decks write `10.4  +6`: blanks before a signed exponent.
+    if point {
+        let blanks = b[i..].iter().take_while(|&&c| c == b' ').count();
+        if blanks > 0 && matches!(b.get(i + blanks), Some(b'+' | b'-')) {
+            i += blanks;
+        }
+    }
     if i < b.len() {
         match b[i] {
             b'E' | b'e' | b'D' | b'd' => i += 1,
@@ -145,6 +152,7 @@ mod tests {
             ("-.5", -0.5),
             ("1.5E+02", 150.0),
             ("  3.5 ", 3.5),
+            ("10.4  +6", 10.4e6),
         ];
         for (text, want) in ok {
             let got = parse_real(text);

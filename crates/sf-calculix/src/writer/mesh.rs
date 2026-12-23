@@ -3,6 +3,7 @@
 use super::{clean_name, Writer};
 use crate::{
     order, section, BarType, Error, Hexa20Type, Hexa8Type, Quad4Type, Quad8Type, RigidStyle,
+    Tetra10Type,
 };
 use sf_model::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -134,7 +135,10 @@ impl Writer<'_> {
                 Quad8Type::S8R => "S8R",
             },
             Tetra4 => "C3D4",
-            Tetra10 => "C3D10",
+            Tetra10 => match o.tetra10 {
+                Tetra10Type::C3D10 => "C3D10",
+                Tetra10Type::C3D10T => "C3D10T",
+            },
             Penta6 => "C3D6",
             Penta15 => "C3D15",
             Hexa8 => match o.hexa8 {

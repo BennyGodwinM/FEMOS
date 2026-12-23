@@ -77,11 +77,13 @@ blue.
 | Recent files kept | 8 | 0 to 30 |
 | When Stressfield starts | Start with an empty model | or Reopen the last file; Open the example model |
 | Ask to save imported models that were not edited | on | |
+| Check for a newer version at start-up | off | |
+| Include pre-releases | on | used only when the check is on |
 
 ## Solvers
 
-For each of MYSTRAN, CalculiX and NASA NASTRAN-95 (the last is not working in
-this version):
+For each of MYSTRAN, CalculiX and NASA NASTRAN-95 (no NASTRAN-95 executable has
+been built; see [limitations](../verification/limitations.md)):
 
 | Setting | Default |
 |---|---|
@@ -110,10 +112,13 @@ help to set the path.
 | Ask before running when the check warns | on | |
 | Also search parent folders and PATH | off | |
 | New CalculiX analyses: solve linear shells as quadratic (S8R, S6) | on | |
+| Element formulation of new CalculiX analyses | solver defaults (Hexa8 C3D8I) | |
+| Element formulation of new MYSTRAN analyses | solver defaults (PSOLID IN=2) | |
 | MYSTRAN buckling: warn when solid elements are buckled | on | |
 | CalculiX buckling: fewest modes to ask for | 6 | 1 to 1000 |
 | CalculiX buckling: request that many and report the lowest | on | |
 | CalculiX buckling: otherwise warn when fewer are asked for | on | |
+| Applied load versus reactions: flag above | 1000 ppm (0.1 %); 0 turns the check off | 0 to 1,000,000 ppm |
 | Ask before cancelling jobs when closing | on | |
 
 *Restore defaults* keeps the list of trusted programs.
@@ -226,6 +231,8 @@ help to set the path.
 | Auto deflection (fraction of model size) | 0.05 |
 | Reverse the colour map | off |
 | Average element values at nodes | on |
+| Average shell components in a common direction | on |
+| Contour corner values, where the solver reports them | off |
 | Show the legend | on |
 | Outline the undeformed shape | on |
 
@@ -372,16 +379,64 @@ These are stored in the same file but edited outside this dialog.
 | MYSTRAN solid `IN` | 2 |
 | CalculiX 4-node shell | S4 |
 | CalculiX 8-node shell | S8R |
-| CalculiX 8-node hexahedron | **C3D8** (see [limitations](../verification/limitations.md)) |
+| CalculiX 8-node hexahedron, mesh exported without an analysis | C3D8I, as analyses (see *Element formulation*) |
 | CalculiX 20-node hexahedron | C3D20R |
 | CalculiX bar | B31 |
 | CalculiX rigid | `*RIGID BODY` |
 | Precision | shortest exact |
 | Write groups as sets | on |
 
-The CalculiX element choices apply to analysis runs as well as to export.
+Solid element formulations of analysis runs, and of an export made for an
+analysis, come from the analysis (Analysis Manager, *Element formulation*), not
+from this dialog.
 
 The Geometry Options form, the STEP import form and the PostProcessing pane also
 remember their values (built-in mesh size 1.0, tetrahedron size 1 with quadratic
 elements, 16 animation frames at 12 per second, static swing half, mode swing
 full).
+
+## Tools, Connect and Help defaults
+
+Kept in the settings file; lengths and stiffnesses are in the model's units.
+
+| Setting | Default |
+|---|---|
+| Address of the user guide (`http` or `https`) | the published guide |
+| Automatic connection tolerance | 0.1 |
+| Spring connection stiffness (3 translations, 3 rotations) | 1e5 ×3, then 0 ×3 |
+| Fastener diameter | 5 |
+| Fastener spider radius, in diameters | 2 |
+| Fastener stiffness (axial, two shear, three rotational) | 1e5, 1e4, 1e4, 1e5 ×3 |
+| Hex mesh: layers through the sweep | 4 |
+| Hex mesh: element size on the swept face | 5 |
+
+
+## Every key in the settings file
+
+The names below are the keys of `settings.json`, written with dots for nesting.
+A key missing from your file takes the built-in or company default. There are
+354 keys; a key whose value is a list or map counts once.
+`tools/docs-check` fails if the program gains a key this table lacks.
+
+| Set from | Keys | Names |
+|---|---|---|
+| Preferences > Appearance | 5 | `theme` `dark` `light` `ui_scale` `font_size` |
+| Preferences > General | 6 | `undo_levels` `recent_count` `startup` `ask_save_imported` `update.check` `update.include_prereleases` |
+| Edited in the file only | 1 | `update.url` |
+| Kept by the program | 2 | `recent` `analysis.trusted` |
+| Preferences > Solvers | 19 | `solvers` `analysis.scratch_folder` `analysis.keep_jobs` `analysis.parallel_jobs` `analysis.timeout_seconds` `analysis.search_elsewhere` `analysis.keep_solver_files` `analysis.ask_on_warnings` `analysis.log_lines` `analysis.default_solver` `analysis.quadratic_shells` `analysis.formulations` `analysis.ask_before_closing_with_jobs` `analysis.checks.mystran_solid_buckling` `analysis.checks.calculix_few_buckling_modes` `analysis.checks.calculix_min_buckling_modes` `analysis.checks.calculix_request_min_modes` `analysis.checks.equilibrium_tolerance_ppm` `gmsh.executable` |
+| Preferences > Meshing | 25 | `gmsh.engine` `gmsh.options.algorithm_tri` `gmsh.options.algorithm_quad` `gmsh.options.algorithm_3d` `gmsh.options.recombination` `gmsh.options.parabolic` `gmsh.options.serendipity` `gmsh.options.size_min` `gmsh.options.size_max` `gmsh.options.from_curvature` `gmsh.options.growth` `gmsh.options.optimize` `gmsh.options.optimize_netgen` `gmsh.options.smoothing` `gmsh.options.threads` `gmsh.options.extra_lines` `gmsh.heal.fix_degenerated` `gmsh.heal.fix_small_edges` `gmsh.heal.fix_small_faces` `gmsh.heal.sew_faces` `gmsh.heal.make_solids` `gmsh.heal.tolerance` `gmsh.heal.scaling` `gmsh.heal.target_unit` `gmsh.time_limit_seconds` |
+| Preferences > Layout and Toolbars > Customize | 19 | `toolbars.bars` `toolbars.icon_size` `toolbars.disabled_strength` `toolbars.custom` `toolbars.contents` `chrome.caption_height` `chrome.splitter_width` `chrome.tree_icon_size` `chrome.tree_lines` `chrome.row_tint` `chrome.property_label_width` `chrome.group_min_width` `chrome.group_min_height` `chrome.center_min_width` `chrome.center_min_height` `chrome.flyout_delay` `chrome.native_floating` `chrome.drag_threshold` `chrome.default_layout` |
+| Window arrangement (dragging, Window menu) | 7 | `layout.arrangement.panes` `layout.arrangement.closed` `layout.arrangement.views` `layout.arrangement.saved` `layout.arrangement.active_view` `layout.named` `layout.window` |
+| Preferences > Safety | 10 | `safety.autosave` `safety.autosave_seconds` `safety.recovery_dir` `safety.crash_dir` `safety.log_dir` `safety.backups` `safety.log_max_kb` `safety.log_files` `safety.crash_log_lines` `safety.allow_outside_includes` |
+| Preferences > Graphics (colours) | 12 | `graphics.dark_top` `graphics.dark_bottom` `graphics.light_top` `graphics.light_bottom` `graphics.node` `graphics.line_element` `graphics.shell_element` `graphics.solid_element` `graphics.connection` `graphics.mass` `graphics.load` `graphics.constraint` |
+| Preferences > Graphics and View Options: mouse | 29 | `graphics.view.mouse.rotate.button` `graphics.view.mouse.rotate.shift` `graphics.view.mouse.rotate.ctrl` `graphics.view.mouse.rotate.alt` `graphics.view.mouse.rotate_alt.button` `graphics.view.mouse.rotate_alt.shift` `graphics.view.mouse.rotate_alt.ctrl` `graphics.view.mouse.rotate_alt.alt` `graphics.view.mouse.pan.button` `graphics.view.mouse.pan.shift` `graphics.view.mouse.pan.ctrl` `graphics.view.mouse.pan.alt` `graphics.view.mouse.pan_alt.button` `graphics.view.mouse.pan_alt.shift` `graphics.view.mouse.pan_alt.ctrl` `graphics.view.mouse.pan_alt.alt` `graphics.view.mouse.zoom.button` `graphics.view.mouse.zoom.shift` `graphics.view.mouse.zoom.ctrl` `graphics.view.mouse.zoom.alt` `graphics.view.mouse.zoom_alt.button` `graphics.view.mouse.zoom_alt.shift` `graphics.view.mouse.zoom_alt.ctrl` `graphics.view.mouse.zoom_alt.alt` `graphics.view.mouse.select.button` `graphics.view.mouse.select.shift` `graphics.view.mouse.select.ctrl` `graphics.view.mouse.select.alt` `graphics.view.mouse.wheel_reverse` |
+| Preferences > Graphics and View Options: colours | 36 | `graphics.view.palette` `graphics.view.single_color` `graphics.view.no_data` `graphics.view.axis_colors` `graphics.view.moment_color` `graphics.view.pressure_color` `graphics.view.gravity_color` `graphics.view.interp_color` `graphics.view.geometry.dark.point` `graphics.view.geometry.dark.curve` `graphics.view.geometry.dark.surface` `graphics.view.geometry.dark.solid` `graphics.view.geometry.light.point` `graphics.view.geometry.light.curve` `graphics.view.geometry.light.surface` `graphics.view.geometry.light.solid` `graphics.view.dark.edge` `graphics.view.dark.highlight` `graphics.view.dark.label` `graphics.view.dark.undeformed` `graphics.view.dark.element_label` `graphics.view.dark.label_halo` `graphics.view.light.edge` `graphics.view.light.highlight` `graphics.view.light.label` `graphics.view.light.undeformed` `graphics.view.light.element_label` `graphics.view.light.label_halo` `graphics.view.light_elements.node` `graphics.view.light_elements.line_element` `graphics.view.light_elements.shell_element` `graphics.view.light_elements.solid_element` `graphics.view.light_elements.connection` `graphics.view.light_elements.mass` `graphics.view.light_elements.load` `graphics.view.light_elements.constraint` |
+| Preferences > Graphics and View Options: the rest | 70 | `graphics.view.display_mode` `graphics.view.color_by` `graphics.view.default_view` `graphics.view.perspective` `graphics.view.fov_deg` `graphics.view.rotate_speed` `graphics.view.rotate_about_center` `graphics.view.zoom_step` `graphics.view.drag_zoom_speed` `graphics.view.fit_margin` `graphics.view.rotate_step_deg` `graphics.view.show_elements` `graphics.view.show_nodes` `graphics.view.show_node_labels` `graphics.view.show_element_labels` `graphics.view.show_loads` `graphics.view.show_constraints` `graphics.view.show_coord_systems` `graphics.view.show_basic_triad` `graphics.view.show_view_axes` `graphics.view.show_legend` `graphics.view.show_title` `graphics.view.load_values` `graphics.view.constraint_labels` `graphics.view.symbol_sets` `graphics.view.hidden_opacity` `graphics.view.symbol_size` `graphics.view.scale_arrows` `graphics.view.arrow_head` `graphics.view.shrink` `graphics.view.free_edges_only` `graphics.view.edge_width` `graphics.view.line_width` `graphics.view.connector_width` `graphics.view.symbol_width` `graphics.view.highlight_width` `graphics.view.node_size` `graphics.view.selected_node_size` `graphics.view.mass_size` `graphics.view.highlight_fill` `graphics.view.ambient` `graphics.view.diffuse` `graphics.view.contour_lighting` `graphics.view.contour_map` `graphics.view.contour_levels` `graphics.view.contour_reversed` `graphics.view.contour_average` `graphics.view.contour_conversion` `graphics.view.contour_split` `graphics.view.contour_corners` `graphics.view.contour_common_axes` `graphics.view.legend_width` `graphics.view.legend_height` `graphics.view.deform_fraction` `graphics.view.show_undeformed` `graphics.view.label_limit` `graphics.view.labels_visible_only` `graphics.view.label_size` `graphics.view.axes_size` `graphics.view.show_points` `graphics.view.show_curves` `graphics.view.show_surfaces` `graphics.view.geometry.point_size` `graphics.view.geometry.curve_width` `graphics.view.geometry.surface_opacity` `graphics.view.geometry.chord_tolerance` `graphics.view.select_mode` `graphics.view.pick_tolerance` `graphics.view.box_touching` `graphics.view.box_visible_only` |
+| Export dialog | 19 | `export.nastran.field` `export.nastran.flavor` `export.nastran.auto_large` `export.nastran.output_options` `export.nastran.comments` `export.nastran.nastran95_time` `export.nastran.mystran_solid_in` `export.nastran.mystran_solid_isop` `export.calculix.quad4` `export.calculix.quad8` `export.calculix.hexa8` `export.calculix.hexa20` `export.calculix.tetra10` `export.calculix.bar` `export.calculix.rigid` `export.calculix.precision` `export.calculix.write_groups` `export.calculix.print_dat` `export.include_analysis` |
+| PostProcessing pane | 17 | `post.legend_format.style` `post.legend_format.digits` `post.value_format.style` `post.value_format.digits` `post.show_markers` `post.marker_label` `post.query_on_click` `post.animation_frames` `post.animation_fps` `post.static_swing` `post.mode_swing` `post.common_scale` `post.common_range` `post.animation_sets` `post.csv_separator` `post.max_color` `post.min_color` |
+| Meshing Toolbox > Meshing Options | 19 | `meshing.tolerance` `meshing.merge_keep_highest` `meshing.merge_same_output_cs` `meshing.merge_keep_constraints_apart` `meshing.weld_tolerance` `meshing.node_start` `meshing.element_start` `meshing.property_start` `meshing.group_start` `meshing.max_new` `meshing.combine_max_fold` `meshing.combine_max_angle_error` `meshing.quality.aspect` `meshing.quality.skew` `meshing.quality.taper` `meshing.quality.warp` `meshing.quality.jacobian` `meshing.quality.min_angle` `meshing.quality.max_angle` |
+| Geometry Options and STEP import forms | 28 | `geometry.mesh.size` `geometry.mesh.method` `geometry.mesh.quads` `geometry.mesh.pid` `geometry.mesh.quad_quality` `geometry.mesh.growth` `geometry.mesh.smoothing` `geometry.mesh.min_circle_divisions` `geometry.mesh.corner_angle` `geometry.mesh.max_nodes` `geometry.tolerance` `geometry.tet.size` `geometry.tet.growth` `geometry.tet.quadratic` `geometry.tet.min_circle_divisions` `geometry.tet.optimize_passes` `geometry.tet.target_dihedral` `geometry.tet.boundary_clearance` `geometry.tet.max_boundary_points` `geometry.tet.max_nodes` `geometry.tet.pid` `geometry.import.unit` `geometry.import.factor` `geometry.import.heal_tolerance` `geometry.import.solids` `geometry.import.surfaces` `geometry.import.max_megabytes` `geometry.import.max_instances` |
+| Gmsh CAD import panel | 5 | `gmsh.cad_size` `gmsh.cad_solid` `gmsh.cad_quads` `gmsh.cad_parabolic` `gmsh.cad_property` |
+| Script pane (gear button) | 17 | `script.scripts_folder` `script.folders` `script.grant_model_folder` `script.grant_scripts_folder` `script.grant_script_folder` `script.allow_unc` `script.blocked_extensions` `script.limits.max_operations` `script.limits.max_seconds` `script.limits.max_string` `script.limits.max_array` `script.limits.max_map` `script.limits.max_call_levels` `script.output_lines` `script.toolbar` `script.line_numbers` `script.editor_font_size` |
+| Tools, Connect and Help commands, or the file | 8 | `tools.guide_url` `tools.connect_tolerance` `tools.spring_stiffness` `tools.fastener_diameter` `tools.spider_factor` `tools.fastener_stiffness` `tools.hex_layers` `tools.hex_size` |

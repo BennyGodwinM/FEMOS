@@ -57,7 +57,7 @@ impl Writer<'_> {
                     "MYSTRAN does not accept a grounded spring: tie it to a fully constrained grid",
                 );
             }
-            let e = element_entry(element)?;
+            let e = element_entry(element, self.model.bush_data.get(&element.id))?;
             self.emit(&e)?;
         }
         for p in model.properties.values() {
@@ -388,7 +388,29 @@ impl Writer<'_> {
             PropertyData::Solid { mid, material_cs } => {
                 let mut e = Entry::new("PSOLID");
                 e.id(p.id).id(*mid).maybe_id(*material_cs);
-                if let Some(order) = self.solid_integration(p.id) {
+                let own = self.model.solid_options.get(&p.id);
+                let own = own.cloned().unwrap_or_default();
+                let order = self.solid_integration(p.id);
+                // MYSTRAN takes the integration order as a number.
+                let written = match own.integration.to_ascii_uppercase().as_str() {
+                    "TWO" if self.traits.mystran_quirks => "2".to_string(),
+                    "THREE" if self.traits.mystran_quirks => "3".to_string(),
+                    _ => own.integration.clone(),
+                };
+                let isop = self
+                    .opts
+                    .mystran_solid_isop
+                    .as_deref()
+                    .filter(|_| order.is_some())
+                    .unwrap_or(&own.isop);
+                if !own.is_blank() || !isop.is_empty() {
+                    if written.is_empty() {
+                        e.push(order.map_or(F::Blank, |o| F::I(i64::from(o))));
+                    } else {
+                        e.text(&written);
+                    }
+                    e.text(&own.stress).text(isop).text(&own.fctn);
+                } else if let Some(order) = order {
                     e.push(F::I(i64::from(order)));
                 }
                 e
@@ -549,7 +571,7 @@ fn library_entry(card: &'static str, pid: Id, mid: Id, shape: &SectionShape, nsm
     e
 }
 
-fn element_entry(element: &Element) -> Result<Entry, Error> {
+fn element_entry(element: &Element, bush: Option<&BushData>) -> Result<Entry, Error> {
     use ElementKind as K;
     let id = element.id;
     let nodes = &element.nodes;
@@ -609,6 +631,17 @@ fn element_entry(element: &Element) -> Result<Entry, Error> {
                 Orient::Vector(v) if element.kind == K::Bush && *v == [0.0; 3] => &mut e,
                 Orient::Vector(v) => e.vector(*v),
             };
+            if let Some(data) = bush.filter(|_| element.kind == K::Bush) {
+                // CID follows the three orientation fields, S starts the next line.
+                while e.fields.len() < 7 {
+                    e.blanks(1);
+                }
+                e.maybe_id(data.cid).new_line();
+                e.maybe_real(data.s).maybe_id(data.ocid);
+                if data.ocid.is_some() {
+                    e.vector(data.offset);
+                }
+            }
             if element.kind != K::Bush {
                 let offsets = [*offset_a, *offset_b].concat();
                 if !pins_a.is_empty() || !pins_b.is_empty() || offsets.iter().any(|&v| v != 0.0) {

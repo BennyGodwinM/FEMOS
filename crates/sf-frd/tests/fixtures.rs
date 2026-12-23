@@ -511,7 +511,9 @@ fn every_fixture_has_its_sets_and_vectors() {
     for dir in std::fs::read_dir(fixtures())
         .unwrap()
         .flatten()
-        .filter(|e| e.path().join("calculix").is_dir())
+        // Trimmed output of the laminate plate has its own test, in
+        // `crates/sf-solve/tests/laminate_plate.rs`.
+        .filter(|e| e.path().join("calculix").is_dir() && e.file_name() != "laminate_plate")
     {
         for file in std::fs::read_dir(dir.path().join("calculix"))
             .unwrap()
@@ -560,6 +562,8 @@ fn every_fixture_has_its_sets_and_vectors() {
                 want.extend(["Stress", "Strain"].iter().flat_map(|w| plate("Mid", w)));
             } else {
                 want.extend(shell.clone());
+                // Rotations of shell nodes, from the expanded solids.
+                want.extend([names::R1, names::R2, names::R3, names::R_TOTAL].map(String::from));
                 if name.starts_with("mixed") {
                     want.extend(beam.clone());
                 }

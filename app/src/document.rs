@@ -193,6 +193,8 @@ struct Snapshot {
     label: String,
     model: Model,
     checks: Vec<crate::checks::CheckDef>,
+    /// Set for the steps that change output sets.
+    results: Option<Results>,
     revision: u64,
 }
 
@@ -346,6 +348,9 @@ impl Document {
         let merge = group.is_some() && group == self.group && !self.undo.is_empty();
         let before = self.model.clone();
         change(&mut self.model);
+        // Rule groups follow the model, and connections drop what was deleted.
+        sf_model::assembly::apply_group_rules(&mut self.model);
+        sf_mesh::connect::prune(&mut self.model);
         if self.model == before {
             return false;
         }
@@ -355,6 +360,7 @@ impl Document {
                 label: label.to_string(),
                 model: before,
                 checks,
+                results: None,
                 revision: self.revision,
             });
             let extra = self.undo.len().saturating_sub(self.undo_levels);
@@ -385,6 +391,7 @@ impl Document {
             let model = self.model.clone();
             self.undo.push(Snapshot {
                 label: label.to_string(),
+                results: None,
                 model,
                 checks: before,
                 revision: self.revision,
@@ -406,6 +413,46 @@ impl Document {
         self.touch();
     }
 
+    /// As [`Document::edit`], for the output sets (renaming, deleting and
+    /// calculating), so that they can be undone.
+    pub fn edit_results<T>(
+        &mut self,
+        label: &str,
+        change: impl FnOnce(&mut Results) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let before = self.results.clone();
+        let out = match change(&mut self.results) {
+            Ok(out) => out,
+            Err(e) => {
+                self.results = before;
+                return Err(e);
+            }
+        };
+        if self.results == before {
+            return Ok(out);
+        }
+        self.undo.push(Snapshot {
+            label: label.to_string(),
+            model: self.model.clone(),
+            checks: self.checks.clone(),
+            results: Some(before),
+            revision: self.revision,
+        });
+        let extra = self.undo.len().saturating_sub(self.undo_levels);
+        self.undo.drain(..extra);
+        self.redo.clear();
+        self.group = None;
+        self.results_changed();
+        // An active set that no longer exists gives way to the last one.
+        let sets = u32::try_from(self.results.sets.len()).unwrap_or(u32::MAX);
+        self.active.output_set = self
+            .active
+            .output_set
+            .map(|i| i.min(sets))
+            .filter(|i| *i > 0);
+        Ok(out)
+    }
+
     /// Ends the current merge group.
     pub fn end_group(&mut self) {
         self.group = None;
@@ -423,6 +470,10 @@ impl Document {
         let mut s = self.undo.pop()?;
         std::mem::swap(&mut s.model, &mut self.model);
         std::mem::swap(&mut s.checks, &mut self.checks);
+        if let Some(r) = s.results.as_mut() {
+            std::mem::swap(r, &mut self.results);
+            self.results_unsaved = true;
+        }
         std::mem::swap(&mut s.revision, &mut self.revision);
         let label = s.label.clone();
         self.redo.push(s);
@@ -434,6 +485,10 @@ impl Document {
         let mut s = self.redo.pop()?;
         std::mem::swap(&mut s.model, &mut self.model);
         std::mem::swap(&mut s.checks, &mut self.checks);
+        if let Some(r) = s.results.as_mut() {
+            std::mem::swap(r, &mut self.results);
+            self.results_unsaved = true;
+        }
         std::mem::swap(&mut s.revision, &mut self.revision);
         let label = s.label.clone();
         self.undo.push(s);

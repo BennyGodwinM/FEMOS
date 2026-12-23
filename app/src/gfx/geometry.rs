@@ -4,6 +4,7 @@
 use super::config::{colors, ColorBy, Colors, DisplayMode, SymbolSets, ViewConfig};
 use crate::document::Active;
 use crate::entity::{EntityRef, Kind};
+use crate::post::averaging;
 use crate::post::vectors::deform_set;
 use crate::settings::Graphics;
 use crate::theme::ThemeChoice;
@@ -248,6 +249,7 @@ fn conversion_note(v: &ViewConfig) -> String {
         sf_scene::Split::None => "",
         sf_scene::Split::Property => ", within properties",
         sf_scene::Split::Material => ", within materials",
+        sf_scene::Split::Breaks => ", not across breaks",
     };
     format!("{how}{split}")
 }
@@ -337,7 +339,7 @@ fn scene_options(v: &ViewConfig, c: &Colors, visible: Option<BTreeSet<Id>>) -> S
         color_mode: match v.color_by {
             ColorBy::Property => ColorMode::ByProperty,
             ColorBy::Material => ColorMode::ByMaterial,
-            ColorBy::Type | ColorBy::Single => ColorMode::Single,
+            ColorBy::Type | ColorBy::Group | ColorBy::Id | ColorBy::Single => ColorMode::Single,
         },
         palette: v.palette.iter().map(|c| rgba(*c)).collect(),
         single_color: rgba(v.single_color),
@@ -359,14 +361,18 @@ fn scene_options(v: &ViewConfig, c: &Colors, visible: Option<BTreeSet<Id>>) -> S
 
 /// Recolours by element type, which `sf-scene` has no mode for.
 fn color_by_type(scene: &mut Scene, model: &Model, c: &Colors) {
-    let color = |id: Id| {
+    recolor(scene, |id: Id| {
         model.elements.get(&id).and_then(|e| match e.kind.shape() {
             Shape::Surface => Some(rgba(c.element.shell_element)),
             Shape::Solid => Some(rgba(c.element.solid_element)),
             Shape::Line => Some(rgba(c.element.line_element)),
             Shape::Point | Shape::Constraint => None,
         })
-    };
+    });
+}
+
+/// Gives each element the colour asked for, where one is.
+fn recolor(scene: &mut Scene, color: impl Fn(Id) -> Option<[u8; 4]>) {
     for (tri, id) in scene
         .tris
         .as_chunks_mut::<3>()
@@ -655,10 +661,19 @@ pub fn build(i: &Inputs<'_>) -> Built {
         found.map(|vector| (set, vector))
     });
     let visible_element = |e: &Element| !gone.elements.contains(&e.id);
-    let shown = vector.map(|(_, vector)| {
-        let values = ContourValues::new(
+    let drawn = vector.map(|(set, vector)| {
+        let common = v.contour_common_axes && converted(v) != Conversion::None;
+        averaging::shown(i.model, set, vector, v.contour_corners, common)
+    });
+    let corners = drawn
+        .as_ref()
+        .map(averaging::Shown::corner_refs)
+        .unwrap_or_default();
+    let shown = drawn.as_ref().map(|d| {
+        let values = ContourValues::with_corners(
             i.model,
-            vector,
+            &d.vector,
+            &corners,
             converted(v),
             v.contour_split.split(),
             &visible_element,
@@ -666,16 +681,17 @@ pub fn build(i: &Inputs<'_>) -> Built {
         values.shown(i.model, &visible_element)
     });
     let found = shown.as_deref().and_then(extremes);
-    let contour = vector.map(|(_, vector)| {
+    let contour = drawn.as_ref().map(|d| {
         let (min, max) = match i.display.range {
             Range::Manual(a, b) if a.is_finite() && b.is_finite() => (a.min(b), a.max(b)),
             _ => found.map_or((0.0, 1.0), |(lo, hi)| (lo.1, hi.1)),
         };
         Contour {
-            vector,
+            vector: &d.vector,
             min,
             max,
             average_at_nodes: v.contour_average,
+            corners: &corners,
         }
     });
     let post = Post { deform, contour };
@@ -687,8 +703,14 @@ pub fn build(i: &Inputs<'_>) -> Built {
             ..Scene::default()
         };
     }
+    // Type colours come from the view's element colours; colours given with
+    // Modify > Color go over whatever the view colours by.
     if v.color_by == ColorBy::Type {
         color_by_type(&mut scene, i.model, &c);
+    }
+    let own = crate::tools::color::element_colors(i.model, v);
+    if !own.is_empty() {
+        recolor(&mut scene, |id: Id| own.get(&id).map(|c| rgba(*c)));
     }
 
     let mut built = Built {
@@ -702,7 +724,11 @@ pub fn build(i: &Inputs<'_>) -> Built {
             min: k.min,
             max: k.max,
             note: if vector.location == Location::Element {
-                conversion_note(v)
+                let mut note = vec![conversion_note(v)];
+                if let Some(d) = &drawn {
+                    note.extend(d.notes.iter().map(|n| n.to_string()));
+                }
+                note.join(", ")
             } else {
                 String::new()
             },

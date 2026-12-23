@@ -186,6 +186,11 @@ impl Solver for CalculiX {
                 _ => {}
             }
         }
+        out.extend(
+            crate::formulation::unknown_choices("calculix", solution)
+                .into_iter()
+                .map(Issue::warning),
+        );
         if let Some(method) = &solution.eigen_method {
             if !method.is_empty() && !method.eq_ignore_ascii_case("LANCZOS") {
                 out.push(Issue::warning(format!(
@@ -234,7 +239,10 @@ impl Solver for CalculiX {
         if let (Some(raised), AnalysisKind::Buckling { count }) = (raised, &mut own.kind) {
             *count = raised.requested;
         }
-        let written = sf_calculix::write_inp_solver(model, Some(&own), &settings.calculix, solver)
+        let mut options = settings.calculix.clone();
+        let buckling = matches!(analysis.kind, AnalysisKind::Buckling { .. });
+        crate::formulation::apply_calculix(&mut options, &settings.solution, buckling);
+        let written = sf_calculix::write_inp_solver(model, Some(&own), &options, solver)
             .map_err(|e| Error::Deck(e.to_string()))?;
         let mut warnings = written.warnings;
         if let Some(raised) = raised {

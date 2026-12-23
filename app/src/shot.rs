@@ -46,6 +46,8 @@ pub enum Show {
     Geom(String),
     /// A Gmsh scenario.
     Gmsh(String),
+    /// A dialog of `tools`.
+    Tool(String),
     /// A solved case of an analysis type.
     Study(String),
     /// A meshing tool scenario.
@@ -65,6 +67,7 @@ pub enum PostShow {
     /// How elemental values become nodal ones; `None` shows element values.
     Convert(Option<ConversionChoice>),
     Markers(bool),
+    Corners,
     Range(f64, f64),
     /// Paused at this frame (from 1) of a single-set or multi-set animation.
     Frame(Mode, usize),
@@ -87,6 +90,7 @@ fn parse_post(parts: &[&str]) -> Option<PostShow> {
         ["map", key] => P::Map(MapChoice::from_key(key)?),
         ["convert", "none"] => P::Convert(None),
         ["convert", key] => P::Convert(Some(ConversionChoice::from_key(key)?)),
+        ["corners"] => P::Corners,
         ["markers", "on"] => P::Markers(true),
         ["markers", "off"] => P::Markers(false),
         ["range", lo, hi] => P::Range(number(lo)?, number(hi)?),
@@ -111,6 +115,7 @@ fn apply_post(s: &mut AppState, what: &PostShow) {
                 s.settings.graphics.view.contour_conversion = *c;
             }
         }
+        PostShow::Corners => s.settings.graphics.view.contour_corners = true,
         PostShow::Markers(on) => s.settings.post.show_markers = *on,
         PostShow::Range(lo, hi) => {
             if let Some(v) = s.viewport_mut() {
@@ -189,13 +194,18 @@ fn parse_one(spec: &str) -> Result<Show, String> {
             .find(|k| k.key() == *key)
             .map(Show::Draft)
             .ok_or_else(bad),
-        ["bands" | "map" | "convert" | "markers" | "range" | "anim" | "anim-sets" | "table"
-        | "summary" | "bottom" | "csv", ..] => parse_post(&parts).map(Show::Post).ok_or_else(bad),
+        ["bands" | "map" | "convert" | "corners" | "markers" | "range" | "anim" | "anim-sets"
+        | "table" | "summary" | "bottom" | "csv", ..] => {
+            parse_post(&parts).map(Show::Post).ok_or_else(bad)
+        }
         ["script", rest @ ..] => crate::script::Show::parse(rest)
             .map(Show::Script)
             .ok_or_else(bad),
         ["gmsh", name] if crate::gmsh::shot::known(name) => Ok(Show::Gmsh((*name).to_string())),
         ["about"] => Ok(Show::About),
+        ["tool", name] if crate::tools::shot::SCENARIOS.contains(name) => {
+            Ok(Show::Tool((*name).to_string()))
+        }
         ["view", key] => View::from_key(key).map(Show::Orient).ok_or_else(bad),
         ["mode", key] => DisplayMode::from_key(key).map(Show::Mode).ok_or_else(bad),
         ["contour", set, vector] => match set.parse() {
@@ -348,6 +358,7 @@ pub fn apply(s: &mut AppState, shows: &[Show]) -> Option<String> {
             Show::Mesh(name) => crate::meshing::shot::scenario(s, name),
             Show::Geom(name) => crate::geometry::shot::scenario(s, name),
             Show::Gmsh(name) => crate::gmsh::shot::scenario(s, name),
+            Show::Tool(name) => crate::tools::shot::scenario(s, name),
             Show::Study(name) => crate::charting::shot::scenario(s, name),
             Show::Dock(what) => what.apply(s),
             Show::Recovery => match &mut s.recovery {

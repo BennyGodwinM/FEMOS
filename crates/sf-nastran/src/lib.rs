@@ -126,6 +126,9 @@ pub struct Options {
     /// 6-node penta elements, which MYSTRAN refuses to run without. `None`
     /// leaves the field blank.
     pub mystran_solid_in: Option<u32>,
+    /// MYSTRAN only: `ISOP` on the same PSOLIDs ("FULL", "REDUCED"). `None`
+    /// leaves what the property holds, by default blank (reduced).
+    pub mystran_solid_isop: Option<String>,
 }
 
 impl Default for Options {
@@ -138,6 +141,7 @@ impl Default for Options {
             comments: true,
             nastran95_time: 60,
             mystran_solid_in: Some(2),
+            mystran_solid_isop: None,
         }
     }
 }

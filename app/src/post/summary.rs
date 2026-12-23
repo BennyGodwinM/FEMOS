@@ -112,6 +112,14 @@ pub fn text(id: u32, set: &ResultSet, format: NumberFormat) -> Vec<String> {
             out.push(format!("    {name}: {}", format.value(sum)));
         }
     }
+    if let Some(p) = &set.provenance {
+        if !p.equilibrium.is_empty() {
+            let mut parts = p.equilibrium.split("; ");
+            let first = parts.next().unwrap_or_default();
+            out.push(format!("  Applied load versus reactions: {first}"));
+            out.extend(parts.map(|part| format!("    {part}")));
+        }
+    }
     out
 }
 

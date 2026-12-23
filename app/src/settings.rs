@@ -264,11 +264,15 @@ pub struct Settings {
     pub post: crate::post::settings::PostSettings,
     /// Meshing tolerances, id rules and quality limits.
     pub meshing: crate::meshing::settings::MeshSettings,
+    /// Defaults of the Connect, Tools and Help commands.
+    pub tools: crate::tools::settings::ToolSettings,
     pub geometry: crate::geometry::settings::GeometrySettings,
     /// Gmsh: mesher choice, program path, options.
     pub gmsh: crate::gmsh::GmshSettings,
     /// Script folders, limits and the script toolbar.
     pub script: crate::script::ScriptSettings,
+    /// The opt-in check for a newer release.
+    pub update: crate::update::UpdateSettings,
 }
 
 impl Default for Settings {
@@ -302,9 +306,11 @@ impl Default for Settings {
             export: Default::default(),
             post: Default::default(),
             meshing: Default::default(),
+            tools: Default::default(),
             geometry: Default::default(),
             gmsh: Default::default(),
             script: Default::default(),
+            update: Default::default(),
             safety: Default::default(),
         }
     }
@@ -401,6 +407,7 @@ impl Settings {
 
     /// Keeps a hand-edited file from making the window unusable.
     pub fn sanitise(&mut self) {
+        self.tools.sanitise();
         let clamp =
             |v: f32, lo: f32, hi: f32, d: f32| if v.is_finite() { v.clamp(lo, hi) } else { d };
         self.meshing.sanitise();

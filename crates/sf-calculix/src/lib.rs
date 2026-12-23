@@ -105,9 +105,10 @@ pub enum Quad8Type {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Hexa8Type {
-    #[default]
     C3D8,
     C3D8R,
+    /// Incompatible modes: the default, since full integration locks in bending.
+    #[default]
     C3D8I,
 }
 
@@ -116,6 +117,13 @@ pub enum Hexa20Type {
     C3D20,
     #[default]
     C3D20R,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Tetra10Type {
+    #[default]
+    C3D10,
+    C3D10T,
 }
 
 /// Element type for `Bar` and `Beam`. The B32 types get generated mid nodes.
@@ -145,6 +153,7 @@ pub struct Options {
     pub quad8: Quad8Type,
     pub hexa8: Hexa8Type,
     pub hexa20: Hexa20Type,
+    pub tetra10: Tetra10Type,
     pub bar: BarType,
     pub rigid: RigidStyle,
     /// Significant digits for real numbers; `None` writes the shortest text
@@ -163,6 +172,7 @@ impl Default for Options {
             quad8: Quad8Type::default(),
             hexa8: Hexa8Type::default(),
             hexa20: Hexa20Type::default(),
+            tetra10: Tetra10Type::default(),
             bar: BarType::default(),
             rigid: RigidStyle::default(),
             precision: None,

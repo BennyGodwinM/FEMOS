@@ -228,7 +228,10 @@ impl Op {
                 what,
                 subset,
                 method,
-            } => modify::renumber(m, *what, subset.as_deref(), method).map(|r| r.0),
+            } => modify::renumber(m, *what, subset.as_deref(), method).map(|(report, map)| {
+                crate::tools::ops::renumbered(m, *what, &map);
+                report
+            }),
             Op::Delete {
                 nodes,
                 elements,

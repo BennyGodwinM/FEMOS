@@ -32,17 +32,19 @@ a package lands.
 
 ## Stages
 
-1. **Import, solve, view** (in progress): BDF/INP import, edit materials,
-   properties, loads, constraints, run MYSTRAN and CalculiX, deformed shape and
-   contour plots.
-2. Hand-built mesh: node and element creation, copy, extrude, mirror, renumber.
-3. Geometry and auto-meshing with Gmsh.
-4. CAD import (STEP/IGES) through Gmsh's OpenCASCADE kernel.
-5. More analyses: buckling, nonlinear static, heat transfer, frequency and
-   transient response, per solver capability.
-6. More solvers: NASTRAN-95 (built from NASA source), then Code_Aster,
-   OpenRadioss, Elmer.
-7. User guide with theory, installer, GitHub repo, first release.
+State on 2026-12-23. The hand-over notes and addenda at the end are the dated
+record; where an older section disagrees with them, they are right. The toolbar
+count is now 12.
+
+| Stage | State |
+|---|---|
+| 1. Import, solve, view: BDF/INP import, edit materials, properties, loads, constraints, run MYSTRAN and CalculiX, deformed shape and contour plots | done; a real-mouse click-through of the whole app is still owed |
+| 2. Hand-built mesh: node and element creation, copy, extrude, mirror, renumber | done; the only placeholder menu entries left are Geometry > Volume and Mesh > Region |
+| 3. Geometry and auto-meshing with Gmsh | partial: 2D geometry, simple solids, Gmsh (default) and built-in meshing done; general solid modelling not built |
+| 4. CAD import (STEP/IGES) through Gmsh's OpenCASCADE kernel | done through Gmsh (STEP, IGES, BREP); a built-in STEP reader as well; limits in `docs/GEOMETRY.md` |
+| 5. More analyses: buckling, nonlinear static, heat transfer, frequency and transient response, per solver capability | done for what MYSTRAN and CalculiX can do (`docs/SOLVERS.md`, "Analysis types"); not available: direct frequency response, response spectrum, complex modes, contact |
+| 6. More solvers: NASTRAN-95 (built from NASA source), then Code_Aster, OpenRadioss, Elmer | partial: NASTRAN-95 translator and build script written, no executable (owner decision open); the other three not started |
+| 7. User guide with theory, installer, GitHub repo, first release | partial: repository, CI and guide published; installer and release workflow written (`docs/RELEASING.md`), no release made |
 
 ## Stage 1 packages
 
@@ -58,10 +60,10 @@ a package lands.
 | E. F06 result reader | `crates/sf-f06` | done, tests re-run (15 pass) against real MYSTRAN output |
 | F. FRD/DAT result reader | `crates/sf-frd` | done, tests re-run (14 pass) against real CalculiX output |
 | I. GPU viewport and selection | `app` | done (session 2): pictures checked by the lead, 55 app tests pass; real-mouse test owed |
-| J1. Solver runner, solution methods, benchmark suite | `crates/sf-solve` | wave 2 |
-| J2. Analysis Manager pane | `app` | wave 2 (needs G, J1) |
-| K. Entity editors and post-processing | `app` | running (see HAND-OVER 2) |
-| L. Benchmark test suite | `tests/` | wave 3 |
+| J1. Solver runner, solution methods, benchmark suite | `crates/sf-solve` | done |
+| J2. Analysis Manager pane | `app` | done |
+| K. Entity editors and post-processing | `app` | done |
+| L. Benchmark test suite | `crates/sf-solve/tests/` | done (`docs/BENCHMARKS.md`) |
 
 ## Findings that shape later packages
 
@@ -144,12 +146,14 @@ in `docs/theory/` for the user guide.
 |---|---|---|
 | S1. Laminate, ILS, ILT calculations | `crates/sf-laminate` | done, tests re-run (42 pass) |
 | S2. Fastener and bonded joint calculations | `crates/sf-joints` | done, tests re-run (28 pass); five flexibility values recomputed by hand |
-| S3. Strength-check panes and contour output in the app | `app` | running (see HAND-OVER 2) |
+| S3. Strength-check panes and contour output in the app | `app` | done; not every calculation has a calculator |
 
 ## Open fix list (small items found in review)
 
-- `sf-model` validate: an isotropic material with only E is reported as an
-  Error; Nastran accepts E alone for rods. Make it a Warning.
+Updated 2026-12-23: the E-only material is now a warning (done); several fastener,
+stability and fatigue constants have since been compared with secondary sources
+(`docs/theory/SOURCES.md`), none with the originals.
+
 - `sf-scene`: bar/shell offsets not drawn; no glyphs for temperature, enforced
   displacement and rotation loads; beam cross-section display draws as a line;
   annotations ignore deformation and hidden elements.
@@ -262,12 +266,12 @@ of this list holds):
 
 | Package | Where | State |
 |---|---|---|
-| Q1. CI, lint gates, licence/advisory audit, quality doc | `.github/`, `docs/QUALITY.md`, workspace lint config | running (session 2) |
-| Q2. Robustness: panic hook, crash report, autosave/recovery, atomic saves, log file | `app` | after the three app packages land |
-| Q3. Reader hardening: corrupted/truncated input tests for every reader | reader crates | after sf-solve lands |
-| Q4. Scale: large-model generator, import/draw/pick budgets | `tools/bigmodel`, `docs/PERFORMANCE.md` (measure), then fixes in the crates | Q4a measuring: running (session 2) |
-| Q5. Scripting API (owner, 2026-12-22: "Add scripting api to enterprise list") | new crate `crates/sf-script` + app | not started; design below |
-| Q6. Source check of every empirical constant | `docs/theory/SOURCES.md` | running (session 2) |
+| Q1. CI, lint gates, licence/advisory audit, quality doc | `.github/`, `docs/QUALITY.md`, workspace lint config | done: CI green, cargo-deny; workspace lint table not applied |
+| Q2. Robustness: panic hook, crash report, autosave/recovery, atomic saves, log file | `app` | done |
+| Q3. Reader hardening: corrupted/truncated input tests for every reader | reader crates | done |
+| Q4. Scale: large-model generator, import/draw/pick budgets | `tools/bigmodel`, `docs/PERFORMANCE.md` (measure), then fixes in the crates | measured and first fixes done; open items in `docs/PERFORMANCE.md` |
+| Q5. Scripting API (owner, 2026-12-22: "Add scripting api to enterprise list") | new crate `crates/sf-script` + app | done for the first version (`docs/SCRIPTING.md`); does not cover every menu action |
+| Q6. Source check of every empirical constant | `docs/theory/SOURCES.md` | audit done; unchecked items listed in `docs/guide/theory/audit.md` |
 
 **Scripting API (Q5), lead's design to brief from:** every user action already
 goes through the one `Command` dispatcher in `app/src/commands.rs`; the

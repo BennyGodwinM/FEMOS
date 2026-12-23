@@ -20,28 +20,22 @@ fn unknown(warnings: &[String]) -> Vec<&str> {
 #[test]
 fn demonstration_decks_import_as_recorded() {
     for (name, nodes, elements, cards) in [
+        // Holds a blank inside a number (`10.4  +6`), NASTRAN-95 style.
         (
-            "d03011a.n95",
-            231,
-            0,
-            &["CNGRNT", "CQUAD1", "PLOTEL", "PQUAD1"][..],
+            "d01011a.n95",
+            48,
+            84,
+            &["CQDMEM", "CTRMEM", "PQDMEM", "PTRMEM"][..],
         ),
-        (
-            "d05011a.n95",
-            53,
-            0,
-            &["CNGRNT", "CTRIA1", "PTRIA1", "SEQGP"],
-        ),
+        ("d03011a.n95", 231, 200, &["CNGRNT", "PLOTEL"]),
+        ("d05011a.n95", 53, 80, &["CNGRNT", "SEQGP"]),
         ("t01181a.n95", 18, 11, &["CELBOW", "PELBOW"]),
         // `=` repeats the previous card: COSMIC shorthand.
-        ("t01301a.n95", 1, 2, &["="]),
+        ("t01301a.n95", 6, 2, &[]),
     ] {
         let imported = sf_nastran::read_bdf_file(path(name)).unwrap();
         assert_eq!(imported.model.nodes.len(), nodes, "{name}");
         assert_eq!(imported.model.elements.len(), elements, "{name}");
         assert_eq!(unknown(&imported.warnings), cards, "{name}");
     }
-    // A blank inside a number (`10.4  +6`) is legal to NASTRAN-95 only.
-    let error = sf_nastran::read_bdf_file(path("d01011a.n95")).unwrap_err();
-    assert!(error.to_string().contains("10.4  +6"), "{error}");
 }

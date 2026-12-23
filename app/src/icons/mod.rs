@@ -63,6 +63,7 @@ pub fn for_kind(kind: Kind) -> Icon {
         Kind::Load => Icon::Load,
         Kind::ConstraintSet => Icon::ConstraintSet,
         Kind::Group => Icon::Group,
+        Kind::Connection => Icon::Connection,
         Kind::Analysis => Icon::Analysis,
         Kind::OutputSet => Icon::OutputSet,
         Kind::OutputVector => Icon::OutputVector,

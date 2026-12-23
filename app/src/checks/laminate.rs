@@ -7,12 +7,16 @@ use super::{
     Picked, Trail,
 };
 use sf_laminate::{
-    analyze_element, check_corner, BridgeOptions, Criterion, CurvedBeam, FailureMode,
-    FailureSettings, GoverningCheck, InterlaminarAllowables, MomentPlane, MomentSign, PlyLocation,
-    ShellResultants, Strengths,
+    analyze_element, analyze_element_strains, check_corner, BridgeOptions, Criterion, CurvedBeam,
+    FailureMode, FailureSettings, GoverningCheck, InterlaminarAllowables, MomentPlane, MomentSign,
+    PlyLocation, ShellResultants, Strengths,
 };
 use sf_model::{Id, Location, MaterialData, Model, PropertyData, ResultSet};
+use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+
+mod routes;
+use routes::{Route, SOURCES};
 
 pub const CRITERIA: &[&str] = &[
     "Max stress",
@@ -116,6 +120,7 @@ fn ply_materials(def: &CheckDef, model: &Model) -> BTreeSet<Id> {
 pub fn fields(def: &CheckDef, model: &Model) -> Vec<Field> {
     let mut f = vec![
         Field::choice("Criterion", "criterion", "Failure criterion", CRITERIA),
+        Field::choice("Criterion", "source", "Ply stresses from", SOURCES),
         Field::flag(
             "Criterion",
             "property_theory",
@@ -318,6 +323,8 @@ pub struct Laminate {
     ilt: Option<Ilt>,
     warnings: Vec<String>,
     notes: BTreeSet<String>,
+    source: String,
+    routes: BTreeMap<u32, Route>,
 }
 
 pub fn prepare(def: &CheckDef, model: &Model, inputs: &Inputs) -> Result<Laminate, String> {
@@ -471,39 +478,58 @@ pub fn prepare(def: &CheckDef, model: &Model, inputs: &Inputs) -> Result<Laminat
         ilt,
         warnings,
         notes: BTreeSet::new(),
+        source: inputs.text("source").to_string(),
+        routes: BTreeMap::new(),
     })
 }
 
 impl Evaluator for Laminate {
-    fn entities(&mut self, _set: u32, r: &ResultSet) -> Result<(Location, Vec<Id>), String> {
-        let Some(mx) = r
-            .vector(MOMENT[0])
-            .filter(|_| r.vector(MEMBRANE[0]).is_some())
-        else {
+    fn entities(&mut self, set: u32, r: &ResultSet) -> Result<(Location, Vec<Id>), String> {
+        let route = routes::choose(&self.source, r)?;
+        if route != Route::Resultants && self.ilt.is_some() {
             return Err(
-                "it holds no shell force and moment resultants (CalculiX results do not; MYSTRAN needs ELFORCE output)".into(),
+                "the curved-corner check needs element force resultants (MYSTRAN ELFORCE on non-composite shells, or typed-in values)".into(),
             );
-        };
+        }
+        self.routes.insert(set, route);
         let ids: Vec<Id> = self
             .elements
             .iter()
             .copied()
-            .filter(|e| mx.get(*e).is_some())
+            .filter(|&e| self.has(route, r, e))
             .collect();
         if ids.len() < self.elements.len() {
             self.notes.insert(format!(
-                "{} laminate element(s) have no force results in output set '{}'.",
+                "{} laminate element(s) have no results in output set '{}'.",
                 self.elements.len() - ids.len(),
                 r.title
             ));
         }
-        if self.sign.is_none() {
-            self.notes.insert(
-                "Shell moment sign taken from the solver: the results are MYSTRAN-style resultants, which print a positive moment with the +z face in compression. Override it in the check if they came from elsewhere.".into(),
-            );
+        self.notes.insert(format!(
+            "Output set '{}': ply stresses from {}.",
+            r.title,
+            route.describe()
+        ));
+        match route {
+            Route::Plies => {
+                self.notes.insert(
+                    "The solver reports one station per ply, so ply surfaces, where bending stresses peak, are not evaluated; choose \"Nodal displacements\" to check bottom, middle and top of every ply.".into(),
+                );
+            }
+            Route::Resultants if self.sign.is_none() => {
+                self.notes.insert(
+                    "Shell moment sign taken from the solver: the results are MYSTRAN-style resultants, which print a positive moment with the +z face in compression. Override it in the check if they came from elsewhere.".into(),
+                );
+            }
+            Route::Displacements if self.check_ils => {
+                self.notes.insert(
+                    "Interlaminar shear is not checked from displacements: they give no transverse shear force.".into(),
+                );
+            }
+            _ => {}
         }
         if ids.is_empty() {
-            return Err("none of the selected elements has force results in it".into());
+            return Err("none of the selected elements has results in it".into());
         }
         Ok((Location::Element, ids))
     }
@@ -515,6 +541,10 @@ impl Evaluator for Laminate {
         id: Id,
         trail: Option<&mut Trail>,
     ) -> Result<Eval, String> {
+        let route = self.routes.get(&set).copied().unwrap_or(Route::Resultants);
+        if route == Route::Plies {
+            return self.check_plies(set, r, id, trail);
+        }
         let e = element(&self.model, id)?;
         let property = self
             .model
@@ -522,13 +552,15 @@ impl Evaluator for Laminate {
             .get(&e.pid)
             .ok_or_else(|| format!("property {} is missing", e.pid))?;
         let mut forces = ShellResultants::default();
-        for i in 0..3 {
-            forces.n[i] = value(r, MEMBRANE[i], id)?;
-            forces.m[i] = value(r, MOMENT[i], id)?;
-        }
-        let want_shear = self.check_ils || self.ilt.is_some() || r.vector(SHEAR[0]).is_some();
-        if want_shear {
-            forces.q = [value(r, SHEAR[0], id)?, value(r, SHEAR[1], id)?];
+        if route == Route::Resultants {
+            for i in 0..3 {
+                forces.n[i] = value(r, MEMBRANE[i], id)?;
+                forces.m[i] = value(r, MOMENT[i], id)?;
+            }
+            let want_shear = self.check_ils || self.ilt.is_some() || r.vector(SHEAR[0]).is_some();
+            if want_shear {
+                forces.q = [value(r, SHEAR[0], id)?, value(r, SHEAR[1], id)?];
+            }
         }
         let frame = self.geometry.shell(e)?;
         let mut options = self.options.clone();
@@ -540,22 +572,33 @@ impl Evaluator for Laminate {
             } => (*allowable_shear != 0.0).then(|| allowable_shear.abs()),
             _ => None,
         };
+        let ils_wanted = self.check_ils && route == Route::Resultants;
         options.ils_allowable = self
             .ils_input
             .or(own)
-            .filter(|_| self.check_ils)
+            .filter(|_| ils_wanted)
             .map(|a| a * self.knockdown);
         let materials = |mid: Id| self.model.materials.get(&mid).map(|m| &m.data);
-        let mut result = analyze_element(
-            &property.data,
-            materials,
-            &forces,
-            self.temperature,
-            &options,
-        )
+        let mut result = if route == Route::Displacements {
+            analyze_element_strains(
+                &property.data,
+                materials,
+                self.strains(r, id)?,
+                self.temperature,
+                &options,
+            )
+        } else {
+            analyze_element(
+                &property.data,
+                materials,
+                &forces,
+                self.temperature,
+                &options,
+            )
+        }
         .map_err(|e| e.to_string())?;
         // Without a shear check the crate may still report one from the property.
-        if !self.check_ils {
+        if !ils_wanted {
             result.ils.allowable = None;
             result.ils.margin = None;
             result.margin = result.strength.margin;
@@ -642,6 +685,7 @@ impl Evaluator for Laminate {
         if let Some(t) = trail {
             t.head("Loads");
             t.text("Output set", format!("{set} {}", r.title));
+            t.text("Stresses from", route.describe());
             t.list("Nxx, Nyy, Nxy (element axes, as read)", &forces.n);
             t.list("Mxx, Myy, Mxy (element axes, as read)", &forces.m);
             t.list("Qx, Qy (element axes, as read)", &forces.q);

@@ -878,3 +878,70 @@ fn solver_weakness_rules_follow_the_settings() {
     s.settings.analysis.checks.calculix_few_buckling_modes = false;
     assert!(!warned(&s, rule, &other));
 }
+
+/// One source of truth: for every fixture, the deck the program writes with its
+/// default settings is the deck `sf_solve` writes with its own defaults, which
+/// is the path the benchmark suite takes. Needs no solver.
+#[test]
+fn the_program_and_the_benchmarks_write_the_same_decks() {
+    let registry = Registry::builtin();
+    let settings = Settings::default();
+    let mut compared = 0;
+    let folders = std::fs::read_dir(repository().join("fixtures"))
+        .into_iter()
+        .flatten()
+        .flatten();
+    for folder in folders {
+        let Ok(files) = std::fs::read_dir(folder.path()) else {
+            continue;
+        };
+        for file in files.flatten().map(|f| f.path()) {
+            if file.extension().is_none_or(|e| e != "bdf") {
+                continue;
+            }
+            let Ok(read) = sf_nastran::read_bdf_file(&file) else {
+                continue;
+            };
+            let Some(analysis) = read.model.analyses.values().next() else {
+                continue;
+            };
+            for key in ["calculix", "mystran"] {
+                let Some(solver) = registry.get(key) else {
+                    continue;
+                };
+                let mut a = analysis.clone();
+                a.solver = key.into();
+                let theirs = sf_solve::deck_for(
+                    solver.as_ref(),
+                    &read.model,
+                    &a,
+                    &sf_solve::JobSettings::default(),
+                );
+                let ours = setup::deck(&registry, &read.model, &a, &settings);
+                match (ours, theirs) {
+                    (Ok(ours), Ok((theirs, _))) => {
+                        assert_eq!(ours.text, theirs.text, "{key} {}", file.display());
+                        compared += 1;
+                    }
+                    (Err(_), Err(_)) => {}
+                    (ours, _) => panic!("{key} {}: only one path failed: {ours:?}", file.display()),
+                }
+            }
+        }
+    }
+    assert!(compared > 30, "only {compared} decks were compared");
+}
+
+#[test]
+fn a_new_analysis_takes_the_formulations_of_the_preferences() {
+    let mut s = AppState::new(Settings::default(), None);
+    s.settings
+        .analysis
+        .formulations
+        .insert("calculix:Hexa8".into(), "C3D8".into());
+    let id = new_analysis(&mut s);
+    assert_eq!(
+        s.doc.model.analyses[&id].solution.elements["calculix:Hexa8"],
+        "C3D8"
+    );
+}

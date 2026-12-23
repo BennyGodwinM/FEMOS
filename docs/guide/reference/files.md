@@ -52,7 +52,9 @@ example the `UM`/`ALPHA` fields of RBE3 and the location fields of CBUSH.
 | Steps and output | *STEP, *END STEP, *STATIC, *FREQUENCY, *BUCKLE, *NODE FILE, *EL FILE, *NODE PRINT, *EL PRINT |
 
 Not supported (kept as text or warned): face-based coupling surfaces, *MPC,
-*AMPLITUDE, dynamics, heat flux, line loads, anisotropic elasticity. A beam
+*AMPLITUDE, dynamic and heat flux keywords, line loads, anisotropic elasticity.
+Stressfield writes dynamic, plasticity and heat decks but does not yet read those
+keywords back. A beam
 element reads back as a bar.
 
 ## Results

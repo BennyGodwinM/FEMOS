@@ -525,7 +525,7 @@ impl Reader {
             "S6" => (Some(Tria6), 6),
             "S8" | "S8R" => (Some(Quad8), 8),
             "C3D4" => (Some(Tetra4), 4),
-            "C3D10" => (Some(Tetra10), 10),
+            "C3D10" | "C3D10T" => (Some(Tetra10), 10),
             "C3D6" => (Some(Penta6), 6),
             "C3D15" => (Some(Penta15), 15),
             "C3D8" | "C3D8R" | "C3D8I" => (Some(Hexa8), 8),

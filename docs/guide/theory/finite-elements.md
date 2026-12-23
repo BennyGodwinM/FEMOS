@@ -28,8 +28,8 @@ type Stressfield writes.
 | Shear panel | CSHEAR | **not available** |
 | Tetra4 / Tetra10 | CTETRA | C3D4 / C3D10 |
 | Penta6 / Penta15 | CPENTA | C3D6 / C3D15 |
-| Hexa8 | CHEXA (`IN` = 2) | **C3D8** by default; C3D8I or C3D8R selectable |
-| Hexa20 | CHEXA | C3D20R (default) |
+| Hexa8 | CHEXA (`IN` = 2) | **C3D8I** by default; C3D8 or C3D8R selectable per analysis |
+| Hexa20 | CHEXA | C3D20R (default); C3D20 in buckling analyses |
 | Rigid | RBE2 | *RIGID BODY or *KINEMATIC |
 | Interpolation | RBE3 | DCOUP3D |
 
@@ -40,11 +40,28 @@ triangles, and not a 2D anisotropic (MAT2) material.
 
 | Type | MYSTRAN | CalculiX |
 |---|---|---|
-| Static | SOL 101 | *STATIC |
-| Normal modes | SOL 103 | *FREQUENCY |
-| Linear buckling | SOL 105 | *BUCKLE |
-| Nonlinear static, steady heat | no | yes |
-| Frequency response, transient | no deck is written | no deck is written |
+| Linear static | yes (SOL 101) | yes (*STATIC) |
+| Normal modes | yes (SOL 103) | yes (*FREQUENCY) |
+| Linear buckling | yes (SOL 105) | yes (*BUCKLE) |
+| Thermal stress | yes (temperature load) | yes (temperature load) |
+| Prestressed modes | no | yes |
+| Nonlinear static: large displacement, plasticity | no | yes |
+| Heat transfer, steady and transient | no | yes |
+| Frequency response, modal | no | yes |
+| Transient response, modal and direct | no | yes |
+| Frequency response (direct), response spectrum, complex modes | no | no |
+
+"No" for MYSTRAN means that version 19.0.0 accepts only static, modes and
+buckling (SOL 101, 103, 105 and 31). Contact is not modelled: it can only be
+added as extra deck lines. NASA NASTRAN-95 has a deck writer for static, modes
+and buckling but no executable, so it runs nothing.
+
+The evidence behind each entry is in
+[`docs/SOLVERS.md`](https://github.com/BennyGodwinM/stressfield/blob/main/docs/SOLVERS.md),
+and the check values in [Benchmarks](../verification/benchmarks.md).
+
+The CalculiX deck **reader** does not read dynamic, plasticity and similar
+keywords back into the model; an imported deck keeps them as text.
 
 ## Shells in CalculiX
 
@@ -92,8 +109,10 @@ imperfections, no pre-buckling deflection, no plasticity.
 Two solver pitfalls, both of which return a number with no error:
 
 1. **CalculiX can miss the lowest factor** when few modes are requested. On one
+   <!-- bench: 1 -> 12223 + 4 -> 8570 -->
    block: 1 mode requested gave a factor of 12223, 2 gave 10321, 3 gave 8744, 6
    gave 8569. Stressfield asks for at least 6 and reports the lowest.
+
 2. **MYSTRAN's geometric stiffness for solid elements is incomplete**, about 17 %
    low under a transverse (shear) preload on a compact block and about +3 % under
    axial load. Stressfield warns. See [limitations](../verification/limitations.md).

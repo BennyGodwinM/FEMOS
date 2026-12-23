@@ -112,6 +112,12 @@ pub fn deck_for(
     analysis: &Analysis,
     settings: &JobSettings,
 ) -> Result<(DeckText, Option<Converted>), Error> {
+    // The choices stored on the analysis, unless the job brings its own.
+    let mut own = settings.clone();
+    if own.solution == SolutionOptions::default() {
+        own.solution = analysis.solution.clone();
+    }
+    let settings = &own;
     let Some(converted) = solver.convert(model, settings)? else {
         return Ok((solver.write_deck(model, analysis, settings)?, None));
     };
@@ -488,6 +494,17 @@ impl Job {
             raised.keep_asked(&mut results);
         }
         let mut options = options_text(&self.analysis, &self.settings.solution);
+        let mut deck_options = self.settings.calculix.clone();
+        if converted.is_some() {
+            deck_options.quad8 = sf_calculix::Quad8Type::S8R;
+        }
+        let buckling = matches!(self.analysis.kind, sf_model::AnalysisKind::Buckling { .. });
+        crate::formulation::apply_calculix(&mut deck_options, &self.settings.solution, buckling);
+        let elements =
+            crate::formulation::used(def.key, solved, &self.settings.solution, &deck_options);
+        if !elements.is_empty() {
+            options = format!("{options}; elements {elements}");
+        }
         if let Some(raised) = raised {
             options = format!("{options}; {raised}");
         }
@@ -509,6 +526,39 @@ impl Job {
         };
         for set in &mut results.sets {
             set.provenance = Some(provenance.clone());
+        }
+        let mut warnings = warnings;
+        let tolerance = self.settings.checks.equilibrium_tolerance_ppm;
+        let static_run = matches!(self.analysis.kind, sf_model::AnalysisKind::Static);
+        if static_run && tolerance > 0 {
+            for set in &mut results.sets {
+                if set.kind != sf_model::ResultKind::Static {
+                    continue;
+                }
+                let text = match crate::equilibrium::balance(
+                    &self.model,
+                    solved,
+                    &self.analysis,
+                    set,
+                    def.key == "calculix",
+                ) {
+                    Ok(b) => {
+                        if b.imbalance > f64::from(tolerance) * 1e-6 {
+                            warnings.push(format!(
+                                "EQUILIBRIUM: {}: applied load and reactions differ by {:.3}% (tolerance {:.3}%)",
+                                set.title,
+                                100.0 * b.imbalance,
+                                f64::from(tolerance) * 1e-4
+                            ));
+                        }
+                        b.describe()
+                    }
+                    Err(why) => format!("not checked: {why}"),
+                };
+                if let Some(p) = &mut set.provenance {
+                    p.equilibrium = text;
+                }
+            }
         }
         outcome.results = results;
         outcome.reader_warnings = warnings;

@@ -4,7 +4,7 @@
 use crate::interop::{self, CalculixExport, ExportSettings, Format, NastranExport};
 use crate::state::AppState;
 use eframe::egui;
-use sf_calculix::{BarType, Hexa20Type, Hexa8Type, Quad4Type, Quad8Type, RigidStyle};
+use sf_calculix::{BarType, Hexa20Type, Hexa8Type, Quad4Type, Quad8Type, RigidStyle, Tetra10Type};
 use sf_model::Id;
 use sf_nastran::{FieldFormat, Flavor};
 
@@ -47,7 +47,7 @@ fn choice<T: PartialEq + Copy>(ui: &mut egui::Ui, label: &str, value: &mut T, al
     ui.end_row();
 }
 
-fn nastran(ui: &mut egui::Ui, o: &mut NastranExport) {
+fn nastran(ui: &mut egui::Ui, o: &mut NastranExport, from_analysis: bool) {
     choice(
         ui,
         "Solver flavour",
@@ -87,6 +87,10 @@ fn nastran(ui: &mut egui::Ui, o: &mut NastranExport) {
     ui.label("NASTRAN-95 TIME (minutes)");
     ui.add(egui::DragValue::new(&mut o.nastran95_time).range(1..=100_000));
     ui.end_row();
+    if from_analysis {
+        analysis_decides(ui);
+        return;
+    }
     ui.label("MYSTRAN solid IN");
     ui.horizontal(|ui| {
         let mut on = o.mystran_solid_in.is_some();
@@ -100,7 +104,7 @@ fn nastran(ui: &mut egui::Ui, o: &mut NastranExport) {
     ui.end_row();
 }
 
-fn calculix(ui: &mut egui::Ui, o: &mut CalculixExport) {
+fn calculix(ui: &mut egui::Ui, o: &mut CalculixExport, from_analysis: bool) {
     choice(
         ui,
         "4-node shell",
@@ -113,22 +117,11 @@ fn calculix(ui: &mut egui::Ui, o: &mut CalculixExport) {
         &mut o.quad8,
         &[(Quad8Type::S8, "S8"), (Quad8Type::S8R, "S8R")],
     );
-    choice(
-        ui,
-        "8-node solid",
-        &mut o.hexa8,
-        &[
-            (Hexa8Type::C3D8, "C3D8"),
-            (Hexa8Type::C3D8R, "C3D8R"),
-            (Hexa8Type::C3D8I, "C3D8I"),
-        ],
-    );
-    choice(
-        ui,
-        "20-node solid",
-        &mut o.hexa20,
-        &[(Hexa20Type::C3D20, "C3D20"), (Hexa20Type::C3D20R, "C3D20R")],
-    );
+    if from_analysis {
+        analysis_decides(ui);
+    } else {
+        solids(ui, o);
+    }
     choice(
         ui,
         "Bar and beam",
@@ -168,6 +161,40 @@ fn calculix(ui: &mut egui::Ui, o: &mut CalculixExport) {
     ui.end_row();
 }
 
+fn analysis_decides(ui: &mut egui::Ui) {
+    ui.label("Solid elements");
+    ui.weak("As the analysis says (Analysis Manager, Element formulation)");
+    ui.end_row();
+}
+
+fn solids(ui: &mut egui::Ui, o: &mut CalculixExport) {
+    choice(
+        ui,
+        "8-node solid",
+        &mut o.hexa8,
+        &[
+            (Hexa8Type::C3D8, "C3D8"),
+            (Hexa8Type::C3D8R, "C3D8R"),
+            (Hexa8Type::C3D8I, "C3D8I"),
+        ],
+    );
+    choice(
+        ui,
+        "20-node solid",
+        &mut o.hexa20,
+        &[(Hexa20Type::C3D20, "C3D20"), (Hexa20Type::C3D20R, "C3D20R")],
+    );
+    choice(
+        ui,
+        "10-node tetrahedron",
+        &mut o.tetra10,
+        &[
+            (Tetra10Type::C3D10, "C3D10"),
+            (Tetra10Type::C3D10T, "C3D10T"),
+        ],
+    );
+}
+
 pub fn show(ctx: &egui::Context, s: &mut AppState) {
     let Some(mut dialog) = s.export.take() else {
         return;
@@ -197,9 +224,21 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
                         }
                     });
                 ui.end_row();
+                // A deck of an analysis for the same solver is written as that
+                // analysis says, solid formulations included.
+                let from_analysis = dialog
+                    .analysis
+                    .and_then(|id| s.doc.model.analyses.get(&id))
+                    .is_some_and(|a| match format {
+                        Format::Nastran => {
+                            a.solver == "mystran"
+                                && dialog.draft.nastran.flavor == sf_nastran::Flavor::Mystran
+                        }
+                        Format::CalculiX => a.solver == "calculix",
+                    });
                 match format {
-                    Format::Nastran => nastran(ui, &mut dialog.draft.nastran),
-                    Format::CalculiX => calculix(ui, &mut dialog.draft.calculix),
+                    Format::Nastran => nastran(ui, &mut dialog.draft.nastran, from_analysis),
+                    Format::CalculiX => calculix(ui, &mut dialog.draft.calculix, from_analysis),
                 }
             });
         ui.add_space(6.0);

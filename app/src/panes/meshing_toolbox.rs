@@ -1,13 +1,14 @@
 //! The Meshing Toolbox: collapsible tools for building a mesh by hand. Tools
 //! that need geometry are shown disabled until their stage lands.
 
-use crate::commands::{Command, Stage};
+use crate::commands::Command;
 use crate::geometry::{Action as Geo, FormKind as Form};
 use crate::icons::{self, Icon};
 use crate::meshing::{form, Action, Preset, Tool};
 use crate::panes::entity_editor::{category, fields};
 use crate::state::AppState;
 use crate::theme::rgb;
+use crate::tools::Dialog;
 use eframe::egui;
 
 fn icon(tool: Tool) -> Icon {
@@ -101,17 +102,27 @@ const SECTIONS: [(&str, &[Tool]); 3] = [
     ),
 ];
 
-type Later = (&'static str, Stage, &'static [(&'static str, Icon)]);
+/// Solid meshing: tetrahedra in the docked geometry form, the others in
+/// their own dialogs.
+const SOLID: [(&str, Icon, Solid); 3] = [
+    ("Tet Mesh", Icon::ElementTet, Solid::Tet),
+    (
+        "Hex Mesh",
+        Icon::ElementSolid,
+        Solid::Dialog(Dialog::HexMesh),
+    ),
+    (
+        "Mid-surface",
+        Icon::GeoSurface,
+        Solid::Dialog(Dialog::MidSurface),
+    ),
+];
 
-const LATER: [Later; 1] = [(
-    "Solid Meshing",
-    Stage::Geometry,
-    &[
-        ("Tet Mesh", Icon::ElementTet),
-        ("Hex Mesh", Icon::ElementSolid),
-        ("Mid-surface", Icon::GeoSurface),
-    ],
-)];
+#[derive(Clone, Copy)]
+enum Solid {
+    Tet,
+    Dialog(Dialog),
+}
 
 /// Sizing and meshing of geometry, drawn like the hand-meshing tools.
 const SIZING: [(Form, Icon); 4] = [
@@ -173,11 +184,35 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Vec<Command> {
                     out.extend(crate::geometry::form::show(ui, s, kind));
                 }
             }
-            for (title, stage, tools) in LATER {
-                category(ui, title);
-                for (name, icon) in tools {
-                    header(ui, *icon, name, None)
-                        .on_hover_text(Command::Planned(name, stage).disabled_note());
+            category(ui, "Solid Meshing");
+            for (name, icon, what) in SOLID {
+                match what {
+                    Solid::Tet => {
+                        let kind = Form::MeshSolid;
+                        let open = s.geometry.docked && s.geometry.open == Some(kind);
+                        let r = header(ui, icon, name, Some(open));
+                        if r.clicked() {
+                            out.push(Command::Geometry(if open {
+                                Geo::Close
+                            } else {
+                                Geo::Open(kind, true)
+                            }));
+                        }
+                        if open {
+                            crate::gmsh::docked_row(ui, s, kind);
+                            out.extend(crate::geometry::form::show(ui, s, kind));
+                        }
+                    }
+                    Solid::Dialog(dialog) => {
+                        let open = s.tools.open == Some(dialog);
+                        if header(ui, icon, name, Some(open)).clicked() {
+                            out.push(Command::Tool(if open {
+                                crate::tools::Action::Close
+                            } else {
+                                crate::tools::Action::Open(dialog)
+                            }));
+                        }
+                    }
                 }
             }
         });

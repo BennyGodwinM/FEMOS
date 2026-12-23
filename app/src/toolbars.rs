@@ -2,7 +2,7 @@
 //! edge or floating as small palettes. They are data; every button sends a
 //! [`Command`]. What is on each bar can be chosen, and new bars made.
 
-use crate::commands::{Command, Stage};
+use crate::commands::Command;
 use crate::dock::bars::{self as docking, BarHit, Dest};
 use crate::dock::{Drag, Moving};
 use crate::entity::Kind;
@@ -296,10 +296,7 @@ fn entry(icon: Icon, cmd: Command) -> Entry {
 pub fn bars() -> Vec<Bar> {
     use Command as C;
     use Icon as I;
-    use Stage as S;
     let go = |i: Icon, c: Command| Tool::Button(entry(i, c));
-    let plan = |i: Icon, n: &'static str, s: Stage| Tool::Button(entry(i, C::Planned(n, s)));
-    let planned = |i: Icon, n: &'static str, s: Stage| entry(i, C::Planned(n, s));
     let tool = |i: Icon, t: MeshTool, p: Preset| {
         Tool::Button(entry(i, C::Mesh(crate::meshing::Action::Open(t, p))))
     };
@@ -346,7 +343,7 @@ pub fn bars() -> Vec<Bar> {
                     vec![
                         entry(I::Import, C::Import),
                         entry(I::OutputSet, C::ImportResults),
-                        planned(I::GeoSolid, "Import Geometry...", S::Cad),
+                        entry(I::GeoSolid, C::Gmsh(crate::gmsh::Action::ImportPick)),
                     ],
                 ),
                 drop(
@@ -364,7 +361,7 @@ pub fn bars() -> Vec<Bar> {
                 go(I::Delete, C::DeleteSelected),
                 Tool::Sep,
                 go(I::Preferences, C::Preferences),
-                plan(I::Help, "User Guide", S::Release),
+                go(I::Help, C::Tool(crate::tools::Action::Help(None))),
                 go(I::About, C::About),
             ],
         ),
@@ -446,7 +443,10 @@ pub fn bars() -> Vec<Bar> {
                     C::SelectKind(Kind::Element),
                     kinds(C::SelectKind),
                 ),
-                plan(I::Measure, "Measure...", S::Later),
+                go(
+                    I::Measure,
+                    C::Tool(crate::tools::Action::Open(crate::tools::Dialog::Measure)),
+                ),
             ],
         ),
         bar(
@@ -504,7 +504,13 @@ pub fn bars() -> Vec<Bar> {
                 geo(I::GeoPoint, Form::Point),
                 geo(I::GeoCurve, Form::Line),
                 geo(I::GeoSurface, Form::Surface),
-                plan(I::GeoSolid, "Solid", S::Geometry),
+                go(
+                    I::GeoSolid,
+                    C::Geometry(crate::geometry::Action::Open(
+                        crate::geometry::form::FormKind::Box,
+                        false,
+                    )),
+                ),
             ],
         ),
         bar(

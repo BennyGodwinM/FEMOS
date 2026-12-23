@@ -152,7 +152,7 @@ fn defaults_and_conversions() {
 #[test]
 fn unrepresentable_cards_are_kept_and_written_back() {
     let cards = [
-        "CBUSH,1,1,1,2,,,,3",
+        "CBUSH,1,1,1,2,0.,1.,0.,,+b\n+b,,,,,,9.",
         "RBE3,2,,1,123,1.0,123,2,,+a\n+a,UM,3,123",
         "MAT9,4,10.,1.,1.,2.,,,10.,+\n+,1.,,,,10.",
         "AELIST,7,1001,THRU,1010",

@@ -228,8 +228,12 @@ pub fn deck(
         .get(&analysis.solver)
         .ok_or_else(|| format!("no solver is registered as \"{}\"", analysis.solver))?;
     let job = job_settings(settings, analysis);
-    sf_solve::deck_for(solver.as_ref(), model, analysis, &job)
-        .map(|(deck, _)| deck)
+    let (model, notes) = crate::connect::prepared(model, &analysis.solver);
+    sf_solve::deck_for(solver.as_ref(), &model, analysis, &job)
+        .map(|(mut deck, _)| {
+            deck.warnings.extend(notes);
+            deck
+        })
         .map_err(|e| e.to_string())
 }
 

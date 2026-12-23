@@ -136,6 +136,7 @@ fn general(ui: &mut egui::Ui, d: &mut Settings) {
             );
             ui.end_row();
         });
+    crate::update::preferences(ui, &mut d.update);
     ui.add_space(6.0);
     if ui.button("Restore defaults").clicked() {
         let company = Settings::company();
@@ -143,7 +144,47 @@ fn general(ui: &mut egui::Ui, d: &mut Settings) {
         d.recent_count = company.recent_count;
         d.startup = company.startup;
         d.ask_save_imported = company.ask_save_imported;
+        d.update = company.update;
+        d.tools = company.tools;
     }
+    tool_defaults(ui, &mut d.tools);
+}
+
+/// The guide address and the defaults of the Connect and Fastener dialogs.
+fn tool_defaults(ui: &mut egui::Ui, t: &mut crate::tools::settings::ToolSettings) {
+    ui.add_space(6.0);
+    ui.collapsing("Help, Connect and solid mesh defaults", |ui| {
+        egui::Grid::new("tool-defaults")
+            .num_columns(2)
+            .show(ui, |ui| {
+                ui.label("User guide address");
+                field(
+                    ui,
+                    &mut t.guide_url,
+                    320.0,
+                    crate::tools::settings::GUIDE_URL,
+                );
+                ui.end_row();
+                let number = |ui: &mut egui::Ui, label: &str, v: &mut f64| {
+                    ui.label(label);
+                    ui.add(egui::DragValue::new(v).speed(0.01).range(0.0..=1e15));
+                    ui.end_row();
+                };
+                number(ui, "Connection tolerance", &mut t.connect_tolerance);
+                for (i, k) in t.spring_stiffness.iter_mut().enumerate() {
+                    number(ui, &format!("Spring stiffness K{}", i + 1), k);
+                }
+                number(ui, "Fastener diameter", &mut t.fastener_diameter);
+                number(ui, "Spider radius / half diameter", &mut t.spider_factor);
+                for (i, k) in t.fastener_stiffness.iter_mut().enumerate() {
+                    number(ui, &format!("Fastener stiffness {}", i + 1), k);
+                }
+                number(ui, "Hex mesh element size", &mut t.hex_size);
+                ui.label("Hex mesh layers");
+                ui.add(egui::DragValue::new(&mut t.hex_layers).range(1..=1000));
+                ui.end_row();
+            });
+    });
 }
 
 /// A text box of a set width, which a grid cell would otherwise shrink.
@@ -348,6 +389,14 @@ fn solvers(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, forget: &mut V
                 "Solve linear shells as quadratic (S8R, S6)",
             );
             ui.end_row();
+            for (solver, name) in [("calculix", "CalculiX"), ("mystran", "MYSTRAN")] {
+                ui.label(format!("New {name} analyses"));
+                ui.vertical(|ui| {
+                    ui.label("Element formulation");
+                    crate::solve::formulation::choices(ui, solver, &mut a.formulations, |_| true);
+                });
+                ui.end_row();
+            }
             ui.label("MYSTRAN buckling");
             ui.checkbox(
                 &mut a.checks.mystran_solid_buckling,
@@ -372,6 +421,17 @@ fn solvers(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, forget: &mut V
                     &mut checks.calculix_few_buckling_modes,
                     "Otherwise warn when fewer are asked for",
                 );
+            });
+            ui.end_row();
+            ui.label("Applied load versus reactions");
+            ui.horizontal(|ui| {
+                ui.label("Flag above");
+                ui.add(
+                    egui::DragValue::new(&mut a.checks.equilibrium_tolerance_ppm)
+                        .range(0..=1_000_000)
+                        .suffix(" ppm"),
+                )
+                .on_hover_text("1000 ppm is 0.1 %; 0 turns the check off");
             });
             ui.end_row();
             ui.label("Closing with jobs running");

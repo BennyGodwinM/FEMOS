@@ -10,13 +10,14 @@ use sf_scene::{ContourValues, Conversion, Split};
 pub fn describe(
     model: &Model,
     vector: &OutputVector,
+    corners: &[&OutputVector],
     conversion: Conversion,
     split: Split,
     picked: EntityRef,
     format: NumberFormat,
 ) -> Option<String> {
     let name = &vector.name;
-    let values = ContourValues::new(model, vector, conversion, split, &|_| true);
+    let values = ContourValues::with_corners(model, vector, corners, conversion, split, &|_| true);
     let span = |v: &[f64]| {
         let lo = v.iter().copied().fold(f64::INFINITY, f64::min);
         let hi = v.iter().copied().fold(f64::NEG_INFINITY, f64::max);
@@ -102,6 +103,7 @@ mod tests {
             describe(
                 &m,
                 &v,
+                &[],
                 Conversion::Average,
                 Split::None,
                 r,

@@ -26,8 +26,17 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
         return;
     }
     let picture = logo(ctx);
+    // Looked up once per opening: finding the programs touches the disk.
+    let store = egui::Id::unique("about-solvers");
+    let solvers = ctx
+        .data(|d| d.get_temp::<Vec<String>>(store))
+        .unwrap_or_else(|| {
+            let lines = crate::tools::help::solver_lines(s);
+            ctx.data_mut(|d| d.insert_temp(store, lines.clone()));
+            lines
+        });
     let modal = egui::Modal::new(egui::Id::unique("about")).show(ctx, |ui| {
-        ui.set_width(380.0);
+        ui.set_width(460.0);
         ui.vertical_centered(|ui| {
             ui.add_space(8.0);
             if let Some(t) = &picture {
@@ -41,6 +50,17 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
             ui.add_space(8.0);
             ui.weak("MIT licence. Written in Rust with egui.");
             ui.hyperlink(env!("CARGO_PKG_REPOSITORY"));
+            ui.add_space(8.0);
+            egui::CollapsingHeader::new("Solvers")
+                .default_open(true)
+                .show(ui, |ui| {
+                    for line in &solvers {
+                        ui.add(egui::Label::new(line).wrap());
+                    }
+                });
+            ui.collapsing("Third-party notices", |ui| {
+                ui.label(crate::tools::help::NOTICES);
+            });
             ui.add_space(10.0);
             ui.button("Close").clicked()
         })
@@ -48,5 +68,6 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
     });
     if modal.inner || modal.should_close() {
         s.about_open = false;
+        ctx.data_mut(|d| d.remove::<Vec<String>>(store));
     }
 }

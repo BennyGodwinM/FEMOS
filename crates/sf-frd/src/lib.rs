@@ -56,6 +56,7 @@ mod dat;
 mod expand;
 mod frd;
 mod job;
+mod shell;
 mod status;
 mod tensor;
 

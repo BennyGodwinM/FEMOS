@@ -102,6 +102,13 @@ Same block, each hex cut into 6 ten-node tets; consistent tip traction on the fa
 
 The solvers agree to the printed precision.
 
+## 4c. laminate_plate (composite cross-check)
+200 x 100 plate, 8 x 4 elements, plies of 0.25 mm: `sym` [0/45/-45/90]s and `unsym` [0/0/90/90]; E1 135000, E2 10000,
+nu12 0.3, G12 5000. Subcase 1 is Nx = 100 N/mm, subcase 2 Mx = 10 N mm/mm, applied as edge loads. The allowables on the
+`MAT8` cards are for testing only. The `.bdf` decks are linear `CQUAD4` for MYSTRAN, the `.inp` decks quadratic with
+consistent edge loads for CalculiX. Reference: classical lamination theory, worked out in
+`crates/sf-solve/tests/laminate_plate.rs`; the table is in `docs/BENCHMARKS.md`, "Laminate ply stresses".
+
 ## 5. mixed (format fixture, no overall closed form)
 Table-like frame, footprint 400 x 200, height 300: four clamped columns of `CBAR` (20 x 20, two elements each), top of two
 `CQUAD4` (t = 4), two diagonal `CROD` (100 mm^2), `RBE2` from grid 20 (above the deck) to the four top corners, `CONM2`

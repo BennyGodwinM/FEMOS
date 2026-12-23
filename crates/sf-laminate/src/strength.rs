@@ -74,6 +74,38 @@ pub fn check_recovery(
         }
         plies.push(worst);
     }
+    Ok(summary(plies))
+}
+
+/// Apply the criterion to ply stresses a solver reports, one station per ply,
+/// bottom ply first, each in its own material axes (1, 2, 12).
+pub fn check_ply_stresses(
+    lam: &Laminate,
+    stresses: &[[f64; 3]],
+    settings: &FailureSettings,
+) -> Result<LaminateStrength, LamError> {
+    if stresses.len() != lam.plies.len() || lam.plies.is_empty() {
+        return invalid("the number of ply stresses is not the number of plies");
+    }
+    let mut plies = Vec::with_capacity(stresses.len());
+    for (ply, (stress, layer)) in stresses.iter().zip(&lam.plies).enumerate() {
+        let Some(strengths) = layer.def.strengths else {
+            return Err(LamError::MissingData(format!(
+                "strengths of ply {}",
+                ply + 1
+            )));
+        };
+        let result = evaluate(&layer.def.lamina, &strengths, settings, *stress, [0.0; 3])?;
+        plies.push(PlyStrength {
+            ply,
+            location: PlyLocation::Middle,
+            result,
+        });
+    }
+    Ok(summary(plies))
+}
+
+fn summary(plies: Vec<PlyStrength>) -> LaminateStrength {
     let mut crit = 0;
     for i in 1..plies.len() {
         if worse(&plies[i].result, &plies[crit].result) {
@@ -81,12 +113,12 @@ pub fn check_recovery(
         }
     }
     let (load_factor, margin) = (plies[crit].result.strength_ratio, plies[crit].result.margin);
-    Ok(LaminateStrength {
+    LaminateStrength {
         plies,
         critical_ply: crit,
         load_factor,
         margin,
-    })
+    }
 }
 
 fn worse(a: &CriterionResult, b: &CriterionResult) -> bool {

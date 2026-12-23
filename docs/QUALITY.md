@@ -65,71 +65,74 @@ While other people are building in the same folder, use `-p <crate>` instead of
 C compiler (its `ring` and `zstd-sys` dependencies need one). Use a prebuilt
 cargo-deny, or rely on CI.
 
-## Lint and format state (2026-12-23)
+## Lint, format and CI state (2026-12-23)
 
-The tree is clean under `cargo fmt --all --check` and
-`cargo clippy --workspace --all-targets -- -D warnings` (rustc 1.100.1).
-Default `rustfmt` options; there is no `rustfmt.toml`. The only new `allow`
-attributes are on the negated comparisons that reject NaN
-(`neg_cmp_op_on_partial_ord`) and on `Document::revision`
-(`misnamed_getters`), each with its reason.
+CI runs both jobs on every push to `main`. The runs recorded with `gh run list`
+on 2026-12-23 passed up to and including "User guide with theory manual, and its
+Pages workflow"; see the repository's Actions tab for later ones. The tree is
+kept clean under `cargo fmt --all --check` and
+`cargo clippy --workspace --all-targets -- -D warnings`. Default `rustfmt`
+options; there is no `rustfmt.toml`. `allow` attributes are used on negated
+comparisons that reject NaN (`neg_cmp_op_on_partial_ord`) and on
+`Document::revision` (`misnamed_getters`), each with its reason.
 
 `rust-toolchain.toml` says `stable`, so CI may run a newer clippy than a
 developer's PC and report lints that do not show locally.
 
-## Panic-site scan (2026-12-22)
+`tools\docs-check\check-docs.ps1` checks the documents against the code (see
+`tools/docs-check/README.md`). CI does not run it yet.
 
-Non-test code of the eleven crates above (`#[cfg(test)]` blocks, `tests.rs` and
-`testutil.rs` left out; strings and line comments ignored). `sf-solve` and `app`
-were being edited and are not included.
+## Panic-site scan (2026-12-22, history)
 
-| Crate | `unwrap` | `expect` | `panic!` | `unreachable!` | `todo!` | `unimplemented!` | index by literal |
-|---|---|---|---|---|---|---|---|
-| sf-model | 0 | 0 | 0 | 0 | 0 | 0 | 124 |
-| sf-nastran | 0 | 0 | 0 | 0 | 0 | 0 | 75 |
-| sf-calculix | 0 | 0 | 0 | 0 | 0 | 0 | 67 |
-| sf-f06 | 0 | 0 | 0 | 0 | 0 | 0 | 32 |
-| sf-frd | 0 | 0 | 0 | 0 | 0 | 0 | 65 |
-| sf-scene | 0 | 0 | 0 | 0 | 0 | 0 | 23 |
-| sf-laminate | 0 | 0 | 0 | 0 | 0 | 0 | 81 |
-| sf-joints | 0 | 0 | 0 | 0 | 0 | 0 | 51 |
-| sf-metallic | 0 | 0 | 0 | 0 | 0 | 0 | 20 |
-| sf-fatigue | 0 | 0 | 0 | 0 | 0 | 0 | 66 |
-| sf-panels | 0 | 0 | 0 | 0 | 0 | 0 | 15 |
+Non-test code of the eleven crates that existed then (`#[cfg(test)]` blocks,
+`tests.rs` and `testutil.rs` left out; strings and line comments ignored): no
+`unwrap`, `expect`, `panic!`, `unreachable!`, `todo!` or `unimplemented!` in any
+of them. `sf-solve`, `app` and the crates added since (geometry, meshing, Gmsh,
+STEP, scripting, NASTRAN-95) were not covered, and the scan has not been re-run.
+Indexing by literal position was common (about 620 sites), mostly into
+fixed-size arrays; the guards on the riskiest reader sites were checked by hand.
 
-Most literal indexes are into fixed-size arrays such as `[f64; 3]`. The count
-does not cover indexing by a variable or string slicing.
+## Risks found, and what happened to them
 
-The five literal-index sites that lean hardest on input. All are guarded today;
-a change to the guard would turn them into crashes.
+Fixed (the commit subject that fixed each):
 
-| Site | Indexes | Guard |
-|---|---|---|
-| `crates/sf-f06/src/parse.rs:421` | `v[4]` to `v[6]` of a parsed row | row has 8 tokens (line 416) |
-| `crates/sf-calculix/src/reader.rs:405` | `nodes[0]` of a `DCOUP3D` | node count checked at line 400 |
-| `crates/sf-calculix/src/reader.rs:413` | `nodes[2]` of a 3-node beam | same check |
-| `crates/sf-calculix/src/reader/steps.rs:54` | `d.fields[0]` | the line splitter always yields one field |
-| `crates/sf-nastran/src/bulk.rs:209` | `cards[k].lines[0]` | every card is built from at least one line |
+| Risk found on 2026-12-22 | Fixed in |
+|---|---|
+| `GENERATE` / `THRU` ranges limited one at a time, not in total, so repeated lines could exhaust memory; `PLOAD4 ... THRU` in a deck with no elements created a load per id | "Stage 1 complete: Analysis Manager; mesh tools, scripting API, deck reader hardening" |
+| Includes followed any path, including network shares (reader crates) | same commit; the app's own check in "App: post-processing, entity editors, strength checks, crash safety; indexed picking" and "App follow-ups: indexed picking in the view, crate-sourced check defaults, checks under autosave, import save guard, include rule, load combinations" |
+| A solver planted in a `solvers` folder above the current directory, or on `PATH`, would be run | "Geometry and automatic 2D meshing; quadratic-shell solve for CalculiX; solve-path hardening" |
+| Result readers not tested against damaged files | "Result readers hardened against damaged files; source audit of strength constants" |
+| No autosave, crash recovery, panic report, log file; settings written directly | "App: post-processing, entity editors, strength checks, crash safety; indexed picking" |
+| Slow validation and free-face extraction on large models | "Model validation and free-face extraction sped up for million-node models; E-only isotropic material is a warning" |
+| Format and lint warnings; no CI | "Format and lint sweep; add CI workflow" |
+| Huth exponent for bolted metallic joints wrong (0.4 for 2/3) | "Fix Huth exponent for bolted metallic joints (2/3), edge-crack polynomial; source status in theory notes" |
 
-Found while reading, outside the scan. These are not panics, but a small or
-hostile deck can use them:
+Remaining:
 
-* `crates/sf-calculix/src/reader.rs:453` (`GENERATE`) and
-  `crates/sf-nastran/src/control.rs:109` (`THRU`) limit one range to about
-  10 million ids but not the total, so repeated lines can exhaust memory.
-* `crates/sf-nastran/src/bulk.rs:1162`: `PLOAD4 ... THRU` in a deck with no
-  elements creates one load per id in the range, up to 10 million per card.
-* `crates/sf-nastran/src/deck.rs:103` and `crates/sf-calculix/src/deck.rs:208`:
-  includes follow any path, including a network share (see `SECURITY.md`).
-* `crates/sf-solve/src/config.rs:68`: by default a solver is also looked for in
-  `solvers` folders above the current directory and on `PATH`, so a program
-  planted there would be run.
+* CI has no solvers, so agreement with a solver is checked only on a developer's
+  PC.
+* The real-mouse click-through of the whole interface has not been done.
+* Windows log-off or shutdown gives no save prompt and no final recovery copy
+  (winit passes on neither).
+* CalculiX multithreaded SPOOLES returns wrong results in the bundled build; the
+  runner forces one thread unless the user overrides it by name.
+* MYSTRAN solid buckling uses an incomplete geometric stiffness; only a warning
+  is possible.
+* One unexplained MYSTRAN failure (60x12x12 solid model, passed on reruns) and a
+  rare stall with the CalculiX iterative solver and several threads.
+* The NASTRAN-95 translator has never run a deck: no executable exists.
+* Many strength constants are unchecked
+  (`docs/guide/theory/audit.md` lists them).
+* GitHub Actions are pinned by tag, not commit; no release has been made, so no version tags or
+  signing; no independent security review of the script sandbox or the readers.
+* Owner decisions open: the empty stand-in for `smartstring`, the CC0 exception
+  for `tiny-keccak`, the Gmsh GPL position, and 338 files of build output under
+  `tools/bigmodel/target/` still tracked in git.
 
 ## Workspace lint policy (proposed, not applied)
 
 A `[workspace.lints]` table has no effect until each crate adds
-`[lints] workspace = true`, so it was not added while the crates were being
-edited. Proposed for the root `Cargo.toml` once the warnings above are cleared:
+`[lints] workspace = true`, so it has not been added. Proposed for the root `Cargo.toml`:
 
 ```toml
 [workspace.lints.rust]
@@ -151,14 +154,15 @@ integration tests are not covered by those and need an `allow`. Check
 
 ## Gaps against the enterprise-grade list
 
-As of 2026-12-22. "Partial" means some of the item exists.
+As of 2026-12-23. "Partial" means some of the item exists.
 
 | Item | State | Missing |
 |---|---|---|
-| Never lose work | partial | autosave, crash recovery, backup of the previous file; settings are written directly, not atomically (`app/src/settings.rs`); format migration |
-| Never crash on input | partial | panic hook and crash report; truncated and corrupted input tests; total size limits (above) |
-| Traceable numbers | partial | `docs/BENCHMARKS.md`; run identity on every result; solver cross-checks do not run in CI |
-| Scale | open | large-model generator, time budgets, cancel and progress for long operations |
-| Diagnosable | open | log file with levels, "collect diagnostics" |
-| Engineering process | partial | CI is new; no release build, version tags or signing; actions are pinned by tag, not commit |
-| Usable in a company | partial | machine-wide settings, silent install, user guide, accessibility review |
+| Never lose work | mostly | Windows session end (above) |
+| Never crash on input | partial | the panic-site scan of the newer crates; no proof beyond the mutation tests |
+| Traceable numbers | partial | solver cross-checks do not run in CI; printed-source checks of constants |
+| Scale | partial | see the open items in `docs/PERFORMANCE.md` |
+| Diagnosable | done | |
+| Engineering process | partial | a first release, version tags, signing; actions pinned by tag |
+| Usable in a company | partial | installer written but not released or tried on a clean PC; accessibility review |
+| Scriptable | partial | solver runs, meshing, geometry and several calculators are not in the API |

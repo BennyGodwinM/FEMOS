@@ -586,6 +586,19 @@ fn solution(ui: &mut egui::Ui, p: &Palette, s: &mut AppState, a: &mut Analysis) 
     if def.key == "calculix" {
         shell_choice(ui, &mut a.solution, s.settings.analysis.quadratic_shells);
     }
+    let kinds: std::collections::HashSet<_> =
+        s.doc.model.elements.values().map(|e| e.kind).collect();
+    ui.strong("Element formulation");
+    let shown = crate::solve::formulation::choices(ui, def.key, &mut a.solution.elements, |k| {
+        kinds.contains(&k)
+            || (def.key == "mystran"
+                && k == sf_model::ElementKind::Hexa8
+                && kinds.contains(&sf_model::ElementKind::Penta6))
+    });
+    if !shown {
+        note(ui, "The elements of this model have one formulation each.");
+    }
+    ui.add_space(3.0);
     choices(
         ui,
         "Equation solver",

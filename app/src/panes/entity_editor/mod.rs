@@ -273,6 +273,18 @@ fn entity_fields(ui: &mut egui::Ui, cx: &mut Cx<'_>, r: EntityRef) {
         Kind::ConstraintSet => sets::constraint_set(ui, cx, id),
         Kind::Group => sets::group(ui, cx, id),
         Kind::Analysis => analysis::show(ui, cx, id),
+        Kind::Connection => {
+            if let Some(c) = cx.doc.model.connections.get(&id) {
+                fields::grid(ui, "connection", |ui| {
+                    fields::fixed(ui, "ID", id.to_string());
+                    fields::fixed(ui, "Title", c.title.clone());
+                    fields::fixed(ui, "Type", c.kind.label().into());
+                    fields::fixed(ui, "Elements", c.elements.len().to_string());
+                    fields::fixed(ui, "Nodes joined", c.slaves.len().to_string());
+                    fields::fixed(ui, "To change", "Connect > Connection Property".into());
+                });
+            }
+        }
         Kind::LoadCombination => sets::combination(ui, cx, id),
         Kind::OutputSet
         | Kind::OutputVector

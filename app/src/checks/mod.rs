@@ -10,7 +10,7 @@
 mod buckling;
 pub mod calc;
 mod fastener;
-mod geometry;
+pub(crate) mod geometry;
 mod isotropic;
 mod laminate;
 pub mod report;

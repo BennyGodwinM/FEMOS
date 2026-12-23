@@ -55,11 +55,11 @@ from the Geometry and Mesh menus are also in the Meshing Toolbox pane.
 | Reset Pane Layout | Back to the default panes |
 | Switch Dark / Light Theme | Change theme |
 | Script > Editor | Open the Script pane |
-| Script > Run | Run the chosen script |
-| Script > Stop | Stop a running script |
-| Script > Record | Start or stop recording |
-| Measure... | **Not yet available** |
-| Mass Properties... | Mass, centre of gravity and inertia in the Messages pane |
+| Script > Run Script File... | Choose a script file and run it |
+| Script > Stop Script | Stop a running script |
+| Script > Record Script | Start or stop recording |
+| Measure... | Distance (node to node, point to point, node to line or plane) or angle (three nodes, element normals) |
+| Mass Properties... | Length, area, volume, mass, centre of gravity and inertia of the picked elements or the whole model, in any coordinate system |
 | Check Model... | Model checks in the Meshing Toolbox |
 
 ## Geometry
@@ -88,16 +88,17 @@ from the Geometry and Mesh menus are also in the Meshing Toolbox pane.
 | Solid > Extrude Surface... | Solid by extrusion |
 | Solid > Revolve Surface... | Solid by revolution |
 | Solid > From Surfaces... | Solid from a closed set of surfaces |
-| Volume | **Not yet available** |
+| Volume | **Not yet available**: a solid is a closed set of surfaces (*Geometry > Solid*); there is no separate volume entity |
 
 ## Connect
 
 | Command | What it does |
 |---|---|
-| Automatic... | **Not yet available** |
-| Connection Property... | **Not yet available** |
-| Connection Region... | **Not yet available** |
-| Connector... | **Not yet available** |
+| Automatic... | Find parts (properties or groups) within a tolerance and join them |
+| Connection Property... | Edit the title and stiffness of a connection, or delete it |
+| Connection Region... | Automatic connection between chosen groups |
+| Connector... | Join chosen slave nodes to chosen master elements |
+| Fastener... | Two RBE3 spiders joined by a bush, between two plates or two nodes |
 
 ## Model
 
@@ -131,11 +132,12 @@ from the Geometry and Mesh menus are also in the Meshing Toolbox pane.
 | Constraint > Equation... | Constraint equation |
 | Constraint > On Geometry... | Constraint on geometry |
 | Analysis > Analysis Manager... | As on the File menu |
-| Analysis > New Analysis... | New analysis |
+| Analysis > New... | New analysis |
 | Analysis > Analyze | Run the active analysis |
-| Output > Vector... | **Not yet available** |
-| Output > Set... | **Not yet available** |
-| Output > Calculate... | **Not yet available** |
+| Analysis > Charting... | Plot results against time, load factor, frequency, mode or subcase |
+| Output > Vector... | Rename, copy or delete an output vector (needs output sets) |
+| Output > Set... | Rename, copy or delete an output set (needs output sets) |
+| Output > Calculate... | Expression, envelope or linear combination of output sets (needs output sets) |
 | Output > Summary | Extremes and totals of the active output set |
 
 ## Mesh
@@ -147,7 +149,7 @@ from the Geometry and Mesh menus are also in the Meshing Toolbox pane.
 | Geometry - Curve... | Mesh curves with line elements |
 | Geometry - Surface... | Mesh surfaces |
 | Geometry - Solid... | Mesh solids with tetrahedra |
-| Region... | **Not yet available** |
+| Region... | **Not yet available**: the meshers take no per-region controls yet; size curves and surfaces instead |
 | Between... | Structured mesh between nodes |
 | Extrude... | Sweep elements along a vector |
 | Revolve... | Sweep elements about an axis |
@@ -163,10 +165,10 @@ from the Geometry and Mesh menus are also in the Meshing Toolbox pane.
 |---|---|
 | Edit Selected | Edit the selected entity |
 | Copy Selected | Copy the selected entity |
-| Move To... | **Not yet available** |
-| Rotate To... | **Not yet available** |
-| Project... | **Not yet available** |
-| Color... | **Not yet available** |
+| Move To... | Move nodes or geometry points to coordinates or onto a node |
+| Rotate To... | Turn nodes about a centre so that one direction aligns with another |
+| Project... | Project nodes onto a plane, line, element faces, geometry surface or curve |
+| Color... | Set or clear the colour of elements or of properties |
 | Move By... | Move nodes and elements |
 | Rotate By... | Rotate nodes and elements |
 | Merge Nodes... | Merge coincident nodes, with preview |
@@ -218,8 +220,8 @@ A delete that would leave a dangling reference is refused.
 |---|---|
 | New Group | Empty group |
 | Activate Selected | Make the selected item active |
-| Operations... | **Not yet available** |
-| Automatic Add... | **Not yet available** |
+| Operations... | Union, intersection, subtraction or difference of groups, or add related entities |
+| Automatic Add... | One rule-driven group per property, material or element type; edit its rules |
 
 ## View
 
@@ -298,18 +300,9 @@ A delete that would leave a dangling reference is refused.
 
 | Command | What it does |
 |---|---|
-| User Guide | **Not yet available** (also F1) |
+| User Guide | Open this guide in the web browser (F1 opens the page for what is open) |
 | Open Example | Load the built-in stiffened panel |
 | Open Log Folder | Open the folder of log files |
 | Collect Diagnostics... | Zip of logs and settings information |
-| About Stressfield | Version and licence |
+| About Stressfield | Version, licence, solvers found and third-party notices |
 
-## Not yet available outside the menus
-
-| Where | Entry |
-|---|---|
-| Standard toolbar, Import drop-down | Import Geometry... (use *File > Import* instead; it works) |
-| Geometry toolbar | Solid (use *Geometry > Solid*; it works) |
-| Select toolbar | Measure... |
-| Standard toolbar | User Guide |
-| Meshing Toolbox, Solid Meshing | Tet Mesh, Hex Mesh, Mid-surface (tetrahedra: use *Mesh > Geometry - Solid*) |

@@ -189,6 +189,7 @@ pub fn table(
         Kind::Load => vec!["Set", "#", "Type", "Description"],
         Kind::ConstraintSet => vec!["ID", "Title", "Constraints", "Equations"],
         Kind::Group => vec!["ID", "Title", "Nodes", "Elements"],
+        Kind::Connection => vec!["ID", "Title", "Type", "Elements", "Nodes"],
         Kind::Analysis => vec!["ID", "Title", "Type", "Solver", "Subcases"],
         Kind::OutputSet => vec!["ID", "Title", "Subcase", "Vectors"],
         Kind::OutputVector => vec!["Set", "Vector", "Values", "Min", "Max"],
@@ -405,6 +406,16 @@ pub fn table(
                     text(g.title.clone()),
                     Cell::Int(g.nodes.len() as u32),
                     Cell::Int(g.elements.len() as u32),
+                ]
+            }
+            Kind::Connection => {
+                let c = m.connections.get(&r.id)?;
+                vec![
+                    id,
+                    text(c.title.clone()),
+                    text(c.kind.label().to_string()),
+                    Cell::Int(c.elements.len() as u32),
+                    Cell::Int(c.slaves.len() as u32),
                 ]
             }
             Kind::Analysis => {
@@ -881,6 +892,7 @@ mod tests {
             .geometry
             .add_box([0.0, 0.0, 5.0], [1.0; 3], 1e-9)
             .unwrap_or_else(|e| panic!("{e}"));
+        model.connections.insert(1, Default::default());
         let mut doc = Document::new(model, 1);
         doc.results = crate::demo::sample_results(&doc.model);
         for kind in Kind::ALL {

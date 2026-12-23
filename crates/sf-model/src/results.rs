@@ -70,6 +70,9 @@ pub struct Provenance {
     pub ended: String,
     /// Linear shells were solved as quadratic ones.
     pub solved_as_quadratic: bool,
+    /// "Applied load versus reactions" of a static set, or why it could not be
+    /// checked; empty for other analyses.
+    pub equilibrium: String,
 }
 
 impl Provenance {
@@ -98,6 +101,7 @@ impl Provenance {
             ("Job folder", self.job_folder.clone()),
             ("Executable", self.executable.clone()),
             ("Executable file", size.unwrap_or_default()),
+            ("Equilibrium", self.equilibrium.clone()),
         ];
         out.retain(|(_, v)| !v.trim().is_empty());
         out
@@ -319,6 +323,36 @@ pub mod names {
     // Solids: components in the basic system unless the solver says otherwise.
     pub fn solid(what: &str) -> String {
         format!("Solid {what}")
+    }
+
+    // Layered (composite) shells: one vector per ply, in the ply's material axes
+    // (1 along the fibre). Ply 1 is the bottom (-z) ply; values are those the
+    // solver reports for the ply (MYSTRAN: one station, at mid-thickness).
+    pub const PLY_STRESSES: [&str; 6] = [
+        "Fibre Stress",
+        "Matrix Stress",
+        "12 Shear Stress",
+        "13 Shear Stress",
+        "23 Shear Stress",
+        "VonMises Stress",
+    ];
+    pub const PLY_STRAINS: [&str; 6] = [
+        "Fibre Strain",
+        "Matrix Strain",
+        "12 Shear Strain",
+        "13 Shear Strain",
+        "23 Shear Strain",
+        "VonMises Strain",
+    ];
+    /// `what` is one of [`PLY_STRESSES`] or [`PLY_STRAINS`]; `ply` starts at 1.
+    pub fn ply(ply: u32, what: &str) -> String {
+        format!("Ply {ply} {what}")
+    }
+    /// The same quantity at a corner of an element, where the solver reports
+    /// corners apart from the centre; `corner` starts at 1 and counts in the
+    /// element's node order.
+    pub fn corner(name: &str, corner: usize) -> String {
+        format!("{name} Corner {corner}")
     }
 
     // Line elements.

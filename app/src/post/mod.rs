@@ -2,6 +2,8 @@
 //! worked out without a window. The pane and the graphics window draw it.
 
 pub mod anim;
+pub mod averaging;
+pub mod calc;
 pub mod format;
 pub mod query;
 pub mod settings;

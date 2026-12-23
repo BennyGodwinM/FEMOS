@@ -1,0 +1,342 @@
+# What the Stressfield package is made of. The scripts in this folder read every
+# address, name, size, hash and folder from here; nothing is repeated in them.
+# Values observed on 2026-12-22/23: docs/SOLVERS.md. "" means NOT VERIFIED.
+#
+# Only a small part of TOML is read (see common.ps1): tables, arrays of tables,
+# strings in double quotes without escapes, integers, true/false, and one-line
+# or multi-line arrays of strings.
+
+schema = 1
+
+[package]
+name = "Stressfield"
+crate = "stressfield"
+exe = "stressfield.exe"
+publisher = "BennyGodwinM"
+url = "https://github.com/BennyGodwinM/stressfield"
+target = "x86_64-pc-windows-gnullvm"
+# The release workflow builds with exactly this; a local build warns if it differs.
+rust_version = "1.100.1"
+# Copied into the package as they are (folders whole, except `exclude`).
+include = [
+  "examples/scripts",
+  "fixtures/README.md",
+  "fixtures/plate_cantilever",
+  "fixtures/mixed",
+  "fixtures/solid_block",
+  "fixtures/step",
+  "fixtures/step-gmsh",
+  "LICENSE",
+]
+exclude = ["examples/scripts/output"]
+
+# The installer compiler. Version, size and hash are what GitHub's release API
+# published for jrsoftware/issrc on 2026-12-23; the workflow verifies them.
+[innosetup]
+version = "6.7.4"
+url = "https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe"
+file = "innosetup-6.7.4.exe"
+size = 10604576
+sha256 = "a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c"
+
+# group:  "bundled"  in the portable zip and the installer
+#         "optional" fetched by the installer on request
+# status: "available" | "pending" (no binary exists) | "unavailable" (cannot be
+#         fetched with a verified hash; `note` says why)
+
+[[program]]
+id = "mystran"
+name = "MYSTRAN"
+group = "bundled"
+status = "available"
+version = "19.0.0"
+licence = "MIT"
+dir = "mystran"
+url = "https://github.com/MystranSolver/MYSTRANSolver"
+
+  [[program.download]]
+  file = "mystran-19.0.0-windows-x86_64.exe"
+  url = "https://github.com/MystranSolver/MYSTRANSolver/releases/download/19.0.0/mystran-19.0.0-windows-x86_64.exe"
+  size = 24497050
+  sha256 = "0180714701e387a735682cdcc7c90c2d9c76a199769440f36052672fd8722e68"
+
+  [[program.download]]
+  file = "LICENSE.txt"
+  url = "https://raw.githubusercontent.com/MystranSolver/MYSTRANSolver/19.0.0/LICENSE.txt"
+  size = 1066
+  sha256 = "e27071fd9045bb593efd6897e0aeb2ffce55fa5a97131d67e4f87ee47310524b"
+
+  [[program.file]]
+  path = "mystran-19.0.0-windows-x86_64.exe"
+  from = "mystran-19.0.0-windows-x86_64.exe"
+  role = "program"
+  sha256 = "0180714701e387a735682cdcc7c90c2d9c76a199769440f36052672fd8722e68"
+
+  [[program.file]]
+  path = "LICENSE.txt"
+  from = "LICENSE.txt"
+  role = "licence"
+  sha256 = "e27071fd9045bb593efd6897e0aeb2ffce55fa5a97131d67e4f87ee47310524b"
+
+[[program]]
+id = "calculix"
+name = "CalculiX CrunchiX"
+group = "bundled"
+status = "available"
+version = "2.24"
+licence = "GPL-2.0-only"
+dir = "calculix"
+url = "https://www.dhondt.de/"
+
+  [[program.download]]
+  file = "calculix_2.24_4win.zip"
+  url = "https://www.dhondt.de/calculix_2.24_4win.zip"
+  size = 46507937
+  sha256 = "8c22c627a2e134b988121a9028a4b0c20fa9aa834448c94040c5cefadee49905"
+
+  [[program.download]]
+  file = "gpl-2.0.txt"
+  url = "https://www.dhondt.de/gpl-2.0.txt"
+  size = 18092
+  sha256 = "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
+
+  # Where these lie inside the zip is not recorded; they are found by name and
+  # must match exactly once and have the hash given.
+  [[program.file]]
+  path = "ccx_i4_static.exe"
+  from = "calculix_2.24_4win.zip"
+  role = "program"
+  sha256 = "169fd8aa08231db949e8e68ab7cbf84c3b6d477638bf154593ab085936270f71"
+
+  [[program.file]]
+  path = "README_Install"
+  from = "calculix_2.24_4win.zip"
+  role = "doc"
+  sha256 = "d1c54625edf91e0a1a73fcacae64e4e774465e05f81741595d0b2b1a0201d766"
+
+  [[program.file]]
+  path = "gpl-2.0.txt"
+  from = "gpl-2.0.txt"
+  role = "licence"
+  sha256 = "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
+
+  # Corresponding source. Address and size read from the official site; the hash
+  # is NOT VERIFIED (the archive has not been downloaded). The server dates it
+  # 2026-12-18, after the Windows build of 2026-11-15/22: confirm that it is the
+  # source that build was made from. SPOOLES and ARPACK are linked in as well.
+  [[program.source]]
+  file = "ccx_2.24.src.tar.bz2"
+  url = "https://www.dhondt.de/ccx_2.24.src.tar.bz2"
+  size = 1555763
+  sha256 = ""
+
+[[program]]
+id = "gmsh"
+name = "Gmsh"
+group = "bundled"
+status = "available"
+version = "5.0.0"
+licence = "GPL-2.0-or-later WITH linking exception"
+dir = "gmsh"
+url = "https://gmsh.info/"
+
+  [[program.download]]
+  file = "gmsh-5.0.0-Windows64.zip"
+  url = "https://gmsh.info/bin/Windows/gmsh-5.0.0-Windows64.zip"
+  size = 44935303
+  sha256 = "4e6736340f574497f443704a580425a03613108f22ed5ad2649decb360d9044c"
+
+  # Size read from the site; hash NOT VERIFIED (not downloaded).
+  [[program.source]]
+  file = "gmsh-5.0.0-source.tgz"
+  url = "https://gmsh.info/src/gmsh-5.0.0-source.tgz"
+  size = 30731387
+  sha256 = ""
+
+  [[program.file]]
+  path = "gmsh.exe"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "program"
+  sha256 = "f527a04f397bd0667553f3c99efab9f34dc51fa32dffcaaafaa77afadfa099ca"
+
+  [[program.file]]
+  path = "LICENSE.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "licence"
+  sha256 = "ceba51be320a6ac4c246b85fe9aca6a21bbd8a170bff30bfc7499eeaf481a44d"
+
+  [[program.file]]
+  path = "CREDITS.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "licence"
+  sha256 = "200c8403a7872bad2411e503eafdc50592e375c3e8239c9ef9a5a853cb0b2be0"
+
+  [[program.file]]
+  path = "README.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "doc"
+  sha256 = "4ab117dbb4c16edcd30c23d49726b345756acec90d82cb808eb8a8651acdca11"
+
+  [[program.file]]
+  path = "CHANGELOG.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "doc"
+  sha256 = "c426baa0cf1a7ff0315e995eafdb4c4ca3006a8b4b84f0258aaa7df13beb4c4a"
+
+  [[program.file]]
+  path = "licenses/MathEx_license.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "licence"
+  sha256 = "65e01a67435bf324de094234bc57c6dc47ba83246a51f4ddb02f4a2722052805"
+
+  [[program.file]]
+  path = "licenses/Netgen_LICENSE.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "licence"
+  sha256 = "885a03f54b157961236f46843e79972abfcd6890b6cbb368bc7eca328ff95a12"
+
+  [[program.file]]
+  path = "licenses/README.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "licence"
+  sha256 = "01e6f72fc9b614a84d13f9190d1aacac8bb17c6cbfcf30d0bbd3758ef3f821ef"
+
+  [[program.file]]
+  path = "licenses/discreteCADModeler_LICENSE.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "licence"
+  sha256 = "1c4db0f941f7621dc0e8703bac88dcf992494b933d38f7d9df91e068f53e4bba"
+
+  [[program.file]]
+  path = "licenses/eigen_COPYING_APACHE.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "licence"
+  sha256 = "a724e50ee0e1de4b62c0540d7877c3ef383aa176f55be806df61420aba9b3de6"
+
+  [[program.file]]
+  path = "licenses/eigen_COPYING_BSD.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "licence"
+  sha256 = "ee73de74a1980f7f1667f874473393f13bc6a74c87fcee4cc9732bce96bc60cc"
+
+  [[program.file]]
+  path = "licenses/eigen_COPYING_MINPACK.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "licence"
+  sha256 = "37f2b8b54e7bbf107954865cc3cf567385930a1b7031b479909a09968d9db670"
+
+  [[program.file]]
+  path = "licenses/eigen_COPYING_MPL2.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "licence"
+  sha256 = "9303ea1cfbf049945652668089d753fb1a7e1f2e52c680615c3d2cea7515c118"
+
+  [[program.file]]
+  path = "licenses/fonts_OFL.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "licence"
+  sha256 = "734f5524b70798f5a84908ce1930a865f682e02ec56f8f5e1865f3c14fc2769c"
+
+  [[program.file]]
+  path = "licenses/gmm_COPYING.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "licence"
+  sha256 = "8294264ea75760b174c4bd7e9d7f15e435f97e48c50345e48e41d791457eb2da"
+
+  [[program.file]]
+  path = "licenses/hxt_LICENSE.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "licence"
+  sha256 = "59a7bfefd2d907363b261e8c87bee2e120152d91bfe0f4229b6d5d57c9f35a4d"
+
+  [[program.file]]
+  path = "licenses/metis_LICENSE.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "licence"
+  sha256 = "0ae4ac9049ec1b05c29a2eef542dc9fd674f09d45a65abeb7257fb4862b5f1f8"
+
+  [[program.file]]
+  path = "licenses/mpeg_encode_COPYRIGHT.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "licence"
+  sha256 = "0bbab85497b317d75e96a30901631f2f6f0b53ca858ae523e810daa260e7d4ce"
+
+  [[program.file]]
+  path = "licenses/mt-metis_LICENSE.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "licence"
+  sha256 = "3b66c88a6f332a7dc87920b9411ba7a6243ab997687d8a02aab35229dda325ab"
+
+  [[program.file]]
+  path = "licenses/mt-metis_domlib_LICENSE.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "licence"
+  sha256 = "d934742c4f247d302156bbc8baab4a395d040d982ce3f1c9bed942bb62d9b193"
+
+  [[program.file]]
+  path = "licenses/nii2mesh_LICENSE.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "licence"
+  sha256 = "4e2b1e996780566f865c62a1f271e98897b71785b64d42d73c3645d26ab71551"
+
+  [[program.file]]
+  path = "licenses/tinyobjloader_LICENSE.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "licence"
+  sha256 = "cf16657caf9dc1b0e82a6562e924a82b3bdb191ed319e0d0c571dfdfa4ce3c9b"
+
+  [[program.file]]
+  path = "licenses/tinyxml2_LICENSE.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "licence"
+  sha256 = "035a1f2fd2f6dba120f3c25cd2d04f9987f32405c847c0cb4859fe33e6148f45"
+
+  [[program.file]]
+  path = "licenses/voro++_LICENSE.txt"
+  from = "gmsh-5.0.0-Windows64.zip"
+  role = "licence"
+  sha256 = "177b62e2c5354f7bec3eed3c5615d314b983d7e11f5bf889fc751d1a821d7595"
+
+[[program]]
+id = "nastran95"
+name = "NASA NASTRAN-95"
+group = "bundled"
+status = "pending"
+note = "Pending build: NASA publishes no Windows binary. See docs/NASTRAN95-BUILD.md."
+version = ""
+licence = "NASA-1.3"
+dir = "nastran95"
+url = "https://github.com/nasa/NASTRAN-95"
+
+[[program]]
+id = "code_aster"
+name = "code_aster"
+group = "optional"
+status = "unavailable"
+note = "No official Windows build was found on code-aster.org or open-simulation-center.org (2026-12-23). Third-party ports are not used."
+version = ""
+licence = "GPL-3.0"
+dir = "code_aster"
+url = "https://code-aster.org/"
+
+[[program]]
+id = "openradioss"
+name = "OpenRadioss"
+group = "optional"
+status = "unavailable"
+note = "github.com/OpenRadioss/OpenRadioss answers 404 (2026-12-23); news reports say Siemens closed the project in October 2026. There is no official download."
+version = ""
+licence = "AGPL-3.0"
+dir = "openradioss"
+url = ""
+
+[[program]]
+id = "elmer"
+name = "Elmer FEM"
+group = "optional"
+status = "unavailable"
+note = "The Windows builds on nic.funet.fi have unversioned names and no published checksums; the GitHub releases hold source only."
+version = ""
+licence = "GPL-2.0-or-later and LGPL-2.1"
+dir = "elmer"
+url = "https://www.elmerfem.org/"

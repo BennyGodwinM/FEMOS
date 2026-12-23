@@ -135,7 +135,9 @@ fn nastran95_flavour() {
 
 #[test]
 fn mystran_solver_limits() {
-    let model = full_model(0.375);
+    let mut model = full_model(0.375);
+    // The defaults of the writer are under test, not the deck's own PSOLID fields.
+    model.solid_options.clear();
     let written =
         write_bdf_with_warnings(&model, model.analyses.get(&1), &Options::default()).unwrap();
     for word in ["CBEAM", "CTRIA6", "grounded spring"] {

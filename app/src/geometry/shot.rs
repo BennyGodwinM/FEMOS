@@ -310,13 +310,15 @@ fn mapped(s: &mut AppState) {
 }
 
 /// A file of the fixtures folder, looked for from the working folder and then
-/// from the source tree.
+/// from the running program's folder upwards (which finds the source tree for a
+/// program built in it). No build-machine path is compiled in.
 pub fn fixture(name: &str) -> Option<std::path::PathBuf> {
-    let here = std::path::Path::new("fixtures").join(name);
-    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .map(|p| p.join("fixtures").join(name));
-    std::iter::once(here).chain(source).find(|p| p.is_file())
+    let program = std::env::current_exe().ok();
+    let near_program = program.iter().flat_map(|p| p.ancestors().skip(1).take(8));
+    std::iter::once(std::path::Path::new(""))
+        .chain(near_program)
+        .map(|folder| folder.join("fixtures").join(name))
+        .find(|p| p.is_file())
 }
 
 /// Imports a fixture STEP file as File > Import > Geometry does.

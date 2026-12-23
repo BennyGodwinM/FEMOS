@@ -254,17 +254,54 @@ fn cbush_default_location_fields_import() {
             r.warnings
         );
     }
-    for card in [
-        "CBUSH,7,1,1,2,,,,0\n",
-        "CBUSH,7,1,1,2,0.,1.,0.\n,0.25\n",
-        "CBUSH,7,1,1,2,0.,1.,0.\n,,0,1.,0.,0.\n",
+    // CID, S, OCID and the offset go into the model and come back unchanged.
+    for (card, cid, s, ocid, offset) in [
+        ("CBUSH,7,1,1,2,,,,0\n", Some(0), None, None, [0.0; 3]),
+        (
+            "CBUSH,7,1,1,2,0.,1.,0.\n,0.25\n",
+            None,
+            Some(0.25),
+            None,
+            [0.0; 3],
+        ),
+        (
+            "CBUSH,7,1,1,2,0.,1.,0.\n,,0,1.,2.,3.\n",
+            None,
+            None,
+            Some(0),
+            [1.0, 2.0, 3.0],
+        ),
     ] {
         let r = read_bdf(&format!("{grids}{card}")).unwrap();
-        assert!(
-            !r.model.elements.contains_key(&7) && r.model.passthrough.len() == 1,
-            "{card}"
+        let data = &r.model.bush_data[&7];
+        assert_eq!(
+            (data.cid, data.s, data.ocid, data.offset),
+            (cid, s, ocid, offset),
+            "{card}: {:?}",
+            r.warnings
         );
+        let written = write_bdf(&r.model, None, &Options::default()).unwrap();
+        let back = read_bdf(&written).unwrap().model;
+        assert_eq!(back.bush_data, r.model.bush_data, "{written}");
+        assert_eq!(back.elements, r.model.elements, "{written}");
     }
+    // Fields after S3 are not CBUSH fields: the card is kept as text.
+    let card = "CBUSH,7,1,1,2,0.,1.,0.\n,,0,1.,2.,3.,9.\n";
+    let r = read_bdf(&format!("{grids}{card}")).unwrap();
+    assert!(!r.model.elements.contains_key(&7) && r.model.passthrough.len() == 1);
+}
+
+#[test]
+fn psolid_integration_fields_are_read_and_written_back() {
+    let text = "MAT1,1,200000.,,0.3\nPSOLID,1,1,,3,GRID,REDUCED\n";
+    let model = read_bdf(text).unwrap().model;
+    let options = &model.solid_options[&1];
+    assert_eq!(options.integration, "3");
+    assert_eq!(options.stress, "GRID");
+    assert_eq!(options.isop, "REDUCED");
+    let written = write_bdf(&model, None, &Options::default()).unwrap();
+    let back = read_bdf(&written).unwrap().model;
+    assert_eq!(back.solid_options, model.solid_options, "{written}");
 }
 
 #[test]
@@ -338,5 +375,45 @@ fn every_fixture_round_trips_in_every_dialect() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn replicator_lines_are_written_out() {
+    let text = "GRID,1,,0.0,0.,0.\n=,2,,1.0,0.,0.\n=,*1,=,*1.0,==\n=(2)\nCROD,1,9,1,2\n\
+                =,*1,=,*1,*1\nPROD,9,1,1.\nMAT1    1       10.4  +6        .3\n";
+    let model = read_bdf(text).unwrap().model;
+    let x: Vec<(Id, f64)> = model.nodes.values().map(|n| (n.id, n.xyz[0])).collect();
+    assert_eq!(x, [(1, 0.0), (2, 1.0), (3, 2.0), (4, 3.0), (5, 4.0)]);
+    assert_eq!(model.elements[&2].nodes, [2, 3]);
+    assert!(matches!(
+        model.materials[&1].data,
+        MaterialData::Isotropic { e, .. } if e == Some(10.4e6)
+    ));
+    // A runaway count is stopped by the generation limit.
+    let runaway = read_bdf("GRID,1,,0.,0.,0.\n=,*1,=,==\n=(999999999),\n");
+    assert!(runaway.is_err());
+}
+
+#[test]
+fn nastran95_plates_are_read_as_shells() {
+    let text = "GRID,1,,0.,0.,0.\nGRID,2,,1.,0.,0.\nGRID,3,,1.,1.,0.\nMAT1,4,10.,,0.3\n\
+                CTRIA1  1       200     1       2       3       .0\n\
+                PTRIA1  200     4       2.0     4       1.0                             +PTRIA1*\n\
+                +PTRIA1*1.5     -1.5\n";
+    let model = read_bdf(text).unwrap().model;
+    assert_eq!(model.elements[&1].kind, ElementKind::Tria3);
+    match &model.properties[&200].data {
+        PropertyData::Shell {
+            thickness,
+            bend_ratio,
+            z1,
+            z2,
+            ..
+        } => assert_eq!(
+            (*thickness, *bend_ratio, *z1, *z2),
+            (2.0, 1.5, Some(1.5), Some(-1.5))
+        ),
+        other => panic!("{other:?}"),
     }
 }

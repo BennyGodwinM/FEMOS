@@ -220,6 +220,13 @@ struct Reader {
     seen_output: bool,
     /// The previous line was a corner row, whose second fibre line follows.
     after_corner: bool,
+    /// Node order of the model's elements, to number corner values.
+    element_nodes: HashMap<Id, Vec<Id>>,
+    /// Element of the last centre row of a shell stress table and the corner
+    /// rows read for it.
+    centre: Option<(Id, usize)>,
+    /// Corner whose second fibre line is expected.
+    corner: Option<(Id, usize)>,
     /// Most columns of a centre row in the current shell or solid table, and
     /// the line of its first row.
     width: Option<(usize, usize)>,
@@ -231,6 +238,8 @@ struct Reader {
     table: Table,
     /// Element id whose second line is expected.
     second_line: Option<Id>,
+    /// Element of the last row of a ply table.
+    ply_element: Option<Id>,
     has_von_mises: bool,
     corner_rows: usize,
     bad_rows: BTreeMap<String, BadRows>,
@@ -260,6 +269,16 @@ impl Reader {
             line_number: 0,
             seen_output: false,
             after_corner: false,
+            element_nodes: model
+                .map(|m| {
+                    m.elements
+                        .values()
+                        .map(|e| (e.id, e.nodes.clone()))
+                        .collect()
+                })
+                .unwrap_or_default(),
+            centre: None,
+            corner: None,
             width: None,
             labels: BTreeMap::new(),
             eigen: Vec::new(),
@@ -270,6 +289,7 @@ impl Reader {
             in_titles: false,
             table: Table::None,
             second_line: None,
+            ply_element: None,
             has_von_mises: true,
             corner_rows: 0,
             bad_rows: BTreeMap::new(),
@@ -373,6 +393,13 @@ impl Reader {
                 }
                 true
             }
+            // A ply table rules off its column headings and a note before the first row.
+            _ if trimmed.starts_with("---")
+                && matches!(self.table, Table::Element(t) if matches!(t.layout, Layout::Ply))
+                && self.ply_element.is_none() =>
+            {
+                true
+            }
             _ if trimmed.starts_with("---") => {
                 self.end_table();
                 true
@@ -406,13 +433,17 @@ impl Reader {
                     self.second_line = None;
                     self.width = None;
                     self.has_von_mises = false;
+                    self.ply_element = None;
+                    self.centre = None;
+                    self.corner = None;
                     self.tables += 1;
                 }
                 None => {
-                    let what = if k == Kind::Force {
-                        "forces"
-                    } else {
-                        "stresses"
+                    let what = match k {
+                        Kind::Force => "forces",
+                        Kind::Stress => "stresses",
+                        Kind::PlyStress => "ply stresses",
+                        Kind::PlyStrain => "ply strains",
                     };
                     let message = format!(
                         "Unparsed table: element {what} for element type {}",
@@ -439,6 +470,10 @@ impl Reader {
                 subcase: None,
             };
             self.tables += 1;
+        } else if joined == "STRESSESINLAYEREDCOMPOSITEELEMENTS" {
+            self.table = Table::Pending(Kind::PlyStress);
+        } else if joined == "STRAINSINLAYEREDCOMPOSITEELEMENTS" {
+            self.table = Table::Pending(Kind::PlyStrain);
         } else if joined == "ELEMENTENGINEERINGFORCES" {
             self.table = Table::Pending(Kind::Force);
         } else if joined.starts_with("ELEMENTSTRESSESIN") && joined.ends_with("COORDINATESYSTEM") {
@@ -586,9 +621,13 @@ impl Reader {
             self.has_von_mises = true;
         }
         if line.starts_with("GRD") {
-            self.corner_rows += 1;
             self.second_line = None;
             self.after_corner = true;
+            self.corner = None;
+            let t: Vec<&str> = line.split_whitespace().collect();
+            if !matches!(spec.layout, Layout::ShellStress) || !self.shell_corner(&t) {
+                self.corner_rows += 1;
+            }
             return true;
         }
         let after_corner = std::mem::take(&mut self.after_corner);
@@ -621,10 +660,16 @@ impl Reader {
             Layout::BarStress => self.bar_stress(&t),
             Layout::ShellStress => {
                 let consumed = self.shell_stress(line, &t);
-                // The second fibre line of a corner row is not kept either.
+                if let (false, true, Some((id, k))) =
+                    (consumed, after_corner && is_row(&t), self.corner)
+                {
+                    self.corner = None;
+                    self.corner_values("Top", id, k, &t);
+                }
                 consumed || (after_corner && is_row(&t))
             }
             Layout::SolidStress => self.solid_stress(line, &t),
+            Layout::Ply => self.ply_row(&t, spec.kind),
         }
     }
 
@@ -687,6 +732,43 @@ impl Reader {
         true
     }
 
+    /// `[element] ply n1 n2 s12 s13 s23 angle major minor von-Mises [...]`: the
+    /// element number is printed on its first ply only. The angle and the
+    /// principal values are not kept.
+    fn ply_row(&mut self, t: &[&str], kind: Kind) -> bool {
+        let first = t.first().and_then(|s| integer(s));
+        let second = t.get(1).and_then(|s| integer(s));
+        let (id, ply, rest) = match (first, second) {
+            (Some(id), Some(ply)) => (Some(id), ply, t.get(2..)),
+            (Some(ply), None) => (self.ply_element, ply, t.get(1..)),
+            _ => return false,
+        };
+        let rest = rest.unwrap_or_default();
+        // A row of the page heading is text; a damaged data row is not.
+        if rest.first().is_none_or(|s| number(s).is_none()) {
+            return false;
+        }
+        let Some(id) = id else {
+            self.bad_row();
+            return true;
+        };
+        self.ply_element = Some(id);
+        let values = rest.get(..9).and_then(numbers);
+        let Some(&[a, b, c, d, e, _, _, _, vm]) = values.as_deref() else {
+            self.bad_row();
+            return true;
+        };
+        let (what, quantity) = if kind == Kind::PlyStrain {
+            (&n::PLY_STRAINS, Quantity::Strain)
+        } else {
+            (&n::PLY_STRESSES, Quantity::Stress)
+        };
+        for (name, value) in what.iter().zip([a, b, c, d, e, vm]) {
+            self.element(&n::ply(ply, name), quantity, id, value);
+        }
+        true
+    }
+
     /// True if a row has fewer columns than the first row of its table.
     fn short_row(&mut self, columns: usize) -> bool {
         let (most, first) = *self.width.get_or_insert((columns, self.line_number));
@@ -701,6 +783,55 @@ impl Reader {
     }
 
     /// Columns after the fibre distance: X, Y, XY, angle, major, minor, von Mises.
+    /// `GRD gid fibre x y xy angle major minor von-Mises ...`: the -Z fibre of a
+    /// corner. Returns false when the row cannot be placed.
+    fn shell_corner(&mut self, t: &[&str]) -> bool {
+        let Some((element, seen)) = self.centre else {
+            return false;
+        };
+        let Some(node) = t.get(1).and_then(|s| integer(s)) else {
+            return false;
+        };
+        let corner = match self.element_nodes.get(&element) {
+            Some(nodes) => match nodes.iter().position(|&n| n == node) {
+                Some(i) => i + 1,
+                None => return false,
+            },
+            None => seen + 1,
+        };
+        self.centre = Some((element, seen + 1));
+        if !self.corner_values("Bot", element, corner, t.get(2..).unwrap_or_default()) {
+            return false;
+        }
+        self.corner = Some((element, corner));
+        true
+    }
+
+    /// One fibre of one corner: `fibre x y xy angle major minor last ...`.
+    fn corner_values(&mut self, face: &str, id: Id, corner: usize, t: &[&str]) -> bool {
+        let v = t.get(..8).and_then(numbers);
+        let Some(&[_, x, y, xy, _, major, minor, eighth]) = v.as_deref() else {
+            return false;
+        };
+        let last = if self.has_von_mises {
+            eighth
+        } else {
+            plane_von_mises(x, y, xy)
+        };
+        for (what, value) in [
+            (n::X_NORMAL_STRESS, x),
+            (n::Y_NORMAL_STRESS, y),
+            (n::XY_SHEAR_STRESS, xy),
+            (n::MAJOR_PRINCIPAL_STRESS, major),
+            (n::MINOR_PRINCIPAL_STRESS, minor),
+            (n::VON_MISES_STRESS, last),
+        ] {
+            let name = n::corner(&n::plate(face, what), corner);
+            self.element(&name, Quantity::Stress, id, value);
+        }
+        true
+    }
+
     fn shell_stress(&mut self, line: &str, t: &[&str]) -> bool {
         let centre = line.contains("CENTER") || line.contains("Anywhere");
         let (id, values, face) = if centre {
@@ -757,6 +888,7 @@ impl Reader {
             put("MaxShear Stress", eighth);
         }
         if centre {
+            self.centre = Some((id, 0));
             self.second_line = Some(id);
         }
         true
@@ -800,7 +932,7 @@ impl Reader {
     fn finish(mut self) -> (Results, Vec<String>) {
         if self.corner_rows > 0 {
             self.warn(format!(
-                "{} corner / grid-point rows of element tables were not kept; element values are at the centre",
+                "{} corner / grid-point rows of element force and solid stress tables were not kept; those values are at the centre (shell stress corners are kept)",
                 self.corner_rows
             ));
         }

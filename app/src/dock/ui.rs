@@ -37,6 +37,10 @@ fn key_of(tabs: &[Pane]) -> Option<Pane> {
 }
 
 pub fn show_pane(ui: &mut egui::Ui, s: &mut AppState, pane: Pane, commands: &mut Vec<Command>) {
+    // F1 explains the pane under the pointer.
+    if ui.rect_contains_pointer(ui.max_rect()) {
+        s.tools.hovered = Some(pane);
+    }
     match pane {
         Pane::ModelInfo => commands.extend(panes::model_info::show(ui, s)),
         Pane::EntityEditor => {

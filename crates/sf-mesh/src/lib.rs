@@ -7,11 +7,15 @@
 
 pub mod between;
 pub mod check;
+pub mod connect;
 pub mod copy;
 pub mod create;
 pub mod delete;
+pub mod measure;
 pub mod merge;
 pub mod modify;
+pub mod near;
+pub mod place;
 pub mod quality;
 pub mod refine;
 pub mod sweep;

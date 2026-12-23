@@ -27,16 +27,23 @@ For an elemental vector the contour can combine the elements meeting at a node:
 | Average (default) | Arithmetic mean of the values of the visible elements at that node |
 | Maximum | Largest of them |
 | Minimum | Smallest of them |
-| Off (*Average element values* unticked) | No combination: each element is one colour |
+| Off (*Convert to nodes* unticked) | No combination: each element is one colour |
 
-*Split* limits the combination to elements with the same **property** or
-**material**, so that a step in stress at a change of thickness or material is not
-smeared. Default: no split. Only visible elements take part, so hiding elements
-can change the values at the boundary of what is left.
+*Keep apart at* (PostProcessing pane) limits the combination. The default,
+*Property, thickness and normal breaks*, does not average across a change of
+property or of thickness at the node, or between shell normals turned more than
+a right angle from each other. The other choices are *Nothing*, *Property
+boundaries* and *Material boundaries*. Only visible elements take part, so hiding
+elements can change the values at the boundary of what is left.
 
-The mean is not weighted by area or angle. Averaging across a fold or a
-T-junction mixes surfaces that have different stress directions; split by
-property or show unaveraged values there.
+*Common direction* (on by default) turns shell components given in element axes
+to the basic X axis projected on each element (basic Y where the element is
+normal to X) before averaging. *Corner values* (off by default) contours the
+values at element corners, where the output set holds them.
+
+The mean is not weighted by area or angle. A fold or T-junction of up to a right
+angle is averaged across, mixing surfaces with different stress directions; keep
+apart at property boundaries or show unaveraged values there.
 
 Min/max markers report the extreme of **what is shown**, which after averaging is
 usually smaller than the extreme element value. *List > Output > Summary* reports
@@ -53,6 +60,13 @@ view's title line. Rotations are not drawn.
 The summary adds the nodal components of applied loads and of constraint forces.
 Use them to check equilibrium. Sums smaller than 1e-9 of the largest are shown as
 zero. CalculiX reactions omit distributed loads acting on constrained nodes.
+
+Each static subcase also gets an **equilibrium check**, recorded with its output
+set: the applied forces (point forces, pressures integrated over their faces,
+gravity) are compared with the reactions. An imbalance above the tolerance
+(*Preferences > Solvers*, 1000 ppm, that is 0.1 %; 0 turns it off) is warned
+about. Only forces are balanced, not moments. For gravity on distorted elements
+next to a support the CalculiX correction is approximate.
 
 ## Buckling and mode shapes
 

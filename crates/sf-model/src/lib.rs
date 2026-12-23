@@ -4,6 +4,7 @@
 //! Model logic (coordinate transforms, element topology, validation, mass
 //! summary) lives in further modules of this crate.
 
+pub mod assembly;
 pub mod coords;
 pub mod edit;
 mod geometry;

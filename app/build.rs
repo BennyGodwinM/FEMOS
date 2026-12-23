@@ -44,6 +44,7 @@ fn icon_resource(ico: &Path) -> Result<(), String> {
 
 const RT_ICON: u16 = 3;
 const RT_GROUP_ICON: u16 = 14;
+const RT_VERSION: u16 = 16;
 
 /// One resource: header with numeric type and name, then the data padded to 4.
 fn entry(out: &mut Vec<u8>, kind: u16, name: u16, data: &[u8]) {
@@ -93,5 +94,95 @@ fn resource(ico: &[u8]) -> Option<Vec<u8>> {
         group.extend_from_slice(&id.to_le_bytes());
     }
     entry(&mut out, RT_GROUP_ICON, 1, &group);
+    entry(&mut out, RT_VERSION, 1, &version_info());
     Some(out)
+}
+
+/// One node of a version resource: length, value length, type, key, value and
+/// children, each part starting on a 4-byte boundary.
+fn node(key: &str, text: bool, value_len: u16, value: &[u8], children: &[Vec<u8>]) -> Vec<u8> {
+    let pad = |v: &mut Vec<u8>| {
+        while !v.len().is_multiple_of(4) {
+            v.push(0);
+        }
+    };
+    let mut out = vec![0, 0];
+    out.extend_from_slice(&value_len.to_le_bytes());
+    out.extend_from_slice(&u16::from(text).to_le_bytes());
+    out.extend(key.encode_utf16().chain([0]).flat_map(u16::to_le_bytes));
+    pad(&mut out);
+    out.extend_from_slice(value);
+    for child in children {
+        pad(&mut out);
+        out.extend_from_slice(child);
+    }
+    let len = (out.len() as u16).to_le_bytes();
+    out[..2].copy_from_slice(&len);
+    out
+}
+
+/// The `VERSIONINFO` block that Explorer shows under Properties > Details, from
+/// the package version of the workspace.
+fn version_info() -> Vec<u8> {
+    let var = |name: &str| std::env::var(name).unwrap_or_default();
+    let version = var("CARGO_PKG_VERSION");
+    let part = |name: &str| var(name).parse::<u16>().unwrap_or(0);
+    let ms = u32::from(part("CARGO_PKG_VERSION_MAJOR")) << 16
+        | u32::from(part("CARGO_PKG_VERSION_MINOR"));
+    let ls = u32::from(part("CARGO_PKG_VERSION_PATCH")) << 16;
+    // Signature, structure version, file and product version, flag mask, flags
+    // (pre-release for a suffixed version), OS, type, subtype, date.
+    let flags = if var("CARGO_PKG_VERSION_PRE").is_empty() {
+        0
+    } else {
+        2
+    };
+    let fixed: Vec<u8> = [
+        0xFEEF_04BD,
+        0x0001_0000,
+        ms,
+        ls,
+        ms,
+        ls,
+        0x3F,
+        flags,
+        0x0004_0004,
+        1,
+        0,
+        0,
+        0,
+    ]
+    .iter()
+    .flat_map(|v: &u32| v.to_le_bytes())
+    .collect();
+    let string = |key: &str, value: &str| {
+        let wide: Vec<u16> = value.encode_utf16().chain([0]).collect();
+        let bytes: Vec<u8> = wide.iter().flat_map(|w| w.to_le_bytes()).collect();
+        node(key, true, wide.len() as u16, &bytes, &[])
+    };
+    let strings = [
+        string("CompanyName", "BennyGodwinM"),
+        string("FileDescription", "Stressfield"),
+        string("FileVersion", &version),
+        string("InternalName", "stressfield"),
+        string(
+            "LegalCopyright",
+            "Copyright (c) 2026 BennyGodwinM. MIT licence.",
+        ),
+        string("OriginalFilename", "stressfield.exe"),
+        string("ProductName", "Stressfield"),
+        string("ProductVersion", &version),
+    ];
+    let table = node("040904B0", true, 0, &[], &strings);
+    let translation = node("Translation", false, 4, &[0x09, 0x04, 0xB0, 0x04], &[]);
+    node(
+        "VS_VERSION_INFO",
+        false,
+        fixed.len() as u16,
+        &fixed,
+        &[
+            node("StringFileInfo", true, 0, &[], &[table]),
+            node("VarFileInfo", true, 0, &[], &[translation]),
+        ],
+    )
 }

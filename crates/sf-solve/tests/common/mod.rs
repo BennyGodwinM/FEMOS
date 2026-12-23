@@ -65,10 +65,6 @@ pub fn solve(
     settings.folder = folder.clone();
     let mut analysis = analysis.clone();
     analysis.solver = config.key.clone();
-    if config.key == "calculix" {
-        // MYSTRAN's PARAMs mean nothing to CalculiX.
-        analysis.params.clear();
-    }
     let mut job = Job::new(
         &Registry::builtin(),
         model.clone(),
@@ -91,11 +87,10 @@ pub fn solve(
     outcome
 }
 
-/// CalculiX settings of the cross-solver checks: incompatible-mode hexahedra.
+/// The job settings of the cross-solver checks: the defaults a new analysis in
+/// the program has, element formulations included (`sf_solve::formulations`).
 pub fn cross_settings() -> JobSettings {
-    let mut s = JobSettings::default();
-    s.calculix.hexa8 = sf_calculix::Hexa8Type::C3D8I;
-    s
+    JobSettings::default()
 }
 
 pub fn displacement(results: &Results, node: Id, component: usize) -> f64 {

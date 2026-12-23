@@ -58,6 +58,41 @@ MYSTRAN mesh is not a reference: refined four times MYSTRAN moves from -0.0185 t
 | mixed | frequency 5 (Hz) | 113.98 | 140.96 | +23.67 | 115.91 | +1.69 | nearer or equal |
 | mixed | frequency 6 (Hz) | 115.82 | 389.89 | +236.63 | 117.73 | +1.65 | nearer or equal |
 
+## Solid element formulations
+
+The evidence for the defaults of `crates/sf-solve/src/formulation.rs` (the analysis option
+"Element formulation"). Cantilever block 100 x 20 x 20, E = 210000, fixed in all translations at x = 0.
+Fixture decks for hexahedra (`solid_block`, 10 x 2 x 2) and tetrahedra (`solid_block_tet`); closed forms
+as in the table above. Axial: 1000 N on the free end, PL/AE = 1.1905e-3 (the built-in end makes every
+formulation a little stiffer). The 20-node meshes are the same block, 5 x 1 x 1 and 10 x 2 x 2 elements,
+with consistent face loads; bending is the mean of the four end corners.
+
+| Element | Solver | Formulation | Bending tip (0.012276) | Axial (1.1905e-3) | Frequency 1 (1671) | Buckling factor (673.6) |
+|---|---|---|---|---|---|---|
+| Hexa8 10x2x2 | calculix | C3D8I | 0.011914 | 1.179e-3 | 1653.16 | 683.36 |
+| Hexa8 10x2x2 | calculix | C3D8 | 0.010510 | 1.177e-3 | 1758.09 | 776.35 |
+| Hexa8 10x2x2 | calculix | C3D8R | 0.014109 | 1.182e-3 | 1523.86 | 645.42 |
+| Hexa8 10x2x2 | mystran | IN=2 | 0.011545 | 1.178e-3 | 1678.99 | 723.15 |
+| Hexa8 10x2x2 | mystran | IN=3 | 0.010543 | 1.177e-3 | 1749.69 | 793.36 |
+| Hexa8 10x2x2 | mystran | ISOP=FULL | 0.010510 | 1.177e-3 | 1758.10 | 796.46 |
+| Hexa20 5x1x1 | calculix | C3D20 | 0.011759 | 1.179e-3 | 1667.56 | 688.85 |
+| Hexa20 5x1x1 | calculix | C3D20R | 0.011815 | 1.181e-3 | 1662.51 | 0.9434 |
+| Hexa20 10x2x2 | calculix | C3D20 | 0.012021 | 1.181e-3 | 1643.44 | 678.21 |
+| Hexa20 10x2x2 | calculix | C3D20R | 0.012046 | 1.182e-3 | 1641.41 | 677.26 |
+| Tetra10 fixture | calculix | C3D10 | 0.012004 | - | 1643.66 | - |
+| Tetra10 fixture | calculix | C3D10T | 0.012004 | - | 1643.66 | - |
+
+Defaults taken from the table:
+
+* CalculiX Hexa8: **C3D8I**. C3D8 is 14% stiff in bending on this mesh and 6% high in frequency
+  (shear locking), C3D8R 15% soft; the three agree within 0.5% in the axial case.
+* CalculiX Hexa20: **C3D20R**, and **C3D20** in buckling analyses: with one element through the section
+  C3D20R gives a spurious buckling factor near zero.
+* CalculiX Tetra10: C3D10 (C3D10T differs only in how it takes temperatures).
+* MYSTRAN Hexa8 and Penta6: **PSOLID IN=2** with reduced integration, the nearest MYSTRAN comes in
+  bending; IN=3 and ISOP=FULL lock.
+* Tetra4, Penta6 and Penta15 have one formulation in CalculiX.
+
 ## Solid-block buckling: MYSTRAN and CalculiX disagreement
 
 Investigated 2026-12-23. This section is written by hand; `examples/benchmarks.rs` keeps it. Items 1 to 4 of
@@ -218,6 +253,7 @@ In Stressfield (`sf_solve::CheckRules`, Preferences > Solvers, each switchable):
 
 The upstream report is drafted, not sent: `docs/upstream/mystran-solid-buckling.md`.
 
+
 ## Further analysis types
 
 Run by `cargo test -p sf-solve --test analyses -- --nocapture` (2026-12-23, MYSTRAN 19.0.0, CalculiX 2.24, deck options
@@ -255,3 +291,73 @@ alpha = 1.2e-5. "Recalled" means the reference value or formula was not read fro
 
 The frequency response matches the closed form at all nine points to the digits printed. MYSTRAN 19.0.0 runs none of
 these types except thermal stress (see `SOLVERS.md`, "Analysis types").
+
+## Equilibrium
+
+Every static run ends with "applied load versus reactions" in the output
+summary. The applied total is worked out from the model (point forces,
+pressures integrated over their faces, the model's mass times the acceleration);
+an imbalance above the tolerance (Preferences, 1000 ppm) is flagged. Forces
+only: moments are not balanced, and centrifugal loads are reported as not
+checked.
+
+**CalculiX reactions.** `RF` is the internal force of a node, so at a
+constrained node it is the reaction plus the load applied there. On
+`plate_pressure` (400 N) the printed `RF` sums to 306.25 N with linear shells
+and 364.58 N with shells solved as quadratic; on a brick block with a 100 N
+force on a held node it sums to 0 N. The program takes the consistent nodal
+share of the applied loads on the constrained freedoms off again and says how
+much. With that, all the cases below balance.
+
+Run `cargo test -p sf-solve --test equilibrium -- --nocapture`.
+
+| case | applied | MYSTRAN reactions | CalculiX reactions (corrected) | taken off RF |
+| --- | --- | --- | --- | --- |
+| beam_cantilever (Z) | -100 | 100.000 | 100.000 | 0 |
+| mixed_static (Z) | -118.358 | 118.358 | 118.358 | 13.09 |
+| plate_cantilever (Z) | -10 | 10.000 | 10.000 | 0 |
+| plate_pressure (Z) | -400 | 400.000 | 400.000 | 35.42 |
+| solid_block (Z) | -100 | 100.000 | 100.000 | 0 |
+| solid_block_tet (Z) | -100.000 | 100.000 | 100.000 | 0 |
+| laminate_plate, tension (X) | 0 (self-balanced edges) | 0 | 0 | 1250 (X) |
+| laminate_plate, bending | 0 (moments only) | 0 | 0 | 0 |
+| block, force on a held node (Z) | 100 | -100.000 | -100.000 | 100 |
+| block, gravity (Z) | -3.0803 | 3.0803 | 3.0803 | 0.770 (linear), 0.257 (quadratic) |
+| block, pressure (Z) | 2000 | not read by MYSTRAN | -2000.000 | 500 (linear), 166.7 (quadratic) |
+
+MYSTRAN 19.0.0 does not read a pressure on a solid face (`PLOAD4` with G1 and
+G3/G4: "CODE NOT WRITTEN YET"); the pre-run check now says so.
+
+## Laminate ply stresses
+
+`fixtures/laminate_plate`: two routes to the stress in every ply, against
+classical lamination theory (CLT). "Ply results" is what MYSTRAN prints for
+`PCOMP` elements; "displacements" is CLT applied to strains and curvatures
+recovered from the nodal displacements. The figure is the worst difference over
+all plies and checked elements, as a percentage of the largest ply stress.
+Run `cargo test -p sf-solve --test laminate_plate -- --nocapture`.
+
+Hand values, mid-ply stress (sigma1, sigma2) in ply axes, MPa:
+
+| layup | load | bottom ply | top ply |
+| --- | --- | --- | --- |
+| sym | Nx = 100 | 128.784, -0.102 | 128.784, -0.102 |
+| sym | Mx = 10 | -20.305, 0.401 | 20.305, -0.401 |
+| unsym | Nx = 100 | 12.354, -1.011 | 1.011, 61.234 |
+| unsym | Mx = 10 | -80.648, -1.214 | -1.214, 21.993 |
+
+| layup | load | MYSTRAN ply results | MYSTRAN displacements | CalculiX displacements |
+| --- | --- | --- | --- | --- |
+| sym | Nx = 100 | 0.000% | 0.000% | 0.054% |
+| sym | Mx = 10 | 0.000% | 0.000% | 0.018% |
+| unsym | Nx = 100 | 0.000% | 0.000% | 0.054% |
+| unsym | Mx = 10 | 0.000% | 0.000% | 0.087% |
+
+The test limit is 0.2% for CalculiX. CalculiX is run as S8R with consistent
+edge loads and compared on the two middle columns of elements; over all elements
+the difference is up to 2.2%, and with the edge loads at corner nodes only (a
+linear deck solved as quadratic) 2 to 6% in the middle. The CalculiX route
+has no transverse shear, so no interlaminar shear, and no solver resultants:
+rotations are not in the result file and are fitted from the expanded solids.
+Folded and offset shells have not been checked. MYSTRAN prints one station per
+ply, so ply surfaces need the displacement route.
