@@ -15,7 +15,7 @@ Only NASA's source is used: no community fork and no third-party binary.
 ## Steps
 
 ```powershell
-cd "C:\Users\benny\Claude Code\Stressfield"
+cd <the Stressfield folder>
 powershell -ExecutionPolicy Bypass -File tools\build-nastran95.ps1 -Gfortran <folder>\bin\gfortran.exe -BuildDir <folder without spaces> -RunDemos
 ```
 

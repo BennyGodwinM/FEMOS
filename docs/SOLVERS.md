@@ -35,7 +35,7 @@ builder, Rafal Brzegowy. Of the zip's three ccx builds only `ccx_i4_static.exe` 
 
 ```powershell
 # working directory = the folder that holds the deck
-& "C:\Users\benny\Claude Code\Stressfield\solvers\mystran\mystran-19.0.0-windows-x86_64.exe" case.bdf > case.stdout.txt
+& ".\solvers\mystran\mystran-19.0.0-windows-x86_64.exe" case.bdf > case.stdout.txt
 ```
 
 * Pass the deck name with its extension. Without an extension it assumes `.DAT`. There are no option switches (`--help` is read as a file name).
@@ -89,7 +89,7 @@ The source (`IOUNT1.f90`) also names `.BUG`, `.SEQ`, `.SPC`, `.F21`, `.F25`, `.O
 
 ```powershell
 # working directory = the folder that holds case.inp
-& "C:\Users\benny\Claude Code\Stressfield\solvers\calculix\ccx_i4_static.exe" -i case > case.stdout.txt
+& ".\solvers\calculix\ccx_i4_static.exe" -i case > case.stdout.txt
 ```
 
 * `-i` takes the job name **without** `.inp`. `-v` prints the version (and exits 201).
