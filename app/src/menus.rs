@@ -1,6 +1,8 @@
 //! The menu bar, laid out like FEMAP's. Menus are data, drawn in one place.
 
 use crate::commands::{Command, Stage};
+use crate::panes::entity_editor::draft::DraftKind;
+use crate::post;
 use crate::entity::Kind;
 use crate::icons::Icon;
 use crate::interop::Format;
@@ -48,7 +50,7 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
             recent.push(Sep);
             recent.push(Do(C::ClearRecent));
             vec![
-                Do(C::New), Do(C::Open), Do(C::Save), Do(C::SaveAs), Sep,
+                Do(C::New), Do(C::Open), Do(C::Save), Do(C::SaveAs), Do(C::RecoverWork), Sep,
                 Sub("Import", vec![
                     Do(C::ImportDeck(Format::Nastran)),
                     Do(C::ImportDeck(Format::CalculiX)),
@@ -76,15 +78,15 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
         "Model" => vec![
             Sub("Coord Sys", vec![Item::As("New...", C::Create(Kind::CoordSys)), Item::As("Edit Selected", C::EditSelected)]),
             Sub("Node", vec![Item::As("New...", C::Create(Kind::Node)), Item::As("Edit Selected", C::EditSelected)]),
-            Sub("Element", vec![plan("New...", Stage::Mesh)]),
+            Sub("Element", vec![Item::As("New...", C::NewDraft(DraftKind::Element)), Item::As("Edit Selected", C::EditSelected)]),
             Sub("Material", vec![Item::As("New...", C::Create(Kind::Material)), Item::As("Edit Selected", C::EditSelected)]),
             Sub("Property", PropKind::ALL.map(|p| Do(C::NewProperty(p))).into_iter().collect()),
             Sep,
-            Sub("Load", vec![Item::As("New Load Set", C::Create(Kind::LoadSet)), plan("Nodal...", Stage::Editors), plan("Elemental...", Stage::Editors), plan("Body...", Stage::Editors)]),
-            Sub("Constraint", vec![Item::As("New Constraint Set", C::Create(Kind::ConstraintSet)), plan("Nodal...", Stage::Editors), plan("Equation...", Stage::Editors)]),
+            Sub("Load", vec![Item::As("New Load Set", C::Create(Kind::LoadSet)), Item::As("Nodal...", C::NewDraft(DraftKind::NodalLoad)), Item::As("Elemental...", C::NewDraft(DraftKind::ElementLoad)), Item::As("Body...", C::NewDraft(DraftKind::BodyLoad))]),
+            Sub("Constraint", vec![Item::As("New Constraint Set", C::Create(Kind::ConstraintSet)), Item::As("Nodal...", C::NewDraft(DraftKind::NodalConstraint)), Item::As("Equation...", C::NewDraft(DraftKind::Equation))]),
             Sep,
             Sub("Analysis", vec![plan("Analysis Manager...", Stage::Solve), plan("New...", Stage::Solve), plan("Analyze", Stage::Solve)]),
-            Sub("Output", vec![plan("Vector...", Stage::Results), plan("Set...", Stage::Results), plan("Calculate...", Stage::Editors)]),
+            Sub("Output", vec![plan("Vector...", Stage::Results), plan("Set...", Stage::Results), plan("Calculate...", Stage::Later), Item::As("Summary", C::Post(post::Action::Summary))]),
         ],
         "Mesh" => {
             let mut v = planned(Stage::Geometry, &["Mesh Control...", "Geometry...", "Between...", "Region..."]);
@@ -97,7 +99,11 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
             v.extend(planned(Stage::Mesh, &["Move To...", "Move By...", "Rotate To...", "Rotate By...", "Project...", "Update Elements...", "Renumber...", "Color..."]));
             v
         }
-        "List" => per_entity(C::List),
+        "List" => {
+            let mut v = per_entity(C::List);
+            v.extend([Sep, Sub("Output", vec![Item::As("Summary", C::Post(post::Action::Summary))])]);
+            v
+        }
         "Delete" => {
             let mut v = vec![Item::As("Selected", C::DeleteSelected), Sep];
             v.extend(per_entity(C::DeleteKind));
@@ -131,7 +137,10 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
             v.extend(planned(Stage::Viewport, &["Tile Horizontally", "Tile Vertically", "Cascade"]));
             v
         }
-        "Help" => vec![plan("User Guide", Stage::Release), Do(C::OpenExample), Sep, Do(C::About)],
+        "Help" => vec![
+            plan("User Guide", Stage::Release), Do(C::OpenExample), Sep,
+            Do(C::OpenLogFolder), Do(C::CollectDiagnostics), Sep, Do(C::About),
+        ],
         _ => Vec::new(),
     }
 }

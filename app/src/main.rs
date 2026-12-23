@@ -3,18 +3,25 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod checks;
 mod commands;
+mod crash;
 mod demo;
+mod diagnostics;
 mod dialogs;
 mod document;
 mod entity;
 mod gfx;
 mod icons;
+mod includes;
 mod interop;
 mod log;
 mod menus;
 mod model_ops;
 mod panes;
+mod post;
+mod recovery;
+mod safeio;
 mod settings;
 mod shot;
 mod state;
@@ -42,6 +49,7 @@ struct Args {
     show: Vec<shot::Show>,
     shot: Option<PathBuf>,
     help: bool,
+    crash_test: Option<crash::Test>,
 }
 
 fn parse_args(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args, String> {
@@ -53,6 +61,10 @@ fn parse_args(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args
         match word.as_str() {
             "--demo" => out.demo = true,
             "--help" | "-h" => out.help = true,
+            "--crash-test" => {
+                let kind = value()?.to_string_lossy().into_owned();
+                out.crash_test = Some(crash::Test::from_key(&kind).ok_or_else(|| format!("unknown crash test '{kind}'"))?);
+            }
             "--results" => out.results.push(value()?.into()),
             "--settings" => out.settings = Some(value()?.into()),
             "--shot" => out.shot = Some(value()?.into()),
@@ -83,10 +95,10 @@ fn window_icon() -> eframe::egui::IconData {
 fn startup_state(args: &Args) -> state::AppState {
     let picture = args.shot.is_some();
     let read_from = args.settings.clone().or_else(|| if picture { None } else { Settings::default_path() });
-    let (settings, warning) = match &read_from {
-        Some(p) => Settings::load(p),
-        None => (Settings::default(), None),
-    };
+    // A company's defaults file beside the program lies under the user's own.
+    let defaults = std::env::current_exe().ok().map(|p| p.with_file_name(settings::DEFAULTS_FILE));
+    let defaults = defaults.filter(|_| !picture || read_from.is_some());
+    let (settings, warning) = Settings::load_layered(defaults.as_deref(), read_from.as_deref());
     let write_to = if picture { None } else { read_from };
     let mut s = state::AppState::new(settings, write_to);
     s.theme_override = args.theme;
@@ -115,6 +127,35 @@ fn startup_state(args: &Args) -> state::AppState {
     s
 }
 
+/// Starts the log file, crash folder and recovery session. A picture run
+/// writes none of them; asked to show the recovery dialog it only looks.
+fn start_safety(s: &mut state::AppState, args: &Args) {
+    let folder = s.settings.safety.recovery_folder();
+    if args.shot.is_some() {
+        let asked = args.settings.is_some() && args.show.contains(&shot::Show::Recovery);
+        if let Some(dir) = folder.filter(|_| asked) {
+            let mut look = recovery::Recovery::look(dir);
+            look.scan();
+            s.recovery = Some(Box::new(look));
+        }
+        return;
+    }
+    let safety = &s.settings.safety;
+    crash::set_folder(safety.crash_folder(), safety.crash_log_lines as usize);
+    match safety.log_folder() {
+        Some(dir) => s.log.attach(log::LogFile::new(dir, u64::from(safety.log_max_kb) * 1024, safety.log_files)),
+        None => s.log.warn("LOCALAPPDATA is not set and no log folder is given; no log file is kept."),
+    }
+    match folder.ok_or_else(|| "LOCALAPPDATA is not set and no folder is given".into()).and_then(recovery::Recovery::start) {
+        Ok(mut r) => {
+            r.scan();
+            r.dialog = !r.orphans.is_empty();
+            s.recovery = Some(Box::new(r));
+        }
+        Err(e) => s.log.error(format!("Autosave and crash recovery are off: {e}")),
+    }
+}
+
 fn main() -> ExitCode {
     let args = match parse_args(std::env::args_os().skip(1)) {
         Ok(a) => a,
@@ -128,7 +169,18 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    let mut state = startup_state(&args);
+    let picture = args.shot.is_some();
+    if !picture {
+        // Before anything that reads a file; the folder follows from the settings below.
+        crash::install(safeio::SafetySettings::default().crash_folder(), 200);
+    }
+    let Some(mut state) = crash::guard(|| {
+        let mut state = startup_state(&args);
+        start_safety(&mut state, &args);
+        state
+    }) else {
+        crash::die(None)
+    };
     let force_menu = shot::apply(&mut state, &args.show);
     let failed: Arc<Mutex<Option<String>>> = Arc::default();
     let shot = args.shot.clone().map(|p| shot::Shot::new(p, failed.clone()));
@@ -152,7 +204,11 @@ fn main() -> ExitCode {
     let run = eframe::run_native(
         "Stressfield",
         options,
-        Box::new(move |cc| Ok(Box::new(app::App::new(cc, state, shot, force_menu)))),
+        Box::new(move |cc| {
+            let mut app = app::App::new(cc, state, shot, force_menu);
+            app.crash_test = args.crash_test.filter(|_| !picture);
+            Ok(Box::new(app))
+        }),
     );
     if let Err(e) = run {
         eprintln!("stressfield: cannot open the window: {e}");
@@ -192,6 +248,25 @@ mod tests {
             assert_eq!(s.settings_path, None);
         }
         assert!(!path.exists());
+
+        // Nor recovery copies, logs or crash reports, even when told where.
+        let d = safeio::test_dir::TestDir::new("picture");
+        let mut settings = Settings::default();
+        let folder = |n: &str| d.path(n).display().to_string();
+        (settings.safety.recovery_dir, settings.safety.log_dir, settings.safety.crash_dir) =
+            (folder("recovery"), folder("logs"), folder("crashes"));
+        let file = d.path("settings.json");
+        assert_eq!(settings.save(&file), Ok(()));
+        for show in ["about", "recovery"] {
+            let a = args(&["--shot", "x.png", "--demo", "--show", show, "--settings", &file.to_string_lossy()]).unwrap_or_default();
+            let mut s = startup_state(&a);
+            start_safety(&mut s, &a);
+            s.log.info("in a picture run");
+            if let Some(r) = &mut s.recovery {
+                r.close(true);
+            }
+        }
+        assert_eq!(d.names(), ["settings.json"]);
     }
 
     #[test]

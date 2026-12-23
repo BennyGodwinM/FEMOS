@@ -13,10 +13,11 @@ pub enum Tab {
     Solvers,
     Graphics,
     Layout,
+    Safety,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 5] = [Tab::Appearance, Tab::General, Tab::Solvers, Tab::Graphics, Tab::Layout];
+    pub const ALL: [Tab; 6] = [Tab::Appearance, Tab::General, Tab::Solvers, Tab::Graphics, Tab::Layout, Tab::Safety];
     pub fn label(self) -> &'static str {
         match self {
             Tab::Appearance => "Appearance",
@@ -24,6 +25,7 @@ impl Tab {
             Tab::Solvers => "Solvers",
             Tab::Graphics => "Graphics",
             Tab::Layout => "Layout",
+            Tab::Safety => "Safety",
         }
     }
     pub fn from_key(s: &str) -> Option<Tab> {
@@ -180,6 +182,7 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
                 Tab::Solvers => solvers(ui, &mut prefs.draft),
                 Tab::Graphics => graphics(ui, &mut prefs.draft),
                 Tab::Layout => layout(ui, &mut prefs.draft),
+                Tab::Safety => crate::dialogs::recovery::preferences(ui, &mut prefs.draft.safety),
             },
         );
         ui.separator();
@@ -218,8 +221,10 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
             s.theme_override = None;
         }
         s.doc.undo_levels = new.undo_levels;
+        new.safety.sanitise();
         s.settings = new;
         s.save_settings();
+        s.apply_safety_settings();
         s.log.info("Preferences applied.");
     }
     if !(close || modal.should_close()) {

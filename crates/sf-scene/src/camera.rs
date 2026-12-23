@@ -258,16 +258,23 @@ impl Camera {
     /// the distance along the viewing direction from [`Camera::eye`]. `None`
     /// for a point behind a perspective eye.
     pub fn project(&self, world: Vec3, viewport: Vec2) -> Option<Vec3> {
-        let rel = world - self.eye();
-        let depth = rel.dot(self.forward());
-        let h = match self.projection {
-            Projection::Orthographic => self.half_height,
-            Projection::Perspective if depth > 0.0 => depth * self.tan_half_fov(),
-            Projection::Perspective => return None,
-        };
-        let aspect = sane_aspect(viewport.x / viewport.y);
-        let ndc = Vec2::new(rel.dot(self.right()) / (h * aspect), rel.dot(self.up()) / h);
-        Some(Vec3::new((ndc.x + 1.0) * 0.5 * viewport.x, (1.0 - ndc.y) * 0.5 * viewport.y, depth))
+        self.projector(viewport).project(world)
+    }
+
+    /// [`Camera::project`] with everything that does not depend on the point
+    /// worked out once, for projecting many points.
+    pub(crate) fn projector(&self, viewport: Vec2) -> Projector {
+        Projector {
+            eye: self.eye(),
+            right: self.right(),
+            up: self.up(),
+            forward: self.forward(),
+            projection: self.projection,
+            half_height: self.half_height,
+            tan_half_fov: self.tan_half_fov(),
+            aspect: sane_aspect(viewport.x / viewport.y),
+            viewport,
+        }
     }
 
     /// World point seen at a screen position at the given depth (as returned by
@@ -291,6 +298,34 @@ impl Camera {
             Projection::Perspective => (self.unproject(px, far, viewport) - a).normalize_or_zero(),
         };
         (a, dir)
+    }
+}
+
+/// A camera and viewport frozen for one batch of projections.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Projector {
+    pub eye: Vec3,
+    pub right: Vec3,
+    pub up: Vec3,
+    pub forward: Vec3,
+    pub projection: Projection,
+    pub half_height: f32,
+    pub tan_half_fov: f32,
+    pub aspect: f32,
+    pub viewport: Vec2,
+}
+
+impl Projector {
+    pub fn project(&self, world: Vec3) -> Option<Vec3> {
+        let rel = world - self.eye;
+        let depth = rel.dot(self.forward);
+        let h = match self.projection {
+            Projection::Orthographic => self.half_height,
+            Projection::Perspective if depth > 0.0 => depth * self.tan_half_fov,
+            Projection::Perspective => return None,
+        };
+        let ndc = Vec2::new(rel.dot(self.right) / (h * self.aspect), rel.dot(self.up) / h);
+        Some(Vec3::new((ndc.x + 1.0) * 0.5 * self.viewport.x, (1.0 - ndc.y) * 0.5 * self.viewport.y, depth))
     }
 }
 

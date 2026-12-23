@@ -9,7 +9,9 @@ use sf_model::validate::Severity;
 use sf_model::{Dialect, Id, Location, Model, Passthrough, Results};
 use sf_nastran::{FieldFormat, Flavor};
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(test)]
+use std::path::PathBuf;
 use std::sync::mpsc;
 
 /// Lines for the Messages pane.
@@ -17,6 +19,9 @@ pub type Messages = Vec<(Level, String)>;
 
 /// Most validation findings written to the log; the count of the rest is given.
 const MOST_FINDINGS: usize = 200;
+
+/// Starts a message line that quotes the deck: shown, but kept out of files.
+const VERBATIM: &str = "    | ";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Format {
@@ -173,7 +178,7 @@ fn passthrough_report(m: &Model) -> Messages {
     for a in m.analyses.values() {
         if !a.extra_lines.is_empty() {
             out.push((Level::Info, format!("Import: {} deck line(s) kept verbatim on analysis {}:", a.extra_lines.len(), a.id)));
-            out.extend(a.extra_lines.iter().map(|l| (Level::Info, format!("    {l}"))));
+            out.extend(a.extra_lines.iter().map(|l| (Level::Info, format!("{VERBATIM}{l}"))));
         }
     }
     out
@@ -476,14 +481,7 @@ pub fn export(
     settings: &ExportSettings,
 ) -> Result<Messages, String> {
     let (text, warnings) = deck_text(model, analysis, format, settings)?;
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(format!(".{}.tmp", std::process::id()));
-    let tmp = PathBuf::from(tmp);
-    let written = std::fs::write(&tmp, text).and_then(|()| std::fs::rename(&tmp, path));
-    if let Err(e) = written {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(e.to_string());
-    }
+    crate::safeio::write_atomic(path, text.as_bytes())?;
     let mut log: Messages = warnings.into_iter().map(|w| (Level::Warning, format!("Export: {w}"))).collect();
     let what = analysis.map_or_else(|| "no analysis".to_string(), |id| format!("analysis {id}"));
     log.push((Level::Info, format!("Exported {} ({}, {what}).", path.display(), format.label())));
@@ -530,7 +528,11 @@ pub fn poll_job(s: &mut AppState) {
 
 pub fn log_all(s: &mut AppState, messages: Messages) {
     for (level, text) in messages {
-        s.log.push(level, text);
+        if text.starts_with(VERBATIM) {
+            s.log.content(text);
+        } else {
+            s.log.push(level, text);
+        }
     }
 }
 

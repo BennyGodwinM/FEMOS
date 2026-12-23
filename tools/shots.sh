@@ -35,6 +35,7 @@ shot toolbars-menu --show toolbars
 shot icons-sheet --show icons
 shot icons-sheet-light --theme light --show icons
 shot prefs-layout --show prefs:layout
+shot prefs-safety --show prefs:safety
 # Graphics window.
 shot view-iso --show view:iso
 shot view-wire --show mode:wire
@@ -45,3 +46,42 @@ shot view-selected --show "select:element:12,add:node:42"
 shot view-labels --show "view:top,labels:nodes,labels:elements,on:nodes"
 shot view-light --theme light
 shot prefs-graphics --show prefs:graphics
+# Post-processing and entity editors.
+plate=fixtures/plate_cantilever/plate_cantilever_static.bdf
+f06=fixtures/plate_cantilever/mystran/plate_cantilever_static.F06
+post() {
+    name=$1
+    shift
+    shot "$name" "$plate" --results "$f06" "$@"
+}
+post post-pane --show "contour:1:T3 Translation,deform:auto,pane:post"
+post post-bands --show "contour:1:Plate Top VonMises Stress,bands:8,map:femap,pane:post,view:top"
+post post-anim-frame --show "contour:1:T3 Translation,pane:post,anim:4"
+post post-table --show "contour:1:T3 Translation,table:results,bottom:320"
+post post-summary --show "summary,bottom:420"
+post post-light --theme light --show "contour:1:Plate Top VonMises Stress,deform:auto,bands:10,pane:post"
+shot post-mode1 fixtures/plate_cantilever/plate_cantilever_modes.bdf \
+    --results fixtures/plate_cantilever/mystran/plate_cantilever_modes.F06 \
+    --show "contour:1:Total Translation,deform:auto,pane:post"
+post edit-node --show select:node:21
+post edit-element --show select:element:12
+post edit-loadset --show select:loadset:2
+post edit-constraintset --show select:constraintset:1
+post edit-analysis --show select:analysis:1
+post edit-new-element --show "add:node:1,add:node:2,draft:element"
+post post-query --show "contour:1:T3 Translation,view:top,pick:node,click:0.377:0.528"
+shot post-anim-sets fixtures/plate_cantilever/plate_cantilever_modes.bdf \
+    --results fixtures/plate_cantilever/mystran/plate_cantilever_modes.F06 \
+    --show "contour:1:Total Translation,anim-sets:3,pane:post"
+# Strength checks.
+plate=fixtures/plate_cantilever/plate_cantilever_static.bdf
+f06=fixtures/plate_cantilever/mystran/plate_cantilever_static.F06
+demo=tools/strength-demo
+shot strength-pane $plate --results $f06 --show "checks:$demo/plate.checks.json,strength:run,strength:select:1"
+shot strength-margin-contour $plate --results $f06 \
+    --show "view:top,checks:$demo/plate.checks.json,strength:run,strength:select:1"
+shot strength-edit-laminate $demo/plate_laminate.bdf --results $f06 \
+    --show "checks:$demo/laminate.checks.json,strength:run,strength:select:1"
+shot strength-calculators --show strength:calc:flexibility
+shot strength-light $plate --results $f06 --theme light \
+    --show "checks:$demo/plate.checks.json,strength:run,strength:select:1,strength:report:$out/strength-report.html"

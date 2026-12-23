@@ -531,6 +531,40 @@ pub fn draw(c: &Canvas, p: &Palette, icon: Icon) {
             c.disc((9.2, 8.8), 3.8, k.node);
             c.disc((9.8, 9.2), 2.0, k.x);
         }
+        I::PostPane => {
+            c.boxed(1.5, 1.5, 14.5, 14.5, k.face, k.ink);
+            c.disc((7.0, 9.0), 4.6, k.z);
+            c.disc((7.6, 9.3), 3.0, k.node);
+            c.disc((8.2, 9.6), 1.6, k.x);
+            c.arrow((9.0, 7.0), (14.0, 2.0), k.group, 1.6, 3.6);
+        }
+        I::PreviousSet | I::NextSet => {
+            let flip = icon == I::PreviousSet;
+            let x = |v: f32| if flip { 16.0 - v } else { v };
+            c.poly(&[(x(2.0), 3.0), (x(9.0), 8.0), (x(2.0), 13.0)], k.out, shade(k.out, -0.45));
+            c.poly(&[(x(9.0), 3.0), (x(14.0), 8.0), (x(9.0), 13.0)], k.out, shade(k.out, -0.45));
+        }
+        I::Play => {
+            c.poly(&[(4.0, 2.0), (13.5, 8.0), (4.0, 14.0)], k.run, shade(k.run, -0.45));
+        }
+        I::Pause => {
+            c.rect(3.5, 2.5, 6.5, 13.5, k.ink);
+            c.rect(9.5, 2.5, 12.5, 13.5, k.ink);
+        }
+        I::StepBack | I::StepForward => {
+            let flip = icon == I::StepBack;
+            let x = |v: f32| if flip { 16.0 - v } else { v };
+            c.poly(&[(x(3.0), 3.0), (x(10.0), 8.0), (x(3.0), 13.0)], k.run, shade(k.run, -0.45));
+            c.line(&[(x(12.0), 3.0), (x(12.0), 13.0)], k.ink, 2.0);
+        }
+        I::Summary => {
+            c.boxed(2.5, 1.5, 13.5, 14.5, k.file, shade(k.file, -0.5));
+            c.line(&[(10.5, 4.0), (5.5, 4.0), (8.5, 8.0), (5.5, 12.0), (10.5, 12.0)], k.x, 1.4);
+        }
+        I::Markers => {
+            c.poly(&[(5.0, 1.0), (9.0, 5.0), (5.0, 9.0), (1.0, 5.0)], k.x, shade(k.x, -0.45));
+            c.poly(&[(11.0, 7.0), (15.0, 11.0), (11.0, 15.0), (7.0, 11.0)], k.z, shade(k.z, -0.45));
+        }
         I::Animate => {
             c.boxed(1.5, 2.5, 14.5, 13.5, shade(k.out, -0.45), k.ink);
             for x in [3.0, 6.5, 10.0, 13.0] {

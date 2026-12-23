@@ -87,18 +87,56 @@ impl View {
     }
 }
 
+choice!(
+    /// How elemental values become corner values (with "average" on).
+    ConversionChoice {
+        Average = "average", "Average";
+        Max = "max", "Maximum";
+        Min = "min", "Minimum";
+    }
+);
+
+impl ConversionChoice {
+    pub fn conversion(self) -> sf_scene::Conversion {
+        match self {
+            ConversionChoice::Average => sf_scene::Conversion::Average,
+            ConversionChoice::Max => sf_scene::Conversion::Max,
+            ConversionChoice::Min => sf_scene::Conversion::Min,
+        }
+    }
+}
+
+choice!(SplitChoice {
+    None = "none", "Nothing";
+    Property = "property", "Property boundaries";
+    Material = "material", "Material boundaries";
+});
+
+impl SplitChoice {
+    pub fn split(self) -> sf_scene::Split {
+        match self {
+            SplitChoice::None => sf_scene::Split::None,
+            SplitChoice::Property => sf_scene::Split::Property,
+            SplitChoice::Material => sf_scene::Split::Material,
+        }
+    }
+}
+
 choice!(MapChoice {
     Rainbow = "rainbow", "Rainbow";
+    Femap = "femap", "FEMAP-like";
     Viridis = "viridis", "Viridis";
     Turbo = "turbo", "Turbo";
     Grey = "grey", "Grey";
     CoolWarm = "coolwarm", "Cool to warm";
 });
 
+
 impl MapChoice {
     pub fn map(self) -> ColorMap {
         match self {
             MapChoice::Rainbow => ColorMap::Rainbow,
+            MapChoice::Femap => ColorMap::Femap,
             MapChoice::Viridis => ColorMap::Viridis,
             MapChoice::Turbo => ColorMap::Turbo,
             MapChoice::Grey => ColorMap::Grey,
@@ -413,6 +451,9 @@ pub struct ViewConfig {
     pub contour_levels: u32,
     pub contour_reversed: bool,
     pub contour_average: bool,
+    pub contour_conversion: ConversionChoice,
+    /// Boundaries averaging does not cross.
+    pub contour_split: SplitChoice,
     pub no_data: [u8; 3],
     pub legend_width: f32,
     /// Legend bar height as a fraction of the window.
@@ -507,6 +548,8 @@ impl Default for ViewConfig {
             contour_levels: 12,
             contour_reversed: false,
             contour_average: true,
+            contour_conversion: ConversionChoice::Average,
+            contour_split: SplitChoice::None,
             no_data: [128, 128, 128],
             legend_width: 18.0,
             legend_height: 0.6,

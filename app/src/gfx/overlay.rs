@@ -3,7 +3,10 @@
 
 use super::config::Extra;
 use super::geometry::{Built, ContourInfo};
+use crate::post::format::NumberFormat;
+use crate::post::settings::PostSettings;
 use crate::settings::Graphics;
+use sf_scene::ValueAt;
 use crate::theme::{rgb, Palette};
 use eframe::egui::{self, Align2, Color32, FontId, Painter, Pos2, Rect, Stroke};
 use glam::{Vec2, Vec3};
@@ -58,16 +61,28 @@ pub fn format_scale(s: f32) -> String {
 }
 
 /// Draws the legend in the top right corner and returns the width it takes.
-pub fn legend(painter: &Painter, rect: Rect, info: &ContourInfo, g: &Graphics, p: &Palette, size: f32) -> f32 {
+pub fn legend(
+    painter: &Painter,
+    rect: Rect,
+    info: &ContourInfo,
+    g: &Graphics,
+    numbers: NumberFormat,
+    p: &Palette,
+    size: f32,
+) -> f32 {
     let v = &g.view;
     let font = FontId::proportional(size);
     let small = FontId::proportional(size - 1.0);
     let title = painter.layout_no_wrap(info.title.clone(), font.clone(), rgb(p.text));
-    let set = painter.layout_no_wrap(info.set_title.clone(), small.clone(), rgb(p.weak));
+    let lines = match info.note.as_str() {
+        "" => info.set_title.clone(),
+        note => format!("{}\n{note}", info.set_title),
+    };
+    let set = painter.layout_no_wrap(lines, small.clone(), rgb(p.weak));
     let span = info.max - info.min;
     let levels = if v.contour_levels > 0 { v.contour_levels } else { 8 };
     let values = legend_ticks(info.min, info.max, levels);
-    let texts: Vec<String> = values.iter().map(|x| format_value(*x, span)).collect();
+    let texts: Vec<String> = values.iter().map(|x| numbers.within(*x, span)).collect();
     let widest = texts
         .iter()
         .map(|t| painter.layout_no_wrap(t.clone(), small.clone(), rgb(p.text)).size().x)
@@ -112,6 +127,55 @@ pub fn legend(painter: &Painter, rect: Rect, info: &ContourInfo, g: &Graphics, p
         }
     }
     width + 8.0
+}
+
+/// The minimum and maximum of the contour, marked and labelled. `morph` is the
+/// animation's vertex shift.
+#[allow(clippy::too_many_arguments)]
+pub fn markers(
+    painter: &Painter,
+    rect: Rect,
+    camera: &Camera,
+    built: &Built,
+    morph: f32,
+    post: &PostSettings,
+    p: &Palette,
+    size: f32,
+    legend_width: f32,
+) {
+    let area = Vec2::new(rect.width(), rect.height());
+    let font = FontId::proportional(size - 1.0);
+    // Labels stay clear of the legend.
+    let right = (rect.right() - legend_width - 6.0).max(rect.center().x);
+    let mut placed: Vec<Rect> = Vec::new();
+    for m in &built.markers {
+        let Some(s) = camera.project(m.pos + m.delta * morph, area) else { continue };
+        let at = rect.min + egui::vec2(s.x, s.y);
+        let color = rgb(if m.is_max { post.max_color } else { post.min_color });
+        let diamond = [(0.0, -5.0), (5.0, 0.0), (0.0, 5.0), (-5.0, 0.0)].map(|(x, y)| at + egui::vec2(x, y));
+        painter.add(egui::Shape::convex_polygon(diamond.to_vec(), color, Stroke::new(1.0, rgb(p.panel))));
+        let (entity, id) = match m.at {
+            ValueAt::Node(id) => ("Node", id),
+            ValueAt::Element(id) => ("Elem", id),
+        };
+        let extreme = if m.is_max { "Max" } else { "Min" };
+        let text = post.marker(extreme, &post.value_format.value(m.value), entity, id);
+        let galley = painter.layout_no_wrap(text, font.clone(), rgb(p.text));
+        let extent = galley.size() + egui::vec2(10.0, 4.0);
+        // Above and to the right, kept inside the window and off the other label.
+        let mut corner = at + egui::vec2(14.0, if m.is_max { -30.0 } else { 14.0 });
+        corner.x = corner.x.min(right - extent.x - 2.0).max(rect.left() + 2.0);
+        corner.y = corner.y.min(rect.bottom() - extent.y - 2.0).max(rect.top() + 2.0);
+        let mut boxed = Rect::from_min_size(corner, extent);
+        if placed.iter().any(|r| r.intersects(boxed)) {
+            boxed = boxed.translate(egui::vec2(0.0, extent.y + 4.0));
+        }
+        placed.push(boxed);
+        painter.line_segment([at, boxed.left_center()], Stroke::new(1.0, color));
+        painter.rect_filled(boxed, 3.0, rgb(p.panel).gamma_multiply(0.9));
+        painter.rect_stroke(boxed, 3.0, Stroke::new(1.0, color), egui::StrokeKind::Inside);
+        painter.galley(boxed.min + egui::vec2(5.0, 2.0), galley, rgb(p.text));
+    }
 }
 
 /// The view-axes triad in the lower left corner.

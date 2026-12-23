@@ -4,15 +4,16 @@
 use super::config::{colors, ColorBy, Colors, DisplayMode, SymbolSets, ViewConfig};
 use crate::document::Active;
 use crate::entity::{EntityRef, Kind};
+use crate::post::vectors::deform_set;
 use crate::settings::Graphics;
 use crate::theme::ThemeChoice;
 use glam::{DVec3, Vec3};
 use sf_model::coords::Frames;
 use sf_model::topology::Shape;
-use sf_model::{Element, Id, Load, LoadSet, Model, PropertyData, ResultSet, Results};
+use sf_model::{Element, Id, Load, LoadSet, Location, Model, PropertyData, ResultSet, Results};
 use sf_scene::{
-    auto_deform_scale, build_annotations, build_scene, AnnotationOptions, Annotations, ColorMode, ColorScale, Contour,
-    Deform, Label, LineKind, LineVertex, Post, Scene, SceneOptions,
+    auto_deform_scale, build_annotations, build_scene, extremes, AnnotationOptions, Annotations, ColorMode, ColorScale,
+    Contour, ContourValues, Conversion, Deform, Label, LineKind, LineVertex, Post, Scene, SceneOptions, ValueAt,
 };
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -44,9 +45,14 @@ pub struct ResultDisplay {
     pub deform_scale: DeformScale,
     pub contour: bool,
     pub range: Range,
+    /// The component triple that deforms the model. `None` is translation.
+    pub deform_vector: Option<[String; 3]>,
+    /// Keep each vertex's deflection apart, so the shape can be animated
+    /// without building the buffers again.
+    pub animate: bool,
 }
 
-/// A vertex of a shaded triangle. 32 bytes, no padding.
+/// A vertex of a shaded triangle. 44 bytes, no padding.
 #[repr(C)]
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct FaceVertex {
@@ -55,10 +61,12 @@ pub struct FaceVertex {
     pub color: [u8; 4],
     /// 0..1, or negative for "no contour value".
     pub scalar: f32,
+    /// How far `pos` is from the undeformed position; zero unless animating.
+    pub delta: [f32; 3],
 }
 
 /// A corner of a screen-space quad standing for a line segment or a point.
-/// 40 bytes, no padding.
+/// 64 bytes, no padding.
 #[repr(C)]
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct QuadVertex {
@@ -69,20 +77,43 @@ pub struct QuadVertex {
     pub side: [f32; 2],
     pub color: [u8; 4],
     pub scalar: f32,
+    /// Deflection of `pos` and of `other`.
+    pub delta: [f32; 3],
+    pub other_delta: [f32; 3],
 }
 
 /// Adds a segment as two triangles.
 pub fn push_segment(out: &mut Vec<QuadVertex>, a: [f32; 3], b: [f32; 3], color: [u8; 4], scalar: [f32; 2]) {
+    push_moving_segment(out, a, b, color, scalar, [[0.0; 3]; 2]);
+}
+
+/// A segment whose ends carry their deflections.
+pub fn push_moving_segment(
+    out: &mut Vec<QuadVertex>,
+    a: [f32; 3],
+    b: [f32; 3],
+    color: [u8; 4],
+    scalar: [f32; 2],
+    [da, db]: [[f32; 3]; 2],
+) {
     // The side flips at the far end because the direction towards "other" does.
-    let v = |pos, other, x: f32, scalar| QuadVertex { pos, other, side: [x, 0.0], color, scalar };
-    let (a1, a2) = (v(a, b, 1.0, scalar[0]), v(a, b, -1.0, scalar[0]));
-    let (b1, b2) = (v(b, a, -1.0, scalar[1]), v(b, a, 1.0, scalar[1]));
+    let v = |pos, other, x: f32, scalar, delta, other_delta| QuadVertex {
+        pos,
+        other,
+        side: [x, 0.0],
+        color,
+        scalar,
+        delta,
+        other_delta,
+    };
+    let (a1, a2) = (v(a, b, 1.0, scalar[0], da, db), v(a, b, -1.0, scalar[0], da, db));
+    let (b1, b2) = (v(b, a, -1.0, scalar[1], db, da), v(b, a, 1.0, scalar[1], db, da));
     out.extend([a1, a2, b1, b1, a2, b2]);
 }
 
 /// Adds a point as two triangles.
-pub fn push_point(out: &mut Vec<QuadVertex>, p: [f32; 3], color: [u8; 4], scalar: f32) {
-    let v = |x: f32, y: f32| QuadVertex { pos: p, other: p, side: [x, y], color, scalar };
+pub fn push_moving_point(out: &mut Vec<QuadVertex>, p: [f32; 3], color: [u8; 4], scalar: f32, delta: [f32; 3]) {
+    let v = |x: f32, y: f32| QuadVertex { pos: p, other: p, side: [x, y], color, scalar, delta, other_delta: delta };
     out.extend([v(-1.0, -1.0), v(1.0, -1.0), v(1.0, 1.0), v(-1.0, -1.0), v(1.0, 1.0), v(-1.0, 1.0)]);
 }
 
@@ -106,6 +137,18 @@ pub struct ContourInfo {
     pub set_title: String,
     pub min: f64,
     pub max: f64,
+    /// How elemental values were converted; empty for nodal vectors.
+    pub note: String,
+}
+
+/// The place of the smallest or largest contoured value.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Marker {
+    pub is_max: bool,
+    pub value: f64,
+    pub at: ValueAt,
+    pub pos: Vec3,
+    pub delta: Vec3,
 }
 
 /// The buffers for one model and display state.
@@ -134,6 +177,13 @@ pub struct Built {
     pub bounds: Option<(Vec3, Vec3)>,
     /// Node positions as drawn.
     pub positions: HashMap<Id, Vec3>,
+    /// Deflections for animation: of nodes, and of the scene's line and point
+    /// vertices. Empty unless animating.
+    pub node_delta: HashMap<Id, Vec3>,
+    pub line_delta: Vec<[f32; 3]>,
+    pub point_delta: Vec<[f32; 3]>,
+    /// Minimum then maximum of the contour.
+    pub markers: Vec<Marker>,
 }
 
 pub struct Inputs<'a> {
@@ -144,6 +194,39 @@ pub struct Inputs<'a> {
     pub graphics: &'a Graphics,
     pub theme: ThemeChoice,
     pub display: &'a ResultDisplay,
+}
+
+fn conversion_note(v: &ViewConfig) -> String {
+    let how = match converted(v) {
+        Conversion::Average => "average at nodes",
+        Conversion::Max => "maximum at nodes",
+        Conversion::Min => "minimum at nodes",
+        Conversion::None => return "element values".into(),
+    };
+    let split = match v.contour_split.split() {
+        sf_scene::Split::None => "",
+        sf_scene::Split::Property => ", within properties",
+        sf_scene::Split::Material => ", within materials",
+    };
+    format!("{how}{split}")
+}
+
+/// The data conversion in force.
+pub fn converted(v: &ViewConfig) -> Conversion {
+    if v.contour_average {
+        v.contour_conversion.conversion()
+    } else {
+        Conversion::None
+    }
+}
+
+/// The set that deforms: the output set itself, or one made from the chosen
+/// component triple. `None` when it cannot deform anything.
+pub fn deforming_set<'a>(set: &'a ResultSet, display: &ResultDisplay) -> Option<std::borrow::Cow<'a, ResultSet>> {
+    match &display.deform_vector {
+        None => Some(std::borrow::Cow::Borrowed(set)),
+        Some(names) => deform_set(set, names).map(std::borrow::Cow::Owned),
+    }
 }
 
 /// The output set a view shows.
@@ -208,6 +291,8 @@ fn scene_options(v: &ViewConfig, c: &Colors, visible: Option<BTreeSet<Id>>) -> S
         mass_color: rgba(c.element.mass),
         node_color: rgba(c.element.node),
         edge_color: rgba(c.extra.edge),
+        conversion: converted(v),
+        split: v.contour_split.split(),
         ..SceneOptions::default()
     }
 }
@@ -400,7 +485,8 @@ pub fn build(i: &Inputs<'_>) -> Built {
     let options = scene_options(v, &c, visible);
 
     let set = shown_set(i.results, i.display, i.active);
-    let deform = set.filter(|_| i.display.deform).map(|set| {
+    let shaped = set.filter(|_| i.display.deform).and_then(|set| deforming_set(set, i.display));
+    let deform = shaped.as_deref().map(|set| {
         let scale = match i.display.deform_scale {
             DeformScale::Auto => auto_deform_scale(i.model, set, v.deform_fraction),
             DeformScale::Factor(f) if f.is_finite() => f,
@@ -415,10 +501,16 @@ pub fn build(i: &Inputs<'_>) -> Built {
         };
         found.map(|vector| (set, vector))
     });
+    let visible_element = |e: &Element| !gone.elements.contains(&e.id);
+    let shown = vector.map(|(_, vector)| {
+        let values = ContourValues::new(i.model, vector, converted(v), v.contour_split.split(), &visible_element);
+        values.shown(i.model, &visible_element)
+    });
+    let found = shown.as_deref().and_then(extremes);
     let contour = vector.map(|(_, vector)| {
         let (min, max) = match i.display.range {
             Range::Manual(a, b) if a.is_finite() && b.is_finite() => (a.min(b), a.max(b)),
-            _ => vector.range().unwrap_or((0.0, 1.0)),
+            _ => found.map_or((0.0, 1.0), |(lo, hi)| (lo.1, hi.1)),
         };
         Contour { vector, min, max, average_at_nodes: v.contour_average }
     });
@@ -433,8 +525,13 @@ pub fn build(i: &Inputs<'_>) -> Built {
 
     let mut built = Built { deformed: deform.map(|d| d.scale), ..Built::default() };
     if let (Some((set, vector)), Some(k)) = (vector, contour) {
-        built.contour =
-            Some(ContourInfo { title: vector.name.clone(), set_title: set.title.clone(), min: k.min, max: k.max });
+        built.contour = Some(ContourInfo {
+            title: vector.name.clone(),
+            set_title: set.title.clone(),
+            min: k.min,
+            max: k.max,
+            note: if vector.location == Location::Element { conversion_note(v) } else { String::new() },
+        });
         let scale = ColorScale { map: v.contour_map.map(), reversed: v.contour_reversed, no_data: rgba(v.no_data) };
         let levels = (v.contour_levels > 0).then_some(v.contour_levels);
         let width = levels.map_or(256, |n| n as usize * 16);
@@ -457,6 +554,58 @@ pub fn build(i: &Inputs<'_>) -> Built {
     built.positions = scene.nodes.iter().copied().collect();
     built.fit_points = scene.nodes.iter().map(|n| n.1).collect();
 
+    // Deflections: the same scene undeformed, vertex for vertex.
+    let original = (i.display.animate && deform.is_some()).then(|| build_scene(i.model, &options, None));
+    let moved = |a: [f32; 3], b: [f32; 3]| {
+        let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+        if d.iter().all(|x| x.is_finite()) {
+            d
+        } else {
+            [0.0; 3]
+        }
+    };
+    let mut face_delta: Vec<[f32; 3]> = Vec::new();
+    if let Some(o) = &original {
+        if o.tris.len() == scene.tris.len() {
+            face_delta = scene.tris.iter().zip(&o.tris).map(|(a, b)| moved(a.pos, b.pos)).collect();
+        }
+        if o.lines.len() == scene.lines.len() {
+            built.line_delta = scene.lines.iter().zip(&o.lines).map(|(a, b)| moved(a.pos, b.pos)).collect();
+        }
+        if o.points.len() == scene.points.len() {
+            built.point_delta = scene.points.iter().zip(&o.points).map(|(a, b)| moved(a.pos, b.pos)).collect();
+        }
+        let rest: HashMap<Id, Vec3> = o.nodes.iter().copied().collect();
+        built.node_delta = built
+            .positions
+            .iter()
+            .filter_map(|(id, p)| rest.get(id).map(|q| (*id, *p - *q)))
+            .filter(|(_, d)| d.is_finite())
+            .collect();
+    }
+    let delta_of = |list: &[[f32; 3]], at: usize| list.get(at).copied().unwrap_or([0.0; 3]);
+
+    if let Some((lo, hi)) = found {
+        for (is_max, (at, value)) in [(false, lo), (true, hi)] {
+            let nodes: Vec<Id> = match at {
+                ValueAt::Node(id) => vec![id],
+                ValueAt::Element(id) => i.model.elements.get(&id).map(|e| e.nodes.clone()).unwrap_or_default(),
+            };
+            let placed: Vec<(Vec3, Vec3)> = nodes
+                .iter()
+                .filter_map(|n| {
+                    built.positions.get(n).map(|p| (*p, built.node_delta.get(n).copied().unwrap_or(Vec3::ZERO)))
+                })
+                .collect();
+            if !placed.is_empty() {
+                let n = placed.len() as f32;
+                let pos = placed.iter().map(|p| p.0).sum::<Vec3>() / n;
+                let delta = placed.iter().map(|p| p.1).sum::<Vec3>() / n;
+                built.markers.push(Marker { is_max, value, at, pos, delta });
+            }
+        }
+    }
+
     let wire = matches!(v.display_mode, DisplayMode::Wireframe | DisplayMode::HiddenLine);
     let element_color: HashMap<Id, [u8; 4]> = if wire {
         scene.tris.chunks_exact(3).zip(&scene.tri_element).map(|(t, id)| (*id, t[0].color)).collect()
@@ -464,17 +613,20 @@ pub fn build(i: &Inputs<'_>) -> Built {
         HashMap::new()
     };
     built.faces.reserve(scene.tris.len());
-    for tri in scene.tris.chunks_exact(3) {
+    for (t, tri) in scene.tris.chunks_exact(3).enumerate() {
         // A triangle with any unknown corner is shown as "no data" entirely.
         let known = tri.iter().all(|x| x.scalar.is_finite());
-        built.faces.extend(tri.iter().map(|x| FaceVertex {
+        built.faces.extend(tri.iter().enumerate().map(|(k, x)| FaceVertex {
             pos: x.pos,
             normal: x.normal,
             color: x.color,
             scalar: if known { x.scalar } else { -1.0 },
+            delta: delta_of(&face_delta, 3 * t + k),
         }));
     }
-    for ((ends, id), kind) in scene.lines.chunks_exact(2).zip(&scene.line_element).zip(&scene.line_kind) {
+    for (s, ((ends, id), kind)) in
+        scene.lines.chunks_exact(2).zip(&scene.line_element).zip(&scene.line_kind).enumerate()
+    {
         let (a, b) = (ends[0], ends[1]);
         let color = match kind {
             LineKind::Edge => element_color.get(id).copied().unwrap_or(a.color),
@@ -485,16 +637,19 @@ pub fn build(i: &Inputs<'_>) -> Built {
             LineKind::Element => &mut built.lines,
             LineKind::Connector => &mut built.connectors,
         };
-        push_segment(out, a.pos, b.pos, color, [encode(a.scalar), encode(b.scalar)]);
+        let delta = [delta_of(&built.line_delta, 2 * s), delta_of(&built.line_delta, 2 * s + 1)];
+        push_moving_segment(out, a.pos, b.pos, color, [encode(a.scalar), encode(b.scalar)], delta);
     }
-    for (p, element) in scene.points.iter().zip(&scene.point_element) {
+    for (k, (p, element)) in scene.points.iter().zip(&scene.point_element).enumerate() {
         if *element != 0 {
-            push_point(&mut built.masses, p.pos, p.color, encode(p.scalar));
+            let delta = delta_of(&built.point_delta, k);
+            push_moving_point(&mut built.masses, p.pos, p.color, encode(p.scalar), delta);
         }
     }
     if v.show_nodes {
-        for (_, p) in &scene.nodes {
-            push_point(&mut built.nodes, p.to_array(), rgba(c.element.node), -1.0);
+        for (id, p) in &scene.nodes {
+            let delta = built.node_delta.get(id).copied().unwrap_or(Vec3::ZERO).to_array();
+            push_moving_point(&mut built.nodes, p.to_array(), rgba(c.element.node), -1.0, delta);
         }
     }
 
@@ -511,7 +666,10 @@ pub fn build(i: &Inputs<'_>) -> Built {
     }
 
     built.scene = scene;
-    add_symbols(&mut built, i, &gone, &c);
+    // Load and constraint symbols do not follow an animation, so it goes without.
+    if !i.display.animate {
+        add_symbols(&mut built, i, &gone, &c);
+    }
     built.bounds = built.fit_points.iter().fold(None, |acc, &p| match acc {
         None => Some((p, p)),
         Some((lo, hi)) => Some((lo.min(p), hi.max(p))),
@@ -529,12 +687,16 @@ pub struct Highlight {
 
 /// Corner-to-corner outline of an element's faces (through midside nodes).
 fn outline(e: &Element, built: &Built, color: [u8; 4], out: &mut Vec<QuadVertex>) {
-    let at = |i: usize| e.nodes.get(i).and_then(|id| built.positions.get(id));
+    let at = |i: usize| {
+        let id = e.nodes.get(i)?;
+        let delta = built.node_delta.get(id).map_or([0.0; 3], |d| d.to_array());
+        built.positions.get(id).map(|p| (*p, delta))
+    };
     for ring in e.kind.face_rings() {
-        let points: Vec<Vec3> = ring.iter().filter_map(|&i| at(i).copied()).collect();
+        let points: Vec<(Vec3, [f32; 3])> = ring.iter().filter_map(|&i| at(i)).collect();
         for k in 0..points.len() {
             let (a, b) = (points[k], points[(k + 1) % points.len()]);
-            push_segment(out, a.to_array(), b.to_array(), color, [-1.0; 2]);
+            push_moving_segment(out, a.0.to_array(), b.0.to_array(), color, [-1.0; 2], [a.1, b.1]);
         }
     }
 }
@@ -565,22 +727,29 @@ pub fn highlight(i: &Inputs<'_>, built: &Built, selected: &BTreeSet<EntityRef>) 
         }
     }
     let scene = &built.scene;
-    for ((ends, id), kind) in scene.lines.chunks_exact(2).zip(&scene.line_element).zip(&scene.line_kind) {
+    let delta_of = |list: &[[f32; 3]], at: usize| list.get(at).copied().unwrap_or([0.0; 3]);
+    for (s, ((ends, id), kind)) in
+        scene.lines.chunks_exact(2).zip(&scene.line_element).zip(&scene.line_kind).enumerate()
+    {
         if *kind != LineKind::Edge && elements.contains(id) {
-            push_segment(&mut out.lines, ends[0].pos, ends[1].pos, color, [-1.0; 2]);
+            let delta = [delta_of(&built.line_delta, 2 * s), delta_of(&built.line_delta, 2 * s + 1)];
+            push_moving_segment(&mut out.lines, ends[0].pos, ends[1].pos, color, [-1.0; 2], delta);
         }
     }
-    for (p, id) in scene.points.iter().zip(&scene.point_element) {
+    for (k, (p, id)) in scene.points.iter().zip(&scene.point_element).enumerate() {
         if elements.contains(id) {
-            push_point(&mut out.points, p.pos, color, -1.0);
+            push_moving_point(&mut out.points, p.pos, color, -1.0, delta_of(&built.point_delta, k));
         }
     }
     for id in &nodes {
         if let Some(p) = built.positions.get(id) {
-            push_point(&mut out.points, p.to_array(), color, -1.0);
+            let delta = built.node_delta.get(id).map_or([0.0; 3], |d| d.to_array());
+            push_moving_point(&mut out.points, p.to_array(), color, -1.0, delta);
         }
     }
-    highlight_symbols(i, built, selected, color, v, &c, &mut out);
+    if !i.display.animate {
+        highlight_symbols(i, built, selected, color, v, &c, &mut out);
+    }
     out
 }
 
@@ -680,6 +849,25 @@ mod tests {
         assert_eq!((h.faces.len(), h.lines.len(), h.points.len()), (6, 4 * 6, 6));
         let h = highlight(&i, &b, &BTreeSet::from([EntityRef::sub(Kind::Load, 1, 0)]));
         assert_eq!(h.lines.len(), 5 * 6);
+    }
+
+    #[test]
+    fn animating_keeps_deflections_apart_and_marks_the_extremes() {
+        let model = crate::demo::model();
+        let results = crate::demo::sample_results(&model);
+        let (none, g) = (BTreeSet::new(), Graphics::default());
+        let still = ResultDisplay { deform: true, contour: true, ..ResultDisplay::default() };
+        let moving = ResultDisplay { animate: true, ..still.clone() };
+        let a = build(&inputs(&model, &results, &none, &g, &still));
+        let b = build(&inputs(&model, &results, &none, &g, &moving));
+        assert_eq!(a.faces.len(), b.faces.len());
+        assert!(a.faces.iter().all(|v| v.delta == [0.0; 3]));
+        assert!(b.faces.iter().any(|v| v.delta[2] > 1.0));
+        // Taking the deflection away gives the flat panel back.
+        assert!(b.faces.iter().all(|v| (v.pos[2] - v.delta[2]).abs() < 1e-3));
+        assert!(b.symbols.is_empty() && !a.symbols.is_empty());
+        assert_eq!(b.markers.len(), 2);
+        assert!(b.markers[1].is_max && b.markers[1].value > b.markers[0].value && b.markers[1].delta.z > 1.0);
     }
 
     #[test]

@@ -9,6 +9,7 @@
 mod annotate;
 mod camera;
 mod colormap;
+mod convert;
 mod pick;
 mod scene;
 mod vertex;
@@ -19,7 +20,8 @@ mod tests;
 pub use annotate::{build_annotations, AnnotationOptions, Annotations, Label};
 pub use camera::{Camera, Projection, StandardView};
 pub use colormap::{ColorMap, ColorScale};
-pub use pick::{PickMode, PickWhat, Picker, Rect};
+pub use convert::{extremes, ContourValues, Conversion, Split, ValueAt};
+pub use pick::{PickIndex, PickMode, PickWhat, Picker, Rect};
 pub use scene::{
     auto_deform_scale, build_scene, BeamDisplay, ColorMode, Contour, Deform, Post, Scene, SceneOptions,
 };

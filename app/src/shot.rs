@@ -4,7 +4,11 @@
 use crate::commands::{self, Command};
 use crate::dialogs::preferences::{Preferences, Tab};
 use crate::entity::{EntityRef, Kind};
-use crate::gfx::config::{DisplayMode, SelectMode, View, ViewItem};
+use crate::gfx::config::{ConversionChoice, DisplayMode, MapChoice, SelectMode, View, ViewItem};
+use crate::panes::entity_editor::draft::DraftKind;
+use crate::post::anim::Mode;
+use crate::post::Action;
+use crate::viewport::Range;
 use crate::interop::Format;
 use crate::settings::Pane;
 use crate::state::AppState;
@@ -27,16 +31,110 @@ pub enum Show {
     Set(ViewItem, bool),
     Pick(SelectMode),
     Contour(u32, String),
+    Post(PostShow),
+    Draft(DraftKind),
+    Strength(crate::panes::strength::Script),
     Deform(DeformScale),
     Add(Kind, u32),
     Hide(Kind, u32),
     Mouse(Scripted),
     ViewSelect,
+    /// The recovery dialog, listing what the recovery folder holds.
+    Recovery,
+}
+
+/// Post-processing states.
+#[derive(Clone, PartialEq, Debug)]
+pub enum PostShow {
+    Bands(u32),
+    Map(MapChoice),
+    /// How elemental values become nodal ones; `None` shows element values.
+    Convert(Option<ConversionChoice>),
+    Markers(bool),
+    Range(f64, f64),
+    /// Paused at this frame (from 1) of a single-set or multi-set animation.
+    Frame(Mode, usize),
+    /// The Data Table's results mode, listing all nodes or all elements.
+    Table { elements: bool },
+    Summary,
+    /// Height of the bottom panes in points.
+    Bottom(f32),
+    Csv(PathBuf),
+}
+
+fn parse_post(parts: &[&str]) -> Option<PostShow> {
+    use PostShow as P;
+    let number = |s: &str| s.parse::<f64>().ok().filter(|v| v.is_finite());
+    let frame = |s: &str| s.parse::<usize>().ok().filter(|k| *k > 0);
+    Some(match parts {
+        ["bands", n] => P::Bands(n.parse().ok().filter(|n| *n <= 64)?),
+        ["map", key] => P::Map(MapChoice::from_key(key)?),
+        ["convert", "none"] => P::Convert(None),
+        ["convert", key] => P::Convert(Some(ConversionChoice::from_key(key)?)),
+        ["markers", "on"] => P::Markers(true),
+        ["markers", "off"] => P::Markers(false),
+        ["range", lo, hi] => P::Range(number(lo)?, number(hi)?),
+        ["anim", k] => P::Frame(Mode::Single, frame(k)?),
+        ["anim-sets", k] => P::Frame(Mode::Sets, frame(k)?),
+        ["table", "results"] => P::Table { elements: false },
+        ["table", "results", "elements"] => P::Table { elements: true },
+        ["summary"] => P::Summary,
+        ["bottom", h] => P::Bottom(number(h).filter(|h| (60.0..=2000.0).contains(h))? as f32),
+        ["csv", path] => P::Csv(PathBuf::from(path)),
+        _ => return None,
+    })
+}
+
+fn apply_post(s: &mut AppState, what: &PostShow) {
+    match what {
+        PostShow::Bands(n) => s.settings.graphics.view.contour_levels = *n,
+        PostShow::Map(m) => s.settings.graphics.view.contour_map = *m,
+        PostShow::Convert(c) => {
+            s.settings.graphics.view.contour_average = c.is_some();
+            if let Some(c) = c {
+                s.settings.graphics.view.contour_conversion = *c;
+            }
+        }
+        PostShow::Markers(on) => s.settings.post.show_markers = *on,
+        PostShow::Range(lo, hi) => {
+            if let Some(v) = s.viewport_mut() {
+                v.display.range = Range::Manual(*lo, *hi);
+            }
+        }
+        PostShow::Frame(mode, k) => {
+            if let Some(v) = s.viewport_mut() {
+                v.animate(*mode);
+                v.player.playing = false;
+                v.player.frame = k - 1;
+            }
+        }
+        PostShow::Table { elements } => {
+            s.table.results.on = true;
+            s.table.results.all = true;
+            s.table.results.elements = *elements;
+            s.settings.layout.activate(Pane::DataTable);
+        }
+        PostShow::Summary => commands::dispatch(s, Command::Post(Action::Summary)),
+        PostShow::Bottom(h) => s.settings.layout.bottom_height = *h,
+        PostShow::Csv(path) => commands::dispatch(s, Command::Post(Action::SaveResultsCsvPath(path.clone()))),
+    }
 }
 
 /// Parses a comma-separated `--show` list.
 pub fn parse_show(list: &str) -> Result<Vec<Show>, String> {
     list.split(',').filter(|s| !s.trim().is_empty()).map(|s| parse_one(s.trim())).collect()
+}
+
+fn strength_script(parts: &[&str]) -> Option<crate::panes::strength::Script> {
+    use crate::panes::strength::Script;
+    Some(match parts {
+        ["run"] => Script::Run,
+        ["edit", id] => Script::Edit(id.parse().ok()?),
+        ["select", id] => Script::Select(id.parse().ok()?),
+        ["calc", key] => Script::Calculator((*key).to_string()),
+        ["report", path] => Script::Report((*path).to_string()),
+        _ => return None,
+    })
 }
 
 fn parse_one(spec: &str) -> Result<Show, String> {
@@ -54,6 +152,11 @@ fn parse_one(spec: &str) -> Result<Show, String> {
             _ => Err(bad()),
         },
         ["pane", name] => Pane::from_key(name).map(Show::Pane).ok_or_else(bad),
+        ["checks", path] => Ok(Show::Strength(crate::panes::strength::Script::Load((*path).to_string()))),
+        ["strength", rest @ ..] => strength_script(rest).map(Show::Strength).ok_or_else(bad),
+        ["draft", key] => DraftKind::ALL.into_iter().find(|k| k.key() == *key).map(Show::Draft).ok_or_else(bad),
+        ["bands" | "map" | "convert" | "markers" | "range" | "anim" | "anim-sets" | "table" | "summary" | "bottom"
+        | "csv", ..] => parse_post(&parts).map(Show::Post).ok_or_else(bad),
         ["about"] => Ok(Show::About),
         ["view", key] => View::from_key(key).map(Show::Orient).ok_or_else(bad),
         ["mode", key] => DisplayMode::from_key(key).map(Show::Mode).ok_or_else(bad),
@@ -82,6 +185,7 @@ fn parse_one(spec: &str) -> Result<Show, String> {
         ["click", x, y] => fractions([x, y]).map(|p| Show::Mouse(Scripted::Click(p))).ok_or_else(bad),
         ["box", x0, y0, x1, y1] => fractions([x0, y0, x1, y1]).map(|p| Show::Mouse(Scripted::Box(p))).ok_or_else(bad),
         ["viewselect"] => Ok(Show::ViewSelect),
+        ["recovery"] => Ok(Show::Recovery),
         // Held open like a menu: the toolbar show/hide list, and the icon sheet.
         ["toolbars"] => Ok(Show::Menu("toolbars".into())),
         ["icons"] => Ok(Show::Menu("icons".into())),
@@ -111,6 +215,7 @@ pub fn apply(s: &mut AppState, shows: &[Show]) -> Option<String> {
                 }
             }
             Show::Pane(p) => s.settings.layout.activate(*p),
+            Show::Strength(what) => crate::panes::strength::script(s, what),
             Show::About => s.about_open = true,
             Show::Export(f) => commands::dispatch(s, Command::Export(*f)),
             Show::Orient(v) => commands::dispatch(s, Command::Orient(*v)),
@@ -127,6 +232,8 @@ pub fn apply(s: &mut AppState, shows: &[Show]) -> Option<String> {
                     v.display.contour = true;
                 }
             }
+            Show::Post(what) => apply_post(s, what),
+            Show::Draft(kind) => commands::dispatch(s, Command::NewDraft(*kind)),
             Show::Deform(scale) => {
                 if let Some(v) = s.viewport_mut() {
                     v.display.deform = true;
@@ -150,6 +257,10 @@ pub fn apply(s: &mut AppState, shows: &[Show]) -> Option<String> {
                 }
             }
             Show::ViewSelect => commands::dispatch(s, Command::ViewSelect),
+            Show::Recovery => match &mut s.recovery {
+                Some(r) => r.dialog = true,
+                None => s.log.error("--show: no recovery folder to list."),
+            },
         }
     }
     menu
@@ -225,15 +336,16 @@ fn write_png(path: &Path, image: &egui::ColorImage) -> Result<(), String> {
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
-    let file = std::fs::File::create(path).map_err(|e| e.to_string())?;
     let [w, h] = image.resolution();
-    let mut enc = png::Encoder::new(std::io::BufWriter::new(file), w as u32, h as u32);
+    let mut bytes = Vec::new();
+    let mut enc = png::Encoder::new(&mut bytes, w as u32, h as u32);
     enc.set_color(png::ColorType::Rgb);
     enc.set_depth(png::BitDepth::Eight);
     let data: Vec<u8> = image.pixels().iter().flat_map(|p| [p.r(), p.g(), p.b()]).collect();
     let mut writer = enc.write_header().map_err(|e| e.to_string())?;
     writer.write_image_data(&data).map_err(|e| e.to_string())?;
-    writer.finish().map_err(|e| e.to_string())
+    writer.finish().map_err(|e| e.to_string())?;
+    crate::safeio::write_atomic(path, &bytes)
 }
 
 #[cfg(test)]
@@ -260,6 +372,20 @@ mod tests {
 #[cfg(test)]
 mod viewport_specs {
     use super::*;
+
+    #[test]
+    fn post_and_draft_specs_parse_and_apply() {
+        let list = "bands:8,map:viridis,convert:max,markers:off,range:-1:2,anim:3,table:results,draft:nodal-load,bottom:300";
+        let shows = parse_show(list).unwrap_or_default();
+        assert_eq!(shows.len(), 9);
+        let mut s = AppState::new(Default::default(), None);
+        apply(&mut s, &shows);
+        assert_eq!(s.settings.graphics.view.contour_levels, 8);
+        assert!(s.table.results.on && !s.settings.post.show_markers);
+        for bad in ["bands:x", "map:none", "anim:0", "range:1", "draft:x", "table:nope"] {
+            assert!(parse_show(bad).is_err(), "{bad}");
+        }
+    }
 
     #[test]
     fn graphics_specs_parse() {

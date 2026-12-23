@@ -216,3 +216,37 @@ pub fn dofs(ui: &mut egui::Ui, d: &mut Dofs) {
         }
     }
 }
+
+/// An id typed as a number.
+pub fn id_field(ui: &mut egui::Ui, v: &mut u32) {
+    let drag = egui::DragValue::new(v).speed(0.0).update_while_editing(false);
+    ui.add_sized([field(ui).min(120.0), ui.spacing().interact_size.y], drag);
+}
+
+/// A list of ids as text; `Some` once a different list has been entered.
+pub fn id_list(ui: &mut egui::Ui, label: &str, current: &[u32]) -> Option<Result<Vec<u32>, String>> {
+    let mut out = None;
+    row(ui, label, |ui| {
+        let store = ui.scope_id().with(("ids", label));
+        let written = super::idlist::format(current);
+        let mut typed: String = ui.data(|d| d.get_temp(store)).unwrap_or_else(|| written.clone());
+        let width = field(ui) - 8.0;
+        let r = ui.add(egui::TextEdit::singleline(&mut typed).desired_width(width));
+        if r.has_focus() {
+            ui.data_mut(|d| d.insert_temp(store, typed));
+        } else {
+            ui.data_mut(|d| d.remove::<String>(store));
+            if r.lost_focus() && typed != written {
+                out = Some(super::idlist::parse(&typed));
+            }
+        }
+    });
+    out
+}
+
+/// A button in the value column.
+pub fn button(ui: &mut egui::Ui, label: &str, text: &str) -> bool {
+    let mut clicked = false;
+    row(ui, label, |ui| clicked = ui.button(text).clicked());
+    clicked
+}

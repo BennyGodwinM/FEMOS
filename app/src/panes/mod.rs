@@ -6,3 +6,5 @@ pub mod entity_editor;
 pub mod meshing_toolbox;
 pub mod messages;
 pub mod model_info;
+pub mod postprocessing;
+pub mod strength;

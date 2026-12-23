@@ -1,0 +1,813 @@
+//! Stand-alone calculators: thin forms over the calculation crates. Each shows
+//! its inputs, its intermediate values and its result; nothing is assumed that
+//! is not shown in the form.
+
+use super::{Field, Inputs, Trail};
+use sf_model::{Model, PropertyData};
+use std::collections::BTreeMap;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Calculator {
+    Flexibility,
+    Bonded,
+    Crippling,
+    Column,
+    RambergOsgood,
+    Sandwich,
+    Notched,
+    Fatigue,
+    CrackGrowth,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Output {
+    pub steps: Trail,
+    pub warnings: Vec<String>,
+    /// A fastener shear stiffness that may be written to a property.
+    pub stiffness: Option<f64>,
+}
+
+const HUTH: &str = "Huth";
+const METHODS: &[&str] = &[HUTH, "Swift (Douglas)", "Tate-Rosenfeld", "Boeing", "Grumman"];
+const PLANES: &[&str] = &["Single shear", "Double shear"];
+const BONDED: &[&str] = &["Volkersen", "Goland-Reissner", "Hart-Smith"];
+const LAPS: &[&str] = &["Single lap", "Double lap"];
+const CRIPPLING: &[&str] = &["Gerard", "Needham (angle)", "Inter-rivet buckling"];
+const SECTIONS: &[&str] = &["Distorted unloaded edges", "Straight unloaded edges", "Two-corner section"];
+const COLUMNS: &[&str] = &["Johnson-Euler column", "Beam-column"];
+const LATERAL: &[&str] = &["Equal end moments", "Uniform load", "Central load", "Eccentric axial load"];
+const NOTCH: &[&str] = &["Point stress", "Average stress"];
+const MEAN: &[&str] = &["None", "Goodman", "Gerber", "Soderberg", "Morrow", "Smith-Watson-Topper"];
+const COUNTING: &[&str] = &["Repeating history", "Three-point", "Four-point"];
+
+pub const HUTH_WARNING: &str = "Huth a = 0.4 with b = 3.0 (bolted metallic) differs from the sources that were read, which give a = 2/3 (docs/theory/SOURCES.md). Confirm the constants before using the stiffness.";
+
+impl Calculator {
+    pub const ALL: [Calculator; 9] = [
+        Calculator::Flexibility,
+        Calculator::Bonded,
+        Calculator::Crippling,
+        Calculator::Column,
+        Calculator::RambergOsgood,
+        Calculator::Sandwich,
+        Calculator::Notched,
+        Calculator::Fatigue,
+        Calculator::CrackGrowth,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Calculator::Flexibility => "flexibility",
+            Calculator::Bonded => "bonded",
+            Calculator::Crippling => "crippling",
+            Calculator::Column => "column",
+            Calculator::RambergOsgood => "ramberg",
+            Calculator::Sandwich => "sandwich",
+            Calculator::Notched => "notched",
+            Calculator::Fatigue => "fatigue",
+            Calculator::CrackGrowth => "growth",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Calculator> {
+        Calculator::ALL.into_iter().find(|c| c.key() == key)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Calculator::Flexibility => "Fastener flexibility",
+            Calculator::Bonded => "Bonded joint",
+            Calculator::Crippling => "Crippling",
+            Calculator::Column => "Column / beam-column",
+            Calculator::RambergOsgood => "Ramberg-Osgood",
+            Calculator::Sandwich => "Sandwich panel",
+            Calculator::Notched => "Notched laminate",
+            Calculator::Fatigue => "S-N fatigue (rainflow)",
+            Calculator::CrackGrowth => "Crack growth life",
+        }
+    }
+
+    pub fn fields(self, values: &BTreeMap<String, String>) -> Vec<Field> {
+        let text = |k: &str| values.get(k).map_or("", String::as_str);
+        let n = |g: &'static str, k: &str, l: &str| Field::number(g, k, l, "");
+        let d = |g: &'static str, k: &str, l: &str, v: &'static str| Field::number(g, k, l, v);
+        let mut f = Vec::new();
+        match self {
+            Calculator::Flexibility => {
+                f.push(Field::choice("Method", "method", "Method", METHODS));
+                f.extend([
+                    n("Joint", "t1", "Sheet 1 thickness"),
+                    n("Joint", "e1", "Sheet 1 modulus"),
+                    n("Joint", "t2", "Sheet 2 thickness"),
+                    n("Joint", "e2", "Sheet 2 modulus"),
+                    n("Joint", "d", "Fastener diameter"),
+                    n("Joint", "ef", "Fastener modulus"),
+                    n("Joint", "nu_f", "Fastener Poisson's ratio"),
+                ]);
+                if matches!(text("method"), "" | HUTH) {
+                    f.extend([
+                        Field::choice("Huth constants", "planes", "Shear planes", PLANES),
+                        d("Huth constants", "huth_a", "Exponent a", "0.4"),
+                        d("Huth constants", "huth_b", "Constant b", "3"),
+                    ]);
+                }
+            }
+            Calculator::Bonded => {
+                f.push(Field::choice("Method", "method", "Method", BONDED));
+                let method = text("method");
+                if method == BONDED[2] {
+                    f.extend([
+                        n("Adherends", "e1", "Outer adherend modulus"),
+                        n("Adherends", "t1", "Outer adherend thickness"),
+                        n("Adherends", "e2", "Inner adherend modulus"),
+                        n("Adherends", "t2", "Inner adherend thickness"),
+                        n("Adhesive", "g", "Shear modulus"),
+                        n("Adhesive", "ta", "Thickness"),
+                        n("Adhesive", "strength", "Plastic shear strength"),
+                        n("Adhesive", "plastic", "Plastic shear strain"),
+                        n("Joint", "overlap", "Overlap length"),
+                    ]);
+                } else {
+                    let single = method == BONDED[1];
+                    if !single {
+                        f.push(Field::choice("Joint", "lap", "Joint type", LAPS));
+                    }
+                    f.extend([n("Adherends", "e1", "Adherend 1 modulus"), n("Adherends", "t1", "Adherend 1 thickness")]);
+                    if single {
+                        f.push(n("Adherends", "nu", "Adherend Poisson's ratio"));
+                    } else {
+                        f.extend([n("Adherends", "e2", "Adherend 2 modulus"), n("Adherends", "t2", "Adherend 2 thickness")]);
+                    }
+                    f.extend([n("Adhesive", "g", "Shear modulus"), n("Adhesive", "ta", "Thickness")]);
+                    if single {
+                        f.push(n("Adhesive", "ea", "Peel modulus"));
+                    }
+                    f.extend([n("Joint", "overlap", "Overlap length"), n("Joint", "load", "Load per unit width")]);
+                    f.extend([
+                        n("Margin (optional)", "shear_allow", "Adhesive shear allowable"),
+                        n("Margin (optional)", "peel_allow", "Adhesive peel allowable"),
+                        n("Margin (optional)", "fs", "Factor of safety"),
+                        n("Margin (optional)", "fitting", "Fitting factor"),
+                    ]);
+                }
+            }
+            Calculator::Crippling => {
+                f.push(Field::choice("Method", "method", "Method", CRIPPLING));
+                match text("method") {
+                    m if m == CRIPPLING[1] => f.extend([
+                        n("Angle", "a", "Flange width a"),
+                        n("Angle", "b", "Flange width b"),
+                        n("Angle", "t", "Thickness"),
+                        n("Material", "e", "Young's modulus"),
+                        n("Material", "fcy", "Compressive yield"),
+                        d("Material", "cutoff", "Cut-off as a multiple of yield", "1"),
+                    ]),
+                    m if m == CRIPPLING[2] => f.extend([
+                        n("Sheet", "pitch", "Fastener pitch"),
+                        n("Sheet", "t", "Sheet thickness"),
+                        n("Sheet", "e", "Young's modulus"),
+                        n("Sheet", "nu", "Poisson's ratio"),
+                        n("Sheet", "fixity", "End fixity coefficient c"),
+                        n("Sheet", "fcy", "Cut-off stress (blank: none)"),
+                    ]),
+                    _ => f.extend([
+                        Field::choice("Section", "section", "Section type", SECTIONS),
+                        n("Section", "g", "g (flanges plus cuts)"),
+                        n("Section", "t", "Thickness"),
+                        n("Section", "area", "Section area"),
+                        n("Material", "e", "Young's modulus"),
+                        n("Material", "fcy", "Compressive yield"),
+                        d("Material", "cutoff", "Cut-off as a multiple of yield", "1"),
+                    ]),
+                }
+            }
+            Calculator::Column => {
+                f.push(Field::choice("Method", "method", "Method", COLUMNS));
+                if text("method") == COLUMNS[1] {
+                    f.extend([
+                        n("Member", "length", "Length"),
+                        n("Member", "area", "Area"),
+                        n("Member", "i", "Second moment of area"),
+                        n("Member", "c", "Extreme fibre distance"),
+                        n("Member", "e", "Young's modulus"),
+                        n("Loads", "p", "Axial compression"),
+                        Field::choice("Loads", "lateral", "Lateral load", LATERAL),
+                        n("Loads", "value", "Moment, load, load per length or eccentricity"),
+                    ]);
+                } else {
+                    f.extend([
+                        n("Column", "length", "Length"),
+                        n("Column", "rho", "Radius of gyration"),
+                        n("Column", "fixity", "End fixity coefficient c"),
+                        n("Material", "e", "Young's modulus"),
+                        n("Material", "cutoff", "Cut-off (crippling or yield) stress"),
+                    ]);
+                }
+            }
+            Calculator::RambergOsgood => f.extend([
+                n("Curve", "e", "Young's modulus"),
+                n("Curve", "fy", "Yield strength (offset)"),
+                d("Curve", "offset", "Offset strain", "0.002"),
+                n("Exponent", "n", "Exponent n (blank: from ultimate)"),
+                n("Exponent", "fu", "Ultimate strength"),
+                n("Exponent", "eu", "Total strain at ultimate"),
+                n("Point", "stress", "Stress to evaluate"),
+            ]),
+            Calculator::Sandwich => {
+                for (g, p) in [("Face 1", "f1"), ("Face 2", "f2")] {
+                    f.extend([
+                        n(g, &format!("{p}_t"), "Thickness"),
+                        n(g, &format!("{p}_e"), "Modulus"),
+                        n(g, &format!("{p}_nu"), "Poisson's ratio"),
+                        n(g, &format!("{p}_ft"), "Tension allowable"),
+                        n(g, &format!("{p}_fc"), "Compression allowable"),
+                        n(g, &format!("{p}_fs"), "Shear allowable"),
+                    ]);
+                }
+                f.extend([
+                    n("Core", "c", "Thickness"),
+                    n("Core", "gx", "Shear modulus x"),
+                    n("Core", "gy", "Shear modulus y"),
+                    n("Core", "ez", "Flatwise modulus"),
+                    n("Core", "cell", "Honeycomb cell size (blank: solid core)"),
+                    n("Core", "sx", "Shear allowable x"),
+                    n("Core", "sy", "Shear allowable y"),
+                    n("Core", "cc", "Compression allowable"),
+                    n("Core", "ct", "Tension allowable"),
+                    d("Loads per width", "nx", "Nx (compression positive)", "0"),
+                    d("Loads per width", "ny", "Ny (compression positive)", "0"),
+                    d("Loads per width", "nxy", "Nxy", "0"),
+                    d("Loads per width", "mx", "Mx", "0"),
+                    d("Loads per width", "my", "My", "0"),
+                    d("Loads per width", "vx", "Vx", "0"),
+                    d("Loads per width", "vy", "Vy", "0"),
+                    n("Panel", "a", "Length a (blank: no overall buckling)"),
+                    n("Panel", "b", "Width b"),
+                    n("Panel", "fs", "Factor of safety"),
+                ]);
+            }
+            Calculator::Notched => f.extend([
+                Field::choice("Method", "method", "Criterion", NOTCH),
+                n("Laminate", "ex", "Ex"),
+                n("Laminate", "ey", "Ey"),
+                n("Laminate", "gxy", "Gxy"),
+                n("Laminate", "nuxy", "Poisson's ratio xy"),
+                n("Laminate", "unnotched", "Unnotched strength"),
+                n("Hole", "radius", "Hole radius"),
+                n("Hole", "distance", "Characteristic distance d0 or a0"),
+                n("Hole", "width", "Plate width (blank: infinite)"),
+            ]),
+            Calculator::Fatigue => f.extend([
+                Field::number("History", "history", "Stress history (space or comma separated)", ""),
+                Field::choice("History", "counting", "Counting", COUNTING),
+                n("S-N curve", "sf", "Basquin coefficient sf"),
+                n("S-N curve", "b", "Basquin exponent b (negative)"),
+                n("S-N curve", "limit", "Endurance limit (blank: none)"),
+                Field::choice("Mean stress", "mean", "Correction", MEAN),
+                n("Mean stress", "strength", "Su, Sy or sf of the correction"),
+                d("Damage", "critical", "Damage at failure", "1"),
+                n("Damage", "scatter", "Scatter factor on life"),
+            ]),
+            Calculator::CrackGrowth => f.extend([
+                n("Paris law", "c", "C"),
+                n("Paris law", "m", "m"),
+                n("Crack", "ai", "Initial length"),
+                n("Crack", "af", "Final length"),
+                n("Crack", "beta", "Geometry factor beta (constant)"),
+                n("Loading", "max", "Maximum stress"),
+                n("Loading", "min", "Minimum stress"),
+                n("Crack", "toughness", "Fracture toughness (blank: not checked)"),
+            ]),
+        }
+        f
+    }
+
+    /// Values that fill the form with a worked example. They are offered on
+    /// request only and are not defaults.
+    pub fn example(self) -> &'static [(&'static str, &'static str)] {
+        match self {
+            Calculator::Flexibility => &[
+                ("t1", "2"), ("e1", "72000"), ("t2", "2"), ("e2", "72000"), ("d", "4.8"), ("ef", "110000"), ("nu_f", "0.31"),
+            ],
+            Calculator::Bonded => &[
+                ("e1", "70000"), ("t1", "2"), ("e2", "70000"), ("t2", "2"), ("g", "1000"), ("ta", "0.15"),
+                ("overlap", "25"), ("load", "200"),
+            ],
+            Calculator::Crippling => &[
+                ("g", "2"), ("t", "1.6"), ("area", "80"), ("e", "72000"), ("fcy", "400"),
+            ],
+            Calculator::Column => &[("length", "600"), ("rho", "12"), ("fixity", "2"), ("e", "72000"), ("cutoff", "400")],
+            Calculator::RambergOsgood => &[("e", "72000"), ("fy", "450"), ("fu", "520"), ("eu", "0.09"), ("stress", "450")],
+            Calculator::Sandwich => &[
+                ("f1_t", "0.5"), ("f1_e", "70000"), ("f1_nu", "0.33"), ("f1_ft", "400"), ("f1_fc", "350"), ("f1_fs", "200"),
+                ("f2_t", "0.5"), ("f2_e", "70000"), ("f2_nu", "0.33"), ("f2_ft", "400"), ("f2_fc", "350"), ("f2_fs", "200"),
+                ("c", "12"), ("gx", "140"), ("gy", "90"), ("ez", "310"), ("cell", "6"), ("sx", "1.4"), ("sy", "0.9"),
+                ("cc", "2.4"), ("ct", "3"), ("nx", "40"), ("mx", "200"), ("vx", "8"), ("a", "500"), ("b", "400"), ("fs", "1.5"),
+            ],
+            Calculator::Notched => &[
+                ("ex", "70000"), ("ey", "70000"), ("gxy", "26923.0769"), ("nuxy", "0.3"), ("unnotched", "600"),
+                ("radius", "3"), ("distance", "1"),
+            ],
+            Calculator::Fatigue => &[
+                ("history", "-2 1 -3 5 -1 3 -4 4 -2"), ("counting", "Three-point"), ("sf", "900"), ("b", "-0.1"), ("scatter", "1"),
+            ],
+            Calculator::CrackGrowth => &[
+                ("c", "1e-11"), ("m", "3"), ("ai", "0.001"), ("af", "0.01"), ("beta", "1"), ("max", "100"), ("min", "0"),
+            ],
+        }
+    }
+
+    pub fn run(self, values: &BTreeMap<String, String>) -> Result<Output, String> {
+        let fields = self.fields(values);
+        let i = Inputs::new(values, &fields);
+        let mut out = Output::default();
+        match self {
+            Calculator::Flexibility => flexibility(&i, &mut out)?,
+            Calculator::Bonded => bonded(&i, &mut out)?,
+            Calculator::Crippling => crippling(&i, &mut out)?,
+            Calculator::Column => column(&i, &mut out)?,
+            Calculator::RambergOsgood => ramberg(&i, &mut out)?,
+            Calculator::Sandwich => sandwich(&i, &mut out)?,
+            Calculator::Notched => notched(&i, &mut out)?,
+            Calculator::Fatigue => fatigue(&i, &mut out)?,
+            Calculator::CrackGrowth => growth(&i, &mut out)?,
+        }
+        Ok(out)
+    }
+}
+
+fn say<E: std::fmt::Display>(e: E) -> String {
+    e.to_string()
+}
+
+fn flexibility(i: &Inputs, out: &mut Output) -> Result<(), String> {
+    use sf_joints::flexibility::{
+        shear_flexibility, BoeingConstants, FlexibilityMethod, GrummanConstants, HuthConstants, JointGeometry, ShearPlanes,
+        SwiftConstants, TateRosenfeldConstants,
+    };
+    let joint = JointGeometry {
+        t1: i.positive("t1")?,
+        e1: i.positive("e1")?,
+        t2: i.positive("t2")?,
+        e2: i.positive("e2")?,
+        d: i.positive("d")?,
+        ef: i.positive("ef")?,
+        nu_f: i.num("nu_f")?,
+    };
+    let method = match i.text("method") {
+        m if m == METHODS[1] => FlexibilityMethod::Swift(SwiftConstants::default()),
+        m if m == METHODS[2] => FlexibilityMethod::TateRosenfeld(TateRosenfeldConstants::default()),
+        m if m == METHODS[3] => FlexibilityMethod::Boeing(BoeingConstants::default()),
+        m if m == METHODS[4] => FlexibilityMethod::Grumman(GrummanConstants::default()),
+        _ => {
+            let constants = HuthConstants { a: i.positive("huth_a")?, b: i.positive("huth_b")? };
+            if (constants.a - 0.4).abs() < 1e-9 && (constants.b - 3.0).abs() < 1e-9 {
+                out.warnings.push(HUTH_WARNING.into());
+            }
+            let planes = if i.text("planes") == PLANES[1] { ShearPlanes::Double } else { ShearPlanes::Single };
+            FlexibilityMethod::Huth { constants, planes }
+        }
+    };
+    let f = shear_flexibility(&joint, method).map_err(say)?;
+    out.steps.head("Working");
+    for t in &f.terms {
+        out.steps.num(t.name.to_string(), t.value);
+    }
+    out.steps.head("Result");
+    out.steps.num("Shear compliance", f.compliance);
+    out.steps.num("Shear stiffness", f.stiffness);
+    out.stiffness = Some(f.stiffness);
+    out.warnings.push(
+        "The flexibility formulas and constants were quoted from memory (docs/theory/joints.md); only Huth covers double shear.".into(),
+    );
+    Ok(())
+}
+
+fn bonded(i: &Inputs, out: &mut Output) -> Result<(), String> {
+    use sf_joints::bonded::{
+        check_bond, goland_reissner, hart_smith, volkersen, Adherend, BondAllowables, GolandReissnerInput, HartSmithInput, LapKind,
+        VolkersenInput,
+    };
+    let t = &mut out.steps;
+    let first = Adherend { e: i.positive("e1")?, t: i.positive("t1")? };
+    let (g, ta, overlap) = (i.positive("g")?, i.positive("ta")?, i.positive("overlap")?);
+    let peaks = match i.text("method") {
+        m if m == BONDED[2] => {
+            let r = hart_smith(&HartSmithInput {
+                outer: first,
+                inner: Adherend { e: i.positive("e2")?, t: i.positive("t2")? },
+                shear_modulus: g,
+                adhesive_thickness: ta,
+                shear_strength: i.positive("strength")?,
+                plastic_strain: i.num("plastic")?,
+                overlap,
+            })
+            .map_err(say)?;
+            t.head("Working");
+            t.num("Elastic shear strain limit", r.elastic_strain);
+            t.num("Elastic-plastic omega", r.omega);
+            t.text("Yield state", format!("{:?}", r.state));
+            t.num("Plastic length, soft end", r.plastic_length_soft_end);
+            t.num("Plastic length, stiff end", r.plastic_length_stiff_end);
+            t.num("Elastic length", r.elastic_length);
+            t.head("Result");
+            t.num("Joint strength per unit width (double lap)", r.strength);
+            t.num("Elastic-limit strength", r.elastic_strength);
+            t.num("Long-overlap strength", r.long_overlap_strength);
+            out.warnings.push("The Hart-Smith long-overlap coefficients are unverified against print (docs/theory/SOURCES.md).".into());
+            return Ok(());
+        }
+        m if m == BONDED[1] => {
+            let r = goland_reissner(&GolandReissnerInput {
+                adherend: first,
+                poisson: i.num("nu")?,
+                shear_modulus: g,
+                peel_modulus: i.positive("ea")?,
+                adhesive_thickness: ta,
+                overlap,
+                load: i.num("load")?,
+            })
+            .map_err(say)?;
+            t.head("Working");
+            t.num("Bending moment factor k", r.k);
+            t.num("Transverse force factor k'", r.k_prime);
+            t.num("Edge moment", r.edge_moment);
+            t.num("Average shear stress", r.average_shear);
+            t.head("Result");
+            t.num("Peak shear stress", r.peak_shear);
+            t.num("Peak peel stress", r.peak_peel);
+            t.num("Peak adherend stress", r.max_adherend_stress);
+            (r.peak_shear, r.peak_peel)
+        }
+        _ => {
+            let r = volkersen(&VolkersenInput {
+                kind: if i.text("lap") == LAPS[1] { LapKind::Double } else { LapKind::Single },
+                adherend1: first,
+                adherend2: Adherend { e: i.positive("e2")?, t: i.positive("t2")? },
+                shear_modulus: g,
+                adhesive_thickness: ta,
+                overlap,
+                load: i.num("load")?,
+                thermal: None,
+            })
+            .map_err(say)?;
+            t.head("Working");
+            t.num("Shear lag omega", r.omega);
+            t.num("Average shear stress", r.average);
+            t.num("Shear at x = -l/2", r.tau_start);
+            t.num("Shear at x = +l/2", r.tau_end);
+            t.head("Result");
+            t.num("Peak shear stress", r.peak);
+            if let Some(c) = r.concentration {
+                t.num("Peak over average", c);
+            }
+            out.warnings.push("The Volkersen solution was not compared with print (docs/theory/SOURCES.md).".into());
+            (r.peak, 0.0)
+        }
+    };
+    if let (Some(shear), Some(peel)) = (i.opt_positive("shear_allow")?, i.opt_positive("peel_allow")?) {
+        let factors = sf_joints::Factors { safety: i.positive("fs")?, fitting: i.positive("fitting")? };
+        let c = check_bond(peaks.0, peaks.1, &BondAllowables::new(shear, peel), factors).map_err(say)?;
+        out.steps.head("Margins");
+        for (label, m) in [("Shear margin", c.shear_margin), ("Peel margin", c.peel_margin), ("Interaction margin", c.interaction_margin)] {
+            if let Some(m) = m {
+                out.steps.num(label, m);
+            }
+        }
+        out.warnings.push("The shear-peel interaction exponents (2, 2) are this project's own choice.".into());
+    }
+    Ok(())
+}
+
+fn crippling(i: &Inputs, out: &mut Output) -> Result<(), String> {
+    use sf_metallic::crippling::{
+        gerard, inter_rivet, needham, AngleElement, FreeEdges, GerardCoefficients, GerardSection, NeedhamCoefficients,
+    };
+    let t = &mut out.steps;
+    match i.text("method") {
+        m if m == CRIPPLING[1] => {
+            let angle = AngleElement { a: i.positive("a")?, b: i.positive("b")?, t: i.positive("t")?, edges: FreeEdges::Two };
+            let r = needham(&[angle], NeedhamCoefficients::default(), i.positive("e")?, i.positive("fcy")?, i.positive("cutoff")?)
+                .map_err(say)?;
+            t.head("Result");
+            t.num("Area", r.area);
+            t.num("Crippling load", r.load);
+            t.num("Crippling stress", r.stress);
+        }
+        m if m == CRIPPLING[2] => {
+            let r = inter_rivet(
+                i.positive("pitch")?,
+                i.positive("t")?,
+                i.positive("e")?,
+                i.num("nu")?,
+                i.positive("fixity")?,
+                None,
+                i.opt_positive("fcy")?,
+            )
+            .map_err(say)?;
+            t.head("Result");
+            t.num("Elastic buckling stress", r.elastic_stress);
+            t.num("Inter-rivet buckling stress", r.stress);
+        }
+        _ => {
+            let coefficients = match i.text("section") {
+                s if s == SECTIONS[1] => GerardCoefficients::straight_edges(),
+                s if s == SECTIONS[2] => GerardCoefficients::two_corner(),
+                _ => GerardCoefficients::distorted_edges(),
+            };
+            let section = GerardSection { g: i.positive("g")?, thickness: i.positive("t")?, area: i.positive("area")? };
+            let r = gerard(&section, coefficients, i.positive("e")?, i.positive("fcy")?, i.positive("cutoff")?).map_err(say)?;
+            t.head("Working");
+            t.num("beta", coefficients.beta);
+            t.num("m", coefficients.m);
+            t.num("Fcc / Fcy", r.ratio);
+            t.num("Cut-off stress", r.cutoff_stress);
+            t.text("Cut-off applied", if r.cutoff_applied { "yes" } else { "no" });
+            t.head("Result");
+            t.num("Crippling stress", r.stress);
+        }
+    }
+    out.warnings.push("The Gerard and Needham constants were not compared with print (docs/theory/metallic.md).".into());
+    Ok(())
+}
+
+fn column(i: &Inputs, out: &mut Output) -> Result<(), String> {
+    use sf_metallic::column::{beam_column, johnson_euler, BeamColumnData, Column, LateralLoad};
+    let t = &mut out.steps;
+    if i.text("method") == COLUMNS[1] {
+        let data = BeamColumnData {
+            length: i.positive("length")?,
+            area: i.positive("area")?,
+            i: i.positive("i")?,
+            c: i.positive("c")?,
+            e: i.positive("e")?,
+        };
+        let v = i.num("value")?;
+        let load = match i.text("lateral") {
+            x if x == LATERAL[1] => LateralLoad::Uniform(v),
+            x if x == LATERAL[2] => LateralLoad::Central(v),
+            x if x == LATERAL[3] => LateralLoad::Eccentric(v),
+            _ => LateralLoad::EndMoments(v),
+        };
+        let r = beam_column(&data, i.num("p")?, load).map_err(say)?;
+        t.head("Working");
+        t.num("Euler load", r.euler_load);
+        t.num("Primary moment", r.primary_moment);
+        t.num("Approximate moment M0 / (1 - P/Pe)", r.approximate_moment);
+        t.head("Result");
+        t.num("Maximum moment", r.max_moment);
+        t.num("Maximum stress", r.max_stress);
+    } else {
+        let c = Column { length: i.positive("length")?, radius_of_gyration: i.positive("rho")?, fixity: i.positive("fixity")? };
+        let r = johnson_euler(&c, i.positive("e")?, i.positive("cutoff")?).map_err(say)?;
+        t.head("Working");
+        t.num("Effective slenderness", r.slenderness);
+        t.num("Transition slenderness", r.transition_slenderness);
+        t.num("Euler stress", r.euler_stress);
+        t.num("Johnson stress", r.johnson_stress);
+        t.text("Regime", format!("{:?}", r.regime));
+        t.head("Result");
+        t.num("Allowable column stress", r.stress);
+    }
+    Ok(())
+}
+
+fn ramberg(i: &Inputs, out: &mut Output) -> Result<(), String> {
+    use sf_metallic::material::RambergOsgood;
+    let (e, fy, offset) = (i.positive("e")?, i.positive("fy")?, i.positive("offset")?);
+    let curve = match i.opt_positive("n")? {
+        Some(n) => {
+            let c = RambergOsgood { e, yield_stress: fy, offset, n };
+            c.validate().map_err(say)?;
+            c
+        }
+        None => RambergOsgood::from_yield_and_ultimate(e, fy, offset, i.positive("fu")?, i.positive("eu")?).map_err(say)?,
+    };
+    let p = curve.point(i.num("stress")?).map_err(say)?;
+    let t = &mut out.steps;
+    t.head("Curve");
+    t.num("Exponent n", curve.n);
+    t.head("At the stress");
+    t.num("Stress", p.stress);
+    t.num("Total strain", p.strain);
+    t.num("Plastic strain", p.plastic_strain);
+    t.num("Tangent modulus", p.tangent_modulus);
+    t.num("Secant modulus", p.secant_modulus);
+    Ok(())
+}
+
+fn sandwich(i: &Inputs, out: &mut Output) -> Result<(), String> {
+    use sf_panels::sandwich::{
+        check, Core, Face, HoneycombWrinkling, SandwichLoads, SandwichOptions, SandwichPanel, SolidWrinkling, WrinklingModel,
+    };
+    let face = |p: &str| -> Result<Face, String> {
+        Ok(Face {
+            thickness: i.positive(&format!("{p}_t"))?,
+            modulus: i.positive(&format!("{p}_e"))?,
+            poisson: i.num(&format!("{p}_nu"))?,
+            tension_allowable: i.opt_positive(&format!("{p}_ft"))?,
+            compression_allowable: i.opt_positive(&format!("{p}_fc"))?,
+            shear_allowable: i.opt_positive(&format!("{p}_fs"))?,
+        })
+    };
+    let core = Core {
+        thickness: i.positive("c")?,
+        shear_modulus_x: i.positive("gx")?,
+        shear_modulus_y: i.positive("gy")?,
+        flatwise_modulus: i.positive("ez")?,
+        cell_size: i.opt_positive("cell")?,
+        shear_allowable_x: i.opt_positive("sx")?,
+        shear_allowable_y: i.opt_positive("sy")?,
+        compression_allowable: i.opt_positive("cc")?,
+        tension_allowable: i.opt_positive("ct")?,
+    };
+    let honeycomb = core.cell_size.is_some();
+    let panel = SandwichPanel { face1: face("f1")?, face2: face("f2")?, core };
+    let loads = SandwichLoads {
+        nx: i.num("nx")?,
+        ny: i.num("ny")?,
+        nxy: i.num("nxy")?,
+        mx: i.num("mx")?,
+        my: i.num("my")?,
+        vx: i.num("vx")?,
+        vy: i.num("vy")?,
+        ..SandwichLoads::default()
+    };
+    let options = SandwichOptions {
+        safety_factor: i.positive("fs")?,
+        panel_size: match (i.opt_positive("a")?, i.opt_positive("b")?) {
+            (Some(a), Some(b)) => Some((a, b)),
+            _ => None,
+        },
+        wrinkling: if honeycomb {
+            WrinklingModel::Honeycomb(HoneycombWrinkling::Rounded)
+        } else {
+            WrinklingModel::Solid(SolidWrinkling::HoffMautnerDesign)
+        },
+        ..SandwichOptions::default()
+    };
+    let r = check(&panel, &loads, &options).map_err(say)?;
+    let t = &mut out.steps;
+    t.head("Stiffness");
+    t.num("Distance between face centroids", r.stiffness.face_separation);
+    t.num("Bending stiffness (thick faces)", r.stiffness.bending_thick);
+    t.num("Shear stiffness x", r.stiffness.shear_x);
+    t.num("Shear stiffness y", r.stiffness.shear_y);
+    t.head("Stresses");
+    for (k, s) in r.face_stress.iter().enumerate() {
+        t.list(format!("Face {} stress x, y, xy (tension positive)", k + 1), &[s.x, s.y, s.xy]);
+    }
+    t.list("Core shear x, y", &r.core_shear);
+    t.head("Modes (applied, allowable)");
+    for m in &r.modes {
+        let face = m.face.map_or(String::new(), |f| format!(" face {f}"));
+        t.text(
+            format!("{:?}{face}", m.mode),
+            format!(
+                "{} against {}, margin {}",
+                super::format_number(m.applied),
+                super::format_number(m.allowable),
+                super::format_number(m.margin)
+            ),
+        );
+    }
+    if let Some(m) = r.governing.and_then(|g| r.modes.get(g)) {
+        t.head("Result");
+        t.num("Minimum margin", m.margin);
+        t.text("Governing mode", format!("{:?}", m.mode));
+    }
+    out.warnings.extend(r.not_checked.iter().map(|x| format!("Not checked: {x}")));
+    out.warnings.push(
+        "Faces are treated as isotropic; shear buckling is approximate; the wrinkling and dimpling coefficients are from memory and unverified.".into(),
+    );
+    Ok(())
+}
+
+fn notched(i: &Inputs, out: &mut Output) -> Result<(), String> {
+    use sf_panels::notched::{average_stress, kt_infinite, point_stress, HoleWidth, Orthotropy};
+    let ortho = Orthotropy { ex: i.positive("ex")?, ey: i.positive("ey")?, gxy: i.positive("gxy")?, nuxy: i.num("nuxy")? };
+    let kt = kt_infinite(&ortho).map_err(say)?.kt;
+    let (radius, distance, unnotched) = (i.positive("radius")?, i.positive("distance")?, i.positive("unnotched")?);
+    let width = i.opt_positive("width")?.map_or(HoleWidth::Infinite, HoleWidth::Heywood);
+    let r = if i.text("method") == NOTCH[1] {
+        average_stress(kt, radius, distance, unnotched, width)
+    } else {
+        point_stress(kt, radius, distance, unnotched, width)
+    }
+    .map_err(say)?;
+    let t = &mut out.steps;
+    t.head("Working");
+    t.num("Kt, infinite plate", kt);
+    t.num("xi", r.xi);
+    t.num("Notched / unnotched (infinite plate)", r.ratio_infinite);
+    t.num("Finite width factor", r.width_factor);
+    t.head("Result");
+    t.num("Notched / unnotched", r.ratio);
+    t.num("Notched strength", r.strength);
+    out.warnings.push("The characteristic distance is a test-derived value for this laminate; it is not a material constant.".into());
+    Ok(())
+}
+
+/// Numbers separated by spaces, commas, semicolons or new lines.
+fn history(text: &str) -> Result<Vec<f64>, String> {
+    let mut out = Vec::new();
+    for p in text.split([' ', ',', ';', '\n', '\r', '\t']).filter(|p| !p.is_empty()) {
+        match p.parse::<f64>() {
+            Ok(v) if v.is_finite() => out.push(v),
+            _ => return Err(format!("Stress history: '{p}' is not a number")),
+        }
+    }
+    if out.len() < 2 {
+        return Err("Stress history is required: enter at least two values".into());
+    }
+    Ok(out)
+}
+
+fn fatigue(i: &Inputs, out: &mut Output) -> Result<(), String> {
+    use sf_fatigue::spectrum::{rainflow, LoadCycle, RainflowMethod};
+    use sf_fatigue::stress_life::{spectrum_life, CompressiveMean, MeanStress, SnCurve};
+    let h = history(i.text("history"))?;
+    let method = match i.text("counting") {
+        x if x == COUNTING[1] => RainflowMethod::ThreePoint,
+        x if x == COUNTING[2] => RainflowMethod::FourPoint,
+        _ => RainflowMethod::Repeating,
+    };
+    let counted = rainflow(&h, method).map_err(say)?;
+    let curve = SnCurve::Basquin { sf: i.positive("sf")?, b: i.num("b")?, endurance_limit: i.opt_positive("limit")? };
+    let strength = || i.positive("strength");
+    let mean = match i.text("mean") {
+        x if x == MEAN[1] => MeanStress::Goodman { ultimate: strength()? },
+        x if x == MEAN[2] => MeanStress::Gerber { ultimate: strength()? },
+        x if x == MEAN[3] => MeanStress::Soderberg { yield_strength: strength()? },
+        x if x == MEAN[4] => MeanStress::Morrow { sf: strength()? },
+        x if x == MEAN[5] => MeanStress::Swt,
+        _ => MeanStress::None,
+    };
+    let cycles: Vec<LoadCycle> = counted.cycles.iter().map(|c| c.load_cycle()).collect();
+    let life = spectrum_life(&cycles, &curve, mean, CompressiveMean::Equation, i.positive("critical")?, i.positive("scatter")?)
+        .map_err(say)?;
+    let t = &mut out.steps;
+    t.head("Rainflow cycles (range, mean, count: equivalent amplitude, life)");
+    t.num("Cycles counted", counted.cycles.len() as f64);
+    for (c, e) in counted.cycles.iter().zip(&life.equivalents).take(60) {
+        let n = curve.life(e.amplitude).map_err(say)?.cycles.map_or_else(|| "run-out".into(), super::format_number);
+        t.text(
+            format!("{}, {}, {}", super::format_number(c.range), super::format_number(c.mean), super::format_number(c.count)),
+            format!("{}, {n}", super::format_number(e.amplitude)),
+        );
+    }
+    t.head("Result");
+    t.num("Damage per history", life.miner.damage_per_block);
+    match (life.miner.blocks_to_failure, life.miner.factored_blocks) {
+        (Some(b), Some(f)) => {
+            t.num("Histories to failure", b);
+            t.num("Histories to failure / scatter factor", f);
+        }
+        _ => t.text("Histories to failure", "no damage: unlimited"),
+    }
+    out.warnings.push("Linear (Miner) damage takes no account of load order.".into());
+    Ok(())
+}
+
+fn growth(i: &Inputs, out: &mut Output) -> Result<(), String> {
+    use sf_fatigue::growth::{grow, Compression, GrowthLaw, GrowthOptions};
+    use sf_fatigue::sif::Geometry;
+    use sf_fatigue::spectrum::LoadCycle;
+    let law = GrowthLaw::Paris { c: i.positive("c")?, m: i.positive("m")?, compression: Compression::Clip };
+    let geometry = Geometry::Constant(i.positive("beta")?);
+    let cycle = LoadCycle { max: i.num("max")?, min: i.num("min")?, count: 1.0 };
+    let (ai, af) = (i.positive("ai")?, i.positive("af")?);
+    let options = GrowthOptions { toughness: i.opt_positive("toughness")?, max_blocks: 1_000_000_000, ..GrowthOptions::default() };
+    let r = grow(law, &geometry, &[cycle], ai, af, options).map_err(say)?;
+    let t = &mut out.steps;
+    t.head("Working");
+    t.num("Stress range used", cycle.max - cycle.min.max(0.0));
+    t.num("Integration steps", r.steps as f64);
+    let every = (r.history.len() / 8).max(1);
+    for p in r.history.iter().step_by(every) {
+        t.num(format!("Crack length at {} cycles", super::format_number(p[0])), p[1]);
+    }
+    t.head("Result");
+    t.num("Cycles", r.cycles);
+    t.num("Final crack length", r.final_length);
+    t.text("Stopped by", format!("{:?}", r.end));
+    out.warnings.push("Paris law with a constant geometry factor; no threshold, mean-stress or retardation effect.".into());
+    Ok(())
+}
+
+/// Writes a fastener shear stiffness to a bush or spring property.
+pub fn write_stiffness(model: &mut Model, pid: u32, axis: usize, k: f64) -> Result<(), String> {
+    if !(k > 0.0 && k.is_finite()) {
+        return Err("there is no stiffness to write".into());
+    }
+    match model.properties.get_mut(&pid).map(|p| &mut p.data) {
+        Some(PropertyData::Spring { k: own, .. }) => *own = k,
+        Some(PropertyData::Bush { k: own, .. }) => {
+            own[(axis + 1) % 3] = k;
+            own[(axis + 2) % 3] = k;
+        }
+        Some(_) => return Err(format!("property {pid} is not a spring or bush property")),
+        None => return Err(format!("property {pid} is not in the model")),
+    }
+    Ok(())
+}

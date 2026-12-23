@@ -21,6 +21,7 @@ pub struct AppState {
     pub tree: crate::panes::model_info::TreeState,
     pub table: crate::panes::data_table::TableState,
     pub filter: crate::panes::messages::Filter,
+    pub editor: crate::panes::entity_editor::EditorState,
     pub prefs: Option<crate::dialogs::preferences::Preferences>,
     pub about_open: bool,
     /// A command waiting for the user to decide about unsaved changes.
@@ -36,6 +37,9 @@ pub struct AppState {
     pub job: Option<crate::interop::Job>,
     /// Whether file reads may use a thread (only once the window is up).
     pub background: bool,
+    /// Autosave and crash recovery; `None` when nothing is to be written.
+    pub recovery: Option<Box<crate::recovery::Recovery>>,
+    pub strength: crate::panes::strength::StrengthState,
 }
 
 pub struct View {
@@ -58,6 +62,7 @@ impl AppState {
             tree: Default::default(),
             table: Default::default(),
             filter: Default::default(),
+            editor: Default::default(),
             prefs: None,
             about_open: false,
             pending: None,
@@ -67,6 +72,8 @@ impl AppState {
             export: None,
             job: None,
             background: false,
+            recovery: None,
+            strength: Default::default(),
         }
     }
 
@@ -89,10 +96,30 @@ impl AppState {
         }
     }
 
+    /// Puts changed log and crash folder settings into effect. Autosave reads
+    /// its settings as it goes; a new recovery folder is used from the next start.
+    pub fn apply_safety_settings(&mut self) {
+        let safety = &self.settings.safety;
+        crate::crash::set_folder(safety.crash_folder(), safety.crash_log_lines as usize);
+        if let Some(dir) = safety.log_folder() {
+            self.log.reconfigure(crate::log::LogFile::new(dir, u64::from(safety.log_max_kb) * 1024, safety.log_files));
+        }
+    }
+
+    /// Writes a recovery copy of unsaved work ahead of something risky.
+    pub fn checkpoint(&mut self) {
+        if let Some(r) = &mut self.recovery {
+            r.checkpoint(&self.doc, &mut self.log);
+        }
+    }
+
     /// Replaces the document, keeping the user's undo depth.
     pub fn set_document(&mut self, mut doc: Document) {
         doc.undo_levels = self.settings.undo_levels;
         self.doc = doc;
+        self.strength.reset();
+        self.editor = Default::default();
+        self.table = Default::default();
         self.tree.reset();
         self.views.iter_mut().for_each(|v| v.viewport.document_replaced());
     }

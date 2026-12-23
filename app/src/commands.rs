@@ -6,6 +6,8 @@ use crate::entity::{self, EntityRef, Kind};
 use crate::interop::{self, FileType, Format};
 use crate::log::Level;
 use crate::model_ops::{self, PropKind};
+use crate::panes::entity_editor::draft::{Draft, DraftKind};
+use crate::post;
 use crate::settings::{Layout, Pane};
 use crate::state::{AppState, View};
 use crate::theme::ThemeChoice;
@@ -61,6 +63,12 @@ pub enum Command {
     Export(Format),
     Preferences,
     Exit,
+    /// Offer the recovery copies of sessions that did not end cleanly.
+    RecoverWork,
+    OpenRecovery(String),
+    OpenLogFolder,
+    CollectDiagnostics,
+    CollectDiagnosticsTo(PathBuf),
     Undo,
     Redo,
     TogglePane(Pane),
@@ -106,6 +114,10 @@ pub enum Command {
     PickKind(SelectMode),
     /// Switches a left-button tool on or off.
     UseTool(MouseTool),
+    /// Open the form that creates an element, load or constraint.
+    NewDraft(DraftKind),
+    /// Post-processing.
+    Post(post::Action),
     /// Shown in its place in the menus, disabled, until its stage lands.
     Planned(&'static str, Stage),
 }
@@ -138,6 +150,11 @@ impl Command {
             Export(Format::CalculiX) => "CalculiX input...".into(),
             Preferences => "Preferences...".into(),
             Exit => "Exit".into(),
+            RecoverWork => "Recover Unsaved Work...".into(),
+            OpenRecovery(_) => "Open Recovered Work".into(),
+            OpenLogFolder => "Open Log Folder".into(),
+            CollectDiagnostics => "Collect Diagnostics...".into(),
+            CollectDiagnosticsTo(p) => format!("Collect Diagnostics {}", p.display()),
             Undo => "Undo".into(),
             Redo => "Redo".into(),
             TogglePane(p) => p.label().into(),
@@ -182,6 +199,8 @@ impl Command {
             UseTool(MouseTool::Pan) => "Pan".into(),
             UseTool(MouseTool::Zoom) => "Zoom".into(),
             UseTool(MouseTool::ZoomWindow) => "Zoom Window".into(),
+            NewDraft(k) => format!("{}...", k.label()),
+            Post(a) => a.label(),
             Planned(name, _) => (*name).into(),
         }
     }
@@ -212,6 +231,8 @@ impl Command {
         let selected_of = |k: Kind| s.doc.selection.items.iter().any(|r| r.kind == k);
         match self {
             Planned(..) => false,
+            NewDraft(_) => !s.doc.model.nodes.is_empty(),
+            Post(a) => crate::panes::postprocessing::enabled(s, a),
             Undo => s.doc.can_undo(),
             Redo => s.doc.can_redo(),
             CopySelected | DeleteSelected => {
@@ -242,13 +263,15 @@ impl Command {
             Command::List(k) | Command::SelectKind(k) => format!("The model has no {}.", kind_word(*k)),
             Command::CloseView => "This is the only view.".into(),
             Command::Export(_) => "The model is empty.".into(),
+            Command::NewDraft(_) => "The model has no nodes.".into(),
+            Command::Post(_) => "There are no results, or too few output sets.".into(),
             _ => "Nothing suitable is selected.".into(),
         }
     }
 
     /// Commands that throw the open document away.
     fn discards_document(&self) -> bool {
-        matches!(self, Command::New | Command::Open | Command::OpenPath(_) | Command::Import | Command::ImportDeck(_) | Command::OpenExample | Command::Exit)
+        matches!(self, Command::New | Command::Open | Command::OpenPath(_) | Command::Import | Command::ImportDeck(_) | Command::OpenExample | Command::Exit | Command::OpenRecovery(_))
     }
 }
 
@@ -325,6 +348,16 @@ pub fn run(s: &mut AppState, cmd: Command) {
         }
         Preferences => s.prefs = Some(crate::dialogs::preferences::Preferences::new(&s.settings)),
         Exit => s.quit = true,
+        RecoverWork => recover_work(s),
+        OpenRecovery(id) => open_recovery(s, &id),
+        OpenLogFolder => open_log_folder(s),
+        CollectDiagnostics => {
+            let name = format!("stressfield-diagnostics-{}.zip", crate::log::now().compact());
+            if let Some(p) = rfd::FileDialog::new().add_filter("Zip archive", &["zip"]).set_file_name(name).save_file() {
+                run(s, CollectDiagnosticsTo(p));
+            }
+        }
+        CollectDiagnosticsTo(p) => collect_diagnostics(s, &p),
         Undo => {
             if let Some(what) = s.doc.undo() {
                 s.log.info(format!("Undone: {what}"));
@@ -376,6 +409,7 @@ pub fn run(s: &mut AppState, cmd: Command) {
         Create(kind) => create(s, kind, PropKind::Shell),
         NewProperty(p) => create(s, Kind::Property, p),
         Edit(r) => {
+            s.editor.draft = None;
             if !s.doc.selection.contains(r) {
                 s.doc.selection.set(r);
             }
@@ -444,7 +478,7 @@ pub fn run(s: &mut AppState, cmd: Command) {
         SaveMessages => {
             let dialog = rfd::FileDialog::new().add_filter("Text", &["txt", "log"]).set_file_name("messages.txt");
             if let Some(p) = dialog.save_file() {
-                match std::fs::write(&p, crate::panes::messages::text(&s.log, &s.filter)) {
+                match crate::safeio::write_atomic(&p, crate::panes::messages::text(&s.log, &s.filter).as_bytes()) {
                     Ok(()) => s.log.info(format!("Messages saved to {}", p.display())),
                     Err(e) => s.log.error(format!("Cannot save messages to {}: {e}", p.display())),
                 }
@@ -476,6 +510,8 @@ pub fn run(s: &mut AppState, cmd: Command) {
             s.save_settings();
         }
         UseTool(t) => with_view(s, |v| v.tool = (v.tool != Some(t)).then_some(t)),
+        NewDraft(kind) => new_draft(s, kind),
+        Post(a) => crate::panes::postprocessing::run(s, a),
         Planned(..) => {}
     }
 }
@@ -509,8 +545,11 @@ fn pick_deck(s: &mut AppState, formats: &[Format]) {
 }
 
 fn import(s: &mut AppState, path: PathBuf, format: Format) {
+    // A reader can fail badly enough to take the program with it.
+    s.checkpoint();
+    let allow_outside = s.settings.safety.allow_outside_includes;
     interop::start_job(s, format!("Importing {}", path.display()), move || {
-        let read = interop::import_deck(&path, format);
+        let read = crate::includes::check(&path, format, allow_outside).and_then(|()| interop::import_deck(&path, format));
         Box::new(move |s: &mut AppState| {
             match read {
                 Ok(deck) => {
@@ -529,6 +568,7 @@ fn import(s: &mut AppState, path: PathBuf, format: Format) {
 }
 
 fn load_results(s: &mut AppState, path: PathBuf) {
+    s.checkpoint();
     let model = s.doc.model.clone();
     interop::start_job(s, format!("Reading {}", path.display()), move || {
         let read = interop::load_results(&path, &model);
@@ -543,6 +583,60 @@ fn load_results(s: &mut AppState, path: PathBuf) {
             s.settings.layout.activate(Pane::Messages);
         })
     });
+}
+
+fn recover_work(s: &mut AppState) {
+    let found = match &mut s.recovery {
+        Some(r) => {
+            r.scan();
+            r.dialog = !r.orphans.is_empty();
+            r.orphans.len()
+        }
+        None => 0,
+    };
+    if found == 0 {
+        s.log.info("There is no unsaved work to recover.");
+        s.settings.layout.activate(Pane::Messages);
+    }
+}
+
+fn open_recovery(s: &mut AppState, id: &str) {
+    let Some(recovery) = &s.recovery else { return };
+    match recovery.read(id, s.settings.undo_levels) {
+        Ok((doc, warning)) => {
+            s.set_document(doc);
+            if let Some(w) = warning {
+                s.log.warn(w);
+            }
+            // The old copy is removed only once this session has its own.
+            if let Some(r) = &mut s.recovery {
+                if let Err(e) = r.adopted(id, &s.doc) {
+                    s.log.warn(format!("The recovered work is open, but its copy was not renewed: {e}. Save it now."));
+                }
+            }
+            s.log.info(format!("Recovered unsaved work ({}). Save it to keep it.", s.doc.file_name()));
+        }
+        Err(e) => s.log.error(format!("Cannot open the recovery copy: {e}")),
+    }
+}
+
+fn open_log_folder(s: &mut AppState) {
+    let opened = s.settings.safety.log_folder().ok_or_else(|| "no log folder is set".to_string()).and_then(|dir| {
+        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        std::process::Command::new("explorer.exe").arg(&dir).spawn().map(|_| ()).map_err(|e| e.to_string())
+    });
+    if let Err(e) = opened {
+        s.log.error(format!("Cannot open the log folder: {e}"));
+        s.settings.layout.activate(Pane::Messages);
+    }
+}
+
+fn collect_diagnostics(s: &mut AppState, to: &Path) {
+    match crate::diagnostics::collect(to, &s.settings) {
+        Ok(files) => s.log.info(format!("Diagnostics written to {} ({} files). No model is included.", to.display(), files.len())),
+        Err(e) => s.log.error(format!("Cannot write the diagnostics: {e}")),
+    }
+    s.settings.layout.activate(Pane::Messages);
 }
 
 fn with_view(s: &mut AppState, f: impl FnOnce(&mut Viewport)) {
@@ -563,6 +657,10 @@ fn open(s: &mut AppState, path: &Path) {
             doc.path = Some(path.to_path_buf());
             let (results, warning) = document::read_results(path);
             doc.results = results;
+            match crate::checks::store::load(&crate::checks::store::path_for(path)) {
+                Ok(list) => doc.checks = list,
+                Err(e) => s.log.warn(format!("Strength checks were not loaded: {e}")),
+            }
             doc.activate_defaults();
             if let Some(w) = warning {
                 s.log.warn(w);
@@ -582,9 +680,12 @@ fn save(s: &mut AppState, path: &Path) {
     if path.extension().is_none() {
         path.set_extension("sfm");
     }
-    match document::write_document(&s.doc.model, &s.doc.results, &path) {
+    match document::write_document(&s.doc.model, &s.doc.results, &path, s.settings.safety.backups) {
         Ok(()) => {
             s.log.info(format!("Saved {}", path.display()));
+            if let Err(e) = crate::checks::store::save(&crate::checks::store::path_for(&path), &s.doc.checks) {
+                s.log.error(format!("The strength checks were not saved: {e}"));
+            }
             s.settings.add_recent(&path);
             s.doc.mark_saved(path);
             s.save_settings();
@@ -646,6 +747,22 @@ fn activate(s: &mut AppState, r: EntityRef) {
     if activate_quietly(&mut s.doc, r) {
         s.log.info(format!("{} is now active.", r.name()));
     }
+    // The views follow the active output set again.
+    if r.kind == Kind::OutputSet {
+        s.views.iter_mut().for_each(|v| v.viewport.display.output_set = None);
+    }
+}
+
+fn new_draft(s: &mut AppState, kind: DraftKind) {
+    // A load or constraint needs a set to go into; one is made if there is none.
+    if let Some(set) = kind.set_kind() {
+        if entity::all_of(&s.doc, set).is_empty() {
+            create(s, set, PropKind::Shell);
+        }
+    }
+    s.editor.draft = Some(Draft::new(kind, &s.doc));
+    s.editor.refusal = None;
+    s.settings.layout.activate(Pane::EntityEditor);
 }
 
 /// Writes entities of one kind to Messages: the selected ones, or all of them.
@@ -656,9 +773,9 @@ fn list(s: &mut AppState, kind: Kind) {
     }
     let (headers, rows) = crate::panes::data_table::table(&s.doc, kind, &items);
     const MOST: usize = 200;
-    s.log.info(headers.join(" | "));
+    s.log.content(headers.join(" | "));
     for row in rows.iter().take(MOST) {
-        s.log.info(row.iter().map(|c| c.text()).collect::<Vec<_>>().join(" | "));
+        s.log.content(row.iter().map(|c| c.text()).collect::<Vec<_>>().join(" | "));
     }
     if rows.len() > MOST {
         s.log.info(format!("... {} more. The Data Table shows every row.", rows.len() - MOST));
@@ -726,5 +843,37 @@ mod tests {
         assert!(s.doc.model.properties.is_empty());
         dispatch(&mut s, Command::Redo);
         assert_eq!(s.doc.model.properties.len(), 1);
+    }
+
+    #[test]
+    fn every_way_of_discarding_unsaved_work_asks_first() {
+        let mut s = state();
+        dispatch(&mut s, Command::Create(Kind::Material));
+        for c in [
+            Command::New,
+            Command::Open,
+            Command::OpenPath("other.sfm".into()),
+            Command::OpenExample,
+            Command::Import,
+            Command::ImportDeck(Format::Nastran),
+            Command::OpenRecovery("x".into()),
+            Command::Exit,
+        ] {
+            s.pending = None;
+            dispatch(&mut s, c.clone());
+            assert_eq!(s.pending, Some(c));
+        }
+        assert_eq!(s.doc.model.materials.len(), 1);
+    }
+
+    #[test]
+    fn an_import_that_names_a_share_is_refused_and_logged() {
+        let dir = crate::safeio::test_dir::TestDir::new("cmd-include");
+        let deck = dir.path("a.bdf");
+        std::fs::write(&deck, "BEGIN BULK\nINCLUDE '\\\\server\\share\\x.bdf'\nENDDATA\n").unwrap_or_else(|e| panic!("{e}"));
+        let mut s = state();
+        dispatch(&mut s, Command::OpenPath(deck));
+        assert!(s.log.entries.iter().any(|e| e.level == Level::Error && e.text.contains("blocked include")));
+        assert!(s.doc.model.nodes.is_empty());
     }
 }

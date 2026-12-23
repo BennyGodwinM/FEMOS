@@ -2745,9 +2745,14 @@ dependencies = [
  "serde_json",
  "sf-calculix",
  "sf-f06",
+ "sf-fatigue",
  "sf-frd",
+ "sf-joints",
+ "sf-laminate",
+ "sf-metallic",
  "sf-model",
  "sf-nastran",
+ "sf-panels",
  "sf-scene",
 ]
 

@@ -44,6 +44,8 @@ icons! {
     // Window.
     TreePane, EditorPane, ToolboxPane, MessagesPane, TablePane, Theme, ResetLayout, ExpandAll, CollapseAll,
     NewView, View, Close, Pin, Unpin, ChevronRight, ChevronDown,
+    // Post-processing.
+    PostPane, PreviousSet, NextSet, Play, Pause, StepBack, StepForward, Summary, Markers,
 }
 
 /// The icon standing for an entity kind everywhere it appears.

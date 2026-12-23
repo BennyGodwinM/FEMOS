@@ -30,6 +30,11 @@ pub struct Frame {
     pub hidden_opacity: f32,
     pub highlight_fill: f32,
     pub widths: Widths,
+    /// Added to every vertex: its deflection times this. Zero draws the
+    /// buffers as built; -1 draws the undeformed shape.
+    pub morph: f32,
+    /// Which uploaded scene to draw.
+    pub scene: usize,
 }
 
 /// Line widths and point sizes in points.
@@ -52,6 +57,8 @@ IN vec3 a_pos;
 IN vec3 a_normal;
 IN vec4 a_color;
 IN float a_scalar;
+IN vec3 a_delta;
+uniform float u_morph;
 OUT vec3 v_normal;
 OUT vec4 v_color;
 OUT float v_scalar;
@@ -59,7 +66,7 @@ void main() {
     v_normal = mat3(u_view[0].xyz, u_view[1].xyz, u_view[2].xyz) * a_normal;
     v_color = a_color;
     v_scalar = a_scalar;
-    gl_Position = u_proj * (u_view * vec4(a_pos, 1.0));
+    gl_Position = u_proj * (u_view * vec4(a_pos + a_delta * u_morph, 1.0));
 }
 ";
 
@@ -108,11 +115,14 @@ IN vec3 a_other;
 IN vec2 a_side;
 IN vec4 a_color;
 IN float a_scalar;
+IN vec3 a_delta;
+IN vec3 a_other_delta;
+uniform float u_morph;
 OUT vec4 v_color;
 OUT vec2 v_side;
 OUT float v_scalar;
 void main() {
-    vec4 eye = u_view * vec4(a_pos, 1.0);
+    vec4 eye = u_view * vec4(a_pos + a_delta * u_morph, 1.0);
     vec4 clip = u_proj * eye;
     // Depth is taken a little nearer the eye, so lines win over their faces.
     vec4 near = u_proj * (eye + vec4(0.0, 0.0, u_bias, 0.0));
@@ -122,7 +132,7 @@ void main() {
         offset = a_side * (0.5 * u_size + 0.5);
         v_side = a_side * (1.0 + 1.0 / u_size);
     } else {
-        vec4 end = u_proj * (u_view * vec4(a_other, 1.0));
+        vec4 end = u_proj * (u_view * vec4(a_other + a_other_delta * u_morph, 1.0));
         vec2 d = (end.xy / end.w - clip.xy / clip.w) * u_viewport;
         float l = length(d);
         d = l > 1e-4 ? d / l : vec2(1.0, 0.0);
@@ -255,77 +265,99 @@ impl Program {
     }
 }
 
-struct Resources {
-    face: Program,
-    quad: Program,
+/// The buffers and colour map of one built scene.
+struct SceneBuffers {
     meshes: Vec<Mesh>,
     map: glow::Texture,
 }
 
-/// GPU objects of views that have been closed, freed at the next paint.
-static TRASH: Mutex<Vec<Resources>> = Mutex::new(Vec::new());
+/// Slots of a scene; the rest of `Slot` holds the selection.
+const SCENE_SLOTS: usize = Slot::PickFaces as usize;
 
-/// Views a plain-old-data slice as bytes.
-///
-/// # Safety
-/// `T` must be `#[repr(C)]` with no padding (both vertex types and `[u8; 4]` are).
-unsafe fn bytes<T: Copy>(v: &[T]) -> &[u8] {
-    std::slice::from_raw_parts(v.as_ptr().cast(), std::mem::size_of_val(v))
+struct Resources {
+    face: Program,
+    quad: Program,
+    scenes: Vec<Option<SceneBuffers>>,
+    /// The selection, drawn over whichever scene shows.
+    picks: Vec<Mesh>,
 }
 
-impl Resources {
-    unsafe fn new(gl: &glow::Context) -> Result<Resources, String> {
-        let face = Program::new(gl, FACE_VS, FACE_FS, &["a_pos", "a_normal", "a_color", "a_scalar"])?;
-        let quad = Program::new(gl, QUAD_VS, QUAD_FS, &["a_pos", "a_other", "a_side", "a_color", "a_scalar"])?;
-        let mut meshes = Vec::with_capacity(SLOTS);
-        for slot in 0..SLOTS {
-            let vao = gl.create_vertex_array()?;
-            let vbo = gl.create_buffer()?;
-            gl.bind_vertex_array(Some(vao));
-            gl.bind_buffer(glow::ARRAY_BUFFER, Some(vbo));
-            let is_face = slot == Slot::Faces as usize || slot == Slot::PickFaces as usize;
-            // (components, type, normalised, offset)
-            let layout: &[(i32, u32, bool, i32)] = if is_face {
-                &[(3, glow::FLOAT, false, 0), (3, glow::FLOAT, false, 12), (4, glow::UNSIGNED_BYTE, true, 24), (1, glow::FLOAT, false, 28)]
-            } else {
-                &[
-                    (3, glow::FLOAT, false, 0),
-                    (3, glow::FLOAT, false, 12),
-                    (2, glow::FLOAT, false, 24),
-                    (4, glow::UNSIGNED_BYTE, true, 32),
-                    (1, glow::FLOAT, false, 36),
-                ]
-            };
-            let stride = if is_face { std::mem::size_of::<FaceVertex>() } else { std::mem::size_of::<QuadVertex>() };
-            for (i, &(n, ty, normalised, offset)) in layout.iter().enumerate() {
-                gl.enable_vertex_attrib_array(i as u32);
-                gl.vertex_attrib_pointer_f32(i as u32, n, ty, normalised, stride as i32, offset);
-            }
-            meshes.push(Mesh { vao, vbo, count: 0 });
+/// One vertex array and buffer laid out for faces or for quads.
+unsafe fn new_mesh(gl: &glow::Context, is_face: bool) -> Result<Mesh, String> {
+    let vao = gl.create_vertex_array()?;
+    let vbo = gl.create_buffer()?;
+    gl.bind_vertex_array(Some(vao));
+    gl.bind_buffer(glow::ARRAY_BUFFER, Some(vbo));
+    // (components, type, normalised, offset)
+    let layout: &[(i32, u32, bool, i32)] = if is_face {
+        &[
+            (3, glow::FLOAT, false, 0),
+            (3, glow::FLOAT, false, 12),
+            (4, glow::UNSIGNED_BYTE, true, 24),
+            (1, glow::FLOAT, false, 28),
+            (3, glow::FLOAT, false, 32),
+        ]
+    } else {
+        &[
+            (3, glow::FLOAT, false, 0),
+            (3, glow::FLOAT, false, 12),
+            (2, glow::FLOAT, false, 24),
+            (4, glow::UNSIGNED_BYTE, true, 32),
+            (1, glow::FLOAT, false, 36),
+            (3, glow::FLOAT, false, 40),
+            (3, glow::FLOAT, false, 52),
+        ]
+    };
+    let stride = if is_face { std::mem::size_of::<FaceVertex>() } else { std::mem::size_of::<QuadVertex>() };
+    for (i, &(n, ty, normalised, offset)) in layout.iter().enumerate() {
+        gl.enable_vertex_attrib_array(i as u32);
+        gl.vertex_attrib_pointer_f32(i as u32, n, ty, normalised, stride as i32, offset);
+    }
+    gl.bind_vertex_array(None);
+    gl.bind_buffer(glow::ARRAY_BUFFER, None);
+    Ok(Mesh { vao, vbo, count: 0 })
+}
+
+unsafe fn fill<T: Copy>(gl: &glow::Context, mesh: &mut Mesh, data: &[T]) {
+    gl.bind_buffer(glow::ARRAY_BUFFER, Some(mesh.vbo));
+    gl.buffer_data_u8_slice(glow::ARRAY_BUFFER, bytes(data), glow::STATIC_DRAW);
+    mesh.count = i32::try_from(data.len()).unwrap_or(0);
+    gl.bind_buffer(glow::ARRAY_BUFFER, None);
+}
+
+unsafe fn draw(gl: &glow::Context, mesh: &Mesh) {
+    if mesh.count > 0 {
+        gl.bind_vertex_array(Some(mesh.vao));
+        gl.draw_arrays(glow::TRIANGLES, 0, mesh.count);
+    }
+}
+
+impl SceneBuffers {
+    unsafe fn new(gl: &glow::Context, b: &Built) -> Result<SceneBuffers, String> {
+        let mut meshes = Vec::with_capacity(SCENE_SLOTS);
+        for slot in 0..SCENE_SLOTS {
+            meshes.push(new_mesh(gl, slot == Slot::Faces as usize)?);
         }
-        gl.bind_vertex_array(None);
-        gl.bind_buffer(glow::ARRAY_BUFFER, None);
         let map = gl.create_texture()?;
-        Ok(Resources { face, quad, meshes, map })
+        let mut s = SceneBuffers { meshes, map };
+        s.upload(gl, b);
+        Ok(s)
     }
 
-    unsafe fn fill<T: Copy>(&mut self, gl: &glow::Context, slot: Slot, data: &[T]) {
-        let mesh = &mut self.meshes[slot as usize];
-        gl.bind_buffer(glow::ARRAY_BUFFER, Some(mesh.vbo));
-        gl.buffer_data_u8_slice(glow::ARRAY_BUFFER, bytes(data), glow::STATIC_DRAW);
-        mesh.count = i32::try_from(data.len()).unwrap_or(0);
-        gl.bind_buffer(glow::ARRAY_BUFFER, None);
-    }
-
-    unsafe fn upload_scene(&mut self, gl: &glow::Context, b: &Built) {
-        self.fill(gl, Slot::Faces, &b.faces);
-        self.fill(gl, Slot::Edges, &b.edges);
-        self.fill(gl, Slot::Lines, &b.lines);
-        self.fill(gl, Slot::Connectors, &b.connectors);
-        self.fill(gl, Slot::Undeformed, &b.undeformed);
-        self.fill(gl, Slot::Symbols, &b.symbols);
-        self.fill(gl, Slot::Nodes, &b.nodes);
-        self.fill(gl, Slot::Masses, &b.masses);
+    unsafe fn upload(&mut self, gl: &glow::Context, b: &Built) {
+        fill(gl, &mut self.meshes[Slot::Faces as usize], &b.faces);
+        let quads = [
+            (Slot::Edges, &b.edges),
+            (Slot::Lines, &b.lines),
+            (Slot::Connectors, &b.connectors),
+            (Slot::Undeformed, &b.undeformed),
+            (Slot::Symbols, &b.symbols),
+            (Slot::Nodes, &b.nodes),
+            (Slot::Masses, &b.masses),
+        ];
+        for (slot, data) in quads {
+            fill(gl, &mut self.meshes[slot as usize], data);
+        }
         if !b.map.is_empty() {
             gl.bind_texture(glow::TEXTURE_2D, Some(self.map));
             for (p, v) in [
@@ -351,17 +383,64 @@ impl Resources {
         }
     }
 
-    unsafe fn draw(&self, gl: &glow::Context, slot: Slot) {
-        let mesh = &self.meshes[slot as usize];
-        if mesh.count > 0 {
-            gl.bind_vertex_array(Some(mesh.vao));
-            gl.draw_arrays(glow::TRIANGLES, 0, mesh.count);
+    unsafe fn destroy(self, gl: &glow::Context) {
+        for m in self.meshes {
+            gl.delete_vertex_array(m.vao);
+            gl.delete_buffer(m.vbo);
+        }
+        gl.delete_texture(self.map);
+    }
+}
+
+/// GPU objects of views that have been closed, freed at the next paint.
+static TRASH: Mutex<Vec<Resources>> = Mutex::new(Vec::new());
+
+/// Views a plain-old-data slice as bytes.
+///
+/// # Safety
+/// `T` must be `#[repr(C)]` with no padding (both vertex types and `[u8; 4]` are).
+unsafe fn bytes<T: Copy>(v: &[T]) -> &[u8] {
+    std::slice::from_raw_parts(v.as_ptr().cast(), std::mem::size_of_val(v))
+}
+
+impl Resources {
+    unsafe fn new(gl: &glow::Context) -> Result<Resources, String> {
+        let face = Program::new(gl, FACE_VS, FACE_FS, &["a_pos", "a_normal", "a_color", "a_scalar", "a_delta"])?;
+        let quad = Program::new(
+            gl,
+            QUAD_VS,
+            QUAD_FS,
+            &["a_pos", "a_other", "a_side", "a_color", "a_scalar", "a_delta", "a_other_delta"],
+        )?;
+        let mut picks = Vec::with_capacity(SLOTS - SCENE_SLOTS);
+        for slot in SCENE_SLOTS..SLOTS {
+            picks.push(new_mesh(gl, slot == Slot::PickFaces as usize)?);
+        }
+        Ok(Resources { face, quad, scenes: Vec::new(), picks })
+    }
+
+    unsafe fn upload_scene(&mut self, gl: &glow::Context, index: usize, b: &Built) -> Result<(), String> {
+        if self.scenes.len() <= index {
+            self.scenes.resize_with(index + 1, || None);
+        }
+        match &mut self.scenes[index] {
+            Some(s) => s.upload(gl, b),
+            empty => *empty = Some(SceneBuffers::new(gl, b)?),
+        }
+        Ok(())
+    }
+
+    /// Frees every scene but the first, whose buffers are used again.
+    unsafe fn forget_scenes(&mut self, gl: &glow::Context) {
+        for s in self.scenes.drain(1.min(self.scenes.len())..).flatten() {
+            s.destroy(gl);
         }
     }
 
     /// Draws a wide-line or point buffer, optionally first showing what faces
     /// hide at reduced opacity.
-    unsafe fn quads(&self, gl: &glow::Context, f: &Frame, slot: Slot, size: f32, point: bool, show_hidden: bool) {
+    #[allow(clippy::too_many_arguments)]
+    unsafe fn quads(&self, gl: &glow::Context, f: &Frame, mesh: &Mesh, size: f32, point: bool, show_hidden: bool) {
         let size = size * f.ppp;
         let q = &self.quad;
         q.float(gl, "u_size", size);
@@ -371,27 +450,31 @@ impl Resources {
             gl.depth_func(glow::GREATER);
             gl.depth_mask(false);
             q.float(gl, "u_alpha", f.hidden_opacity);
-            self.draw(gl, slot);
+            draw(gl, mesh);
             gl.depth_mask(true);
             gl.depth_func(glow::LEQUAL);
         }
         q.float(gl, "u_alpha", 1.0);
-        self.draw(gl, slot);
+        draw(gl, mesh);
     }
 
     unsafe fn paint(&self, gl: &glow::Context, f: &Frame, size: (f32, f32)) {
+        let Some(Some(scene)) = self.scenes.get(f.scene) else { return };
+        let mesh = |slot: Slot| &scene.meshes[slot as usize];
+        let pick = |slot: Slot| &self.picks[slot as usize - SCENE_SLOTS];
         gl.enable(glow::DEPTH_TEST);
         gl.depth_func(glow::LEQUAL);
         gl.depth_mask(true);
         gl.clear_depth_f32(1.0);
         gl.clear(glow::DEPTH_BUFFER_BIT);
         gl.active_texture(glow::TEXTURE0);
-        gl.bind_texture(glow::TEXTURE_2D, Some(self.map));
+        gl.bind_texture(glow::TEXTURE_2D, Some(scene.map));
 
         let set_up = |p: &Program| {
             gl.use_program(Some(p.id));
             p.mat(gl, "u_view", f.view);
             p.mat(gl, "u_proj", f.proj);
+            p.float(gl, "u_morph", f.morph);
             p.int(gl, "u_map", 0);
             p.int(gl, "u_banded", i32::from(f.contour_levels > 0));
             p.color(gl, "u_no_data", f.no_data);
@@ -411,7 +494,7 @@ impl Resources {
             if f.depth_only {
                 gl.color_mask(false, false, false, false);
             }
-            self.draw(gl, Slot::Faces);
+            draw(gl, mesh(Slot::Faces));
             gl.color_mask(true, true, true, true);
         }
         // The selection tint uses the same vertices and offset, so depths match.
@@ -419,7 +502,7 @@ impl Resources {
         face.float(gl, "u_alpha", f.highlight_fill);
         if f.faces && !f.depth_only {
             gl.depth_mask(false);
-            self.draw(gl, Slot::PickFaces);
+            draw(gl, pick(Slot::PickFaces));
             gl.depth_mask(true);
         }
         gl.disable(glow::POLYGON_OFFSET_FILL);
@@ -429,21 +512,22 @@ impl Resources {
         q.vec2(gl, "u_viewport", size.0, size.1);
         q.int(gl, "u_contour", 0);
         let w = f.widths;
-        self.quads(gl, f, Slot::Undeformed, w.edge, false, false);
+        // The undeformed outline has no deflection, so it stays put.
+        self.quads(gl, f, mesh(Slot::Undeformed), w.edge, false, false);
         if f.edges {
-            self.quads(gl, f, Slot::Edges, w.edge, false, false);
+            self.quads(gl, f, mesh(Slot::Edges), w.edge, false, false);
         }
-        self.quads(gl, f, Slot::Connectors, w.connector, false, true);
+        self.quads(gl, f, mesh(Slot::Connectors), w.connector, false, true);
         q.int(gl, "u_contour", i32::from(f.contour));
-        self.quads(gl, f, Slot::Lines, w.line, false, false);
+        self.quads(gl, f, mesh(Slot::Lines), w.line, false, false);
         q.int(gl, "u_contour", 0);
-        self.quads(gl, f, Slot::Symbols, w.symbol, false, true);
-        self.quads(gl, f, Slot::Nodes, w.node, true, false);
+        self.quads(gl, f, mesh(Slot::Symbols), w.symbol, false, true);
+        self.quads(gl, f, mesh(Slot::Nodes), w.node, true, false);
         q.int(gl, "u_contour", i32::from(f.contour));
-        self.quads(gl, f, Slot::Masses, w.mass, true, true);
+        self.quads(gl, f, mesh(Slot::Masses), w.mass, true, true);
         q.int(gl, "u_contour", 0);
-        self.quads(gl, f, Slot::PickLines, w.highlight, false, true);
-        self.quads(gl, f, Slot::PickPoints, w.selected_node, true, true);
+        self.quads(gl, f, pick(Slot::PickLines), w.highlight, false, true);
+        self.quads(gl, f, pick(Slot::PickPoints), w.selected_node, true, true);
 
         gl.bind_vertex_array(None);
         gl.bind_texture(glow::TEXTURE_2D, None);
@@ -455,17 +539,22 @@ impl Resources {
     unsafe fn destroy(self, gl: &glow::Context) {
         gl.delete_program(self.face.id);
         gl.delete_program(self.quad.id);
-        for m in self.meshes {
+        for s in self.scenes.into_iter().flatten() {
+            s.destroy(gl);
+        }
+        for m in self.picks {
             gl.delete_vertex_array(m.vao);
             gl.delete_buffer(m.vbo);
         }
-        gl.delete_texture(self.map);
     }
 }
 
 #[derive(Default)]
 struct State {
-    scene: Option<Arc<Built>>,
+    /// Scenes waiting to be uploaded, by index.
+    pending: Vec<(usize, Arc<Built>)>,
+    /// Scenes uploaded earlier are out of date.
+    stale: bool,
     highlight: Option<Highlight>,
     resources: Option<Resources>,
     /// Why nothing can be drawn.
@@ -487,10 +576,19 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    /// Hands over new buffers, uploaded at the next paint.
-    pub fn set_scene(&self, built: Arc<Built>) {
+    /// Hands over new buffers, uploaded at the next paint as scene `index`.
+    /// Scenes uploaded before are dropped.
+    pub fn set_scene(&self, index: usize, built: Arc<Built>) {
         if let Ok(mut s) = self.state.lock() {
-            s.scene = Some(built);
+            s.stale = true;
+            s.pending = vec![(index, built)];
+        }
+    }
+
+    /// Another scene to keep beside those already there (an animation frame).
+    pub fn add_scene(&self, index: usize, built: Arc<Built>) {
+        if let Ok(mut s) = self.state.lock() {
+            s.pending.push((index, built));
         }
     }
 
@@ -538,15 +636,22 @@ impl Renderer {
                         }
                     }
                 }
-                let State { scene, highlight, resources, failed } = &mut *s;
+                let State { pending, stale, highlight, resources, failed } = &mut *s;
                 let Some(r) = resources.as_mut() else { return };
-                if let Some(b) = scene.take() {
-                    r.upload_scene(gl, &b);
+                if std::mem::take(stale) {
+                    r.forget_scenes(gl);
+                }
+                for (index, b) in pending.drain(..) {
+                    if let Err(e) = r.upload_scene(gl, index, &b) {
+                        *failed = Some(e);
+                        ctx.request_repaint();
+                        return;
+                    }
                 }
                 if let Some(h) = highlight.take() {
-                    r.fill(gl, Slot::PickFaces, &h.faces);
-                    r.fill(gl, Slot::PickLines, &h.lines);
-                    r.fill(gl, Slot::PickPoints, &h.points);
+                    fill(gl, &mut r.picks[0], &h.faces);
+                    fill(gl, &mut r.picks[1], &h.lines);
+                    fill(gl, &mut r.picks[2], &h.points);
                 }
                 let px = info.viewport_in_pixels();
                 let clip = info.clip_rect_in_pixels();
@@ -570,6 +675,6 @@ mod tests {
 
     #[test]
     fn vertex_layouts_have_no_padding() {
-        assert_eq!((std::mem::size_of::<FaceVertex>(), std::mem::size_of::<QuadVertex>()), (32, 40));
+        assert_eq!((std::mem::size_of::<FaceVertex>(), std::mem::size_of::<QuadVertex>()), (44, 64));
     }
 }

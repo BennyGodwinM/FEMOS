@@ -17,6 +17,12 @@ pub struct App {
     applied: Option<(ThemeChoice, Palette, f32, f32, f32)>,
     title: String,
     closing: bool,
+    /// `--crash-test`, for the tests only.
+    pub crash_test: Option<crate::crash::Test>,
+    frames: u32,
+    /// Time of the last key press, so autosave waits for a pause in typing.
+    typed_at: f64,
+    had_focus: bool,
 }
 
 /// Keys and the commands they run. Longer chords come first.
@@ -50,13 +56,27 @@ impl App {
         }
         // Picture runs read at once, so the picture cannot catch a half-loaded model.
         state.background = shot.is_none();
-        App { state, shot, force_menu, applied: None, title: String::new(), closing: false }
+        let wake = cc.egui_ctx.clone();
+        crate::crash::set_waker(move || wake.request_repaint());
+        App {
+            state,
+            shot,
+            force_menu,
+            applied: None,
+            title: String::new(),
+            closing: false,
+            crash_test: None,
+            frames: 0,
+            typed_at: f64::NEG_INFINITY,
+            had_focus: true,
+        }
     }
 
     fn keyboard(&mut self, ctx: &egui::Context) -> Option<Command> {
         let s = &self.state;
         // Dialogs and text fields keep their own keys.
-        if s.export.is_some() || s.job.is_some() || s.prefs.is_some() || s.about_open || s.pending.is_some() || egui::Popup::is_any_open(ctx) {
+        let recovering = s.recovery.as_ref().is_some_and(|r| r.dialog);
+        if s.export.is_some() || s.job.is_some() || s.prefs.is_some() || s.about_open || s.pending.is_some() || recovering || egui::Popup::is_any_open(ctx) {
             return None;
         }
         if ctx.egui_wants_keyboard_input() {
@@ -69,6 +89,7 @@ impl App {
     fn files(&mut self, ctx: &egui::Context) {
         let s = &mut self.state;
         crate::interop::poll_job(s);
+        crate::panes::strength::poll(s, ctx);
         if let Some(job) = &s.job {
             egui::Modal::new(egui::Id::unique("job")).show(ctx, |ui| {
                 ui.horizontal(|ui| {
@@ -159,11 +180,13 @@ impl App {
         match pane {
             Pane::ModelInfo => commands.extend(panes::model_info::show(ui, &mut self.state)),
             Pane::EntityEditor => {
-                panes::entity_editor::show(ui, &mut self.state.doc, &self.state.settings.chrome);
+                panes::entity_editor::show(ui, &mut self.state);
             }
             Pane::MeshingToolbox => panes::meshing_toolbox::show(ui),
+            Pane::PostProcessing => panes::postprocessing::show(ui, &mut self.state),
             Pane::Messages => commands.extend(panes::messages::show(ui, &mut self.state)),
             Pane::DataTable => commands.extend(panes::data_table::show(ui, &mut self.state)),
+            Pane::StrengthChecks => panes::strength::show(ui, &mut self.state),
         }
     }
 
@@ -270,7 +293,7 @@ impl App {
         });
 
         self.dock(ui, Dock::Left, &[Pane::ModelInfo], &mut commands);
-        self.dock(ui, Dock::Right, &[Pane::EntityEditor, Pane::MeshingToolbox], &mut commands);
+        self.dock(ui, Dock::Right, &[Pane::EntityEditor, Pane::MeshingToolbox, Pane::PostProcessing, Pane::StrengthChecks], &mut commands);
         self.dock(ui, Dock::Bottom, &[Pane::Messages, Pane::DataTable], &mut commands);
 
         egui::CentralPanel::default_margins().frame(self.dock_frame()).show(ui, |ui| {
@@ -280,7 +303,8 @@ impl App {
             let s = &mut self.state;
             let i = s.active_view.min(s.views.len().saturating_sub(1));
             if let Some(view) = s.views.get_mut(i) {
-                let picked = view.viewport.ui(ui, &mut s.doc, &mut s.settings.graphics, theme, &p, &mut s.log);
+                let picked =
+                    view.viewport.ui(ui, &mut s.doc, &mut s.settings.graphics, theme, &s.settings.post, &p, &mut s.log);
                 if let Some(r) = picked {
                     s.tree.reveal(&s.doc, r);
                 }
@@ -292,6 +316,75 @@ impl App {
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        if crate::crash::guard(|| self.draw(ui)).is_none() {
+            self.fail();
+        }
+    }
+
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if crate::crash::guard(|| self.safety(ctx)).is_none() {
+            self.fail();
+        }
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.state.log.info("Stressfield closed.");
+        // Anything but a close the user was asked about keeps the recovery copy.
+        if let Some(mut r) = self.state.recovery.take() {
+            r.close(self.closing);
+        }
+    }
+
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        // What shows between the docks is the splitter.
+        let [r, g, b] = self.state.palette().splitter;
+        [f32::from(r) / 255.0, f32::from(g) / 255.0, f32::from(b) / 255.0, 1.0]
+    }
+}
+
+impl App {
+    /// A panic was caught: save what is unsaved and end.
+    fn fail(&mut self) -> ! {
+        let state = &mut self.state;
+        let saved = crate::crash::guard(|| state.recovery.as_mut().and_then(|r| r.emergency(&state.doc)));
+        crate::crash::die(saved.flatten())
+    }
+
+    /// Autosave, background failures and the hidden crash test.
+    fn safety(&mut self, ctx: &egui::Context) {
+        let s = &mut self.state;
+        crate::crash::set_open_file(s.doc.path.as_deref().or(s.doc.source.as_deref()));
+        for message in crate::crash::take_worker_failures() {
+            s.log.error(message);
+            s.settings.layout.activate(Pane::Messages);
+        }
+        let (now, typed, busy, focused) = ctx.input(|i| {
+            let typed = i.events.iter().any(|e| matches!(e, egui::Event::Key { .. } | egui::Event::Text(_)));
+            (i.time, typed, i.pointer.any_down(), i.focused)
+        });
+        if typed {
+            self.typed_at = now;
+        }
+        let left = std::mem::replace(&mut self.had_focus, focused) && !focused;
+        if let Some(r) = &mut s.recovery {
+            if !self.closing {
+                let typing = busy || now - self.typed_at < 1.0;
+                let next = r.tick(&s.doc, &s.settings.safety, s.job.is_some(), typing, left, &mut s.log);
+                if let Some(after) = next {
+                    ctx.request_repaint_after(after);
+                }
+            }
+        }
+        if let Some(test) = self.crash_test {
+            self.frames += 1;
+            ctx.request_repaint();
+            if self.frames == 10 {
+                self.crash_test = test.run(&mut self.state);
+            }
+        }
+    }
+
+    fn draw(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         self.apply_theme(&ctx);
         let key = self.keyboard(&ctx);
@@ -311,6 +404,7 @@ impl eframe::App for App {
         dialogs::about::show(&ctx, &mut self.state);
         dialogs::confirm::show(&ctx, &mut self.state);
         dialogs::export::show(&ctx, &mut self.state);
+        dialogs::recovery::show(&ctx, &mut self.state);
         self.files(&ctx);
 
         if let Some(text) = self.state.clipboard.take() {
@@ -328,11 +422,5 @@ impl eframe::App for App {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
         }
-    }
-
-    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
-        // What shows between the docks is the splitter.
-        let [r, g, b] = self.state.palette().splitter;
-        [f32::from(r) / 255.0, f32::from(g) / 255.0, f32::from(b) / 255.0, 1.0]
     }
 }

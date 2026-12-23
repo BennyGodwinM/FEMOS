@@ -118,6 +118,8 @@ pub fn pane_icon(pane: Pane) -> Icon {
         Pane::MeshingToolbox => Icon::ToolboxPane,
         Pane::Messages => Icon::MessagesPane,
         Pane::DataTable => Icon::TablePane,
+        Pane::PostProcessing => Icon::PostPane,
+        Pane::StrengthChecks => Icon::TablePane,
     }
 }
 
@@ -222,8 +224,9 @@ fn tab(ui: &mut egui::Ui, p: &Palette, icon: Icon, label: &str, on: bool, from_b
 /// The tabs along the bottom of a tab group. Returns the one clicked.
 pub fn tabs(ui: &mut egui::Ui, p: &Palette, panes: &[Pane], active: Pane) -> Option<Pane> {
     let mut picked = None;
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 0.0;
+    // A second row rather than a clipped name when the dock is narrow.
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(0.0, 1.0);
         ui.add_space(3.0);
         for &pane in panes {
             if tab(ui, p, pane_icon(pane), pane.label(), pane == active, true).clicked() {
@@ -364,6 +367,28 @@ pub fn status_bar(ui: &mut egui::Ui, s: &AppState) -> Option<Command> {
                         let item = crate::toolbars::menu_item(ui, None, &text, true, Some(active == Some(r.id)));
                         if item.clicked() {
                             command = Some(Command::Activate(r));
+                            ui.close();
+                        }
+                    }
+                });
+            });
+        }
+        // The contoured vector of the active window, beside its output set.
+        if let Some((_, set)) = crate::panes::postprocessing::current_set(s) {
+            let view = s.views.get(s.active_view.min(s.views.len().saturating_sub(1)));
+            let chosen = view.filter(|v| v.viewport.display.contour).and_then(|v| {
+                v.viewport.display.vector.clone().or_else(|| set.vectors.first().map(|x| x.name.clone()))
+            });
+            let shown = format!("Vec: {}", chosen.as_deref().unwrap_or("none"));
+            let r = cell(ui, &p, Icon::Vector, &shown, true).on_hover_text("Contoured output vector");
+            egui::Popup::menu(&r).show(|ui| {
+                ui.set_min_width(220.0);
+                egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+                    let mut picked = chosen.clone();
+                    crate::panes::postprocessing::vector_menu(ui, set, &mut picked);
+                    if picked != chosen {
+                        if let Some(name) = picked {
+                            command = Some(Command::Post(crate::post::Action::ShowVector(name)));
                             ui.close();
                         }
                     }

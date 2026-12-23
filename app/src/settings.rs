@@ -2,6 +2,7 @@
 
 use crate::theme::{Palette, ThemeChoice};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
@@ -100,10 +101,20 @@ pub enum Pane {
     MeshingToolbox,
     Messages,
     DataTable,
+    PostProcessing,
+    StrengthChecks,
 }
 
 impl Pane {
-    pub const ALL: [Pane; 5] = [Pane::ModelInfo, Pane::EntityEditor, Pane::MeshingToolbox, Pane::Messages, Pane::DataTable];
+    pub const ALL: [Pane; 7] = [
+        Pane::ModelInfo,
+        Pane::EntityEditor,
+        Pane::MeshingToolbox,
+        Pane::Messages,
+        Pane::DataTable,
+        Pane::PostProcessing,
+        Pane::StrengthChecks,
+    ];
     pub fn label(self) -> &'static str {
         match self {
             Pane::ModelInfo => "Model Info",
@@ -111,6 +122,8 @@ impl Pane {
             Pane::MeshingToolbox => "Meshing Toolbox",
             Pane::Messages => "Messages",
             Pane::DataTable => "Data Table",
+            Pane::PostProcessing => "PostProcessing",
+            Pane::StrengthChecks => "Strength Checks",
         }
     }
     pub fn key(self) -> &'static str {
@@ -120,6 +133,8 @@ impl Pane {
             Pane::MeshingToolbox => "meshing-toolbox",
             Pane::Messages => "messages",
             Pane::DataTable => "data-table",
+            Pane::PostProcessing => "post",
+            Pane::StrengthChecks => "strength",
         }
     }
     pub fn from_key(s: &str) -> Option<Pane> {
@@ -131,7 +146,8 @@ impl Pane {
 #[serde(default)]
 pub struct Layout {
     /// Visibility in the order of `Pane::ALL`.
-    pub visible: [bool; 5],
+    #[serde(deserialize_with = "pane_flags")]
+    pub visible: [bool; 7],
     pub left_width: f32,
     pub right_width: f32,
     pub bottom_height: f32,
@@ -143,7 +159,7 @@ pub struct Layout {
 impl Default for Layout {
     fn default() -> Self {
         Layout {
-            visible: [true; 5],
+            visible: [true; 7],
             left_width: 270.0,
             right_width: 340.0,
             bottom_height: 180.0,
@@ -165,11 +181,94 @@ impl Layout {
     pub fn activate(&mut self, p: Pane) {
         self.set_shown(p, true);
         match p {
-            Pane::EntityEditor | Pane::MeshingToolbox => self.right_tab = p,
+            Pane::EntityEditor | Pane::MeshingToolbox | Pane::PostProcessing | Pane::StrengthChecks => self.right_tab = p,
             Pane::Messages | Pane::DataTable => self.bottom_tab = p,
             Pane::ModelInfo => {}
         }
     }
+}
+
+/// A file written before a pane existed shows the new one.
+fn pane_flags<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[bool; 7], D::Error> {
+    let stored = Vec::<bool>::deserialize(d)?;
+    let mut out = [true; 7];
+    out.iter_mut().zip(stored).for_each(|(o, s)| *o = s);
+    Ok(out)
+}
+
+/// The machine-wide defaults file, looked for beside the program.
+pub const DEFAULTS_FILE: &str = "stressfield.defaults.json";
+
+static COMPANY: std::sync::OnceLock<Settings> = std::sync::OnceLock::new();
+
+/// A settings file as a JSON object; `None` when there is no file.
+fn read_json(path: &Path) -> Result<Option<Value>, String> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(format!("Cannot read {}: {e}", path.display())),
+    };
+    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+    match serde_json::from_str::<Value>(text) {
+        Ok(v) if v.is_object() => Ok(Some(v)),
+        Ok(_) => Err(format!("{}: not a settings file", path.display())),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
+/// Objects are merged entry by entry; anything else is replaced.
+fn merge(into: &mut Value, from: &Value) {
+    match (into, from) {
+        (Value::Object(a), Value::Object(b)) => {
+            for (k, v) in b {
+                merge(a.entry(k.clone()).or_insert(Value::Null), v);
+            }
+        }
+        (a, b) => *a = b.clone(),
+    }
+}
+
+/// Lays `user` over `base`, taking every entry that fits. Returns the result and
+/// the names of the entries that did not.
+fn overlay(base: &Settings, user: &Value) -> (Settings, Vec<String>) {
+    let parse = |v: &Value| serde_json::from_value::<Settings>(v.clone()).ok();
+    let Ok(mut good) = serde_json::to_value(base) else { return (base.clone(), vec!["everything".into()]) };
+    let mut all = good.clone();
+    merge(&mut all, user);
+    if let Some(s) = parse(&all) {
+        return (s, Vec::new());
+    }
+    let mut ignored = Vec::new();
+    let mut todo: Vec<(Vec<String>, &Value)> =
+        user.as_object().into_iter().flatten().map(|(k, v)| (vec![k.clone()], v)).collect();
+    while let Some((path, value)) = todo.pop() {
+        let at = |root: &mut Value, new: &Value, merged: bool| {
+            let mut node = root;
+            for k in &path {
+                let Value::Object(o) = node else { return };
+                node = o.entry(k.clone()).or_insert(Value::Null);
+            }
+            if merged {
+                merge(node, new);
+            } else {
+                *node = new.clone();
+            }
+        };
+        let fits = [true, false].into_iter().find_map(|merged| {
+            let mut candidate = good.clone();
+            at(&mut candidate, value, merged);
+            parse(&candidate).map(|_| candidate)
+        });
+        match (fits, value) {
+            (Some(candidate), _) => good = candidate,
+            (None, Value::Object(o)) if !o.is_empty() => {
+                todo.extend(o.iter().map(|(k, v)| (path.iter().cloned().chain([k.clone()]).collect(), v)));
+            }
+            (None, _) => ignored.push(path.join(".")),
+        }
+    }
+    ignored.sort();
+    (parse(&good).unwrap_or_else(|| base.clone()), ignored)
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -192,8 +291,12 @@ pub struct Settings {
     pub solvers: Vec<SolverEntry>,
     pub graphics: Graphics,
     pub layout: Layout,
+    /// Autosave, backups, logs, crash reports, includes.
+    pub safety: crate::safeio::SafetySettings,
     /// Deck writer choices, as last used in File > Export.
     pub export: crate::interop::ExportSettings,
+    /// Legend and marker numbers, animation, results table.
+    pub post: crate::post::settings::PostSettings,
 }
 
 impl Default for Settings {
@@ -215,6 +318,8 @@ impl Default for Settings {
             graphics: Graphics::default(),
             layout: Layout::default(),
             export: Default::default(),
+            post: Default::default(),
+            safety: Default::default(),
         }
     }
 }
@@ -225,28 +330,68 @@ impl Settings {
         std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join("Stressfield").join("settings.json"))
     }
 
-    /// Reads settings. A missing file gives the defaults. An unreadable one also
-    /// gives the defaults, plus a warning, and is kept beside itself as `.bad`.
+    /// The built-in defaults with the company's file laid over them, as read at
+    /// start-up. "Restore defaults" goes back to these.
+    pub fn company() -> Settings {
+        COMPANY.get().cloned().unwrap_or_default()
+    }
+
+    /// Reads settings. A missing file gives the defaults. Entries of the wrong
+    /// type are left at their defaults and a file that is not JSON is ignored;
+    /// either way a warning is returned and the file is kept beside itself as
+    /// `.bad`.
+    #[cfg(test)]
     pub fn load(path: &Path) -> (Settings, Option<String>) {
-        let text = match std::fs::read_to_string(path) {
-            Ok(t) => t,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (Settings::default(), None),
-            Err(e) => return (Settings::default(), Some(format!("Cannot read {}: {e}", path.display()))),
-        };
-        match serde_json::from_str::<Settings>(&text) {
-            Ok(mut s) => {
-                s.sanitise();
-                (s, None)
+        Settings::load_layered(None, Some(path))
+    }
+
+    /// Built-in defaults, then the machine-wide `defaults` file, then `user`.
+    pub fn load_layered(defaults: Option<&Path>, user: Option<&Path>) -> (Settings, Option<String>) {
+        let mut base = Settings::default();
+        let mut warnings = Vec::new();
+        if let Some(path) = defaults {
+            match read_json(path) {
+                Ok(Some(value)) => {
+                    let (settings, ignored) = overlay(&base, &value);
+                    base = settings;
+                    if !ignored.is_empty() {
+                        warnings.push(format!("{}: ignored entries of the wrong kind: {}.", path.display(), ignored.join(", ")));
+                    }
+                }
+                Ok(None) => {}
+                Err(e) => warnings.push(format!("The company defaults were not used. {e}")),
             }
-            Err(e) => {
+            base.sanitise();
+            // The first load of the process sets what "Restore defaults" means.
+            let _ = COMPANY.set(base.clone());
+        }
+        let mut settings = base.clone();
+        if let Some(path) = user {
+            let keep_aside = || {
                 let bad = path.with_extension("json.bad");
-                let kept = match std::fs::copy(path, &bad) {
-                    Ok(_) => format!("a copy was kept as {}", bad.display()),
+                match crate::safeio::copy_atomic(path, &bad) {
+                    Ok(()) => format!("a copy was kept as {}", bad.display()),
                     Err(c) => format!("it could not be copied aside ({c})"),
-                };
-                (Settings::default(), Some(format!("Settings file is damaged ({e}); using defaults, {kept}")))
+                }
+            };
+            match read_json(path) {
+                Ok(Some(value)) => {
+                    let (read, ignored) = overlay(&base, &value);
+                    settings = read;
+                    if !ignored.is_empty() {
+                        warnings.push(format!(
+                            "Settings file is partly damaged; defaults are used for {} and {}.",
+                            ignored.join(", "),
+                            keep_aside()
+                        ));
+                    }
+                }
+                Ok(None) => {}
+                Err(e) => warnings.push(format!("Settings file is damaged ({e}); using defaults, {}", keep_aside())),
             }
         }
+        settings.sanitise();
+        (settings, (!warnings.is_empty()).then(|| warnings.join(" ")))
     }
 
     pub fn save(&self, path: &Path) -> Result<(), String> {
@@ -254,7 +399,7 @@ impl Settings {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
         let text = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
-        std::fs::write(path, text).map_err(|e| e.to_string())
+        crate::safeio::write_atomic(path, text.as_bytes())
     }
 
     /// Keeps a hand-edited file from making the window unusable.
@@ -272,6 +417,8 @@ impl Settings {
         self.toolbars.sanitise();
         self.chrome.sanitise();
         self.graphics.view.sanitise();
+        self.post.sanitise();
+        self.safety.sanitise();
     }
 
     pub fn add_recent(&mut self, path: &Path) {
@@ -308,5 +455,47 @@ mod tests {
         assert!(warning.is_some() && path.with_extension("json.bad").exists());
         std::fs::remove_file(path.with_extension("json.bad")).ok();
         std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn truncated_wrong_typed_and_unknown_entries_still_load() {
+        let d = crate::safeio::test_dir::TestDir::new("settings-hard");
+        let path = d.path("s.json");
+        let write = |p: &Path, t: &str| std::fs::write(p, t).unwrap_or_else(|e| panic!("{e}"));
+        let mut s = Settings::default();
+        s.font_size = 15.0;
+        assert_eq!(s.save(&path), Ok(()));
+        let full = std::fs::read_to_string(&path).unwrap_or_default();
+
+        write(&path, &full[..full.len() / 2]);
+        let (back, warning) = Settings::load(&path);
+        assert_eq!(back, Settings::default());
+        assert!(warning.is_some_and(|w| w.contains("damaged")) && path.with_extension("json.bad").exists());
+
+        let text = r#"{"font_size":15.0,"undo_levels":"many","nothing_known":1,
+            "safety":{"backups":4,"autosave":"yes"},"layout":{"window":7,"left_width":300}}"#;
+        write(&path, text);
+        let (back, warning) = Settings::load(&path);
+        assert_eq!((back.font_size, back.undo_levels, back.safety.backups), (15.0, 50, 4));
+        assert_eq!((back.safety.autosave, back.layout.left_width), (true, 300.0));
+        let w = warning.unwrap_or_default();
+        assert!(w.contains("undo_levels") && w.contains("safety.autosave") && w.contains("layout.window"), "{w}");
+
+        write(&path, "\u{feff}{\"new_in_a_later_version\":true}");
+        assert_eq!(Settings::load(&path), (Settings::default(), None));
+    }
+
+    #[test]
+    fn company_defaults_lie_under_the_user_file() {
+        let d = crate::safeio::test_dir::TestDir::new("settings-layers");
+        let (company, user) = (d.path(DEFAULTS_FILE), d.path("user.json"));
+        let write = |p: &Path, t: &str| std::fs::write(p, t).unwrap_or_else(|e| panic!("{e}"));
+        write(&company, r#"{"undo_levels":7,"safety":{"backups":3,"autosave_seconds":30}}"#);
+        write(&user, r#"{"safety":{"backups":9}}"#);
+        let (s, warning) = Settings::load_layered(Some(&company), Some(&user));
+        assert_eq!(warning, None);
+        assert_eq!((s.undo_levels, s.safety.backups, s.safety.autosave_seconds), (7, 9, 30));
+        let (s, _) = Settings::load_layered(Some(&company), Some(&d.path("absent.json")));
+        assert_eq!(s.safety.backups, 3);
     }
 }

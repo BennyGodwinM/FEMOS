@@ -1,9 +1,10 @@
 //! Turning a model into vertex buffers.
 
+use crate::convert::{material_of, ContourValues, Conversion, Split};
 use crate::vertex::{LineKind, LineVertex, PointVertex, Vertex};
 use glam::{DVec3, Vec3};
 use sf_model::topology::{free_faces, Shape};
-use sf_model::{Element, ElementKind, Id, Location, Model, OutputVector, PropertyData, ResultSet, V3};
+use sf_model::{Element, ElementKind, Id, Model, OutputVector, ResultSet, V3};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// How elements are coloured.
@@ -63,6 +64,11 @@ pub struct SceneOptions {
     pub edge_color: [u8; 4],
     /// Bar and beam display.
     pub beam_display: BeamDisplay,
+    /// How elemental contour values are combined at nodes. Applies when
+    /// [`Contour::average_at_nodes`] is set.
+    pub conversion: Conversion,
+    /// Boundaries the combining does not cross.
+    pub split: Split,
 }
 
 impl Default for SceneOptions {
@@ -92,6 +98,8 @@ impl Default for SceneOptions {
             node_color: [230, 230, 230, 255],
             edge_color: [20, 20, 20, 255],
             beam_display: BeamDisplay::default(),
+            conversion: Conversion::default(),
+            split: Split::default(),
         }
     }
 }
@@ -198,14 +206,12 @@ pub fn auto_deform_scale(model: &Model, set: &ResultSet, fraction_of_model_size:
 }
 
 struct Scalars<'a> {
-    contour: Option<Contour<'a>>,
-    /// Node averages of an elemental vector.
-    averaged: HashMap<Id, f64>,
+    contour: Option<(Contour<'a>, ContourValues<'a>)>,
 }
 
 impl Scalars<'_> {
-    fn normalise(&self, value: Option<f64>) -> f32 {
-        let (Some(c), Some(v)) = (self.contour, value) else { return f32::NAN };
+    fn normalise(c: &Contour<'_>, value: Option<f64>) -> f32 {
+        let Some(v) = value else { return f32::NAN };
         if !v.is_finite() {
             return f32::NAN;
         }
@@ -223,26 +229,8 @@ impl Scalars<'_> {
 
     /// Scalar for a vertex of element `element` sitting on node `node`.
     fn at(&self, element: Id, node: Id) -> f32 {
-        let Some(c) = self.contour else { return f32::NAN };
-        let value = match c.vector.location {
-            Location::Node => c.vector.get(node),
-            Location::Element if c.average_at_nodes => self.averaged.get(&node).copied(),
-            Location::Element => c.vector.get(element),
-        };
-        self.normalise(value)
-    }
-}
-
-fn material_of(model: &Model, pid: Id) -> Option<Id> {
-    match &model.properties.get(&pid)?.data {
-        PropertyData::Rod { mid, .. }
-        | PropertyData::Bar { mid, .. }
-        | PropertyData::Beam { mid, .. }
-        | PropertyData::Shell { mid, .. }
-        | PropertyData::Solid { mid, .. }
-        | PropertyData::Shear { mid, .. } => Some(*mid),
-        PropertyData::Laminate { plies, .. } => plies.first().map(|p| p.mid),
-        PropertyData::Spring { .. } | PropertyData::Bush { .. } => None,
+        let Some((c, values)) = &self.contour else { return f32::NAN };
+        Self::normalise(c, values.at(element, node))
     }
 }
 
@@ -431,25 +419,14 @@ pub fn build_scene(model: &Model, options: &SceneOptions, post: Option<&Post<'_>
             && options.visible_elements.as_ref().is_none_or(|set| set.contains(&e.id))
     };
 
-    let contour = post.and_then(|p| p.contour);
-    let mut averaged = HashMap::new();
-    if let Some(c) = contour.filter(|c| c.average_at_nodes && c.vector.location == Location::Element) {
-        let mut sums: HashMap<Id, (f64, u32)> = HashMap::new();
-        for e in model.elements.values().filter(|e| visible(e)) {
-            if let Some(v) = c.vector.get(e.id).filter(|v| v.is_finite()) {
-                for node in &e.nodes {
-                    let s = sums.entry(*node).or_insert((0.0, 0));
-                    s.0 += v;
-                    s.1 += 1;
-                }
-            }
-        }
-        averaged = sums.into_iter().map(|(id, (s, n))| (id, s / f64::from(n))).collect();
-    }
+    let contour = post.and_then(|p| p.contour).map(|c| {
+        let conversion = if c.average_at_nodes { options.conversion } else { Conversion::None };
+        (c, ContourValues::new(model, c.vector, conversion, options.split, &visible))
+    });
 
     let mut b = Builder {
         scene: Scene::default(),
-        scalars: Scalars { contour, averaged },
+        scalars: Scalars { contour },
         positions,
         shrink: options.shrink.clamp(0.0, 1.0),
     };

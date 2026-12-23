@@ -1,9 +1,11 @@
 //! The open document: model, results, file path, selection and undo history.
 
 use crate::entity::{self, EntityRef};
+use crate::safeio;
 use sf_model::{Model, Results};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Reads the model of a native `.sfm` file.
 pub fn read_model(path: &Path) -> Result<Model, String> {
@@ -23,18 +25,38 @@ pub fn results_path(model_path: &Path) -> PathBuf {
     PathBuf::from(p)
 }
 
-/// Writes the model and its results. With no results, a results file left by an
-/// earlier save is removed (only if it really is one).
-pub fn write_document(model: &Model, results: &Results, path: &Path) -> Result<(), String> {
-    sf_model::io::save(model, path).map_err(|e| e.to_string())?;
+/// Writes the model and its results, keeping `backups` previous versions.
+/// Both go to temporary files first, so a failure before the final renames
+/// leaves the old files as they were. With no results, a results file left by
+/// an earlier save is removed (only if it really is one).
+pub fn write_document(model: &Model, results: &Results, path: &Path, backups: u32) -> Result<(), String> {
+    safeio::check_writable(path)?;
     let beside = results_path(path);
-    if !results.sets.is_empty() {
-        sf_model::io::save_results(results, &beside)
-            .map_err(|e| format!("the model was saved but its results were not: {e}"))?;
-    } else if beside.exists() && sf_model::io::load_results(&beside).is_ok() {
-        std::fs::remove_file(&beside).map_err(|e| format!("cannot remove the old results file {}: {e}", beside.display()))?;
+    let staged = safeio::temp_beside(path);
+    let staged_results = safeio::temp_beside(&beside);
+    let written = (|| {
+        let real_name = |e: sf_model::io::IoError| e.to_string().replace(&*staged.to_string_lossy(), &path.to_string_lossy());
+        sf_model::io::save(model, &staged).map_err(real_name)?;
+        if !results.sets.is_empty() {
+            safeio::check_writable(&beside)?;
+            sf_model::io::save_results(results, &staged_results).map_err(|e| format!("cannot write the results: {e}"))?;
+        }
+        safeio::rotate_backups(path, ".results", backups)
+            .map_err(|e| format!("the previous version could not be backed up, so nothing was saved: {e}"))?;
+        safeio::commit(&staged, path)?;
+        if !results.sets.is_empty() {
+            safeio::commit(&staged_results, &beside).map_err(|e| format!("the model was saved but its results were not: {e}"))?;
+        } else if beside.exists() && sf_model::io::load_results(&beside).is_ok() {
+            std::fs::remove_file(&beside).map_err(|e| format!("cannot remove the old results file {}: {e}", beside.display()))?;
+        }
+        Ok(())
+    })();
+    if written.is_err() {
+        // Best effort: the failure above is what matters.
+        let _ = std::fs::remove_file(&staged);
+        let _ = std::fs::remove_file(&staged_results);
     }
-    Ok(())
+    written
 }
 
 /// Reads the results saved beside a model. A missing file means no results. An
@@ -50,7 +72,7 @@ pub fn read_results(model_path: &Path) -> (Results, Option<String>) {
             let mut bad = beside.as_os_str().to_owned();
             bad.push(".bad");
             let bad = PathBuf::from(bad);
-            let kept = match std::fs::copy(&beside, &bad) {
+            let kept = match safeio::copy_atomic(&beside, &bad) {
                 Ok(_) => format!("a copy was kept as {}", bad.display()),
                 Err(c) => format!("it could not be copied aside ({c})"),
             };
@@ -109,12 +131,21 @@ impl Selection {
 struct Snapshot {
     label: String,
     model: Model,
+    checks: Vec<crate::checks::CheckDef>,
     revision: u64,
+}
+
+/// Unique across all documents, so a replaced document never repeats a value.
+fn next_change() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
 pub struct Document {
     pub model: Model,
     pub results: Results,
+    /// Strength check definitions; saved beside the model and covered by undo.
+    pub checks: Vec<crate::checks::CheckDef>,
     pub path: Option<PathBuf>,
     /// The deck an imported, not yet saved, document came from.
     pub source: Option<PathBuf>,
@@ -132,6 +163,8 @@ pub struct Document {
     revision: u64,
     saved_revision: u64,
     last_revision: u64,
+    /// Goes up with every change to the model or results, undo and redo included.
+    change: u64,
 }
 
 impl Default for Document {
@@ -145,6 +178,7 @@ impl Document {
         let mut d = Document {
             model,
             results: Results::default(),
+            checks: Vec::new(),
             path: None,
             source: None,
             results_unsaved: false,
@@ -158,6 +192,7 @@ impl Document {
             revision: 0,
             saved_revision: 0,
             last_revision: 0,
+            change: next_change(),
         };
         d.activate_defaults();
         d
@@ -180,6 +215,27 @@ impl Document {
         self.revision != self.saved_revision || self.results_unsaved
     }
 
+    /// A number that goes up whenever the model or results change. It never
+    /// goes back, unlike the undo position that [`Document::dirty`] uses.
+    pub fn revision(&self) -> u64 {
+        self.change
+    }
+
+    /// To be called after changing `model` or `results` other than through
+    /// `edit`, `undo`, `redo` or `add_results`.
+    pub fn touch(&mut self) {
+        self.change = next_change();
+    }
+
+    /// Marks a document brought back from a recovery copy: unsaved and without
+    /// a file of its own, so that Save asks where to put it.
+    pub fn recovered(&mut self, original: Option<PathBuf>) {
+        self.path = None;
+        self.source = original;
+        self.results_unsaved = true;
+        self.touch();
+    }
+
     /// Appends output sets read from a solver and activates the first new one.
     pub fn add_results(&mut self, mut results: Results) {
         if results.sets.is_empty() {
@@ -189,6 +245,7 @@ impl Document {
         self.results.sets.append(&mut results.sets);
         self.active.output_set = u32::try_from(first + 1).ok();
         self.results_unsaved = true;
+        self.touch();
     }
 
     pub fn file_name(&self) -> String {
@@ -217,7 +274,8 @@ impl Document {
             return false;
         }
         if !merge {
-            self.undo.push(Snapshot { label: label.to_string(), model: before, revision: self.revision });
+            let checks = self.checks.clone();
+            self.undo.push(Snapshot { label: label.to_string(), model: before, checks, revision: self.revision });
             let extra = self.undo.len().saturating_sub(self.undo_levels);
             self.undo.drain(..extra);
         }
@@ -225,7 +283,36 @@ impl Document {
         self.group = group;
         self.last_revision += 1;
         self.revision = self.last_revision;
+        self.touch();
         true
+    }
+
+    /// As [`Document::edit`], for the strength check definitions.
+    pub fn edit_checks(&mut self, label: &str, group: Option<u64>, change: impl FnOnce(&mut Vec<crate::checks::CheckDef>)) -> bool {
+        let merge = group.is_some() && group == self.group && !self.undo.is_empty();
+        let before = self.checks.clone();
+        change(&mut self.checks);
+        if self.checks == before {
+            return false;
+        }
+        if !merge {
+            let model = self.model.clone();
+            self.undo.push(Snapshot { label: label.to_string(), model, checks: before, revision: self.revision });
+            let extra = self.undo.len().saturating_sub(self.undo_levels);
+            self.undo.drain(..extra);
+        }
+        self.redo.clear();
+        self.group = group;
+        self.last_revision += 1;
+        self.revision = self.last_revision;
+        self.touch();
+        true
+    }
+
+    /// Results were changed in place (derived sets); they need saving.
+    pub fn results_changed(&mut self) {
+        self.results_unsaved = true;
+        self.touch();
     }
 
     /// Ends the current merge group.
@@ -244,6 +331,7 @@ impl Document {
     pub fn undo(&mut self) -> Option<String> {
         let mut s = self.undo.pop()?;
         std::mem::swap(&mut s.model, &mut self.model);
+        std::mem::swap(&mut s.checks, &mut self.checks);
         std::mem::swap(&mut s.revision, &mut self.revision);
         let label = s.label.clone();
         self.redo.push(s);
@@ -254,6 +342,7 @@ impl Document {
     pub fn redo(&mut self) -> Option<String> {
         let mut s = self.redo.pop()?;
         std::mem::swap(&mut s.model, &mut self.model);
+        std::mem::swap(&mut s.checks, &mut self.checks);
         std::mem::swap(&mut s.revision, &mut self.revision);
         let label = s.label.clone();
         self.undo.push(s);
@@ -263,6 +352,7 @@ impl Document {
 
     fn after_history(&mut self) {
         self.group = None;
+        self.touch();
         self.prune_selection();
     }
 
@@ -306,6 +396,55 @@ mod tests {
         assert!(d.model.nodes.is_empty() && !d.dirty() && d.can_redo());
         d.redo();
         assert!(d.model.nodes.contains_key(&1) && d.dirty());
+    }
+
+    #[test]
+    fn every_change_raises_the_revision() {
+        let mut d = Document::default();
+        let mut last = d.revision();
+        let mut rose = |d: &Document| {
+            let up = d.revision() > last;
+            last = d.revision();
+            up
+        };
+        add(&mut d, 1, Some(3));
+        assert!(rose(&d));
+        add(&mut d, 2, Some(3));
+        assert!(rose(&d), "a merged edit");
+        d.undo();
+        assert!(rose(&d), "undo");
+        d.redo();
+        assert!(rose(&d), "redo");
+        d.edit("noop", None, |_| {});
+        assert!(!rose(&d));
+        d.add_results(crate::demo::sample_results(&crate::demo::model()));
+        assert!(rose(&d), "results");
+        assert!(Document::default().revision() > d.revision(), "a new document");
+    }
+
+    #[test]
+    fn a_save_that_fails_leaves_the_old_file_and_keeps_backups() {
+        let dir = crate::safeio::test_dir::TestDir::new("save");
+        let path = dir.path("m.sfm");
+        let mut model = crate::demo::model();
+        let none = Results::default();
+        assert_eq!(write_document(&Model::default(), &none, &path, 1), Ok(()));
+        assert_eq!(write_document(&model, &none, &path, 1), Ok(()));
+        assert_eq!(read_model(&crate::safeio::backup_path(&path, 1)), Ok(Model::default()));
+        // A number the format cannot hold stops the save before anything moves.
+        if let Some(n) = model.nodes.values_mut().next() {
+            n.xyz[0] = f64::NAN;
+        }
+        assert!(write_document(&model, &none, &path, 1).is_err_and(|e| e.contains("m.sfm:")));
+        assert_eq!(read_model(&path), Ok(crate::demo::model()));
+        assert_eq!(dir.names(), ["m.sfm", "m.sfm.bak"]);
+        if let Ok(meta) = std::fs::metadata(&path) {
+            let mut p = meta.permissions();
+            p.set_readonly(true);
+            let _ = std::fs::set_permissions(&path, p);
+        }
+        assert!(write_document(&Model::default(), &none, &path, 1).is_err_and(|e| e.contains("read-only")));
+        assert_eq!(read_model(&path), Ok(crate::demo::model()));
     }
 
     #[test]

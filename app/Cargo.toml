@@ -14,6 +14,11 @@ sf-nastran.workspace = true
 sf-calculix.workspace = true
 sf-f06.workspace = true
 sf-frd.workspace = true
+sf-laminate.workspace = true
+sf-joints.workspace = true
+sf-metallic.workspace = true
+sf-fatigue.workspace = true
+sf-panels.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 eframe = { version = "0.38.1", default-features = false, features = ["glow", "accesskit", "default_fonts", "clipboard", "links"] }

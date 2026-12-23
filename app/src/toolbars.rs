@@ -2,6 +2,8 @@
 //! menu bar. They are data; every button sends a [`Command`].
 
 use crate::commands::{Command, Stage};
+use crate::panes::entity_editor::draft::DraftKind;
+use crate::post::Action as PostAction;
 use crate::entity::Kind;
 use crate::gfx::config::{DisplayMode, MouseTool, SelectMode, View, ViewItem};
 use crate::icons::{self, Icon};
@@ -181,7 +183,7 @@ pub fn bars() -> Vec<Bar> {
         bar("model", "Model", 1, vec![
             go(I::Coord, C::Create(Kind::CoordSys)),
             go(I::Node, C::Create(Kind::Node)),
-            plan(I::Element, "New Element...", S::Mesh),
+            go(I::Element, C::NewDraft(DraftKind::Element)),
             go(I::Material, C::Create(Kind::Material)),
             drop(I::Property, C::NewProperty(PropKind::Shell), properties),
             Tool::Sep,
@@ -216,10 +218,13 @@ pub fn bars() -> Vec<Bar> {
         bar("post", "Post", 1, vec![
             plan(I::Analyze, "Analyze", S::Solve),
             go(I::OutputSet, C::ImportResults),
-            plan(I::Deform, "Deformed Style", S::Editors),
-            plan(I::Contour, "Contour Style", S::Editors),
-            plan(I::Vector, "Output Vector...", S::Results),
-            plan(I::Animate, "Animate", S::Editors),
+            go(I::Deform, C::Post(PostAction::ToggleDeform)),
+            go(I::Contour, C::Post(PostAction::ToggleContour)),
+            go(I::Vector, C::Post(PostAction::OpenPane)),
+            go(I::Animate, C::Post(PostAction::ToggleAnimate)),
+            go(I::PreviousSet, C::Post(PostAction::PreviousSet)),
+            go(I::NextSet, C::Post(PostAction::NextSet)),
+            go(I::Markers, C::Post(PostAction::ToggleMarkers)),
         ]),
         bar("geometry", "Geometry", 2, vec![
             plan(I::GeoPoint, "Point...", S::Geometry),
@@ -239,12 +244,12 @@ pub fn bars() -> Vec<Bar> {
             plan(I::MeshQuality, "Mesh Quality...", S::Later),
         ]),
         bar("loads", "Loads / Constraints", 2, vec![
-            plan(I::NodalLoad, "Nodal Load...", S::Editors),
-            plan(I::ElementLoad, "Elemental Load...", S::Editors),
-            plan(I::Gravity, "Body Load...", S::Editors),
+            go(I::NodalLoad, C::NewDraft(DraftKind::NodalLoad)),
+            go(I::ElementLoad, C::NewDraft(DraftKind::ElementLoad)),
+            go(I::Gravity, C::NewDraft(DraftKind::BodyLoad)),
             Tool::Sep,
-            plan(I::NodalConstraint, "Nodal Constraint...", S::Editors),
-            plan(I::Equation, "Constraint Equation...", S::Editors),
+            go(I::NodalConstraint, C::NewDraft(DraftKind::NodalConstraint)),
+            go(I::Equation, C::NewDraft(DraftKind::Equation)),
         ]),
         bar("panes", "Panes", 2, vec![
             pane(I::TreePane, Pane::ModelInfo),
@@ -252,6 +257,8 @@ pub fn bars() -> Vec<Bar> {
             pane(I::ToolboxPane, Pane::MeshingToolbox),
             pane(I::MessagesPane, Pane::Messages),
             pane(I::TablePane, Pane::DataTable),
+            pane(I::TablePane, Pane::StrengthChecks),
+            pane(I::PostPane, Pane::PostProcessing),
             Tool::Sep,
             go(I::ResetLayout, C::ResetLayout),
             go(I::Theme, C::SwitchTheme),

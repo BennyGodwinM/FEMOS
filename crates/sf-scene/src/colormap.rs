@@ -14,12 +14,15 @@ pub enum ColorMap {
     Grey,
     /// Blue through light grey to red, for signed quantities.
     CoolWarm,
+    /// Violet, blue, green, yellow to red in eight stops, close to the look of
+    /// classic pre/post-processor contour plots.
+    Femap,
 }
 
 impl ColorMap {
     /// Every map, for pickers.
-    pub const ALL: [ColorMap; 5] =
-        [ColorMap::Rainbow, ColorMap::Viridis, ColorMap::Turbo, ColorMap::Grey, ColorMap::CoolWarm];
+    pub const ALL: [ColorMap; 6] =
+        [ColorMap::Rainbow, ColorMap::Viridis, ColorMap::Turbo, ColorMap::Grey, ColorMap::CoolWarm, ColorMap::Femap];
 
     /// Evenly spaced colour stops.
     fn stops(self) -> &'static [[u8; 3]] {
@@ -39,6 +42,16 @@ impl ColorMap {
             ],
             ColorMap::Grey => &[[40, 40, 40], [230, 230, 230]],
             ColorMap::CoolWarm => &[[59, 76, 192], [221, 221, 221], [180, 4, 38]],
+            ColorMap::Femap => &[
+                [112, 0, 160],
+                [20, 40, 224],
+                [0, 150, 240],
+                [0, 196, 140],
+                [60, 200, 40],
+                [236, 232, 0],
+                [255, 140, 0],
+                [224, 16, 16],
+            ],
         }
     }
 
