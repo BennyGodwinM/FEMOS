@@ -13,7 +13,7 @@ nav_order: 2
 | Meshing Toolbox | Mesh Creation (Node, Nodes on Line, Element, Mesh Between, Extrude / Revolve, Copy / Move), Mesh Editing (Merge Nodes, Split / Convert, Update Elements, Renumber, Delete), Mesh Quality and Checks (Mesh Quality, Check Model, Meshing Options), Surface and Mesh Sizing |
 | Messages | What happened, with filters for information, warnings, errors and commands; copy, save, clear |
 | Data Table | Model or result values as a table; copy, or save as CSV |
-| PostProcessing | Output set, deformed shape, contour vector, range, legend, markers, query, animation |
+| PostProcessing | Output set, deformed shape, contour vector, range, legend, markers, query, animation, criteria plot, vector plot, freebody |
 | Strength Checks | *Checks* on results and *Calculators* for hand calculations |
 | Script | Editor, output, recorder, script settings |
 
@@ -79,6 +79,30 @@ else for the pane under the pointer.
 *Element formulation*; *Preferences > Solvers* sets the choice for new analyses.
 The defaults include C3D8I for CalculiX 8-node hexahedra and PSOLID `IN=2` for
 MYSTRAN.
+
+**Criteria plot.** Elements are coloured pass or fail on the output vector chosen
+for the contour, which it replaces. A nodal vector is judged by the worst node of
+each element. The condition, the limits, *show failing only* and the value labels
+are in the PostProcessing pane; the count of failing elements is written to the
+Messages pane and to the graphics window.
+
+**Vector plot.** Arrows for displacements, reaction forces or applied loads at
+the grids, coloured by size, or for the two principal stresses of each shell at
+its centre (tension and compression in their own colours, the chosen face). The
+longest arrow is a set fraction of the model size. Applied loads are drawn from
+the results, so MYSTRAN must have been asked for them.
+
+**Freebody display.** Select the elements of one side of a cut, or a group, and
+run *View > Results Display > Freebody Display*. At each grid the arrow is the
+force on that freebody: minus the sum of what the chosen elements put on the
+grid, so loads, reactions and the neighbouring elements together. The total force
+and moment are taken over the grids shared with other elements (or over the grids
+you selected) about their middle, or about a point you give. On a cantilever cut
+at any station, the clamped side carries the applied load, and its moment about
+the cut is the load times the distance to it. It needs a grid point force balance
+in the results: tick *Grid point forces* in the Analysis Manager and run MYSTRAN.
+CalculiX writes no such balance (its reaction forces can be drawn with the vector
+plot), and the Elmer and NASTRAN-95 translators do not read one.
 
 **Averaging options.** The PostProcessing pane sets the conversion, where not to
 average, the common direction of shell components and corner values: see

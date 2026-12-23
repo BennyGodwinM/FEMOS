@@ -225,6 +225,7 @@ pub(crate) fn parse(
             strain: false,
             element_forces: false,
             strain_energy: false,
+            grid_point_forces: false,
         },
         params: BTreeMap::new(),
         extra: Vec::new(),
@@ -400,6 +401,8 @@ pub(crate) fn parse(
                     (&mut o.constraint_forces, true)
                 } else if matches(&word, "OLOAD") {
                     (&mut o.applied_loads, true)
+                } else if matches(&word, "GPFORCE") {
+                    (&mut o.grid_point_forces, true)
                 } else if matches(&word, "STRESS") || matches(&word, "ELSTRESS") {
                     (&mut o.stress, false)
                 } else if matches(&word, "STRAIN") {

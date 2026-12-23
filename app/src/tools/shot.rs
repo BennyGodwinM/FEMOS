@@ -117,6 +117,7 @@ fn results(m: &Model) -> Results {
                 }),
             ],
             provenance: None,
+            grid_forces: Vec::new(),
         }
     };
     Results {

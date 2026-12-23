@@ -610,6 +610,31 @@ pub(crate) fn register<H: Host>(engine: &mut Engine, docs: &mut Vec<FnDoc>, ctx:
             "post.save_csv(1, \"set1.csv\");"
         ),
         (
+            "toggle_criteria()",
+            "Criteria plot on or off: elements coloured pass or fail on the chosen vector. Limits: post.criteria_* preferences.",
+            "post.toggle_criteria();"
+        ),
+        (
+            "toggle_vectors()",
+            "Vector plot on or off. What it shows: post.vector_* preferences.",
+            "post.toggle_vectors();"
+        ),
+        (
+            "toggle_freebody()",
+            "Freebody of the selected elements or group on or off; selected nodes are the ones summed.",
+            "post.toggle_freebody();"
+        ),
+        (
+            "criteria() -> map",
+            "The criteria plot shown. Keys: vector, set, elements, failing (element ids).",
+            "let c = post.criteria();"
+        ),
+        (
+            "freebody() -> map",
+            "The freebody shown. Keys: force, moment, point, summed, grids.",
+            "let f = post.freebody();"
+        ),
+        (
             "toggle_deform()",
             "Turns the deformed shape on or off.",
             "post.toggle_deform();"

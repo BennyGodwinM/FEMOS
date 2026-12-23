@@ -250,6 +250,7 @@ mod tests {
                 column(name(names::XY_SHEAR_STRESS), [0.0, 0.0]),
             ],
             provenance: None,
+            grid_forces: Vec::new(),
         };
         let y = set.vector(&name(names::Y_NORMAL_STRESS)).expect("y");
         let out = shown(&model, &set, y, false, true);

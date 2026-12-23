@@ -118,6 +118,7 @@ pub fn deform_set(set: &ResultSet, chosen: &[String; 3]) -> Option<ResultSet> {
         kind: set.kind.clone(),
         vectors,
         provenance: set.provenance.clone(),
+        grid_forces: Vec::new(),
     })
 }
 
@@ -153,6 +154,7 @@ mod tests {
                 v("Plate Bot VonMises Stress", Q::Stress, E),
             ],
             provenance: None,
+            grid_forces: Vec::new(),
         }
     }
 

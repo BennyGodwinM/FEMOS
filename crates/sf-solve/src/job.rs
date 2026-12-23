@@ -182,9 +182,14 @@ pub fn options_text(analysis: &Analysis, solution: &SolutionOptions) -> String {
 
 /// The version in a line of a solver's banner.
 pub fn version_in(line: &str) -> Option<String> {
-    let rest = ["MYSTRAN Version ", "CalculiX Version ", "This is Version "]
-        .iter()
-        .find_map(|tag| line.split_once(tag).map(|(_, rest)| rest))?;
+    let rest = [
+        "MYSTRAN Version ",
+        "CalculiX Version ",
+        "This is Version ",
+        "MAIN: Version: ",
+    ]
+    .iter()
+    .find_map(|tag| line.split_once(tag).map(|(_, rest)| rest))?;
     let word = rest.split_whitespace().next()?.trim_end_matches([',', '.']);
     (!word.is_empty() && word.starts_with(|c: char| c.is_ascii_digit())).then(|| word.to_string())
 }
@@ -324,6 +329,9 @@ impl Job {
                     _ => {}
                 }
             }
+            for path in self.solver.stale_outputs(&old) {
+                std::fs::remove_file(&path).map_err(io(&path))?;
+            }
             folder
         } else {
             let mut number = 1u32;
@@ -345,6 +353,7 @@ impl Job {
         let files = RunFiles { folder, job: name };
         let path = files.file(def.deck_extension);
         std::fs::write(&path, &deck.text).map_err(io(&path))?;
+        deck.write_files(&files.folder).map_err(io(&files.folder))?;
         self.prepared = Some(Prepared {
             files,
             deck: path,
@@ -484,7 +493,7 @@ impl Job {
         let solved = converted.map_or(self.model.as_ref(), |c| &c.model);
         let (mut results, warnings) = self
             .solver
-            .read_results(files, solved)
+            .read_results_for(files, solved, &self.analysis)
             .map_err(|e| format!("the run succeeded but its results cannot be read: {e}"))?;
         if let Some(c) = converted {
             c.restore(&mut results);

@@ -67,6 +67,11 @@ pub enum PostShow {
     /// How elemental values become nodal ones; `None` shows element values.
     Convert(Option<ConversionChoice>),
     Markers(bool),
+    /// The criteria plot, failing above the limit when one is given.
+    Criteria(Option<f64>),
+    Vectors(crate::post::vectorplot::VectorKind),
+    /// Freebody of the elements from the first id to the last.
+    Freebody(u32, u32),
     Corners,
     Range(f64, f64),
     /// Paused at this frame (from 1) of a single-set or multi-set animation.
@@ -93,6 +98,13 @@ fn parse_post(parts: &[&str]) -> Option<PostShow> {
         ["corners"] => P::Corners,
         ["markers", "on"] => P::Markers(true),
         ["markers", "off"] => P::Markers(false),
+        ["criteria"] => P::Criteria(None),
+        ["criteria", limit] => P::Criteria(Some(number(limit)?)),
+        ["vectors", key] => P::Vectors(crate::post::vectorplot::VectorKind::from_key(key)?),
+        ["freebody", range] => {
+            let (a, b) = range.split_once('-')?;
+            P::Freebody(a.parse().ok()?, b.parse().ok()?)
+        }
         ["range", lo, hi] => P::Range(number(lo)?, number(hi)?),
         ["anim", k] => P::Frame(Mode::Single, frame(k)?),
         ["anim-sets", k] => P::Frame(Mode::Sets, frame(k)?),
@@ -117,6 +129,24 @@ fn apply_post(s: &mut AppState, what: &PostShow) {
         }
         PostShow::Corners => s.settings.graphics.view.contour_corners = true,
         PostShow::Markers(on) => s.settings.post.show_markers = *on,
+        PostShow::Criteria(limit) => {
+            if let Some(limit) = limit {
+                s.settings.post.criteria_upper = *limit;
+            }
+            commands::dispatch(s, Command::Post(Action::ToggleCriteria));
+        }
+        PostShow::Vectors(kind) => {
+            s.settings.post.vector_quantity = *kind;
+            commands::dispatch(s, Command::Post(Action::ToggleVectors));
+        }
+        PostShow::Freebody(first, last) => {
+            s.doc.selection.items = (*first..=*last)
+                .filter(|id| s.doc.model.elements.contains_key(id))
+                .map(|id| EntityRef::new(Kind::Element, id))
+                .collect();
+            commands::dispatch(s, Command::Post(Action::ToggleFreebody));
+            s.doc.selection.items.clear();
+        }
         PostShow::Range(lo, hi) => {
             if let Some(v) = s.viewport_mut() {
                 v.display.range = Range::Manual(*lo, *hi);
@@ -195,7 +225,7 @@ fn parse_one(spec: &str) -> Result<Show, String> {
             .map(Show::Draft)
             .ok_or_else(bad),
         ["bands" | "map" | "convert" | "corners" | "markers" | "range" | "anim" | "anim-sets"
-        | "table" | "summary" | "bottom" | "csv", ..] => {
+        | "table" | "summary" | "bottom" | "csv" | "criteria" | "vectors" | "freebody", ..] => {
             parse_post(&parts).map(Show::Post).ok_or_else(bad)
         }
         ["script", rest @ ..] => crate::script::Show::parse(rest)

@@ -49,6 +49,13 @@ pub struct ResultDisplay {
     pub range: Range,
     /// The component triple that deforms the model. `None` is translation.
     pub deform_vector: Option<[String; 3]>,
+    /// Colour elements by pass or fail on the chosen vector instead of
+    /// contouring.
+    pub criteria: bool,
+    /// Arrows of the vector plot.
+    pub vectors: bool,
+    /// Freebody arrows and section load.
+    pub freebody: Option<crate::post::freebody::Freebody>,
     /// Keep each vertex's deflection apart, so the shape can be animated
     /// without building the buffers again.
     pub animate: bool,
@@ -219,6 +226,8 @@ pub struct Built {
     pub point_delta: Vec<[f32; 3]>,
     /// Minimum then maximum of the contour.
     pub markers: Vec<Marker>,
+    /// Criteria labels, vector and freebody arrows and their keys.
+    pub plots: super::plots::Plots,
     /// Geometry: translucent surfaces, curves, points and what they are.
     pub geo_faces: Vec<FaceVertex>,
     /// Faces of solids that are not meshed: shaded and opaque.
@@ -236,6 +245,7 @@ pub struct Inputs<'a> {
     pub graphics: &'a Graphics,
     pub theme: ThemeChoice,
     pub display: &'a ResultDisplay,
+    pub post: &'a crate::post::settings::PostSettings,
 }
 
 fn conversion_note(v: &ViewConfig) -> String {
@@ -639,9 +649,26 @@ pub fn build(i: &Inputs<'_>) -> Built {
             .filter(|id| !gone.elements.contains(id))
             .collect::<BTreeSet<Id>>()
     });
-    let options = scene_options(v, &c, visible);
+    let mut options = scene_options(v, &c, visible);
 
     let set = shown_set(i.results, i.display, i.active);
+    // A criteria plot takes the place of the contour.
+    let judged = super::plots::judge(i, set, |id| {
+        !gone.elements.contains(&id)
+            && options
+                .visible_elements
+                .as_ref()
+                .is_none_or(|v| v.contains(&id))
+    });
+    if let Some((_, verdicts)) = judged.as_ref().filter(|_| i.post.criteria_failing_only) {
+        options.visible_elements = Some(
+            verdicts
+                .iter()
+                .filter(|v| v.fails)
+                .map(|v| v.element)
+                .collect(),
+        );
+    }
     let shaped = set
         .filter(|_| i.display.deform)
         .and_then(|set| deforming_set(set, i.display));
@@ -653,13 +680,15 @@ pub fn build(i: &Inputs<'_>) -> Built {
         };
         Deform { set, scale }
     });
-    let vector = set.filter(|_| i.display.contour).and_then(|set| {
-        let found = match &i.display.vector {
-            Some(name) => set.vector(name),
-            None => set.vectors.first(),
-        };
-        found.map(|vector| (set, vector))
-    });
+    let vector = set
+        .filter(|_| i.display.contour && judged.is_none())
+        .and_then(|set| {
+            let found = match &i.display.vector {
+                Some(name) => set.vector(name),
+                None => set.vectors.first(),
+            };
+            found.map(|vector| (set, vector))
+        });
     let visible_element = |e: &Element| !gone.elements.contains(&e.id);
     let drawn = vector.map(|(set, vector)| {
         let common = v.contour_common_axes && converted(v) != Conversion::None;
@@ -711,6 +740,9 @@ pub fn build(i: &Inputs<'_>) -> Built {
     let own = crate::tools::color::element_colors(i.model, v);
     if !own.is_empty() {
         recolor(&mut scene, |id: Id| own.get(&id).map(|c| rgba(*c)));
+    }
+    if let Some((_, verdicts)) = &judged {
+        recolor(&mut scene, super::plots::colors(i, verdicts, v.no_data));
     }
 
     let mut built = Built {
@@ -965,6 +997,7 @@ pub fn build(i: &Inputs<'_>) -> Built {
         }
     }
 
+    super::plots::add(&mut built, i, set, judged.as_ref());
     built.scene = scene;
     add_symbols(&mut built, i, &gone, &c);
     crate::geometry::view::add(&mut built, i);
@@ -1193,6 +1226,7 @@ mod tests {
             graphics,
             theme: ThemeChoice::Dark,
             display,
+            post: Box::leak(Box::default()),
         }
     }
 

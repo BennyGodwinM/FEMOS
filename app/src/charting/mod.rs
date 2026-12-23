@@ -138,6 +138,7 @@ mod tests {
                 values: vec![value],
             }],
             provenance: None,
+            grid_forces: Vec::new(),
         }
     }
 

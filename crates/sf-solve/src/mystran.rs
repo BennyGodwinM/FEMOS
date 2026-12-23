@@ -280,7 +280,11 @@ impl Solver for Mystran {
         warnings.extend(written.warnings);
         let text = crate::formulation::mystran_corner_requests(&written.text, solution)
             .unwrap_or(written.text);
-        Ok(DeckText { text, warnings })
+        Ok(DeckText {
+            text,
+            warnings,
+            files: Vec::new(),
+        })
     }
 
     fn environment(&self, _settings: &JobSettings) -> Vec<(String, String)> {

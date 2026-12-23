@@ -69,7 +69,28 @@ monospace 0.5 smaller, dialog titles 3.5 larger.
 
 ## Font
 
-Segoe UI, with Segoe UI Semibold for headings, and Consolas for numbers and
-logs. Public Sans, which Nuxt's sites use, is not bundled: fetching its files
-into the repository needs the owner's permission. It is used when chosen and
-installed on the PC.
+Public Sans (Nuxt UI's default), built into the program, with Consolas for
+numbers and logs. Body and small text are Regular; buttons, menu items, badges
+and key chips Medium; dialog titles, card and alert titles and table headers
+SemiBold; the program's name in About Bold. No italics are used, so the italic
+file is not built in. Glyphs Public Sans lacks come from Segoe UI, then Segoe UI Symbol, then
+egui's own fonts; a test checks that every non-ASCII character in the
+interface's strings has a glyph. Preferences > Appearance also offers Segoe UI
+(the system font) and egui's built-in fonts.
+
+The files are in `assets/fonts/public-sans/` (its `README.md` records the same),
+taken on 2026-12-23 from the official repository's release `v2.001`:
+<https://github.com/uswds/public-sans/releases/download/v2.001/public-sans-v2.001.zip>
+(4,686,651 bytes, SHA-256
+`88cacdf7cd03b31af8f1f83e1f51e0eb5a6052565a6c014c90c385f1ff2d13a5`; the release
+publishes no checksum to compare it with).
+
+| File | Path in the zip | Bytes | SHA-256 |
+|---|---|---|---|
+| `PublicSans[wght].ttf` | `fonts/variable/` | 103316 | `d75a7dc1a27eb9e336d5b33f55489d2ecb5621bf694d5c43b2415bce2ca830a8` |
+| `PublicSans-Italic[wght].ttf` (not built in) | `fonts/variable/` | 107940 | `6ce292b05aa8c66bc644bedff834b4d0ddee9af75c55f98dcb28faa32a81056f` |
+| `OFL.txt` | zip root | 4390 | `157a9e77f7580246e97c769490e2e977ae94399f9d30f4556015c41fe8c28bac` |
+
+The upright file is variable, one `wght` axis of 100 to 900 whose default is 100
+(Thin). Each weight is one registration of it with the axis set
+(`FontTweak::coords`); a test checks that the four differ.

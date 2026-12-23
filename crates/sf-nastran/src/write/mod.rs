@@ -240,6 +240,9 @@ impl Writer<'_> {
                 self.line(&format!("{name}{options} = ALL"));
             }
         }
+        if o.grid_point_forces {
+            self.line("GPFORCE = ALL");
+        }
 
         let modes = matches!(a.kind, AnalysisKind::Modes { .. });
         let buckling = matches!(a.kind, AnalysisKind::Buckling { .. });

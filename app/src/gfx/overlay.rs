@@ -239,6 +239,79 @@ pub fn legend(
     width + 8.0
 }
 
+/// The arrows and value labels of the criteria plot, the vector plot and the
+/// freebody display. `morph` is the animation's vertex shift.
+#[allow(clippy::too_many_arguments)]
+pub fn plots(
+    painter: &Painter,
+    rect: Rect,
+    camera: &Camera,
+    built: &Built,
+    morph: f32,
+    post: &PostSettings,
+    p: &Palette,
+    size: f32,
+) {
+    let area = Vec2::new(rect.width(), rect.height());
+    let project = |world: Vec3| {
+        camera
+            .project(world, area)
+            .map(|s| rect.min + egui::vec2(s.x, s.y))
+    };
+    let painter = painter.with_clip_rect(rect);
+    let width = post.vector_width;
+    let color32 = |c: [u8; 4]| Color32::from_rgb(c[0], c[1], c[2]);
+    for a in &built.plots.arrows {
+        let shift = a.delta * morph;
+        let (Some(from), Some(to)) = (project(a.from + shift), project(a.to + shift)) else {
+            continue;
+        };
+        let color = color32(a.color);
+        painter.line_segment([from, to], Stroke::new(width, color));
+        let along = to - from;
+        let length = along.length();
+        if length < 1.0 {
+            // Seen end on: a ring marks the place.
+            painter.circle_stroke(to, width * 3.0, Stroke::new(width, color));
+            continue;
+        }
+        let unit = along / length;
+        let side = egui::vec2(-unit.y, unit.x);
+        let head = (width * 4.0).max(7.0).min(length * 0.45);
+        let tips = if a.double { 2 } else { 1 };
+        for k in 0..tips {
+            let tip = to - unit * head * 0.7 * k as f32;
+            let back = tip - unit * head;
+            painter.add(egui::Shape::convex_polygon(
+                vec![tip, back + side * head * 0.4, back - side * head * 0.4],
+                color,
+                Stroke::NONE,
+            ));
+        }
+    }
+    let font = FontId::proportional(size - 1.0);
+    for t in &built.plots.tags {
+        let Some(at) = project(t.at + t.delta * morph) else {
+            continue;
+        };
+        let galley = painter.layout_no_wrap(t.text.clone(), font.clone(), rgb(p.text));
+        let centre = at + egui::vec2(t.offset[0], t.offset[1]);
+        let boxed = Rect::from_center_size(centre, galley.size() + egui::vec2(6.0, 2.0));
+        painter.rect_filled(
+            boxed,
+            radii(painter.ctx()).xs,
+            rgb(p.elevated).gamma_multiply(0.85),
+        );
+        painter.rect_stroke(
+            boxed,
+            radii(painter.ctx()).xs,
+            Stroke::new(stroke::THIN, color32(t.color)),
+            egui::StrokeKind::Inside,
+        );
+        painter.galley(boxed.min + egui::vec2(3.0, 1.0), galley, rgb(p.text));
+    }
+}
+
 /// The minimum and maximum of the contour, marked and labelled. `morph` is the
 /// animation's vertex shift.
 #[allow(clippy::too_many_arguments)]

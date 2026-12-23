@@ -163,6 +163,15 @@ const ROWS: &[(&str, Is)] = &[
     ),
     ("post::Action::ToggleMarkers", Api(&["post.toggle_markers"])),
     ("post::Action::ToggleAnimate", Api(&["post.toggle_animate"])),
+    (
+        "post::Action::ToggleCriteria",
+        Api(&["post.toggle_criteria", "post.criteria"]),
+    ),
+    ("post::Action::ToggleVectors", Api(&["post.toggle_vectors"])),
+    (
+        "post::Action::ToggleFreebody",
+        Api(&["post.toggle_freebody", "post.freebody"]),
+    ),
     ("post::Action::StepFrame", Api(&["post.step_frame"])),
     (
         "post::Action::NextSet",

@@ -137,6 +137,7 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Cx<'_>, id: Id) {
             ("Strains", &mut o.strain),
             ("Element forces", &mut o.element_forces),
             ("Strain energy", &mut o.strain_energy),
+            ("Grid point forces", &mut o.grid_point_forces),
         ] {
             row(ui, name, |ui| {
                 let r = crate::theme::checkbox(ui, v, "");

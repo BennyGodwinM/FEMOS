@@ -27,12 +27,14 @@
 mod calculix;
 mod catalog;
 mod config;
+mod elmer;
 mod equilibrium;
 mod error;
 mod formulation;
 mod job;
 mod mystran;
 mod nastran95;
+mod optional;
 mod options;
 mod preflight;
 mod process;
@@ -43,7 +45,8 @@ pub use calculix::{CalculiX, ALLOW_SPOOLES_LABEL};
 pub use catalog::{
     end_time, progress, AnalysisType, Progress, StartValues, DEFAULT_ANALYSIS_STEPS,
 };
-pub use config::{find_executable, SolverConfig, SOLVERS_ENV};
+pub use config::{find_executable, find_named, SolverConfig, SOLVERS_ENV};
+pub use elmer::{Elmer, ELMER_NOT_INSTALLED};
 pub use equilibrium::{balance, Balance};
 pub use error::Error;
 pub use formulation::{
@@ -56,6 +59,9 @@ pub use job::{
 };
 pub use mystran::Mystran;
 pub use nastran95::{Nastran95, NASTRAN95_NOT_INSTALLED};
+pub use optional::{
+    optional_solver, optional_state, probe, OptionalSolver, OptionalState, OPTIONAL_SOLVERS,
+};
 pub use options::{MassFormulation, SolutionOptions};
 pub use preflight::{
     has_errors, preflight, preflight_with, CheckRules, Issue, CALCULIX_FEW_BUCKLING_MODES,

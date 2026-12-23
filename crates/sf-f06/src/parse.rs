@@ -7,7 +7,9 @@ use crate::tables::{
 use crate::{plane_von_mises, solid_von_mises, Error};
 use sf_model::coords::Frames;
 use sf_model::results::names as n;
-use sf_model::{Id, Location, Model, Quantity, ResultKind, ResultSet, Results, V3};
+use sf_model::{
+    ForceSource, GridForce, Id, Location, Model, Quantity, ResultKind, ResultSet, Results, V3,
+};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -196,6 +198,8 @@ enum Table {
     Nodal(&'static Nodal),
     /// A table that is not read; its rows are expected and ignored.
     Skipped,
+    /// The grid point force balance, one block per grid.
+    Balance,
     /// A force or stress heading waiting for its element type line.
     Pending(Kind),
     Element(&'static ElementTable),
@@ -244,6 +248,8 @@ struct Reader {
     corner_rows: usize,
     bad_rows: BTreeMap<String, BadRows>,
     table_name: String,
+    /// Grid and coordinate system of the force balance block being read.
+    balance_grid: Option<(Id, Id)>,
 }
 
 impl Reader {
@@ -294,6 +300,7 @@ impl Reader {
             corner_rows: 0,
             bad_rows: BTreeMap::new(),
             table_name: String::new(),
+            balance_grid: None,
         }
     }
 
@@ -387,6 +394,7 @@ impl Reader {
         }
         let consumed = match self.table {
             Table::Skipped => true,
+            Table::Balance => self.balance_line(trimmed),
             Table::None | Table::Pending(_) => {
                 if self.seen_output && value_like(trimmed) >= 3 && !is_summary(trimmed) {
                     self.orphan_row();
@@ -480,8 +488,8 @@ impl Reader {
             self.table = Table::Pending(Kind::Stress);
         } else if joined == "GRIDPOINTFORCEBALANCE" {
             self.tables += 1;
-            self.table = Table::Skipped;
-            self.warn(format!("Skipped table: {}", clip(spaced, 80)));
+            self.table = Table::Balance;
+            self.balance_grid = None;
         } else if !joined.starts_with("OUTPUTFROM") {
             self.tables += 1;
             self.table = Table::Skipped;
@@ -553,15 +561,19 @@ impl Reader {
         if !value.is_finite() {
             return self.bad_row();
         }
+        self.set().put(name, quantity, location, id, value);
+    }
+
+    /// The set the current subcase and mode are filed under.
+    fn set(&mut self) -> &mut Set {
         let key = (self.subcase, self.vector);
         let sets = &mut self.sets;
         let i = *self.set_index.entry(key).or_insert_with(|| {
             sets.push((key, Set::default()));
             sets.len() - 1
         });
-        if let Some((_, set)) = self.sets.get_mut(i) {
-            set.put(name, quantity, location, id, value);
-        }
+        // The index points into the list just pushed to or already holding it.
+        &mut self.sets[i].1
     }
 
     fn element(&mut self, name: &str, quantity: Quantity, id: Id, value: f64) {
@@ -612,6 +624,79 @@ impl Reader {
             let total = part.iter().map(|x| x * x).sum::<f64>().sqrt();
             self.put(spec.totals[i], q, Location::Node, node, total);
         }
+        true
+    }
+
+    /// One line of the grid point force balance: a block heading, a row or one
+    /// of the ruled lines and totals between them.
+    fn balance_line(&mut self, line: &str) -> bool {
+        let t: Vec<&str> = line.split_whitespace().collect();
+        if line.starts_with("FORCE BALANCE FOR GRID POINT") {
+            let grid = t.get(5).and_then(|s| integer(s));
+            let cs = t.last().and_then(|s| integer(s)).unwrap_or(0);
+            self.balance_grid = grid.map(|g| (g, cs));
+            if grid.is_none() {
+                self.bad_row();
+            }
+            return true;
+        }
+        if ["---", "TOTALS", "(", "T1", "AUTOSPC"]
+            .iter()
+            .any(|p| line.starts_with(p))
+        {
+            return true;
+        }
+        let Some(start) = t.len().checked_sub(6).filter(|&n| n > 0) else {
+            return false;
+        };
+        let Some(&[a, b, c, d, e, f]) = t.get(start..).and_then(numbers).as_deref() else {
+            return false;
+        };
+        let Some((node, cs)) = self.balance_grid else {
+            return false;
+        };
+        let label = t.get(..start).unwrap_or_default();
+        // Only the labels MYSTRAN prints: a damaged one is a bad row, not a
+        // force from somewhere unknown.
+        let source = match label {
+            ["APPLIED", "FORCE"] => ForceSource::Applied,
+            ["SPC", "FORCE"] => ForceSource::Constraint,
+            ["MPC", "FORCE"] => ForceSource::Multipoint,
+            [_, "ELEM", id] => match integer(id) {
+                Some(id) => ForceSource::Element(id),
+                None => return false,
+            },
+            _ => return false,
+        };
+        let mut parts = [[a, b, c], [d, e, f]];
+        if cs != 0 {
+            let at = self.positions.get(&node).copied();
+            for part in &mut parts {
+                let turned = self
+                    .frames
+                    .as_ref()
+                    .zip(at)
+                    .and_then(|(f, at)| f.vector_to_basic(cs, at, *part));
+                match turned {
+                    Some(basic) => *part = basic,
+                    None => self.warn(
+                        "Grid point forces of some grids are in their own output coordinate system, not basic"
+                            .to_string(),
+                    ),
+                }
+            }
+        }
+        if parts.iter().flatten().any(|v| !v.is_finite()) {
+            self.bad_row();
+            return true;
+        }
+        let row = GridForce {
+            node,
+            source,
+            force: parts[0],
+            moment: parts[1],
+        };
+        self.set().put_force(row);
         true
     }
 

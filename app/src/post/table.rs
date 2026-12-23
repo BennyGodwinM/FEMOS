@@ -166,6 +166,7 @@ mod tests {
                 v("c", vec![2], vec![f64::NAN]),
             ],
             provenance: None,
+            grid_forces: Vec::new(),
         }
     }
 

@@ -1,0 +1,15 @@
+[package]
+name = "sf-elmer"
+description = "Elmer FEM translator: mesh folder and solver input writer, VTU result reader"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sf-model.workspace = true
+# zlib streams of compressed VTU files (MIT / Apache-2.0 / Zlib, pure Rust,
+# already in the lock file through the PNG code).
+miniz_oxide = "0.8"
+
+[dev-dependencies]
+sf-nastran.workspace = true

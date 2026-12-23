@@ -272,6 +272,11 @@ A delete that would leave a dangling reference is refused.
 | Pick > Solids | What a click picks |
 | Pick > Curves | What a click picks |
 | Pick > Surfaces | What a click picks |
+| Results Display > Deformed Style | Draw the deformed shape |
+| Results Display > Contour Style | Colour by the chosen output vector |
+| Results Display > Criteria Plot | Colour elements pass or fail against a limit |
+| Results Display > Vector Plot | Arrows for displacement, reactions, applied loads or principal stresses |
+| Results Display > Freebody Display | Force balance and section load of the selected elements |
 | Show / Hide | Hide or show the selection |
 | Show All | Show everything |
 | Clear Selection | Esc |

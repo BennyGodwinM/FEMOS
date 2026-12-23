@@ -84,6 +84,24 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'licence-texts\Apache-2.0.txt') 
 
 Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'LICENSE') -Destination (Join-Path $bundle 'Stressfield-LICENSE.txt')
 
+$fontNotes = New-Object System.Collections.ArrayList
+foreach ($font in @(Get-Field $m 'font' @())) {
+    Assert-RelativePath $font['dir']
+    $from = Join-Path $script:RepoRoot $font['dir']
+    foreach ($f in $font['file']) {
+        Assert-RelativePath $f['path']
+        Assert-File (Join-Path $from $f['path']) $f['sha256'] $null "$($font['name']) $($f['path'])"
+    }
+    $id = Split-Path $font['dir'] -Leaf
+    $dest = Join-Path $bundle "fonts\$id"
+    New-Item -ItemType Directory -Force $dest | Out-Null
+    foreach ($name in $font['licence_files']) {
+        Assert-RelativePath $name
+        Copy-Item -LiteralPath (Join-Path $from $name) -Destination $dest
+    }
+    [void]$fontNotes.Add("$($font['name']) $($font['version'])`n  licence: $($font['licence'])`n  from:    $($font['url'])`n  texts:   licences\fonts\$id\  ($($font['licence_files'] -join ', '))")
+}
+
 $programs = New-Object System.Collections.ArrayList
 $offer = New-Object System.Collections.ArrayList
 foreach ($p in $m['program']) {
@@ -138,6 +156,11 @@ Where a crate offers a choice of licences, Stressfield takes it under one whose
 text is included.
 
 $($sections -join "`n`n")
+
+$rule
+Fonts built into stressfield.exe
+$rule
+$($fontNotes -join "`n`n")
 
 $rule
 Rust standard library

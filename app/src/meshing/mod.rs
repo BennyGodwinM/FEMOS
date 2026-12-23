@@ -453,6 +453,7 @@ fn run_quality(s: &mut AppState, elements: Option<&[Id]>, metric: Metric) {
         kind: ResultKind::Static,
         vectors,
         provenance: None,
+        grid_forces: Vec::new(),
     };
     let sets = &mut s.doc.results.sets;
     let at = match sets

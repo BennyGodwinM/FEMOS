@@ -676,6 +676,7 @@ pub(crate) fn result_sets(builder: &mut Builder) -> Vec<Built> {
                 kind,
                 vectors,
                 provenance: None,
+                grid_forces: Vec::new(),
             },
             value: first.value,
         });

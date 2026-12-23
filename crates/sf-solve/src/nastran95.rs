@@ -226,6 +226,7 @@ impl Solver for Nastran95 {
         let written = sf_n95::write_deck(model, &chosen(analysis, settings), &options)
             .map_err(|e| Error::Deck(e.to_string()))?;
         Ok(DeckText {
+            files: Vec::new(),
             text: written.text,
             warnings: written.warnings,
         })

@@ -92,6 +92,16 @@ fn parent_dirs() -> Vec<PathBuf> {
 /// The executable to run, as an absolute path, or a message saying where it
 /// was looked for.
 pub fn find_executable(def: &SolverDef, config: &SolverConfig) -> Result<PathBuf, String> {
+    find_named(def.name, def.key, def.executable_names, config)
+}
+
+/// [`find_executable`] for a program without a [`SolverDef`].
+pub fn find_named(
+    name: &str,
+    key: &str,
+    executable_names: &[&str],
+    config: &SolverConfig,
+) -> Result<PathBuf, String> {
     if let Some(path) = &config.executable {
         let path = absolute(path);
         return if path.is_file() {
@@ -99,13 +109,13 @@ pub fn find_executable(def: &SolverDef, config: &SolverConfig) -> Result<PathBuf
         } else {
             Err(format!(
                 "the configured {} executable {} does not exist",
-                def.name,
+                name,
                 path.display()
             ))
         };
     }
     let names: Vec<&str> = if config.executable_names.is_empty() {
-        def.executable_names.to_vec()
+        executable_names.to_vec()
     } else {
         config.executable_names.iter().map(String::as_str).collect()
     };
@@ -117,7 +127,7 @@ pub fn find_executable(def: &SolverDef, config: &SolverConfig) -> Result<PathBuf
         dirs.extend(parent_dirs());
     }
     for dir in &dirs {
-        for folder in [dir.clone(), dir.join(def.key)] {
+        for folder in [dir.clone(), dir.join(key)] {
             if let Some(found) = names.iter().map(|n| folder.join(n)).find(|p| p.is_file()) {
                 return Ok(absolute(&found));
             }
@@ -134,7 +144,7 @@ pub fn find_executable(def: &SolverDef, config: &SolverConfig) -> Result<PathBuf
     }
     Err(format!(
         "no {} executable found (looked for {} in the folders configured for the search)",
-        def.name,
+        name,
         names.join(", ")
     ))
 }

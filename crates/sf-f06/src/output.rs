@@ -1,6 +1,6 @@
 //! Collects values into result sets while the file is read.
 
-use sf_model::{Id, Location, OutputVector, Quantity, ResultKind, ResultSet};
+use sf_model::{GridForce, Id, Location, OutputVector, Quantity, ResultKind, ResultSet};
 use std::collections::{BTreeMap, HashMap};
 
 struct Column {
@@ -14,6 +14,7 @@ struct Column {
 pub struct Set {
     columns: Vec<Column>,
     index: HashMap<String, usize>,
+    forces: Vec<GridForce>,
 }
 
 impl Set {
@@ -34,6 +35,10 @@ impl Set {
         if let Some(c) = self.columns.get_mut(i) {
             c.values.insert(id, value);
         }
+    }
+
+    pub fn put_force(&mut self, row: GridForce) {
+        self.forces.push(row);
     }
 
     pub fn finish(self, title: String, subcase: Id, kind: ResultKind) -> ResultSet {
@@ -57,6 +62,7 @@ impl Set {
             kind,
             vectors,
             provenance: None,
+            grid_forces: self.forces,
         }
     }
 }

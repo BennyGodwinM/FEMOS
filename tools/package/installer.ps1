@@ -60,7 +60,10 @@ foreach ($p in $m['program']) {
     } else {
         # No program to install: listed and greyed, so that the choice is visible.
         $why = 'not available'
-        if ($p['status'] -eq 'pending') { $why = 'not yet built' }
+        if ($p['status'] -eq 'pending') {
+            $why = 'not yet built'
+            if (Get-Field $p 'download') { $why = 'not yet: no download hash recorded' }
+        }
         $pending += $components.Count
         $components += "Name: `"$($p['id'])`"; Description: $(Quote "$($p['name']) ($why)")"
     }

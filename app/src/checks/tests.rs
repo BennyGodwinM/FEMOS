@@ -45,6 +45,7 @@ fn set_of(vectors: &[(&str, &[(u32, f64)])]) -> Results {
             kind: ResultKind::Static,
             vectors,
             provenance: None,
+            grid_forces: Vec::new(),
         }],
     }
 }
@@ -410,6 +411,7 @@ fn unconservative_methods_carry_their_warnings() {
                 solved_as_quadratic: true,
                 ..Default::default()
             }),
+            grid_forces: Vec::new(),
         }],
     };
     let mut used = r.clone();

@@ -28,6 +28,11 @@ needs the same care for GPL-2.0. This is not legal advice.
 
 ## Libraries built into the program
 
+The user-interface font, Public Sans 2.001
+(<https://github.com/uswds/public-sans>), is built into the program under the SIL
+Open Font License 1.1. A package carries its `OFL.txt` in
+`licences\fonts\public-sans\`.
+
 The dependency licences allowed by the project's `deny.toml` are MIT, Apache-2.0,
 BSL-1.0, ISC, Unicode-3.0 and Zlib, with two exceptions:
 

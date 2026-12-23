@@ -24,7 +24,7 @@ FEMAP's. Changes take effect on *Apply* or *OK*.
 | Neutral colour | Slate | Slate, Gray, Zinc, Neutral, Stone |
 | Corner radius (rem) | 0.25 | 0, 0.125, 0.25, 0.375, 0.5 |
 | Density | Compact | Compact, Comfortable |
-| Font | Segoe UI | Segoe UI, Public Sans (used if installed on the PC; not shipped), Built-in |
+| Font | Public Sans | Public Sans (built in), Segoe UI (system), Built-in |
 | UI scale (percent of the system scale; 100 % follows the system; Ctrl + plus, minus and 0) | 1.0 | 0.6 to 2.5 |
 | Font size | 12.5 | 9 to 22 |
 
@@ -113,6 +113,24 @@ see [limitations](../verification/limitations.md)):
 The tab also shows which file will run, how it was found, its version and whether
 it is allowed to run (*Forget* withdraws the permission). *Browse* and *Detect*
 help to set the path.
+
+### Optional solvers (Elmer, Code_Aster, OpenRadioss)
+
+These are not in the package. Until a path is set, the Analysis Manager lists each
+of them greyed with how to get it. The tab shows one of three states: *not
+installed*, *found at* a path, or a *version*.
+
+| Setting | Default |
+|---|---|
+| Executable | empty (not installed) |
+| Version arguments | Elmer `--version`, Code_Aster `--version`, OpenRadioss `-version` |
+| Extra arguments (Elmer) | empty |
+
+*Check version* asks before it runs the program, then records that it may run,
+the version it printed and the SHA-256 of the file. Code_Aster and OpenRadioss
+have no translator yet: they can be located, but analyses cannot be run on them.
+The Code_Aster and OpenRadioss arguments have not been tried against an installed
+copy.
 
 | Setting (Gmsh) | Default |
 |---|---|
@@ -239,6 +257,28 @@ help to set the path.
 | Ambient | 0.45 |
 | Directional | 0.6 |
 | On contour colours | 0.3 |
+
+### Criteria plot, vector plot and freebody
+
+Set in the PostProcessing pane and kept with the other settings.
+
+| Setting | Default |
+|---|---|
+| Criteria fails | above the upper limit (also below the lower, between, outside) |
+| Lower limit, upper limit | 0, 250 |
+| Show failing only | off |
+| Value labels, most labels | on, 200 |
+| Fail colour, pass colour | red, green |
+| Vector quantity | Displacement (also Reaction forces, Applied loads, Principal stresses) |
+| Shell face of principal stresses | Top (also Bottom, Middle) |
+| Arrow scale (longest arrow as a fraction of the model size; freebody too) | 0.12 |
+| Arrow width (points) | 2 |
+| Size labels, most arrows | off, 5000 |
+| Tension colour, compression colour | red, blue |
+| Freebody moment about the cut | on; off takes the given point |
+| Freebody point | 0, 0, 0 |
+| Freebody moment arrows, force labels | on, on |
+| Freebody force colour, moment colour | amber, violet |
 
 ### Contour and deformation
 
@@ -439,7 +479,7 @@ Kept in the settings file; lengths and stiffnesses are in the model's units.
 
 The names below are the keys of `settings.json`, written with dots for nesting.
 A key missing from your file takes the built-in or company default. There are
-370 keys; a key whose value is a list or map counts once.
+392 keys; a key whose value is a list or map counts once.
 `tools/docs-check` fails if the program gains a key this table lacks.
 
 | Set from | Keys | Names |
@@ -458,7 +498,7 @@ A key missing from your file takes the built-in or company default. There are
 | Preferences > Graphics and View Options: colours | 36 | `graphics.view.palette` `graphics.view.single_color` `graphics.view.no_data` `graphics.view.axis_colors` `graphics.view.moment_color` `graphics.view.pressure_color` `graphics.view.gravity_color` `graphics.view.interp_color` `graphics.view.geometry.dark.point` `graphics.view.geometry.dark.curve` `graphics.view.geometry.dark.surface` `graphics.view.geometry.dark.solid` `graphics.view.geometry.light.point` `graphics.view.geometry.light.curve` `graphics.view.geometry.light.surface` `graphics.view.geometry.light.solid` `graphics.view.dark.edge` `graphics.view.dark.highlight` `graphics.view.dark.label` `graphics.view.dark.undeformed` `graphics.view.dark.element_label` `graphics.view.dark.label_halo` `graphics.view.light.edge` `graphics.view.light.highlight` `graphics.view.light.label` `graphics.view.light.undeformed` `graphics.view.light.element_label` `graphics.view.light.label_halo` `graphics.view.light_elements.node` `graphics.view.light_elements.line_element` `graphics.view.light_elements.shell_element` `graphics.view.light_elements.solid_element` `graphics.view.light_elements.connection` `graphics.view.light_elements.mass` `graphics.view.light_elements.load` `graphics.view.light_elements.constraint` |
 | Preferences > Graphics and View Options: the rest | 70 | `graphics.view.display_mode` `graphics.view.color_by` `graphics.view.default_view` `graphics.view.perspective` `graphics.view.fov_deg` `graphics.view.rotate_speed` `graphics.view.rotate_about_center` `graphics.view.zoom_step` `graphics.view.drag_zoom_speed` `graphics.view.fit_margin` `graphics.view.rotate_step_deg` `graphics.view.show_elements` `graphics.view.show_nodes` `graphics.view.show_node_labels` `graphics.view.show_element_labels` `graphics.view.show_loads` `graphics.view.show_constraints` `graphics.view.show_coord_systems` `graphics.view.show_basic_triad` `graphics.view.show_view_axes` `graphics.view.show_legend` `graphics.view.show_title` `graphics.view.load_values` `graphics.view.constraint_labels` `graphics.view.symbol_sets` `graphics.view.hidden_opacity` `graphics.view.symbol_size` `graphics.view.scale_arrows` `graphics.view.arrow_head` `graphics.view.shrink` `graphics.view.free_edges_only` `graphics.view.edge_width` `graphics.view.line_width` `graphics.view.connector_width` `graphics.view.symbol_width` `graphics.view.highlight_width` `graphics.view.node_size` `graphics.view.selected_node_size` `graphics.view.mass_size` `graphics.view.highlight_fill` `graphics.view.ambient` `graphics.view.diffuse` `graphics.view.contour_lighting` `graphics.view.contour_map` `graphics.view.contour_levels` `graphics.view.contour_reversed` `graphics.view.contour_average` `graphics.view.contour_conversion` `graphics.view.contour_split` `graphics.view.contour_corners` `graphics.view.contour_common_axes` `graphics.view.legend_width` `graphics.view.legend_height` `graphics.view.deform_fraction` `graphics.view.show_undeformed` `graphics.view.label_limit` `graphics.view.labels_visible_only` `graphics.view.label_size` `graphics.view.axes_size` `graphics.view.show_points` `graphics.view.show_curves` `graphics.view.show_surfaces` `graphics.view.geometry.point_size` `graphics.view.geometry.curve_width` `graphics.view.geometry.surface_opacity` `graphics.view.geometry.chord_tolerance` `graphics.view.select_mode` `graphics.view.pick_tolerance` `graphics.view.box_touching` `graphics.view.box_visible_only` |
 | Export dialog | 19 | `export.nastran.field` `export.nastran.flavor` `export.nastran.auto_large` `export.nastran.output_options` `export.nastran.comments` `export.nastran.nastran95_time` `export.nastran.mystran_solid_in` `export.nastran.mystran_solid_isop` `export.calculix.quad4` `export.calculix.quad8` `export.calculix.hexa8` `export.calculix.hexa20` `export.calculix.tetra10` `export.calculix.bar` `export.calculix.rigid` `export.calculix.precision` `export.calculix.write_groups` `export.calculix.print_dat` `export.include_analysis` |
-| PostProcessing pane | 17 | `post.legend_format.style` `post.legend_format.digits` `post.value_format.style` `post.value_format.digits` `post.show_markers` `post.marker_label` `post.query_on_click` `post.animation_frames` `post.animation_fps` `post.static_swing` `post.mode_swing` `post.common_scale` `post.common_range` `post.animation_sets` `post.csv_separator` `post.max_color` `post.min_color` |
+| PostProcessing pane | 39 | `post.legend_format.style` `post.legend_format.digits` `post.value_format.style` `post.value_format.digits` `post.show_markers` `post.marker_label` `post.query_on_click` `post.animation_frames` `post.animation_fps` `post.static_swing` `post.mode_swing` `post.common_scale` `post.common_range` `post.animation_sets` `post.csv_separator` `post.max_color` `post.min_color` `post.criteria_condition` `post.criteria_lower` `post.criteria_upper` `post.criteria_failing_only` `post.criteria_labels` `post.criteria_max_labels` `post.criteria_pass_color` `post.criteria_fail_color` `post.vector_quantity` `post.vector_face` `post.vector_scale` `post.vector_width` `post.vector_labels` `post.vector_max_arrows` `post.tension_color` `post.compression_color` `post.freebody_force_color` `post.freebody_moment_color` `post.freebody_moments` `post.freebody_labels` `post.freebody_auto_point` `post.freebody_point` |
 | Meshing Toolbox > Meshing Options | 19 | `meshing.tolerance` `meshing.merge_keep_highest` `meshing.merge_same_output_cs` `meshing.merge_keep_constraints_apart` `meshing.weld_tolerance` `meshing.node_start` `meshing.element_start` `meshing.property_start` `meshing.group_start` `meshing.max_new` `meshing.combine_max_fold` `meshing.combine_max_angle_error` `meshing.quality.aspect` `meshing.quality.skew` `meshing.quality.taper` `meshing.quality.warp` `meshing.quality.jacobian` `meshing.quality.min_angle` `meshing.quality.max_angle` |
 | Geometry Options and STEP import forms | 28 | `geometry.mesh.size` `geometry.mesh.method` `geometry.mesh.quads` `geometry.mesh.pid` `geometry.mesh.quad_quality` `geometry.mesh.growth` `geometry.mesh.smoothing` `geometry.mesh.min_circle_divisions` `geometry.mesh.corner_angle` `geometry.mesh.max_nodes` `geometry.tolerance` `geometry.tet.size` `geometry.tet.growth` `geometry.tet.quadratic` `geometry.tet.min_circle_divisions` `geometry.tet.optimize_passes` `geometry.tet.target_dihedral` `geometry.tet.boundary_clearance` `geometry.tet.max_boundary_points` `geometry.tet.max_nodes` `geometry.tet.pid` `geometry.import.unit` `geometry.import.factor` `geometry.import.heal_tolerance` `geometry.import.solids` `geometry.import.surfaces` `geometry.import.max_megabytes` `geometry.import.max_instances` |
 | Gmsh CAD import panel | 5 | `gmsh.cad_size` `gmsh.cad_solid` `gmsh.cad_quads` `gmsh.cad_parabolic` `gmsh.cad_property` |

@@ -2603,6 +2603,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sf-elmer"
+version = "0.1.0"
+dependencies = [
+ "miniz_oxide 0.8.9",
+ "sf-model",
+ "sf-nastran",
+]
+
+[[package]]
 name = "sf-f06"
 version = "0.1.0"
 dependencies = [
@@ -2744,6 +2753,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sf-calculix",
+ "sf-elmer",
  "sf-f06",
  "sf-frd",
  "sf-laminate",

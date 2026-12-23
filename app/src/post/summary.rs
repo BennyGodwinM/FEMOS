@@ -155,6 +155,7 @@ mod tests {
                 v("T1 Translation", Quantity::Displacement, vec![f64::NAN]),
             ],
             provenance: None,
+            grid_forces: Vec::new(),
         };
         let lines = extremes(&set);
         assert_eq!(lines[0].vector, "T1 Translation");

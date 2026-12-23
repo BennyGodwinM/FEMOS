@@ -771,6 +771,7 @@ pub(crate) fn every_variant_results() -> Results {
             kind,
             vectors: vec![vector(Location::Node), vector(Location::Element)],
             provenance: None,
+            grid_forces: Vec::new(),
         })
         .collect();
     Results { sets }

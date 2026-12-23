@@ -4,6 +4,7 @@
 pub mod approve;
 pub mod forms;
 pub mod formulation;
+pub mod optional;
 pub mod run;
 pub mod scripted;
 pub mod setup;
@@ -174,6 +175,8 @@ pub struct SolveState {
     pub registry: Registry,
     /// `--solvers` folders.
     pub solver_dirs: Vec<PathBuf>,
+    /// Version probes of optional solvers, by solver key.
+    pub probes: BTreeMap<&'static str, optional::Probe>,
     /// Raised whenever another document takes the place of the open one.
     pub generation: u64,
     pub jobs: Vec<JobEntry>,
@@ -193,6 +196,7 @@ impl Default for SolveState {
         SolveState {
             registry: Registry::builtin(),
             solver_dirs: Vec::new(),
+            probes: BTreeMap::new(),
             generation: 0,
             jobs: Vec::new(),
             next: 1,

@@ -192,23 +192,23 @@ impl Density {
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum FontChoice {
+    /// Bundled with the program.
     #[default]
-    Segoe,
-    /// Used when it is installed on this PC; it is not bundled.
     PublicSans,
+    Segoe,
     BuiltIn,
 }
 
 impl FontChoice {
     pub const ALL: [FontChoice; 3] = [
-        FontChoice::Segoe,
         FontChoice::PublicSans,
+        FontChoice::Segoe,
         FontChoice::BuiltIn,
     ];
     pub fn label(self) -> &'static str {
         match self {
-            FontChoice::Segoe => "Segoe UI",
-            FontChoice::PublicSans => "Public Sans (if installed)",
+            FontChoice::PublicSans => "Public Sans",
+            FontChoice::Segoe => "Segoe UI (system)",
             FontChoice::BuiltIn => "Built-in",
         }
     }
@@ -312,6 +312,10 @@ pub mod type_scale {
 
 /// Name of the family headings and titles are set in.
 pub const SEMIBOLD: &str = "semibold";
+/// Name of the family of buttons, badges and keys (Nuxt UI: `font-medium`).
+pub const MEDIUM: &str = "medium";
+/// Name of the family of the program's own name.
+pub const BOLD: &str = "bold";
 
 /// How strongly a soft fill tints what is under it (Nuxt UI: `/10`, `/15`).
 pub const SOFT: f32 = 0.12;
@@ -389,6 +393,14 @@ pub mod data {
     type C = [u8; 3];
 
     pub const GREY: C = [128, 128, 128];
+
+    /// Criteria plot, principal stress sense and freebody arrows.
+    pub const PASS: C = [86, 160, 96];
+    pub const FAIL: C = [224, 62, 62];
+    pub const TENSION: C = [255, 92, 92];
+    pub const COMPRESSION: C = [76, 154, 255];
+    pub const FREEBODY_FORCE: C = [255, 176, 40];
+    pub const FREEBODY_MOMENT: C = [200, 110, 230];
 
     /// Graphics window ground, top and bottom (FEMAP's shading).
     pub const DARK_TOP: C = [24, 50, 102];

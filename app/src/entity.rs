@@ -524,6 +524,7 @@ mod title_tests {
             subcase: 1,
             vectors: Vec::new(),
             provenance: None,
+            grid_forces: Vec::new(),
         };
         let mode = ResultKind::Mode {
             index: 1,

@@ -39,6 +39,22 @@ file = "innosetup-6.7.4.exe"
 size = 10604576
 sha256 = "a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c"
 
+# Fonts built into stressfield.exe. The files are in the repository under `dir`;
+# licences.ps1 checks the hashed files and copies the licence texts. Sizes and
+# hashes of the licence texts are in docs/DESIGN.md.
+[[font]]
+id = "public_sans"
+name = "Public Sans"
+version = "2.001"
+licence = "OFL-1.1"
+dir = "assets/fonts/public-sans"
+url = "https://github.com/uswds/public-sans/releases/download/v2.001/public-sans-v2.001.zip"
+licence_files = ["OFL.txt"]
+
+  [[font.file]]
+  path = "PublicSans[wght].ttf"
+  sha256 = "d75a7dc1a27eb9e336d5b33f55489d2ecb5621bf694d5c43b2415bce2ca830a8"
+
 # group:  "bundled"  in the portable zip and the installer
 #         "optional" fetched by the installer on request
 # status: "available" | "pending" (no binary exists) | "unavailable" (cannot be
@@ -344,7 +360,7 @@ id = "code_aster"
 name = "code_aster"
 group = "optional"
 status = "unavailable"
-note = "No official Windows build was found on code-aster.org or open-simulation-center.org (2026-12-23). Third-party ports are not used."
+note = "Bring your own installation: the Windows .msi from the publisher has no stable download address or checksum. Stressfield is pointed at it in Preferences > Solvers. See docs/OPTIONAL-SOLVERS.md."
 version = ""
 licence = "GPL-3.0"
 dir = "code_aster"
@@ -355,7 +371,7 @@ id = "openradioss"
 name = "OpenRadioss"
 group = "optional"
 status = "unavailable"
-note = "github.com/OpenRadioss/OpenRadioss answers 404 (2026-12-23); news reports say Siemens closed the project in October 2026. There is no official download."
+note = "Bring your own installation (the OpenCourant community fork, or an existing OpenRadioss). Upstream closed in October 2026; see docs/OPTIONAL-SOLVERS.md."
 version = ""
 licence = "AGPL-3.0"
 dir = "openradioss"
@@ -365,9 +381,17 @@ url = ""
 id = "elmer"
 name = "Elmer FEM"
 group = "optional"
-status = "unavailable"
-note = "The Windows builds on nic.funet.fi have unversioned names and no published checksums; the GitHub releases hold source only."
-version = ""
+# Install-time download. It stays "pending" until the archive has been downloaded
+# once from the address below and its size and SHA-256 recorded here together
+# with the files to unpack; fetch.ps1 fetches nothing without a matching hash.
+status = "pending"
+note = "SHA-256 to be recorded at first verified download: CSC publishes no checksum, so Stressfield pins its own. Until then nothing is fetched."
+version = "26.1"
 licence = "GPL-2.0-or-later and LGPL-2.1"
 dir = "elmer"
 url = "https://www.elmerfem.org/"
+
+  [[program.download]]
+  file = "ElmerFEM-nogui-nompi-Windows-AMD64-rel26.1.zip"
+  url = "https://www.nic.funet.fi/pub/sci/physics/elmer/bin/windows/rel26.1/ElmerFEM-nogui-nompi-Windows-AMD64-rel26.1.zip"
+  sha256 = ""

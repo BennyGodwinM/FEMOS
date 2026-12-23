@@ -91,6 +91,7 @@ Built in:
   egui, eframe, glam, serde, spade, rhai - MIT or Apache-2.0
   rfd - MIT
   egui's fonts - OFL-1.1 and Ubuntu Font Licence 1.0
+  Public Sans font - OFL-1.1
   tiny-keccak (build only) - CC0-1.0
 The licences page of the user guide has the full statement.";
 

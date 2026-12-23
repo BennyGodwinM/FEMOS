@@ -60,7 +60,7 @@ recovery copy. It reads settings only if `--settings` is
 given. It exits non-zero if the picture could not be saved. The picture is the
 window's client area (without the Windows title bar) in physical pixels.
 
-`--show` specs (54 spec names; several take arguments):
+`--show` specs (57 spec names; several take arguments):
 
 | Spec | Effect |
 |---|---|
@@ -91,6 +91,9 @@ window's client area (without the Windows title bar) in physical pixels.
 | `convert:average`, `max`, `min`, `none` | How elemental values are shown |
 | `corners` | Contour the corner values where the solver reports them |
 | `markers:on`, `markers:off` | Minimum and maximum markers |
+| `criteria`, `criteria:<limit>` | Criteria plot on the contoured vector, failing above the limit |
+| `vectors:<kind>` | Vector plot: `displacement`, `reaction`, `applied` or `principal` |
+| `freebody:<first>-<last>` | Freebody of the elements in that id range, summed at the cut |
 | `range:<min>:<max>` | Manual contour range |
 | `anim:<frame>`, `anim-sets:<frame>` | Animation paused at a frame (from 1): one set swinging, or across the output sets |
 | `table:results`, `table:results:elements` | Data Table in results mode, all nodes or all elements |

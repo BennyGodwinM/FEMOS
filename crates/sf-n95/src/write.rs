@@ -353,6 +353,9 @@ impl<'a> Deck<'a> {
         if outputs.strain_energy {
             self.warn("strain energy output is not written for NASTRAN-95");
         }
+        if outputs.grid_point_forces {
+            self.warn("grid point force balance is not read from NASTRAN-95 and is not requested");
+        }
         for (on, name) in [
             (outputs.displacement, "DISPLACEMENT"),
             (outputs.constraint_forces, "SPCFORCES"),

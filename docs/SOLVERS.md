@@ -484,3 +484,99 @@ https://github.com/Avinyatech/cae-studio,
 http://hillyuan.blogspot.com/2016/04/build-nasa-nstrain-95-in-windows-by.html,
 https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-gcc-fortran, https://winlibs.com/,
 https://api.github.com/repos/brechtsanders/winlibs_mingw/releases/tags/16.2.0posix-23.1.3-14.0.0-ucrt-r3
+
+## Elmer (optional solver): written, not yet run
+
+The translator (`crates/sf-elmer`, run by `crates/sf-solve/src/elmer.rs`) was written from the documentation on
+2026-12-23. **No ElmerSolver executable was available, so nothing here has been run.** Treat every row and every
+keyword as untested; the runner test in `crates/sf-solve/tests/elmer.rs` skips with a message until an executable is
+present.
+
+### Where it comes from
+
+Elmer is not in the package. It is an install-time download pinned by our own SHA-256, which is **not yet recorded**:
+`tools/package/third-party.toml` lists the archive with an empty hash and status `pending`, so `fetch.ps1` refuses it
+and the installer shows it greyed. Until then the user installs it and sets `ElmerSolver.exe` in Preferences >
+Solvers.
+
+### Capability matrix
+
+| Analysis | Elmer translator | State |
+|---|---|---|
+| Linear static, solids (Tetra4/10, Penta6/15, Hexa8/20) | `StressSolve` | written, not yet run |
+| Normal modes, solids | `StressSolve`, `Eigen Analysis` | written, not yet run |
+| Heat transfer, steady, solids | `HeatSolve` | written, not yet run |
+| Heat transfer, transient, solids | `HeatSolve`, BDF 2 | written, not yet run |
+| Shells, rods, bars, beams, springs, masses, rigid and interpolation elements | refused by the check | not translated |
+| Buckling, prestressed modes, nonlinear, dynamic response | refused | not translated |
+| Thermal stress, moments, rotational velocity, constraint equations, anisotropic materials | refused | not translated |
+| More than one subcase | refused: one analysis per subcase | not translated |
+
+Shells are refused because Elmer's `ShellSolver` (Models Manual, chapter 8) needs director data and a set-up of its
+own, and nothing of it could be checked. Reaction forces are not read, so the equilibrium check reports "not checked".
+
+### Keywords written, and where each was read
+
+Documents: **SM** = ElmerSolver Manual, **MM** = Elmer Models Manual, both of 2026-01-20 (version 26.1), from
+https://www.nic.funet.fi/pub/sci/physics/elmer/doc/ ; **src** = files of https://github.com/ElmerCSC/elmerfem,
+branch `devel`, read on 2026-12-23.
+
+| Written | Source |
+|---|---|
+| `mesh.header`, `mesh.nodes`, `mesh.elements`, `mesh.boundary` | SM appendix A.1 to A.4 |
+| Element codes 504, 510, 706, 715, 808, 820, 303, 306, 404, 408 | SM appendix D |
+| Node order of the volume elements (715 differs from Nastran in its midside order) | src `fem/src/elements.def` |
+| `Header`: `Mesh DB` | SM 2.2 |
+| `Header`: `Results Directory` | **unverified** |
+| `Coordinate System`, `Coordinate Mapping`, `Simulation Type`, `Steady State Max Iterations`, `Output Intervals`, `Post File` | SM 2.2, 5.2; MM 1.3, 63.2 |
+| `Max Output Level = 5` (for the eigenvalue lines) | src `EigenSolve.F90` prints them at level 4; keyword not looked up in SM |
+| `Timestepping Method`, `BDF Order`, `Timestep Sizes`, `Timestep Intervals` | SM 6.3; MM 1.3 |
+| `Body`, `Material`, `Body Force`, `Equation`, `Active Solvers`, `Solver`, `Initial Condition`, `Boundary Condition`, `Target Boundaries` | SM 2.2 |
+| `Procedure = "StressSolve" "StressSolver"`, `Equation`, `Eigen Analysis`, `Eigen System Values`, `Calculate Stresses`, `Displace Mesh`, `Youngs Modulus`, `Poisson Ratio`, `Density`, `Stress Bodyforce i` (force per volume), `Force i`, `Displacement i` | MM 6.3 |
+| `Variable = -dofs 3 "Displacement"` | SM 13 (`-dofs`); the name `Displacement` from MM 6.3 |
+| `Eigen System Select` | SM 7.3 |
+| `Procedure = "HeatSolve" "HeatSolver"`, `Variable = "Temperature"`, `Heat Conductivity`, `Heat Capacity`, `Temperature`, `Heat Flux BC`, `Heat Flux`, `Heat Transfer Coefficient`, `External Temperature` | MM 1.3 |
+| `Linear System Solver = "Direct"`, `Linear System Direct Method = "Umfpack"` | SM 4.6 |
+| `Lumped Mass Matrix` | SM 6.3 (listed for time integration; its effect on the eigen analysis is **unverified**) |
+| `Steady State Convergence Tolerance` | SM 5.2; MM 1.3 |
+| `Target Nodes` | SM 8.1 |
+| `Displacement i Load`, `Temperature Load` | SM 12.1 |
+
+### Loads and constraints
+
+* **Nodal forces and point heat sources.** SM 12.1 sets a right-hand-side entry with `<variable> Load`, given "as
+  the Dirichlet conditions" are; SM 8.1 sets conditions on single nodes with `Target Nodes`. The translator combines
+  the two: `Displacement 3 Load = Real F` in a boundary condition with `Target Nodes`. SM shows the `Load` form in a
+  `Body Force` section, so its use with `Target Nodes` is **unverified without the executable**.
+* `Target Nodes` refers to Elmer's node numbering; nodes are written as 1..N in the order of their Stressfield ids.
+* **Pressure** is written as traction components `Force 1..3` along the inward face normal computed by Stressfield, so
+  it does not depend on Elmer's sign of `Normal Force`.
+* **Gravity** is a body force per volume, `density x acceleration`, per body.
+* Prescribed temperatures (constraint dof 1 or nodal temperature loads) are `Temperature = Real T` on `Target Nodes`.
+
+### Running and reading results
+
+| Item | Source |
+|---|---|
+| `ElmerSolver <job>.sif`, `--version` | src `ElmerSolver.F90` |
+| Success: `Elmer Solver: ALL DONE` in the console output | src `ElmerSolver.F90` |
+| Error lines starting `ERROR::` | **unverified** |
+| `ELMER_HOME` set to the parent of `bin` | **unverified** |
+| Output `case_t0001.vtu`, ..., in the job folder or the mesh folder | src `VtuOutputSolver.F90` (naming); the folder is **unverified** |
+| Mode arrays named `<field> EigenMode<n>` | src `VtuOutputSolver.F90` |
+| Field names `displacement`, `vonmises`, `stress` (xx, yy, zz, xy, yz, xz), `temperature` | src `StressSolve.F90`; **unverified** in an output file |
+| Eigenvalue lines `EigenSolve: n: real imaginary`; frequency = sqrt(value) / 2 pi | src `EigenSolve.F90` |
+
+The VTU reader takes ASCII, inline base64 and appended (raw or base64) arrays, each plain or zlib compressed, with
+32 or 64 bit headers; all forms are tested on small hand-made files (`crates/sf-elmer/tests/vtu.rs`). Elmer's own
+writer was read to produce raw appended data.
+
+## Grid point force balance (freebody)
+
+* **MYSTRAN 19.0.0**: `GPFORCE = ALL` is written when *Grid point forces* is ticked. The table
+  `GRID POINT FORCE BALANCE` of the F06 is read: per grid, the applied, SPC and MPC force and what each element puts on
+  the grid. Verified on the fixture outputs (`crates/sf-f06/tests/fixtures.rs`).
+* **CalculiX 2.24**: nothing is read. It writes reaction forces (`RF`) and, on request, total forces over a surface
+  (`*SECTION PRINT`, which Stressfield neither writes nor reads; it can be added as extra deck lines and read in the
+  `.dat` file), but no per-element grid balance.
+* **NASTRAN-95** and **Elmer**: not requested and not read.

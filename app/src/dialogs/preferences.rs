@@ -413,7 +413,12 @@ fn solver_block(
 fn solvers(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, forget: &mut Vec<String>) {
     let keys: Vec<&str> = s.solve.registry.iter().map(|x| x.key).collect();
     for key in keys {
-        solver_block(ui, d, s, key, forget);
+        if sf_solve::optional_solver(key).is_none() {
+            solver_block(ui, d, s, key, forget);
+        }
+    }
+    for solver in s.solve.registry.optional() {
+        crate::solve::optional::block(ui, d, s, solver, forget);
     }
     crate::gmsh::prefs::solver_block(ui, d, s, forget);
     ui.separator();

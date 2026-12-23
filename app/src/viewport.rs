@@ -54,6 +54,8 @@ struct Key {
     animation: AnimationKey,
     /// The legend's set title carries numbers in this format.
     value_format: NumberFormat,
+    /// Criteria, vector and freebody settings shape the buffers.
+    post: PostSettings,
 }
 
 /// What of the animation the buffers depend on.
@@ -95,8 +97,10 @@ impl Key {
         graphics: &Graphics,
         theme: ThemeChoice,
         display: &ResultDisplay,
+        post: &PostSettings,
     ) -> bool {
         self.theme == theme
+            && self.post == *post
             && self.sets == active_sets(doc.active)
             && self.display == *display
             && self.hidden == doc.hidden
@@ -403,6 +407,7 @@ impl Viewport {
                 graphics,
                 theme,
                 display: &self.display,
+                post,
             };
             self.renderer
                 .set_highlight(geometry::highlight(&i, &built, &self.highlighted));
@@ -487,7 +492,7 @@ impl Viewport {
         let fresh = !self.key.as_ref().is_some_and(|k| {
             k.animation == animation
                 && k.value_format == post.value_format
-                && k.matches(doc, graphics, theme, &self.display)
+                && k.matches(doc, graphics, theme, &self.display, post)
         });
         let sets = if self.player.mode == Mode::Sets {
             self.frame_count(&doc.results, post)
@@ -539,6 +544,7 @@ impl Viewport {
             graphics,
             theme,
             display: &display,
+            post,
         });
         if let Some(cad) = &self.cad {
             crate::gmsh::view::add(&mut built, cad, graphics, theme);
@@ -577,6 +583,7 @@ impl Viewport {
                 sets: active_sets(doc.active),
                 animation,
                 value_format: post.value_format,
+                post: post.clone(),
             }));
         }
         true
@@ -1065,6 +1072,9 @@ impl Viewport {
                     self.player.frame + 1
                 ));
             }
+            for note in &built.plots.notes {
+                text.push_str(&format!("\n{note}"));
+            }
             painter.text(
                 rect.left_top() + egui::vec2(8.0, 6.0),
                 Align2::LEFT_TOP,
@@ -1091,8 +1101,31 @@ impl Viewport {
                 }
             }
         }
+        let morph = self.morph(doc, post);
+        overlay::plots(
+            painter,
+            rect,
+            &self.camera,
+            built,
+            morph,
+            post,
+            palette,
+            size,
+        );
         if built.contour.is_none() && v.show_legend {
-            if let Some((title, rows)) = crate::tools::color::legend(&doc.model, v) {
+            if let Some((title, rows)) = &built.plots.key {
+                overlay::swatches(painter, rect, title, rows, palette, size);
+            } else if let Some(info) = &built.plots.bar {
+                overlay::legend(
+                    painter,
+                    rect,
+                    info,
+                    graphics,
+                    post.legend_format,
+                    palette,
+                    size,
+                );
+            } else if let Some((title, rows)) = crate::tools::color::legend(&doc.model, v) {
                 overlay::swatches(painter, rect, &title, &rows, palette, size);
             }
         }

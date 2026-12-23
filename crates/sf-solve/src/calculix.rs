@@ -252,6 +252,7 @@ impl Solver for CalculiX {
             warnings.push(format!("{left_out} Nastran executive / case control line(s) are not written to a CalculiX deck"));
         }
         Ok(DeckText {
+            files: Vec::new(),
             text: written.text,
             warnings,
         })

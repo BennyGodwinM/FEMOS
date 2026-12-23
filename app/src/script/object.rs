@@ -562,6 +562,9 @@ fn post(s: &mut AppState, function: &str, args: &[Value], replaced: &mut bool) -
         "toggle_contour" => action(Post::ToggleContour),
         "toggle_markers" => action(Post::ToggleMarkers),
         "toggle_animate" => action(Post::ToggleAnimate),
+        "toggle_criteria" => action(Post::ToggleCriteria),
+        "toggle_vectors" => action(Post::ToggleVectors),
+        "toggle_freebody" => action(Post::ToggleFreebody),
         "step_frame" => action(Post::StepFrame(
             arg(args, 0).as_i64().ok_or("n must be a whole number")? as i32,
         )),
@@ -659,6 +662,36 @@ fn post(s: &mut AppState, function: &str, args: &[Value], replaced: &mut bool) -
                 "values": shown.vector.values,
                 "corners": corners,
                 "notes": shown.notes,
+            }))
+        }
+        "criteria" => {
+            let (vector, set, verdicts) =
+                crate::post::report::verdicts(s).ok_or("no criteria plot is shown")?;
+            let failing: Vec<u32> = verdicts
+                .iter()
+                .filter(|v| v.fails)
+                .map(|v| v.element)
+                .collect();
+            Ok(json!({
+                "vector": vector,
+                "set": set,
+                "elements": verdicts.len(),
+                "failing": failing,
+            }))
+        }
+        "freebody" => {
+            let b = crate::post::report::balance(s)?;
+            let grids: Vec<Value> = b
+                .forces
+                .iter()
+                .map(|f| json!({"node": f.node, "force": f.force, "moment": f.moment, "summed": f.summed}))
+                .collect();
+            Ok(json!({
+                "force": b.force,
+                "moment": b.moment,
+                "point": b.point,
+                "summed": b.summed,
+                "grids": grids,
             }))
         }
         "save_csv" => {

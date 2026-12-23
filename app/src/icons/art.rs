@@ -916,6 +916,25 @@ pub fn draw(c: &Canvas, p: &Palette, icon: Icon) {
                 shade(k.z, -0.45),
             );
         }
+        // A passing and a failing element.
+        I::Criteria => {
+            c.boxed(1.5, 4.0, 7.5, 12.0, k.run, shade(k.run, -0.5));
+            c.boxed(8.5, 4.0, 14.5, 12.0, k.x, shade(k.x, -0.5));
+        }
+        // Arrows of different lengths from a line of grids.
+        I::VectorPlot => {
+            c.line(&[(2.0, 13.5), (14.0, 13.5)], k.ink, 1.4);
+            for (x, top) in [(3.5, 7.0), (8.0, 2.0), (12.5, 5.0)] {
+                c.line(&[(x, 13.0), (x, top + 2.0)], k.z, 1.4);
+                c.fill(&[(x - 2.0, top + 3.0), (x, top), (x + 2.0, top + 3.0)], k.z);
+            }
+        }
+        // A cut piece with the force on its face.
+        I::Freebody => {
+            c.boxed(1.5, 5.0, 8.5, 13.0, k.file, shade(k.file, -0.5));
+            c.line(&[(8.5, 9.0), (13.0, 9.0)], k.x, 1.6);
+            c.fill(&[(12.0, 6.8), (15.0, 9.0), (12.0, 11.2)], k.x);
+        }
         I::Animate => {
             c.boxed(1.5, 2.5, 14.5, 13.5, shade(k.out, -0.45), k.ink);
             for x in [3.0, 6.5, 10.0, 13.0] {

@@ -46,6 +46,7 @@ icons! {
     NewView, View, Close, Pin, Unpin, ChevronRight, ChevronDown,
     // Post-processing.
     PostPane, PreviousSet, NextSet, Play, Pause, StepBack, StepForward, Summary, Markers,
+    Criteria, VectorPlot, Freebody,
     // Scripts.
     Script, Stop, Record,
 }

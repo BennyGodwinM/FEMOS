@@ -1,0 +1,103 @@
+=== case.sif
+! Written by Stressfield for ElmerSolver.
+! 
+Header
+  Mesh DB "." "mesh"
+  Results Directory "."
+End
+
+Simulation
+  Max Output Level = 5
+  Coordinate System = "Cartesian 3D"
+  Coordinate Mapping(3) = 1 2 3
+  Steady State Max Iterations = 1
+  Simulation Type = Steady State
+  Output Intervals(1) = 1
+  Post File = "case.vtu"
+End
+
+Constants
+End
+
+Body 1
+  Equation = 1
+  Material = 1
+End
+
+Material 1
+  Density = Real 2.7e-9
+  Youngs Modulus = Real 70000
+  Poisson Ratio = Real 0.33
+End
+
+Equation 1
+  Active Solvers(1) = 1
+End
+
+Solver 1
+  Equation = "Linear elasticity"
+  Procedure = "StressSolve" "StressSolver"
+  Variable = -dofs 3 "Displacement"
+  Calculate Stresses = Logical True
+  Displace Mesh = Logical False
+  Eigen Analysis = Logical True
+  Eigen System Values = Integer 6
+  Eigen System Select = String "Smallest Magnitude"
+  Linear System Solver = "Direct"
+  Linear System Direct Method = "Umfpack"
+  Steady State Convergence Tolerance = 1.0e-6
+End
+
+Boundary Condition 1
+  Target Nodes(6) = 1 6 11 16 21 26
+  Displacement 1 = Real 0
+  Displacement 2 = Real 0
+  Displacement 3 = Real 0
+End
+
+=== mesh/mesh.header
+30 8 0
+1
+808 8
+=== mesh/mesh.nodes
+1 -1 0 0 0
+2 -1 25 0 0
+3 -1 50 0 0
+4 -1 75 0 0
+5 -1 100 0 0
+6 -1 0 10 0
+7 -1 25 10 0
+8 -1 50 10 0
+9 -1 75 10 0
+10 -1 100 10 0
+11 -1 0 20 0
+12 -1 25 20 0
+13 -1 50 20 0
+14 -1 75 20 0
+15 -1 100 20 0
+16 -1 0 0 2
+17 -1 25 0 2
+18 -1 50 0 2
+19 -1 75 0 2
+20 -1 100 0 2
+21 -1 0 10 2
+22 -1 25 10 2
+23 -1 50 10 2
+24 -1 75 10 2
+25 -1 100 10 2
+26 -1 0 20 2
+27 -1 25 20 2
+28 -1 50 20 2
+29 -1 75 20 2
+30 -1 100 20 2
+=== mesh/mesh.elements
+1 1 808 1 2 7 6 16 17 22 21
+2 1 808 2 3 8 7 17 18 23 22
+3 1 808 3 4 9 8 18 19 24 23
+4 1 808 4 5 10 9 19 20 25 24
+5 1 808 6 7 12 11 21 22 27 26
+6 1 808 7 8 13 12 22 23 28 27
+7 1 808 8 9 14 13 23 24 29 28
+8 1 808 9 10 15 14 24 25 30 29
+=== mesh/mesh.boundary
+=== warning: loads play no part in natural frequencies

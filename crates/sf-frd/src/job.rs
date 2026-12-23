@@ -184,6 +184,7 @@ fn sets_from_dat(dat: &Dat) -> Vec<Built> {
                 kind,
                 vectors: Vec::new(),
                 provenance: None,
+                grid_forces: Vec::new(),
             },
             value,
         });

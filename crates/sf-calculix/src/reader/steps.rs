@@ -22,6 +22,7 @@ fn no_outputs() -> OutputRequests {
         strain: false,
         element_forces: false,
         strain_energy: false,
+        grid_point_forces: false,
     }
 }
 
@@ -33,6 +34,7 @@ fn union(a: &mut OutputRequests, b: OutputRequests) {
     a.strain |= b.strain;
     a.element_forces |= b.element_forces;
     a.strain_energy |= b.strain_energy;
+    a.grid_point_forces |= b.grid_point_forces;
 }
 
 impl Reader {

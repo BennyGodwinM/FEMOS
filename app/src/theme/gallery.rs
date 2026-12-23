@@ -70,7 +70,7 @@ fn fields(ui: &mut Ui) {
             for (state, name) in STATES {
                 ui.weak(name);
                 forced(ui, state, |ui| {
-                    let size = egui::vec2(120.0, ui.spacing().interact_size.y);
+                    let size = egui::vec2(132.0, ui.spacing().interact_size.y);
                     ui.add_sized(size, egui::TextEdit::singleline(&mut text));
                 });
                 forced(ui, state, |ui| {

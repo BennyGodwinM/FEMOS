@@ -289,6 +289,7 @@ mod tests {
                     vector(names::T3, Quantity::Displacement, [1.0, 2.0, 9.0]),
                 ],
                 provenance: None,
+                grid_forces: Vec::new(),
             }],
         };
         c.restore(&mut results);

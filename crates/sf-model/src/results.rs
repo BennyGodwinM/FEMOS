@@ -46,6 +46,31 @@ pub struct ResultSet {
     /// How the set was computed; `None` for imported or derived results.
     #[serde(default)]
     pub provenance: Option<Provenance>,
+    /// Grid point force balance, when the solver printed it.
+    #[serde(default)]
+    pub grid_forces: Vec<GridForce>,
+}
+
+/// What puts a force on a grid point.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum ForceSource {
+    Element(Id),
+    Applied,
+    /// A single-point constraint.
+    Constraint,
+    /// Constraint equations and rigid elements.
+    Multipoint,
+    Other,
+}
+
+/// One row of a grid point force balance: the force and moment `source` puts
+/// on `node`, in basic coordinates. The rows of a node sum to zero.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+pub struct GridForce {
+    pub node: Id,
+    pub source: ForceSource,
+    pub force: V3,
+    pub moment: V3,
 }
 
 /// Where an output set came from. Empty fields were not known.
@@ -249,6 +274,7 @@ impl ResultSet {
             kind: self.kind.clone(),
             vectors: Vec::new(),
             provenance: self.provenance.clone(),
+            grid_forces: Vec::new(),
         };
         let parts = [names::T1, names::T2, names::T3].map(|n| vectors.iter().find(|v| v.name == n));
         if let [Some(x), Some(y), Some(z)] = parts {

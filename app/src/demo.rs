@@ -392,6 +392,7 @@ pub fn sample_results(m: &Model) -> Results {
             kind: ResultKind::Static,
             vectors: vec![vector(names::T3), vector(names::T_TOTAL)],
             provenance: None,
+            grid_forces: Vec::new(),
         }],
     }
 }

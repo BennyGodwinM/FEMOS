@@ -484,6 +484,9 @@ pub fn bars() -> Vec<Bar> {
                 go(I::PreviousSet, C::Post(PostAction::PreviousSet)),
                 go(I::NextSet, C::Post(PostAction::NextSet)),
                 go(I::Markers, C::Post(PostAction::ToggleMarkers)),
+                go(I::Criteria, C::Post(PostAction::ToggleCriteria)),
+                go(I::VectorPlot, C::Post(PostAction::ToggleVectors)),
+                go(I::Freebody, C::Post(PostAction::ToggleFreebody)),
             ],
         ),
         bar(

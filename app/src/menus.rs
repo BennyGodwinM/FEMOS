@@ -365,6 +365,15 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
         ],
         "View" => {
             use crate::gfx::config::{DisplayMode, SelectMode, View, ViewItem};
+            let shown = s
+                .views
+                .get(s.active_view.min(s.views.len().saturating_sub(1)))
+                .map(|v| &v.viewport.display);
+            let deform = shown.is_some_and(|d| d.deform);
+            let contour = shown.is_some_and(|d| d.contour);
+            let criteria = shown.is_some_and(|d| d.criteria);
+            let vectors = shown.is_some_and(|d| d.vectors);
+            let freebody = shown.is_some_and(|d| d.freebody.is_some());
             let v = &s.settings.graphics.view;
             let styles = DisplayMode::ALL
                 .iter()
@@ -399,6 +408,16 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
                 Sub("Render Style", styles),
                 Sub("Show", shown),
                 Sub("Pick", picking),
+                Sub(
+                    "Results Display",
+                    vec![
+                        Item::Check(C::Post(post::Action::ToggleDeform), deform),
+                        Item::Check(C::Post(post::Action::ToggleContour), contour),
+                        Item::Check(C::Post(post::Action::ToggleCriteria), criteria),
+                        Item::Check(C::Post(post::Action::ToggleVectors), vectors),
+                        Item::Check(C::Post(post::Action::ToggleFreebody), freebody),
+                    ],
+                ),
                 Sep,
                 Do(C::ToggleVisibility),
                 Do(C::ShowAll),

@@ -859,6 +859,7 @@ pub fn full_model(x: f64) -> Model {
             strain: true,
             element_forces: true,
             strain_energy: true,
+            grid_point_forces: true,
         },
         params: BTreeMap::from([
             ("POST".into(), "-1".into()),
@@ -868,7 +869,7 @@ pub fn full_model(x: f64) -> Model {
         extra_lines: vec![
             "EXEC:DIAG 8".into(),
             "CASE:ECHO = UNSORT".into(),
-            "CASE:GPFORCE = ALL".into(),
+            "CASE:MAXLINES = 1000".into(),
         ],
         solution: Default::default(),
         settings: Default::default(),

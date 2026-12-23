@@ -34,6 +34,7 @@ NASTRAN-95, and more later). Written from scratch in Rust with egui.
 | `crates/sf-panels` | Orthotropic plate buckling, sandwich failure modes, notched laminate strength | serde |
 | `crates/sf-solve` | Solver registry, solution-method options, job runner (deck out, process, results in), benchmark suite | model, nastran, calculix, f06, frd, n95 |
 | `crates/sf-n95` | NASA NASTRAN-95 deck writer and listing reader | sf-model, sf-nastran |
+| `crates/sf-elmer` | Elmer translator (optional solver): mesh and `.sif` writer, VTU reader | sf-model |
 | `crates/sf-mesh` | Hand-built mesh operations, element quality and model checks | sf-model |
 | `crates/sf-geom` | Geometry: points, curves, surfaces, solids (`docs/GEOMETRY.md`) | serde, spade |
 | `crates/sf-automesh` | Built-in mesher: curves, surfaces and solids into the model | sf-geom, sf-model, sf-mesh, robust |

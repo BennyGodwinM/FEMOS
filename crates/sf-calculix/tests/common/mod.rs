@@ -598,6 +598,7 @@ pub fn everything() -> Model {
         strain: true,
         element_forces: false,
         strain_energy: true,
+        grid_point_forces: false,
     };
     let analysis = Analysis {
         id: 1,

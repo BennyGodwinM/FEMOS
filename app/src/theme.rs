@@ -4,6 +4,7 @@
 //! Shared widgets are in [`widgets`].
 
 pub mod gallery;
+mod public_sans;
 #[cfg(test)]
 mod tests;
 pub mod tokens;
@@ -273,71 +274,107 @@ fn windows_font(names: &[&str]) -> Option<FontData> {
     })
 }
 
-/// Loads the chosen text font (Segoe UI unless changed), its semibold cut for
-/// headings, Consolas and a Windows icon font for menu ticks, falling back to
-/// egui's own fonts. Returns whether the icon font was found.
+/// The text font in its regular weight and the three heavier cuts, each
+/// absent when this PC (or egui's own fonts) has none.
+#[derive(Default)]
+struct Cuts {
+    regular: Option<FontData>,
+    medium: Option<FontData>,
+    semibold: Option<FontData>,
+    bold: Option<FontData>,
+}
+
+/// Loads the chosen text font (the bundled Public Sans unless changed) with its
+/// heavier cuts, Consolas and a Windows icon font for menu ticks. Behind Public
+/// Sans come Segoe UI and Segoe UI Symbol for the glyphs it lacks, then egui's
+/// own fonts. Returns whether the icon font was found.
 pub fn load_fonts(ctx: &egui::Context, choice: FontChoice) -> bool {
     let mut fonts = FontDefinitions::default();
-    let mut add = |name: &str, data: FontData, family: FontFamily| {
+    let segoe = || Cuts {
+        regular: windows_font(&["segoeui.ttf"]),
+        medium: None,
+        semibold: windows_font(&["seguisb.ttf"]),
+        bold: windows_font(&["segoeuib.ttf"]),
+    };
+    // What is looked up before egui's own fonts, in this order.
+    let (text, fallbacks) = match choice {
+        FontChoice::PublicSans => (
+            public_sans::cuts(),
+            vec![
+                ("segoe", windows_font(&["segoeui.ttf"])),
+                ("segoe-symbol", windows_font(&["seguisym.ttf"])),
+            ],
+        ),
+        FontChoice::Segoe => (segoe(), Vec::new()),
+        FontChoice::BuiltIn => (Cuts::default(), Vec::new()),
+    };
+    let mut register = |name: &str, data: FontData| {
         fonts.font_data.insert(name.to_string(), Arc::new(data));
+        name.to_string()
+    };
+    let mut front = Vec::new();
+    if let Some(data) = text.regular {
+        front.push(register("text", data));
+    }
+    for (name, data) in fallbacks {
+        if let Some(data) = data {
+            front.push(register(name, data));
+        }
+    }
+    let heavier = [
+        (MEDIUM, text.medium.map(|d| register("text-medium", d))),
+        (
+            SEMIBOLD,
+            text.semibold.map(|d| register("text-semibold", d)),
+        ),
+        (BOLD, text.bold.map(|d| register("text-bold", d))),
+    ];
+    let consolas = windows_font(&["consola.ttf"]).map(|d| register("consolas", d));
+    let icons = windows_font(&["SegoeIcons.ttf", "segmdl2.ttf"]).map(|d| register("icon-font", d));
+
+    let proportional = fonts.families.entry(FontFamily::Proportional).or_default();
+    proportional.splice(0..0, front);
+    let proportional = proportional.clone();
+    // The weight families must exist whatever was found.
+    for (family, name) in heavier {
+        let mut list = proportional.clone();
+        if let Some(name) = name {
+            list.insert(0, name);
+        }
+        fonts.families.insert(FontFamily::Name(family.into()), list);
+    }
+    if let Some(name) = consolas {
         fonts
             .families
-            .entry(family)
+            .entry(FontFamily::Monospace)
             .or_default()
-            .insert(0, name.to_string());
-    };
-    let segoe = || {
-        (
-            windows_font(&["segoeui.ttf"]),
-            windows_font(&["seguisb.ttf"]),
-        )
-    };
-    let (text, heavy) = match choice {
-        FontChoice::Segoe => segoe(),
-        FontChoice::PublicSans => {
-            match windows_font(&["PublicSans-Regular.ttf", "PublicSans-Regular.otf"]) {
-                Some(text) => (
-                    Some(text),
-                    windows_font(&["PublicSans-SemiBold.ttf", "PublicSans-SemiBold.otf"]),
-                ),
-                None => segoe(),
-            }
-        }
-        FontChoice::BuiltIn => (None, None),
-    };
-    if let Some(data) = text {
-        add("text", data, FontFamily::Proportional);
+            .insert(0, name);
     }
-    if let Some(data) = windows_font(&["consola.ttf"]) {
-        add("consolas", data, FontFamily::Monospace);
-    }
-    let icons = windows_font(&["SegoeIcons.ttf", "segmdl2.ttf"]);
     let found = icons.is_some();
-    if let Some(data) = icons {
-        add("icon-font", data, FontFamily::Name(ICONS.into()));
-    }
-    // The semibold family must exist whatever was found.
-    let mut list = fonts
-        .families
-        .get(&FontFamily::Proportional)
-        .cloned()
-        .unwrap_or_default();
-    if let Some(data) = heavy {
+    if let Some(name) = icons {
         fonts
-            .font_data
-            .insert("text-semibold".to_string(), Arc::new(data));
-        list.insert(0, "text-semibold".to_string());
+            .families
+            .entry(FontFamily::Name(ICONS.into()))
+            .or_default()
+            .push(name);
     }
-    fonts
-        .families
-        .insert(FontFamily::Name(SEMIBOLD.into()), list);
     ctx.set_fonts(fonts);
     found
+}
+
+/// The medium family at `size`.
+pub fn medium(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name(MEDIUM.into()))
 }
 
 /// The semibold family at `size`.
 pub fn semibold(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name(SEMIBOLD.into()))
+}
+
+/// The bold family at `size`.
+pub fn bold(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name(BOLD.into()))
 }
 
 /// Everything [`apply`] needs.
@@ -392,7 +429,7 @@ pub fn apply(ctx: &egui::Context, wanted: &Wanted) {
         style.text_styles = [
             (TextStyle::Small, size(font_size + type_scale::XS)),
             (TextStyle::Body, size(font_size)),
-            (TextStyle::Button, size(font_size)),
+            (TextStyle::Button, medium(font_size)),
             (TextStyle::Heading, semibold(font_size + type_scale::TITLE)),
             (
                 TextStyle::Monospace,

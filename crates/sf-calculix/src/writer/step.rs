@@ -1298,6 +1298,9 @@ impl<'a> Writer<'a> {
         if o.applied_loads {
             self.count("applied load output is not available");
         }
+        if o.grid_point_forces {
+            self.count("CalculiX has no grid point force balance; none is requested");
+        }
         let pick = |list: &[(bool, &'static str)]| -> String {
             list.iter()
                 .filter(|v| v.0)

@@ -7,8 +7,10 @@ use crate::gfx::geometry;
 use crate::icons::Icon;
 use crate::log::Level;
 use crate::post::anim::{Mode, Swing};
+use crate::post::criteria::Condition;
 use crate::post::format::{NumberFormat, Style, MOST_DIGITS};
 use crate::post::settings::{PostSettings, Separator};
+use crate::post::vectorplot::{ShellFace, VectorKind};
 use crate::post::{averaging, summary, vectors, Action};
 use crate::settings::Pane;
 use crate::state::AppState;
@@ -86,6 +88,23 @@ fn choose_contour(s: &mut AppState) {
     }
 }
 
+/// Gives a criteria plot a vector to judge when none has been chosen.
+fn choose_vector(s: &mut AppState) {
+    let preferred = s.settings.post.default_contour_vector.clone();
+    let chosen = view(s).and_then(|v| v.display.vector.clone());
+    let name = chosen
+        .filter(|name| current_set(s).is_some_and(|(_, set)| set.vector(name).is_some()))
+        .or_else(|| {
+            let (_, set) = current_set(s)?;
+            set.vector(&preferred)
+                .or_else(|| set.vectors.first())
+                .map(|v| v.name.clone())
+        });
+    if let Some(v) = view(s) {
+        v.display.vector = name;
+    }
+}
+
 /// The same for the displacement the model deforms by.
 fn choose_deform(s: &mut AppState) {
     let preferred = s.settings.post.default_deform_vector.clone();
@@ -126,6 +145,7 @@ pub fn show_results(s: &mut AppState) {
         v.stop_animation();
         v.display.deform = true;
         v.display.contour = true;
+        v.display.criteria = false;
         v.display.range = Range::Auto;
     }
     choose_deform(s);
@@ -165,9 +185,44 @@ pub fn run(s: &mut AppState, action: Action) {
         Action::ToggleContour => {
             if let Some(v) = view(s) {
                 v.display.contour = !v.display.contour;
+                v.display.criteria &= !v.display.contour;
             }
             if view(s).is_some_and(|v| v.display.contour) {
                 choose_contour(s);
+            }
+        }
+        Action::ToggleCriteria => {
+            let on = view(s).is_some_and(|v| {
+                v.display.criteria = !v.display.criteria;
+                v.display.contour &= !v.display.criteria;
+                v.display.criteria
+            });
+            if on {
+                choose_vector(s);
+                crate::post::report::log(s, true, false, false);
+            }
+        }
+        Action::ToggleVectors => {
+            if let Some(v) = view(s) {
+                v.display.vectors = !v.display.vectors;
+            }
+            crate::post::report::log(s, false, true, false);
+        }
+        Action::ToggleFreebody => {
+            if view(s).is_some_and(|v| v.display.freebody.is_some()) {
+                if let Some(v) = view(s) {
+                    v.display.freebody = None;
+                }
+            } else {
+                match crate::post::report::chosen(s) {
+                    Ok(fb) => {
+                        if let Some(v) = view(s) {
+                            v.display.freebody = Some(fb);
+                        }
+                        crate::post::report::log(s, false, false, true);
+                    }
+                    Err(why) => s.log.warn(why),
+                }
             }
         }
         Action::ToggleMarkers => {
@@ -208,6 +263,7 @@ pub fn run(s: &mut AppState, action: Action) {
                 }
                 v.display.vector = Some(name);
                 v.display.contour = true;
+                v.display.criteria = false;
             }
         }
         Action::Summary => {
@@ -414,6 +470,129 @@ fn deform_section(ui: &mut egui::Ui, v: &mut Viewport, view: &mut ViewConfig, sh
     tick(ui, "Undeformed outline", &mut view.show_undeformed);
 }
 
+fn decimal(ui: &mut egui::Ui, label: &str, value: &mut f32, range: std::ops::RangeInclusive<f32>) {
+    row(ui, label, |ui| {
+        ui.add(egui::DragValue::new(value).speed(0.005).range(range));
+    });
+}
+
+fn count(ui: &mut egui::Ui, label: &str, value: &mut usize) {
+    row(ui, label, |ui| {
+        ui.add(egui::DragValue::new(value).speed(5.0));
+    });
+}
+
+fn swatch(ui: &mut egui::Ui, label: &str, color: &mut [u8; 3]) {
+    row(ui, label, |ui| {
+        ui.color_edit_button_srgb(color)
+            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+    });
+}
+
+fn criteria_section(
+    ui: &mut egui::Ui,
+    v: &Viewport,
+    post: &mut PostSettings,
+    action: &mut Option<Action>,
+) {
+    category(ui, "Criteria");
+    let mut on = v.display.criteria;
+    tick(ui, "Criteria plot", &mut on);
+    if on != v.display.criteria {
+        *action = Some(Action::ToggleCriteria);
+    }
+    choose(
+        ui,
+        "Fails",
+        &mut post.criteria_condition,
+        &Condition::ALL,
+        Condition::label,
+    );
+    if post.criteria_condition != Condition::Above {
+        number(ui, "Lower limit", &mut post.criteria_lower);
+    }
+    if post.criteria_condition != Condition::Below {
+        number(ui, "Upper limit", &mut post.criteria_upper);
+    }
+    tick(ui, "Show failing only", &mut post.criteria_failing_only);
+    tick(ui, "Value labels", &mut post.criteria_labels);
+    count(ui, "Most labels", &mut post.criteria_max_labels);
+    swatch(ui, "Fail colour", &mut post.criteria_fail_color);
+    swatch(ui, "Pass colour", &mut post.criteria_pass_color);
+}
+
+fn vector_section(
+    ui: &mut egui::Ui,
+    v: &Viewport,
+    post: &mut PostSettings,
+    action: &mut Option<Action>,
+) {
+    category(ui, "Vector Plot");
+    let mut on = v.display.vectors;
+    tick(ui, "Vector arrows", &mut on);
+    if on != v.display.vectors {
+        *action = Some(Action::ToggleVectors);
+    }
+    choose(
+        ui,
+        "Quantity",
+        &mut post.vector_quantity,
+        &VectorKind::ALL,
+        VectorKind::label,
+    );
+    if post.vector_quantity == VectorKind::Principal {
+        choose(
+            ui,
+            "Face",
+            &mut post.vector_face,
+            &ShellFace::ALL,
+            ShellFace::label,
+        );
+        swatch(ui, "Tension", &mut post.tension_color);
+        swatch(ui, "Compression", &mut post.compression_color);
+    }
+    decimal(ui, "Arrow scale", &mut post.vector_scale, 0.001..=2.0);
+    decimal(ui, "Arrow width", &mut post.vector_width, 0.5..=12.0);
+    tick(ui, "Size labels", &mut post.vector_labels);
+    count(ui, "Most arrows", &mut post.vector_max_arrows);
+}
+
+fn freebody_section(
+    ui: &mut egui::Ui,
+    v: &Viewport,
+    post: &mut PostSettings,
+    action: &mut Option<Action>,
+) {
+    category(ui, "Freebody");
+    let mut on = v.display.freebody.is_some();
+    tick(ui, "Freebody display", &mut on);
+    if on != v.display.freebody.is_some() {
+        *action = Some(Action::ToggleFreebody);
+    }
+    row(ui, "Of", |ui| {
+        let text = match &v.display.freebody {
+            Some(fb) if fb.nodes.is_empty() => {
+                format!("{} elements, summed at the cut", fb.elements.len())
+            }
+            Some(fb) => format!(
+                "{} elements, summed at {} chosen grid(s)",
+                fb.elements.len(),
+                fb.nodes.len()
+            ),
+            None => "the selected elements or group".to_string(),
+        };
+        ui.add(egui::Label::new(egui::RichText::new(text).weak()).wrap());
+    });
+    tick(ui, "Moment about the cut", &mut post.freebody_auto_point);
+    if !post.freebody_auto_point {
+        vector(ui, "Point", &mut post.freebody_point);
+    }
+    tick(ui, "Moment arrows", &mut post.freebody_moments);
+    tick(ui, "Force labels", &mut post.freebody_labels);
+    swatch(ui, "Force colour", &mut post.freebody_force_color);
+    swatch(ui, "Moment colour", &mut post.freebody_moment_color);
+}
+
 fn contour_section(
     ui: &mut egui::Ui,
     v: &mut Viewport,
@@ -473,7 +652,8 @@ fn contour_section(
             tick(ui, "Corner values", &mut view.contour_corners);
         } else {
             row(ui, "", |ui| {
-                ui.weak("Centre values: this set has no corner values.");
+                let text = egui::RichText::new("Centre values: this set has no corner values.");
+                ui.add(egui::Label::new(text.weak()).wrap());
             });
         }
     } else if vector
@@ -746,6 +926,15 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) {
             grid(ui, "post-contour", |ui| {
                 contour_section(ui, viewport, view, post, &shown, range_now)
             });
+            grid(ui, "post-criteria", |ui| {
+                criteria_section(ui, viewport, post, &mut action)
+            });
+            grid(ui, "post-vectors", |ui| {
+                vector_section(ui, viewport, post, &mut action)
+            });
+            grid(ui, "post-freebody", |ui| {
+                freebody_section(ui, viewport, post, &mut action)
+            });
             grid(ui, "post-animate", |ui| {
                 animation_section(ui, viewport, post, &shown, &s.doc.results, &mut action)
             });
@@ -780,6 +969,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) {
     if unsaved && !ui.input(|i| i.pointer.any_down()) {
         ui.data_mut(|d| d.remove::<bool>(egui::Id::unique("post-unsaved")));
         s.save_settings();
+        crate::post::report::log(s, true, false, true);
     }
 }
 

@@ -150,6 +150,7 @@ fn set_with(vectors: Vec<OutputVector>) -> ResultSet {
         kind: ResultKind::Static,
         vectors,
         provenance: None,
+        grid_forces: Vec::new(),
     }
 }
 

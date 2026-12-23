@@ -4,11 +4,15 @@
 pub mod anim;
 pub mod averaging;
 pub mod calc;
+pub mod criteria;
 pub mod format;
+pub mod freebody;
 pub mod query;
+pub mod report;
 pub mod settings;
 pub mod summary;
 pub mod table;
+pub mod vectorplot;
 pub mod vectors;
 
 /// A post-processing command, from the menus, the Post toolbar, the status bar
@@ -19,6 +23,9 @@ pub enum Action {
     ToggleDeform,
     ToggleContour,
     ToggleMarkers,
+    ToggleCriteria,
+    ToggleVectors,
+    ToggleFreebody,
     /// Start or stop animating.
     ToggleAnimate,
     /// Move the paused animation by so many frames.
@@ -41,6 +48,9 @@ impl Action {
             Action::ToggleDeform => "Deformed Style".into(),
             Action::ToggleContour => "Contour Style".into(),
             Action::ToggleMarkers => "Min / Max Markers".into(),
+            Action::ToggleCriteria => "Criteria Plot".into(),
+            Action::ToggleVectors => "Vector Plot".into(),
+            Action::ToggleFreebody => "Freebody Display".into(),
             Action::ToggleAnimate => "Animate".into(),
             Action::StepFrame(d) if *d < 0 => "Previous Animation Frame".into(),
             Action::StepFrame(_) => "Next Animation Frame".into(),

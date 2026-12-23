@@ -73,6 +73,11 @@ post post-query --show "contour:1:T3 Translation,view:top,pick:node,click:0.377:
 shot post-anim-sets fixtures/plate_cantilever/plate_cantilever_modes.bdf \
     --results fixtures/plate_cantilever/mystran/plate_cantilever_modes.F06 \
     --show "contour:1:Total Translation,anim-sets:3,pane:post"
+post post-criteria --show "contour:1:Plate Top VonMises Stress,criteria:20,view:top,pane:post"
+post post-vectors --show "vectors:principal,view:top,pane:post"
+shot post-freebody fixtures/beam_cantilever/beam_cantilever.bdf \
+    --results fixtures/beam_cantilever/mystran/beam_cantilever.F06 \
+    --show "freebody:1-4,view:iso,pane:post"
 # Strength checks.
 plate=fixtures/plate_cantilever/plate_cantilever_static.bdf
 f06=fixtures/plate_cantilever/mystran/plate_cantilever_static.F06

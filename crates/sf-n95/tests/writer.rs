@@ -108,7 +108,10 @@ FORCE,2,11,0,1.,0.0,0.0,-100.
 ENDDATA"
     );
     assert_deck(&w.text, &expected);
-    assert_eq!(w.warnings, ["case control GPFORCE left out"]);
+    assert_eq!(
+        w.warnings,
+        ["grid point force balance is not read from NASTRAN-95 and is not requested"]
+    );
 }
 
 #[test]

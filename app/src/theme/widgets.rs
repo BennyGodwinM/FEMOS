@@ -3,7 +3,7 @@
 //! report the same roles and names to a screen reader as egui's own.
 
 use super::tokens::{self, space, stroke, SOFT};
-use super::{current, rgb, semibold};
+use super::{current, medium, rgb, semibold};
 use eframe::egui::{
     self, pos2, vec2, Color32, CornerRadius, Response, Sense, Stroke, StrokeKind, TextStyle, Ui,
     WidgetText,
@@ -276,7 +276,7 @@ pub fn badge(ui: &mut Ui, text: &str, colour: [u8; 3]) -> Response {
     let size = TextStyle::Small.resolve(ui.style()).size;
     let galley = ui
         .painter()
-        .layout_no_wrap(text.to_string(), semibold(size), rgb(colour));
+        .layout_no_wrap(text.to_string(), medium(size), rgb(colour));
     let extent = galley.size() + vec2(space::M + space::XS, space::XS);
     let (rect, r) = ui.allocate_exact_size(extent, Sense::hover());
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
@@ -309,7 +309,7 @@ pub fn kbd(ui: &mut Ui, key: &str) {
     let size = TextStyle::Small.resolve(ui.style()).size;
     let galley = ui
         .painter()
-        .layout_no_wrap(key.to_string(), semibold(size), rgb(t.p.text));
+        .layout_no_wrap(key.to_string(), medium(size), rgb(t.p.text));
     let extent = vec2(galley.size().x + space::M, galley.size().y + space::XXS);
     let (rect, _) = ui.allocate_exact_size(extent, Sense::hover());
     kbd_ring(ui, rect);

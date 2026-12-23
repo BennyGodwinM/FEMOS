@@ -240,6 +240,7 @@ fn outputs_text(a: &Analysis) -> String {
         (o.strain, "Strain"),
         (o.element_forces, "Forces"),
         (o.strain_energy, "Strain energy"),
+        (o.grid_point_forces, "Grid point forces"),
     ]
     .into_iter()
     .filter_map(|(on, n)| on.then_some(n))
@@ -368,9 +369,7 @@ fn general(ui: &mut egui::Ui, p: &Palette, s: &mut AppState, a: &mut Analysis) {
                 .width(230.0)
                 .selected_text(shown)
                 .show_ui(ui, |ui| {
-                    for def in s.solve.registry.iter() {
-                        ui.selectable_value(&mut a.solver, def.key.to_string(), def.name);
-                    }
+                    crate::solve::optional::choices(ui, &s.settings, s, &mut a.solver);
                 });
             ui.end_row();
             ui.label("Analysis type");
@@ -468,6 +467,7 @@ fn subcases(ui: &mut egui::Ui, p: &Palette, s: &AppState, a: &mut Analysis) {
             crate::theme::checkbox(ui, &mut o.applied_loads, "Applied loads");
             ui.end_row();
             crate::theme::checkbox(ui, &mut o.strain_energy, "Strain energy");
+            crate::theme::checkbox(ui, &mut o.grid_point_forces, "Grid point forces (freebody)");
             ui.end_row();
         });
 }
@@ -1078,6 +1078,12 @@ fn export_deck(s: &mut AppState, id: Id) {
             };
             match crate::safeio::write_atomic(&path, deck.text.as_bytes()) {
                 Ok(()) => {
+                    if let Some(folder) = path.parent() {
+                        if let Err(e) = deck.write_files(folder) {
+                            s.log
+                                .error(format!("Cannot write the mesh of the deck: {e}"));
+                        }
+                    }
                     for w in deck.warnings {
                         s.log.warn(format!("Export: {w}"));
                     }

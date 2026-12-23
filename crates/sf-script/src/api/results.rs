@@ -266,6 +266,7 @@ pub(crate) fn register<H: Host>(r: &mut Reg, ctx: &Ctx<H>) {
                     kind: ResultKind::Static,
                     vectors: Vec::new(),
                     provenance: None,
+                    grid_forces: Vec::new(),
                 });
                 Ok(h.results().sets.len() as i64)
             })

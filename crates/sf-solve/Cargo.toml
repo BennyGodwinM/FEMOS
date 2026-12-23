@@ -11,6 +11,7 @@ sf-nastran.workspace = true
 sf-calculix.workspace = true
 sf-f06.workspace = true
 sf-n95 = { path = "../sf-n95" }
+sf-elmer = { path = "../sf-elmer" }
 sf-frd.workspace = true
 sf-mesh.workspace = true
 serde.workspace = true

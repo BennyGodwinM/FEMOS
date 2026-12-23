@@ -281,6 +281,9 @@ Every command of the menus and toolbars and the script functions that do the sam
 | `post::Action::ToggleContour` | `post.toggle_contour`, `app.contour` |
 | `post::Action::ToggleMarkers` | `post.toggle_markers` |
 | `post::Action::ToggleAnimate` | `post.toggle_animate` |
+| `post::Action::ToggleCriteria` | `post.toggle_criteria`, `post.criteria` |
+| `post::Action::ToggleVectors` | `post.toggle_vectors` |
+| `post::Action::ToggleFreebody` | `post.toggle_freebody`, `post.freebody` |
 | `post::Action::StepFrame` | `post.step_frame` |
 | `post::Action::NextSet` | `post.next_set`, `app.output_set` |
 | `post::Action::PreviousSet` | `post.previous_set`, `app.output_set` |

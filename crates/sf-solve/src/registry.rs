@@ -7,7 +7,10 @@ use sf_model::{
     Analysis, AnalysisKind, Dialect, ElementKind, Id, JobStatus, Model, ResultKind, Results,
 };
 
-use crate::{CalculiX, Converted, Error, Issue, JobSettings, Mystran, Nastran95, SolverConfig};
+use crate::{
+    CalculiX, Converted, Elmer, Error, Issue, JobSettings, Mystran, Nastran95, OptionalSolver,
+    SolverConfig, OPTIONAL_SOLVERS,
+};
 
 /// An [`AnalysisKind`] without its numbers.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -103,8 +106,25 @@ pub struct SolverDef {
 #[derive(Clone, Debug, Default)]
 pub struct DeckText {
     pub text: String,
+    /// Further files of the deck (a mesh folder), by path relative to it, with
+    /// `/` between the parts.
+    pub files: Vec<(String, String)>,
     /// What the dialect could not express, and method choices not applied.
     pub warnings: Vec<String>,
+}
+
+impl DeckText {
+    /// Writes [`DeckText::files`] under `folder`.
+    pub fn write_files(&self, folder: &Path) -> std::io::Result<()> {
+        for (name, text) in &self.files {
+            let path = folder.join(name);
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(path, text)?;
+        }
+        Ok(())
+    }
 }
 
 /// Where a run left its files.
@@ -181,6 +201,12 @@ pub trait Solver: Send + Sync {
         Ok(None)
     }
 
+    /// Result files of an earlier run whose names [`SolverDef::output_extensions`]
+    /// cannot describe; removed before a job folder is reused.
+    fn stale_outputs(&self, _files: &RunFiles) -> Vec<PathBuf> {
+        Vec::new()
+    }
+
     /// The solver's own verdict, from its console text and files.
     fn status(&self, files: &RunFiles, stdout: &str, exit_code: Option<i32>) -> JobStatus;
 
@@ -190,6 +216,17 @@ pub trait Solver: Send + Sync {
         files: &RunFiles,
         model: &Model,
     ) -> Result<(Results, Vec<String>), String>;
+
+    /// [`Solver::read_results`] for a reader that also needs to know what was
+    /// solved; the runner calls this one.
+    fn read_results_for(
+        &self,
+        files: &RunFiles,
+        model: &Model,
+        _analysis: &Analysis,
+    ) -> Result<(Results, Vec<String>), String> {
+        self.read_results(files, model)
+    }
 }
 
 /// More eigenvalues were asked of the solver than the analysis asks for.
@@ -243,10 +280,15 @@ pub struct Registry {
 }
 
 impl Registry {
-    /// MYSTRAN, CalculiX and NASA NASTRAN-95.
+    /// MYSTRAN, CalculiX, NASA NASTRAN-95 and Elmer (optional).
     pub fn builtin() -> Registry {
         Registry {
-            solvers: vec![Arc::new(Mystran), Arc::new(CalculiX), Arc::new(Nastran95)],
+            solvers: vec![
+                Arc::new(Mystran),
+                Arc::new(CalculiX),
+                Arc::new(Nastran95),
+                Arc::new(Elmer),
+            ],
         }
     }
 
@@ -258,6 +300,12 @@ impl Registry {
 
     pub fn get(&self, key: &str) -> Option<Arc<dyn Solver>> {
         self.solvers.iter().find(|s| s.def().key == key).cloned()
+    }
+
+    /// The solvers that are not part of the package, with or without a
+    /// translator.
+    pub fn optional(&self) -> &'static [OptionalSolver] {
+        OPTIONAL_SOLVERS
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &SolverDef> {

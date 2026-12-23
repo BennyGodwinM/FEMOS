@@ -568,6 +568,7 @@ impl CheckResult {
             kind: ResultKind::Static,
             vectors,
             provenance: None,
+            grid_forces: Vec::new(),
         }
     }
 }

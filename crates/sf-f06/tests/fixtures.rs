@@ -136,12 +136,11 @@ fn every_fixture_reads_completely() {
                 assert!(v.values.iter().all(|x| x.is_finite()), "{stem} {}", v.name);
             }
         }
-        // Only the force balance table and corner rows may be left out.
+        // Only corner rows may be left out.
         assert!(
             warnings
                 .iter()
-                .all(|w| w == "Skipped table: GRID POINT FORCE BALANCE"
-                    || w.contains("corner / grid-point rows")),
+                .all(|w| w.contains("corner / grid-point rows")),
             "{stem}: {warnings:?}"
         );
     }
@@ -401,4 +400,45 @@ fn text_that_is_not_an_f06() {
     assert!(read_f06("hello\nworld\n", None).is_err());
     let (r, w) = read_f06(" MYSTRAN Version 19.0.0\n *ERROR  1: X\n", None).unwrap();
     assert!(r.sets.is_empty() && !w.is_empty());
+}
+
+/// Every grid's rows of the force balance sum to zero, and the beam's support
+/// row is the hand value: 100 N up and 100 x 1000 = 1.0e5 N mm.
+#[test]
+fn the_grid_point_force_balance_is_read() {
+    for &(case, stem, ..) in EXPECTED {
+        let f06 = std::fs::read_to_string(path(case, stem, "F06")).unwrap();
+        if !f06.contains("G R I D   P O I N T   F O R C E") {
+            continue;
+        }
+        let (results, _) = read_f06(&f06, None).unwrap();
+        for set in &results.sets {
+            assert!(!set.grid_forces.is_empty(), "{stem}");
+            let mut sums = std::collections::BTreeMap::<u32, ([f64; 6], f64)>::new();
+            for row in &set.grid_forces {
+                let entry = sums.entry(row.node).or_default();
+                for (i, v) in row.force.iter().chain(&row.moment).enumerate() {
+                    entry.0[i] += v;
+                    entry.1 = entry.1.max(v.abs());
+                }
+            }
+            for (node, (sum, largest)) in sums {
+                for v in sum {
+                    assert!(
+                        v.abs() <= 1e-5 * largest.max(1.0),
+                        "{stem} grid {node}: {v}"
+                    );
+                }
+            }
+        }
+    }
+    let f06 = std::fs::read_to_string(path("beam_cantilever", "beam_cantilever", "F06")).unwrap();
+    let (results, _) = read_f06(&f06, None).unwrap();
+    let support = results.sets[0]
+        .grid_forces
+        .iter()
+        .find(|r| r.node == 1 && r.source == sf_model::ForceSource::Constraint)
+        .unwrap();
+    assert_eq!(support.force, [0.0, 0.0, 100.0]);
+    assert_eq!(support.moment, [0.0, -100000.0, 0.0]);
 }

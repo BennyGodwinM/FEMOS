@@ -939,6 +939,7 @@ impl<'a> Reader<'a> {
                 kind,
                 vectors,
                 provenance: None,
+                grid_forces: Vec::new(),
             });
         }
         if inaccurate > 0 {

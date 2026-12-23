@@ -669,6 +669,8 @@ pub struct OutputRequests {
     pub strain: bool,
     pub element_forces: bool,
     pub strain_energy: bool,
+    /// Grid point force balance (Nastran GPFORCE), for freebody displays.
+    pub grid_point_forces: bool,
 }
 
 impl Default for OutputRequests {
@@ -681,6 +683,7 @@ impl Default for OutputRequests {
             strain: false,
             element_forces: true,
             strain_energy: false,
+            grid_point_forces: false,
         }
     }
 }

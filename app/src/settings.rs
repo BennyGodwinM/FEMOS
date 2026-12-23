@@ -32,6 +32,22 @@ pub struct SolverEntry {
     pub name: String,
     pub path: String,
     pub extra_args: String,
+    /// Optional solvers: arguments that make the program print its version.
+    pub probe_args: String,
+    /// Version and SHA-256 recorded when the user confirmed the program.
+    pub version: String,
+    pub sha256: String,
+}
+
+impl SolverEntry {
+    pub fn optional(solver: &sf_solve::OptionalSolver) -> SolverEntry {
+        SolverEntry {
+            key: solver.key.into(),
+            name: solver.name.into(),
+            probe_args: solver.probe_args.into(),
+            ..SolverEntry::default()
+        }
+    }
 }
 
 /// Stored for the 3D viewport package; the placeholder uses the background.
@@ -299,11 +315,14 @@ impl Default for Settings {
             recent: Vec::new(),
             startup: Startup::Empty,
             ask_save_imported: true,
-            solvers: vec![
+            solvers: [
                 solver("mystran", "MYSTRAN"),
                 solver("calculix", "CalculiX"),
                 solver("nastran95", "NASA NASTRAN-95"),
-            ],
+            ]
+            .into_iter()
+            .chain(sf_solve::OPTIONAL_SOLVERS.iter().map(SolverEntry::optional))
+            .collect(),
             analysis: Default::default(),
             graphics: Graphics::default(),
             layout: Layout::default(),

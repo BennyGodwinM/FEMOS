@@ -1578,6 +1578,36 @@ Writes an output set as CSV.
 
     post.save_csv(1, "set1.csv");
 
+### `post.toggle_criteria()`
+
+Criteria plot on or off: elements coloured pass or fail on the chosen vector. Limits: post.criteria_* preferences.
+
+    post.toggle_criteria();
+
+### `post.toggle_vectors()`
+
+Vector plot on or off. What it shows: post.vector_* preferences.
+
+    post.toggle_vectors();
+
+### `post.toggle_freebody()`
+
+Freebody of the selected elements or group on or off; selected nodes are the ones summed.
+
+    post.toggle_freebody();
+
+### `post.criteria() -> map`
+
+The criteria plot shown. Keys: vector, set, elements, failing (element ids).
+
+    let c = post.criteria();
+
+### `post.freebody() -> map`
+
+The freebody shown. Keys: force, moment, point, summed, grids.
+
+    let f = post.freebody();
+
 ### `post.toggle_deform()`
 
 Turns the deformed shape on or off.
