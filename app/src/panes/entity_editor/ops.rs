@@ -220,6 +220,32 @@ fn element_problems(m: &Model, e: &Element) -> Vec<String> {
     out
 }
 
+/// The face a surface heat load enters by: a face of a solid.
+fn need_face(m: &Model, element: Id, face: Option<(Id, Id)>, out: &mut Vec<String>) {
+    let Some(e) = m.elements.get(&element) else {
+        need(false, "element", element, out);
+        return;
+    };
+    if e.kind.shape() != topology::Shape::Solid {
+        out.push(format!(
+            "element {element}: surface heat loads are written for solid faces only"
+        ));
+        return;
+    }
+    match face {
+        None => out.push(format!(
+            "solid element {element} needs the two nodes that pick a face"
+        )),
+        Some((a, b)) => {
+            for n in [a, b] {
+                if !e.nodes.contains(&n) {
+                    out.push(format!("node {n} is not on element {element}"));
+                }
+            }
+        }
+    }
+}
+
 pub fn load_problems(m: &Model, l: &Load) -> Vec<String> {
     let mut out = Vec::new();
     let node = |n: Id, out: &mut Vec<String>| need(m.nodes.contains_key(&n), "node", n, out);
@@ -270,6 +296,27 @@ pub fn load_problems(m: &Model, l: &Load) -> Vec<String> {
                 need_cs(m, *cs, &mut out);
                 finite(v, "the direction", &mut out);
             }
+        }
+        Load::HeatSource { node: n, power } => {
+            node(*n, &mut out);
+            finite(&[*power], "the power", &mut out);
+        }
+        Load::HeatFlux {
+            element,
+            face,
+            flux,
+        } => {
+            finite(&[*flux], "the flux", &mut out);
+            need_face(m, *element, *face, &mut out);
+        }
+        Load::Convection {
+            element,
+            face,
+            coefficient,
+            ambient,
+        } => {
+            finite(&[*coefficient, *ambient], "a convection value", &mut out);
+            need_face(m, *element, *face, &mut out);
         }
         Load::Gravity { cs, accel } => {
             need_cs(m, *cs, &mut out);
@@ -1132,6 +1179,7 @@ mod tests {
             params: Default::default(),
             extra_lines: vec![],
             solution: Default::default(),
+            settings: Default::default(),
         };
         d.edit("add", None, |m| {
             m.analyses.insert(5, analysis.clone());

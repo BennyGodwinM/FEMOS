@@ -241,6 +241,42 @@ No option gave a large gain on these builds: threads do little while the factori
 iterative solver with diagonal scaling takes about as long as SPOOLES on this mesh. On MYSTRAN, banded was about 10%
 faster than sparse, within the noise; most of its time is in assembly and output, not in the solver.
 
+## Analysis types: what each bundled solver runs
+
+Established by running minimal decks with the bundled builds (2026-12-23), not from memory. "ran" means the deck
+solved and the result was checked; "refused" quotes the program.
+
+| Analysis | MYSTRAN 19.0.0 | CalculiX 2.24 | Offered |
+|---|---|---|---|
+| Linear static | ran (SOL 101) | ran (`*STATIC`) | both |
+| Normal modes | ran (SOL 103) | ran (`*FREQUENCY`) | both |
+| Linear buckling | ran (SOL 105; solids disagree, see BENCHMARKS) | ran (`*BUCKLE`) | both |
+| Prestressed modes | accepted `STATSUB` and ignored it: frequencies unchanged by the preload | ran (`*STATIC`, then `*STEP, PERTURBATION` / `*FREQUENCY`) | CalculiX |
+| Thermal stress (temperatures as load) | ran (`TEMPD`, SOL 101) | ran | both |
+| Nonlinear static, geometric | refused: SOL 106, "Processing terminated", 1 error | ran (`*STEP, NLGEOM`) | CalculiX |
+| Nonlinear static, plasticity | refused as above | ran (`*PLASTIC`) | CalculiX |
+| Contact | not attempted: no nonlinear solution | ran (`*CONTACT PAIR`, surface to surface) | not modelled; extra deck lines only |
+| Heat transfer, steady | refused: `*ERROR 999: INCORRECT SOLUTION IN EXEC CONTROL. SHOULD BE 1, 3 or 31` (SOL 153) | ran (`*HEAT TRANSFER, STEADY STATE`, `*FILM`, `*CFLUX`, `*DFLUX`) | CalculiX |
+| Heat transfer, transient | refused (SOL 159, same text) | ran (`*HEAT TRANSFER`, `*AMPLITUDE`) | CalculiX |
+| Coupled temperature-displacement | not attempted: no heat solution | ran | not offered |
+| Frequency response, modal | refused (SOL 111) | ran (`*STEADY STATE DYNAMICS` after `*FREQUENCY, STORAGE=YES`) | CalculiX |
+| Frequency response, direct | refused (SOL 108) | refused: `parameter not recognized: DIRECT`, then `cannot open eigenvalue file` | neither |
+| Transient response, modal | refused (SOL 112) | ran (`*MODAL DYNAMIC`) | CalculiX |
+| Transient response, direct | refused (SOL 109, 129) | ran (`*DYNAMIC`) | CalculiX |
+| Response spectrum | not attempted: only SOL 101, 103, 105 and 1, 3, 31 are accepted | refused: `Card image cannot be interpreted: *RESPONSESPECTRUM` | neither |
+| Complex modes | refused (SOL 107, 110) | ran (`*COMPLEX FREQUENCY, CORIOLIS`) | not written or read by Stressfield |
+
+Things that matter for the decks:
+
+* CalculiX prints `*ERROR` for some failures and still ends with exit code 0 and `Job finished`; a run with an
+  `*ERROR` line is therefore reported as failed.
+* ARPACK fails ("too many eigenvalues requested") on a model with very few free degrees of freedom.
+* Modal Rayleigh damping is `*MODAL DAMPING, RAYLEIGH` with the line `,,alpha,beta`; direct solutions take
+  `*DAMPING, ALPHA=, BETA=` of the material, which springs and point masses do not have.
+* The steady state `.frd` holds `DISP` and `DISPI` (real, imaginary) and the `.dat` two tables per frequency.
+* No unit conversion is made: heat analyses need one consistent set (N, mm, t, s: k in mW/(mm K), cp in
+  mm2/(s2 K), film coefficient in mW/(mm2 K), flux in mW/mm2).
+
 ## Gmsh (mesher and CAD import)
 
 Obtained on 2026-12-23 from the Gmsh project's own site (no other source).
@@ -277,3 +313,135 @@ copy of that archive with each release, so the offer does not depend on the site
 * Found as the solvers are: configured path, `--solvers` folders, `STRESSFIELD_SOLVERS`, `solvers` beside the program
   (each also its `gmsh` subfolder); parent folders and `PATH` only when "also search" is on. A program not named by
   folder for the run is confirmed by the user before its first run.
+
+---
+
+## NASTRAN-95
+
+**No executable exists yet and nothing here has been run** (2026-12-23). The deck writer, listing reader and solver
+module (`crates/sf-n95`, `crates/sf-solve/src/nastran95.rs`) are tested against NASA's manual and NASA's own listings
+only. To build the program: `docs/NASTRAN95-BUILD.md`.
+
+### Source and licence
+
+* https://github.com/nasa/NASTRAN-95 (the 1995 release of COSMIC NASTRAN), commit
+  `65e29e9db7b21a02bb42e723afa74fa7635ed765`; downloaded as `master.zip`, 90,624,507 bytes, SHA256
+  `3ac2560e376a147c188862ed1550ddc1cda07e09d68e5b7c87556ea653aee20e`. No GitHub releases. NASA's repository is to be
+  archived on 2027-01-11 (its issue #25).
+* Licence: **NASA Open Source Agreement, version 1.3** (`NASA Open Source Agreement-NASTRAN 95.doc`; Original Software
+  LAR-16804-GS). A copy is in `fixtures\nastran95\`. A redistributor must: distribute it under the same agreement and
+  include a copy with each copy; if not distributing source, make the source freely available and say how to get it;
+  show the copyright/use notice prominently; record modifications as such, with a change log (description, date,
+  originator); claim no endorsement; accept the warranty disclaimer, waiver and indemnity clauses; observe US export
+  law. Registration by e-mail is requested. Combining it in a larger work is allowed, so Stressfield's MIT code may run
+  it as a separate program; the NASTRAN part stays under the agreement.
+* Required notice: "This software may be used, reproduced, and provided to others only as permitted under the terms of
+  the agreement under which it was acquired from the U.S. Government. Neither title to, nor ownership of, the software
+  is hereby transferred. This notice shall remain on all copies of the software."
+
+### What the repository holds
+
+* Fortran 77 source: `mis\` (about 1,700 files), `mds\` (machine dependent), `bd\` (BLOCK DATA), `utility\`.
+* `rf\`: the rigid formats and `NASINFO`, needed at run time. `alt\`: DMAP alters.
+* `um\`: the user's manual as text; also `NASTRAN Users Manual 2.pdf` and the programmer's manual.
+* `inp\`: demonstration decks (215 files); `demoout\`: 132 printed listings (Sun Solaris, May 1995).
+* Build scripts for Sun Solaris only (`bin\linknas`, `bin\nastran` csh). **No Windows or gfortran build.**
+* Prebuilt binaries: NASA's `bin\` holds 32-bit SPARC Solaris executables only. **NASA publishes no Windows binary.**
+  Windows builds are published by third parties (for example the Foadsf fork); those are not used.
+
+Building on Windows x86-64 needs gfortran (GCC 10 or later). Community recipes: https://github.com/Foadsf/NASTRAN-95
+(CMake, NOSA 1.3), https://github.com/AeroDME/NASTRAN-95 (makefile MIT, code NOSA 1.3).
+
+### Invocation *(not tested)*
+
+```
+# working directory = the job folder; the console output is the listing (<job>.log)
+nastran95.exe <job>.nas
+```
+
+* NASA's program reads the deck from standard input; the file argument is added by the build script.
+* Environment (from NASA's `bin\nastran` and `mds\nastrn.f`): `RFDIR` (the `rf` folder; set to `rf` beside the program
+  unless configured; at most 72 characters), `DIRCTY=.`, `LOGNM=nastran.f03`, `DBMEM=12000000`, `OCMEM=2000000`
+  (words), and `none` for `NPTPNM PLTNM DICTNM PUNCHNM OPTPNM FTN11`-`FTN21 SOF1`-`SOF10`.
+* Files: scratch `scr1`-`scr90` (removed after a good run), log `nastran.f03`.
+* Success: the listing has `* * * END OF JOB * * *` and no `USER FATAL MESSAGE` or `SYSTEM FATAL MESSAGE`. The exit
+  code is not used. The banner carries no version number, so results record none.
+* Without an executable, preflight says `NASA NASTRAN-95: executable not installed: see docs/NASTRAN95-BUILD.md`.
+  The Analysis Manager does not yet grey the entry out: that needs a change in `app\`.
+
+### Deck *(not run)*
+
+`ID`, `APP DISPLACEMENT`, `SOL 1` (statics), `3` (normal modes) or `5` (buckling), `TIME`, `CEND` (manual
+`um\EXEC.TXT` §2.2); case control `um\CASE.TXT` §2.3; fixed 8-column bulk data `um\BULK.TXT` §2.4, where each card
+below has a page under its own name in §2.4.2.
+
+* `PARAM,AUTOSPC,1` is written unless the analysis sets it: NASTRAN-95 leaves it off.
+* Modes: `EIGR` FEER (default), INV, DET, GIV, MGIV with `NORM` `MASS`; FEER takes F1 as a centre frequency and has no
+  upper limit. Buckling: `EIGB` FEER only, one static subcase. Lanczos does not exist.
+* Modes take one subcase.
+
+| Stressfield | NASTRAN-95 card (manual page) |
+|---|---|
+| Rod | `CROD` + `PROD` |
+| Bar | `CBAR` + `PBAR` |
+| Spring | `CELAS1` + `PELAS`, or `CELAS2` when the element carries its stiffness |
+| Mass | `CONM2` |
+| Tria3, Quad4 | `CTRIA3`, `CQUAD4` + `PSHELL` or `PCOMP` |
+| Shear | `CSHEAR` + `PSHEAR` |
+| Tetra4 | `CTETRA` (names the material) |
+| Penta6 | `CWEDGE` (names the material) |
+| Hexa8 | `CIHEX1` + `PIHEX` |
+| Hexa20 | `CIHEX2` + `PIHEX` (nodes reordered to its layered order) |
+| Rigid | `CRBE2` |
+| Interp | `CRBE3` |
+| Beam | refused: no `CBEAM` |
+| Bush | refused: no `CBUSH` |
+| Tria6 | refused: only the membrane `CTRIM6` and `CTRSHL`, which are not the same element |
+| Quad8 | refused: none |
+| Tetra10 | refused: none |
+| Penta15 | refused: none |
+
+| Stressfield | NASTRAN-95 |
+|---|---|
+| Coordinate systems, nodes | `CORD2R/C/S`, `GRID` |
+| Isotropic material | `MAT1` |
+| 2-D orthotropic, 2-D anisotropic | `MAT8`, `MAT2`, on shells only |
+| 3-D orthotropic; solid material axes | refused |
+| Force, moment | `FORCE`, `MOMENT` |
+| Pressure: shells / shear panels | `PLOAD4` / `PLOAD2` |
+| Pressure: hexahedron face | `PLOAD3`, value negated (the manual has it positive outward; **verify on the first run**) |
+| Pressure: tetrahedron or wedge face | refused: no such card |
+| Gravity | `GRAV`, joined to other loads of its set by `LOAD` |
+| Rotation, temperatures | `RFORCE`, `TEMP`, `TEMPD` |
+| Enforced displacement | `SPCD` (not together with gravity or in a combination) |
+| Constraints | `SPC1`, `SPC`, `MPC` |
+| Nonlinear, heat, frequency response, transient analyses; heat loads | not written |
+
+Not written: strain and strain energy output; `TREF`/`GE` of `PCOMP`; `alpha` of rigid elements. Cards kept from an
+imported deck are written only if they are fixed-format NASTRAN-95 cards; others are named in a warning.
+
+### Reading results
+
+The printed listing is read: displacements, eigenvectors, applied loads, SPC forces, the real eigenvalue table; bar,
+rod and spring forces and stresses; plate forces and fibre stresses (von Mises computed; first fibre line is Z1, taken
+as Bot); membrane and shear panel stresses; `CHEXA`, `CTETRA`, `CWEDGE` and `CIHEX` (centre point) stresses. Not read,
+with a warning: laminate ply stresses, shear panel forces and other tables. Shell stresses are in NASTRAN-95's element or
+stress coordinate system, which for `CQUAD4` may not be Stressfield's: **verify on the first run**. Solid and `CQUAD4`
+table layouts for elements NASA's samples do not cover (`CTETRA`, `CWEDGE`, `CTRIA3` non-layered) are unverified.
+No punch or OUTPUT2 file is used.
+
+### NASA's decks through the Nastran importer
+
+`fixtures\nastran95\*.n95`: `d03011a` imports nodes only (`CQUAD1`, `PQUAD1`, `CNGRNT`, `PLOTEL` unknown);
+`d05011a` nodes only (`CTRIA1`, `PTRIA1`, `CNGRNT`, `SEQGP`); `t01181a` drops `CELBOW`/`PELBOW`; `t01301a` uses the
+`=` repeat shorthand, not supported; `d01011a` fails on a blank inside a number (`10.4  +6`). The importer also writes
+`SOL 1,0` in its NASTRAN-95 flavour and MSC-style solids and rigid elements: use `sf-n95`, not that flavour.
+
+### URLs relied on
+
+https://github.com/nasa/NASTRAN-95 (and `/issues`, GitHub API for releases),
+https://github.com/Foadsf/NASTRAN-95 (and `/pull/6`), https://github.com/AeroDME/NASTRAN-95,
+https://github.com/Avinyatech/cae-studio,
+http://hillyuan.blogspot.com/2016/04/build-nasa-nstrain-95-in-windows-by.html,
+https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-gcc-fortran, https://winlibs.com/,
+https://api.github.com/repos/brechtsanders/winlibs_mingw/releases/tags/16.2.0posix-23.1.3-14.0.0-ucrt-r3

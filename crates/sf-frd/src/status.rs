@@ -4,8 +4,8 @@ use sf_model::JobStatus;
 
 /// Judges a CalculiX run from its console output and exit code.
 ///
-/// A run is good when the text holds `Job finished` and the exit code, if
-/// known, is 0. Every `*ERROR` and `*WARNING` block (the message and its
+/// A run is good when the text holds `Job finished`, the exit code, if known,
+/// is 0 and no `*ERROR` was printed. Every `*ERROR` and `*WARNING` block (the message and its
 /// following lines up to a blank line) is collected once.
 pub fn job_status(stdout: &str, exit_code: Option<i32>) -> JobStatus {
     let mut status = JobStatus::default();
@@ -39,7 +39,9 @@ pub fn job_status(stdout: &str, exit_code: Option<i32>) -> JobStatus {
         }
     }
     flush(&mut block, &mut status);
-    status.ok = finished && matches!(exit_code, None | Some(0));
+    // CalculiX goes on after some errors and still says `Job finished`: the
+    // results are then not to be trusted.
+    status.ok = finished && matches!(exit_code, None | Some(0)) && status.errors.is_empty();
     if !status.ok && status.errors.is_empty() {
         status.errors.push(match exit_code {
             Some(code) if code != 0 => format!("CalculiX ended with exit code {code}"),

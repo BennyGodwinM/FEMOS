@@ -711,6 +711,7 @@ impl Reader {
                         params: BTreeMap::new(),
                         extra_lines: Vec::new(),
                         solution: Default::default(),
+                        settings: Default::default(),
                     };
                     self.model.analyses.insert(id, analysis);
                 }

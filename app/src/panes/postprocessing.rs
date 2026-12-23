@@ -599,6 +599,21 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) {
                         action = Some(Action::Summary);
                     }
                 });
+                // Sets of a time, load or frequency history: drag through them.
+                let axis = crate::charting::axis_of(&s.doc.results);
+                let here = axis.and_then(|a| Some((a, a.of(set)?)));
+                if let Some((axis, value)) = here.filter(|_| shown.sets.len() > 1) {
+                    row(ui, axis.label(), |ui| {
+                        let last = shown.sets.len() as u32;
+                        ui.add(egui::Slider::new(&mut picked, 1..=last).show_value(false));
+                        ui.label(crate::entity::num(value));
+                    });
+                    row(ui, "", |ui| {
+                        if ui.button("Chart...").clicked() {
+                            s.solve.chart.open = true;
+                        }
+                    });
+                }
             });
             if picked != id && picked != 0 {
                 action = Some(Action::ShowSet(picked));

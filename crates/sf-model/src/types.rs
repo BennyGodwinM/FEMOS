@@ -93,6 +93,9 @@ pub struct Model {
     pub groups: BTreeMap<Id, Group>,
     pub analyses: BTreeMap<Id, Analysis>,
     pub passthrough: Vec<Passthrough>,
+    /// Time and frequency functions that analyses apply load sets with.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub functions: BTreeMap<Id, Function>,
     /// Points, curves and surfaces, their mesh links, and loads and
     /// constraints applied to them. Left out of files that have none.
     #[serde(default, skip_serializing_if = "sf_geom::Geometry::is_empty")]
@@ -367,6 +370,10 @@ pub struct Material {
     /// Heat transfer constants, when the material has them.
     #[serde(default)]
     pub thermal: Option<Thermal>,
+    /// Isotropic hardening: (true stress, plastic strain) points, the first at
+    /// zero plastic strain. Empty for a material that stays elastic.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plastic: Vec<[f64; 2]>,
 }
 
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
@@ -490,6 +497,24 @@ pub enum Load {
         omega: f64,
         axis: V3,
     },
+    /// Heat into a node per unit time (CFLUX).
+    HeatSource {
+        node: Id,
+        power: f64,
+    },
+    /// Heat into a solid face per unit area and time; `face` as for Pressure.
+    HeatFlux {
+        element: Id,
+        face: Option<(Id, Id)>,
+        flux: f64,
+    },
+    /// Film condition on a solid face: q = coefficient (ambient - T).
+    Convection {
+        element: Id,
+        face: Option<(Id, Id)>,
+        coefficient: f64,
+        ambient: f64,
+    },
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -558,6 +583,11 @@ pub enum AnalysisKind {
         steps: u32,
         damping: f64,
     },
+    /// Transient heat conduction over `steps` increments of `time_step`.
+    TransientHeat {
+        time_step: f64,
+        steps: u32,
+    },
 }
 
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
@@ -618,6 +648,9 @@ pub struct Analysis {
     /// Solution-method choices; the default leaves everything to the solver.
     #[serde(default)]
     pub solution: SolutionOptions,
+    /// Increments, damping, functions and initial conditions.
+    #[serde(default)]
+    pub settings: AnalysisSettings,
 }
 
 /// A static analysis with no solver and no subcase, for `..Default::default()`.
@@ -633,6 +666,7 @@ impl Default for Analysis {
             params: BTreeMap::new(),
             extra_lines: Vec::new(),
             solution: SolutionOptions::default(),
+            settings: AnalysisSettings::default(),
         }
     }
 }
@@ -675,4 +709,150 @@ pub struct SolutionOptions {
     /// The bundled build then gives wrong results now and then.
     #[serde(default)]
     pub allow_multithreaded_spooles: bool,
+}
+
+// -------------------------------------------------- time and frequency data
+
+/// What the abscissa of a [`Function`] is.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum FunctionDomain {
+    /// Time (Nastran TABLEDi, CalculiX *AMPLITUDE).
+    #[default]
+    Time,
+    /// Frequency in cycles per time unit.
+    Frequency,
+}
+
+/// A piecewise linear factor against time or frequency.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Function {
+    pub id: Id,
+    pub title: String,
+    pub domain: FunctionDomain,
+    /// (abscissa, factor), abscissa increasing. Held constant outside.
+    pub points: Vec<[f64; 2]>,
+}
+
+impl Function {
+    /// The factor at `x`: linear between points, constant outside them.
+    /// `None` for a function with no points.
+    pub fn value(&self, x: f64) -> Option<f64> {
+        let first = self.points.first()?;
+        let mut last = first;
+        for p in &self.points {
+            if x <= p[0] {
+                if p[0] == last[0] {
+                    return Some(p[1]);
+                }
+                let t = (x - last[0]) / (p[0] - last[0]);
+                return Some(last[1] + t * (p[1] - last[1]));
+            }
+            last = p;
+        }
+        Some(last[1])
+    }
+}
+
+/// How a dynamic response is computed.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum DynamicMethod {
+    /// Superposition of the retained normal modes.
+    #[default]
+    Modal,
+    /// Direct integration of the equations of motion.
+    Direct,
+}
+
+/// Critical damping ratio of a range of modes (numbered from 1).
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+pub struct ModalDamping {
+    pub first_mode: u32,
+    pub last_mode: u32,
+    pub ratio: f64,
+}
+
+/// Everything about an analysis beyond its [`AnalysisKind`]. `None` / empty
+/// means the solver's own default.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AnalysisSettings {
+    /// Period of a nonlinear static step (unset: 1, the load factor).
+    pub step_time: Option<f64>,
+    pub min_increment: Option<f64>,
+    pub max_increment: Option<f64>,
+    /// Keep the increment fixed (CalculiX DIRECT).
+    pub fixed_increment: bool,
+    /// Write results every n-th increment.
+    pub output_every: Option<u32>,
+    /// Convergence tolerance on the largest residual force, relative.
+    pub residual_tolerance: Option<f64>,
+    /// Convergence tolerance on the largest correction, relative.
+    pub correction_tolerance: Option<f64>,
+    /// Modes: solve the subcase loads first and include their stress stiffness.
+    pub prestressed: bool,
+    /// Frequency response and transient.
+    pub method: DynamicMethod,
+    /// Modes retained for a modal solution.
+    pub modes: Option<u32>,
+    /// Damping ratios by mode range. Where empty, the uniform ratio of the
+    /// [`AnalysisKind`] applies.
+    pub damping_table: Vec<ModalDamping>,
+    /// Rayleigh damping C = alpha M + beta K.
+    pub rayleigh: Option<[f64; 2]>,
+    /// Load set id -> function id: that set is multiplied by the function.
+    pub load_functions: BTreeMap<Id, Id>,
+    /// Clustering of response frequencies towards the natural ones (1: none).
+    pub frequency_bias: Option<f64>,
+    /// Uniform temperature of the initial state.
+    pub initial_temperature: Option<f64>,
+    /// Initial velocity of every node, basic system (direct transient).
+    pub initial_velocity: Option<V3>,
+}
+
+impl Load {
+    /// The element and face of a load that acts on an element face.
+    pub fn face_target(&self) -> Option<(Id, Option<(Id, Id)>)> {
+        match *self {
+            Load::Pressure { element, face, .. }
+            | Load::HeatFlux { element, face, .. }
+            | Load::Convection { element, face, .. } => Some((element, face)),
+            _ => None,
+        }
+    }
+
+    /// As [`Load::face_target`], for editing.
+    pub fn face_target_mut(&mut self) -> Option<(&mut Id, &mut Option<(Id, Id)>)> {
+        match self {
+            Load::Pressure { element, face, .. }
+            | Load::HeatFlux { element, face, .. }
+            | Load::Convection { element, face, .. } => Some((element, face)),
+            _ => None,
+        }
+    }
+}
+
+impl PropertyData {
+    /// Every material the property refers to.
+    pub fn material_ids(&self) -> Vec<Id> {
+        match self {
+            PropertyData::Rod { mid, .. }
+            | PropertyData::Bar { mid, .. }
+            | PropertyData::Beam { mid, .. }
+            | PropertyData::Solid { mid, .. }
+            | PropertyData::Shear { mid, .. } => vec![*mid],
+            PropertyData::Shell {
+                mid,
+                mid_bend,
+                mid_shear,
+                mid_coupling,
+                ..
+            } => [Some(*mid), *mid_bend, *mid_shear, *mid_coupling]
+                .into_iter()
+                .flatten()
+                .collect(),
+            PropertyData::Laminate { plies, .. } => plies.iter().map(|p| p.mid).collect(),
+            PropertyData::Spring { .. } | PropertyData::Bush { .. } => Vec::new(),
+        }
+    }
 }

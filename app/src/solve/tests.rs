@@ -314,6 +314,7 @@ fn block(nx: u32, ny: u32, nz: u32) -> Model {
             id: 1,
             title: "steel".into(),
             data,
+            plastic: Vec::new(),
             thermal: None,
         },
     );

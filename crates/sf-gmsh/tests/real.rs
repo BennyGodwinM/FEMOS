@@ -45,6 +45,7 @@ fn steel(model: &mut Model, data: PropertyData) {
                 ge: 0.0,
                 allowables: [0.0; 3],
             },
+            plastic: Vec::new(),
             thermal: None,
         },
     );
@@ -300,6 +301,7 @@ fn solve(model: &Model, key: &str, group: Id, axis: usize) -> Option<(f64, f64)>
         params: Default::default(),
         extra_lines: Vec::new(),
         solution: Default::default(),
+        settings: Default::default(),
     };
     let settings = JobSettings {
         folder: common::job(&format!("solve-{key}-{group}")),

@@ -190,6 +190,15 @@ pub fn show(ui: &mut egui::Ui, x: &mut Material) {
                 number(ui, "Damping GE", ge);
             }
         }
+        if matches!(x.data, MaterialData::Isotropic { .. }) {
+            category(ui, "Plasticity (isotropic hardening)");
+            row(ui, "Plastic", |ui| {
+                let mut has = !x.plastic.is_empty();
+                if ui.checkbox(&mut has, "Has a yield curve").changed() {
+                    x.plastic = if has { vec![[0.0, 0.0]] } else { Vec::new() };
+                }
+            });
+        }
         category(ui, "Thermal");
         row(ui, "Heat transfer", |ui| {
             let mut has = x.thermal.is_some();
@@ -202,6 +211,11 @@ pub fn show(ui: &mut egui::Ui, x: &mut Material) {
             number(ui, "Specific heat", &mut t.specific_heat);
         }
     });
+    if !x.plastic.is_empty() {
+        ui.label("Stress, plastic strain (the first at zero strain)");
+        crate::charting::table::editor(ui, ("plastic", x.id), &mut x.plastic);
+        ui.weak("Used by a nonlinear static run of CalculiX; MYSTRAN ignores it.");
+    }
     if let MaterialData::Isotropic { e, g, nu, .. } = &x.data {
         if [e, g, nu].iter().filter(|v| v.is_some()).count() < 2 {
             ui.colored_label(

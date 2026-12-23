@@ -55,6 +55,7 @@ fn property(s: &mut AppState, data: PropertyData) {
                     ge: 0.0,
                     allowables: [0.0; 3],
                 },
+                plastic: Vec::new(),
                 thermal: None,
             },
         );
@@ -182,6 +183,7 @@ fn solve(s: &mut AppState) {
         params: Default::default(),
         extra_lines: Vec::new(),
         solution: Default::default(),
+        settings: Default::default(),
     };
     let config = crate::solve::setup::solver_config(&s.settings, &s.solve.solver_dirs, "mystran");
     let settings = sf_solve::JobSettings {

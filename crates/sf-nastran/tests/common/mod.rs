@@ -93,6 +93,7 @@ fn material(m: &mut Model, id: Id, title: &str, data: MaterialData, thermal: Opt
             id,
             title: title.into(),
             data,
+            plastic: Vec::new(),
             thermal,
         },
     );
@@ -863,6 +864,7 @@ pub fn full_model(x: f64) -> Model {
             "CASE:GPFORCE = ALL".into(),
         ],
         solution: Default::default(),
+        settings: Default::default(),
     };
     m.analyses.insert(1, analysis);
     m

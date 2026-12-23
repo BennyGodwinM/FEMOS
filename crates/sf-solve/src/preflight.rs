@@ -161,6 +161,7 @@ pub fn preflight_with(
         }
     }
     check_subcases(model, analysis, &mut out);
+    crate::catalog::check_data(model, analysis, &mut out);
     out.extend(solver.check(model, analysis, settings));
     out.extend(solver.check_environment(config, settings));
     if let Err(message) = find_executable(def, config) {

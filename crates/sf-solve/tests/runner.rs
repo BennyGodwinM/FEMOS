@@ -345,8 +345,8 @@ fn a_new_solver_is_one_registration() {
     let mut registry = Registry::builtin();
     assert_eq!(
         registry.iter().map(|d| d.key).collect::<Vec<_>>(),
-        ["mystran", "calculix"]
+        ["mystran", "calculix", "nastran95"]
     );
     registry.register(Arc::new(Mystran));
-    assert_eq!(registry.iter().count(), 2);
+    assert_eq!(registry.iter().count(), 3);
 }

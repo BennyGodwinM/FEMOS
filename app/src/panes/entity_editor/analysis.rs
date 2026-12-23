@@ -7,58 +7,6 @@ use super::Cx;
 use eframe::egui;
 use sf_model::*;
 
-const TYPES: [&str; 7] = [
-    "Static",
-    "Normal modes",
-    "Buckling",
-    "Nonlinear static",
-    "Steady heat",
-    "Frequency response",
-    "Transient",
-];
-
-fn type_index(k: &AnalysisKind) -> usize {
-    match k {
-        AnalysisKind::Static => 0,
-        AnalysisKind::Modes { .. } => 1,
-        AnalysisKind::Buckling { .. } => 2,
-        AnalysisKind::NonlinearStatic { .. } => 3,
-        AnalysisKind::SteadyHeat => 4,
-        AnalysisKind::FrequencyResponse { .. } => 5,
-        AnalysisKind::Transient { .. } => 6,
-    }
-}
-
-fn of_type(i: usize) -> AnalysisKind {
-    match i {
-        1 => AnalysisKind::Modes {
-            count: 10,
-            f_min: None,
-            f_max: None,
-            method: String::new(),
-        },
-        2 => AnalysisKind::Buckling { count: 5 },
-        3 => AnalysisKind::NonlinearStatic {
-            large_displacement: true,
-            initial_increment: 0.1,
-            max_increments: 100,
-        },
-        4 => AnalysisKind::SteadyHeat,
-        5 => AnalysisKind::FrequencyResponse {
-            f_start: 0.0,
-            f_end: 100.0,
-            steps: 100,
-            damping: 0.02,
-        },
-        6 => AnalysisKind::Transient {
-            time_step: 0.001,
-            steps: 100,
-            damping: 0.02,
-        },
-        _ => AnalysisKind::Static,
-    }
-}
-
 fn whole(ui: &mut egui::Ui, label: &str, v: &mut u32) {
     row(ui, label, |ui| {
         ui.add(
@@ -103,17 +51,14 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Cx<'_>, id: Id) {
         fixed(ui, "ID", a.id.to_string());
         text(ui, "Title", &mut a.title);
         fixed(ui, "Solver", a.solver.clone());
-        let mut kind = type_index(&a.kind);
         row(ui, "Analysis type", |ui| {
-            combo(ui, "analysis-type", TYPES[kind].into(), |ui| {
-                for (i, name) in TYPES.iter().enumerate() {
-                    ui.selectable_value(&mut kind, i, *name);
-                }
+            let registry = sf_solve::Registry::builtin();
+            let def = registry.get(&a.solver).map(|s| s.def());
+            let shown = sf_solve::AnalysisType::of(&a).label();
+            combo(ui, "analysis-type", shown.into(), |ui| {
+                crate::solve::forms::type_list(ui, def, &mut a, false);
             });
         });
-        if kind != type_index(&a.kind) {
-            a.kind = of_type(kind);
-        }
         match &mut a.kind {
             AnalysisKind::Modes {
                 count,
@@ -145,6 +90,10 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Cx<'_>, id: Id) {
                 number(ui, "Time step", time_step);
                 whole(ui, "Steps", steps);
                 number(ui, "Damping ratio", damping);
+            }
+            AnalysisKind::TransientHeat { time_step, steps } => {
+                number(ui, "Time step", time_step);
+                whole(ui, "Steps", steps);
             }
             AnalysisKind::Static
             | AnalysisKind::NonlinearStatic { .. }

@@ -44,6 +44,7 @@ fn text_of_another_solver_is_left_out_and_named() {
             "CDIS",
         ]),
         solution: Default::default(),
+        settings: Default::default(),
     };
     let w = write_inp(&model, Some(&analysis), &Options::default()).unwrap();
     for foreign in [

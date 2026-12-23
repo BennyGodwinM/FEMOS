@@ -181,6 +181,7 @@ pub fn create(m: &mut Model, kind: Kind, prop: PropKind, material: Id) -> Option
                     id,
                     title: format!("Material {id}"),
                     data: default_isotropic(),
+                    plastic: Vec::new(),
                     thermal: None,
                 },
             );
@@ -484,6 +485,15 @@ pub fn dangling(m: &Model) -> Vec<String> {
                 Load::NodalTemperature { node, .. } | Load::EnforcedDisplacement { node, .. } => {
                     need(m.nodes.contains_key(node), from(), "node", *node)
                 }
+                Load::HeatSource { node, .. } => {
+                    need(m.nodes.contains_key(node), from(), "node", *node)
+                }
+                Load::HeatFlux { element, .. } | Load::Convection { element, .. } => need(
+                    m.elements.contains_key(element),
+                    from(),
+                    "element",
+                    *element,
+                ),
                 Load::DefaultTemperature { .. } => {}
             }
         }

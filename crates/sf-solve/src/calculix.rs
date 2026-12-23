@@ -16,12 +16,26 @@ use crate::{
 #[derive(Clone, Copy, Debug, Default)]
 pub struct CalculiX;
 
-use AnalysisFamily::{Buckling, Modes, NonlinearStatic, Static, SteadyHeat};
+use AnalysisFamily::{
+    Buckling, FrequencyResponse, Modes, NonlinearStatic, Static, SteadyHeat, Transient,
+    TransientHeat,
+};
 
-const ALL: &[AnalysisFamily] = &[Static, Modes, Buckling, NonlinearStatic, SteadyHeat];
+const ALL: &[AnalysisFamily] = &[
+    Static,
+    Modes,
+    Buckling,
+    NonlinearStatic,
+    SteadyHeat,
+    TransientHeat,
+    FrequencyResponse,
+    Transient,
+];
 /// Where the iterative solver can be used: the eigenvalue procedures need a
 /// factorisation.
-const ITERATIVE: &[AnalysisFamily] = &[Static, NonlinearStatic, SteadyHeat];
+const ITERATIVE: &[AnalysisFamily] = &[Static, NonlinearStatic, SteadyHeat, TransientHeat];
+/// Analyses with an eigenvalue extraction.
+const EIGEN: &[AnalysisFamily] = &[Modes, Buckling, FrequencyResponse, Transient];
 
 const fn option(
     field: MethodField,
@@ -64,9 +78,9 @@ static DEF: SolverDef = SolverDef {
     executable_names: &["ccx_i4_static.exe", "ccx.exe", "ccx"],
     deck_extension: "inp",
     arguments: &["-i", "{job}"],
-    scratch_extensions: &["12d", "cvg", "sta"],
+    scratch_extensions: &["12d", "cvg", "sta", "eig"],
     scratch_files: &["spooles.out"],
-    output_extensions: &["dat", "frd", "sta", "cvg", "12d"],
+    output_extensions: &["dat", "frd", "sta", "cvg", "12d", "eig"],
     methods: &[
         option(MethodField::EquationSolver, "spooles", "SPOOLES sparse direct", ALL, YES, "*STATIC, SOLVER=SPOOLES. The default of this build; multithreaded."),
         option(MethodField::EquationSolver, "iterative-scaling", "Iterative, diagonal scaling", ITERATIVE, YES, "SOLVER=ITERATIVE SCALING. Least memory; for bulky solid models. Not for plates and shells."),
@@ -74,7 +88,7 @@ static DEF: SolverDef = SolverDef {
         option(MethodField::EquationSolver, "pardiso", "PARDISO", ALL, Availability::NeedsOtherBuild("the bundled ccx stops with \"the PARDISO library is not linked\""), "Intel PARDISO direct solver."),
         option(MethodField::EquationSolver, "pastix", "PaStiX", ALL, Availability::NeedsOtherBuild("the bundled ccx stops with \"the PASTIX library is not linked\""), "PaStiX direct solver."),
         option(MethodField::Threads, "", "Parallel threads", ALL, YES, "OMP_NUM_THREADS, CCX_NPROC_STIFFNESS and _RESULTS: matrix assembly and stress recovery. The SPOOLES factorisation stays on one thread."),
-        option(MethodField::EigenMethod, "LANCZOS", "Lanczos (ARPACK)", &[Modes, Buckling], YES, "The only method CalculiX has."),
+        option(MethodField::EigenMethod, "LANCZOS", "Lanczos (ARPACK)", EIGEN, YES, "The only method CalculiX has."),
         option(MethodField::Mass, "lumped", "Lumped mass", &[Modes], Availability::NotOffered("CalculiX forms consistent mass in frequency steps"), "Diagonal element mass."),
     ],
 };

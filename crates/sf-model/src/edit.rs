@@ -96,9 +96,14 @@ fn load_node(load: &Load) -> Option<Id> {
         Load::Force { node, .. }
         | Load::Moment { node, .. }
         | Load::NodalTemperature { node, .. }
+        | Load::HeatSource { node, .. }
         | Load::EnforcedDisplacement { node, .. }
         | Load::RotationalVelocity { node, .. } => Some(node),
-        Load::Pressure { .. } | Load::Gravity { .. } | Load::DefaultTemperature { .. } => None,
+        Load::Pressure { .. }
+        | Load::HeatFlux { .. }
+        | Load::Convection { .. }
+        | Load::Gravity { .. }
+        | Load::DefaultTemperature { .. } => None,
     }
 }
 
@@ -111,11 +116,8 @@ fn all_node_refs(model: &Model) -> BTreeSet<Id> {
         .collect();
     for load in model.load_sets.values().flat_map(|s| &s.loads) {
         out.extend(load_node(load));
-        if let Load::Pressure {
-            face: Some((a, b)), ..
-        } = load
-        {
-            out.extend([*a, *b]);
+        if let Some((_, Some((a, b)))) = load.face_target() {
+            out.extend([a, b]);
         }
     }
     for set in model.constraint_sets.values() {
@@ -274,7 +276,7 @@ fn remove_elements(model: &mut Model, gone: &BTreeSet<Id>) {
     model.elements.retain(|id, _| !gone.contains(id));
     for set in model.load_sets.values_mut() {
         set.loads
-            .retain(|l| !matches!(l, Load::Pressure { element, .. } if gone.contains(element)));
+            .retain(|l| !l.face_target().is_some_and(|(e, _)| gone.contains(&e)));
     }
     for g in model.groups.values_mut() {
         g.elements.retain(|e| !gone.contains(e));
@@ -288,7 +290,7 @@ pub fn delete_elements(model: &mut Model, ids: &[Id], force: bool) -> Result<(),
     let users = users_of(EntityKind::LoadSet, &model.load_sets, |s| {
         s.loads
             .iter()
-            .any(|l| matches!(l, Load::Pressure { element, .. } if gone.contains(element)))
+            .any(|l| l.face_target().is_some_and(|(e, _)| gone.contains(&e)))
     })
     .collect();
     refuse(users, force)?;
@@ -445,14 +447,23 @@ fn remap_node_refs(model: &mut Model, map: &BTreeMap<Id, Id>) {
             | Load::Moment { node, .. }
             | Load::NodalTemperature { node, .. }
             | Load::EnforcedDisplacement { node, .. }
-            | Load::RotationalVelocity { node, .. } => fix(node),
+            | Load::RotationalVelocity { node, .. }
+            | Load::HeatSource { node, .. } => fix(node),
             Load::Pressure {
+                face: Some((a, b)), ..
+            }
+            | Load::HeatFlux {
+                face: Some((a, b)), ..
+            }
+            | Load::Convection {
                 face: Some((a, b)), ..
             } => {
                 fix(a);
                 fix(b);
             }
             Load::Pressure { face: None, .. }
+            | Load::HeatFlux { face: None, .. }
+            | Load::Convection { face: None, .. }
             | Load::Gravity { .. }
             | Load::DefaultTemperature { .. } => {}
         }
@@ -506,16 +517,13 @@ pub fn renumber_elements(
             .load_sets
             .values()
             .flat_map(|s| &s.loads)
-            .filter_map(|l| match l {
-                Load::Pressure { element, .. } => Some(*element),
-                _ => None,
-            }),
+            .filter_map(|l| l.face_target().map(|(e, _)| e)),
     );
     let map = numbering(model.elements.keys().copied(), start, step, &referred)?;
     let new = |id: Id| map.get(&id).copied().unwrap_or(id);
     rekey(&mut model.elements, &map, |e, id| e.id = id);
     for load in model.load_sets.values_mut().flat_map(|s| &mut s.loads) {
-        if let Load::Pressure { element, .. } = load {
+        if let Some((element, _)) = load.face_target_mut() {
             *element = new(*element);
         }
     }

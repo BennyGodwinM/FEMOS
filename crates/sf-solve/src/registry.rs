@@ -7,7 +7,7 @@ use sf_model::{
     Analysis, AnalysisKind, Dialect, ElementKind, Id, JobStatus, Model, ResultKind, Results,
 };
 
-use crate::{CalculiX, Converted, Error, Issue, JobSettings, Mystran, SolverConfig};
+use crate::{CalculiX, Converted, Error, Issue, JobSettings, Mystran, Nastran95, SolverConfig};
 
 /// An [`AnalysisKind`] without its numbers.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -19,6 +19,7 @@ pub enum AnalysisFamily {
     SteadyHeat,
     FrequencyResponse,
     Transient,
+    TransientHeat,
 }
 
 impl AnalysisFamily {
@@ -31,6 +32,7 @@ impl AnalysisFamily {
             AnalysisKind::SteadyHeat => AnalysisFamily::SteadyHeat,
             AnalysisKind::FrequencyResponse { .. } => AnalysisFamily::FrequencyResponse,
             AnalysisKind::Transient { .. } => AnalysisFamily::Transient,
+            AnalysisKind::TransientHeat { .. } => AnalysisFamily::TransientHeat,
         }
     }
 }
@@ -241,10 +243,10 @@ pub struct Registry {
 }
 
 impl Registry {
-    /// MYSTRAN and CalculiX.
+    /// MYSTRAN, CalculiX and NASA NASTRAN-95.
     pub fn builtin() -> Registry {
         Registry {
-            solvers: vec![Arc::new(Mystran), Arc::new(CalculiX)],
+            solvers: vec![Arc::new(Mystran), Arc::new(CalculiX), Arc::new(Nastran95)],
         }
     }
 

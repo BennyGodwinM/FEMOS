@@ -60,6 +60,7 @@ pub fn model() -> Model {
                 ge: 0.0,
                 allowables: [345.0, 345.0, 207.0],
             },
+            plastic: Vec::new(),
             thermal: Some(Thermal {
                 conductivity: 121.0,
                 specific_heat: 8.75e8,
@@ -84,6 +85,7 @@ pub fn model() -> Model {
                 allowables: [1_500.0, 1_200.0, 50.0, 200.0, 70.0],
                 ge: 0.0,
             },
+            plastic: Vec::new(),
             thermal: None,
         },
     );
@@ -341,6 +343,7 @@ pub fn model() -> Model {
             params: Default::default(),
             extra_lines: Vec::new(),
             solution: Default::default(),
+            settings: Default::default(),
         },
     );
     m.analyses.insert(
@@ -360,6 +363,7 @@ pub fn model() -> Model {
             params: Default::default(),
             extra_lines: Vec::new(),
             solution: Default::default(),
+            settings: Default::default(),
         },
     );
     m

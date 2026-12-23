@@ -183,6 +183,7 @@ pub fn analysis_kind_name(k: &AnalysisKind) -> &'static str {
         AnalysisKind::SteadyHeat => "Steady Heat",
         AnalysisKind::FrequencyResponse { .. } => "Frequency Response",
         AnalysisKind::Transient { .. } => "Transient",
+        AnalysisKind::TransientHeat { .. } => "Transient Heat",
     }
 }
 
@@ -196,6 +197,9 @@ pub fn load_type_name(l: &Load) -> &'static str {
         Load::DefaultTemperature { .. } => "Default Temperature",
         Load::EnforcedDisplacement { .. } => "Enforced Displacement",
         Load::RotationalVelocity { .. } => "Rotational Velocity",
+        Load::HeatSource { .. } => "Heat Source",
+        Load::HeatFlux { .. } => "Heat Flux",
+        Load::Convection { .. } => "Convection",
     }
 }
 
@@ -225,6 +229,22 @@ pub fn load_description(l: &Load) -> String {
         Load::RotationalVelocity { node, omega, .. } => {
             format!("Spin through node {node} = {}", num(*omega))
         }
+        Load::HeatSource { node, power } => {
+            format!("Heat source at node {node} = {}", num(*power))
+        }
+        Load::HeatFlux { element, flux, .. } => {
+            format!("Heat flux into element {element} = {}", num(*flux))
+        }
+        Load::Convection {
+            element,
+            coefficient,
+            ambient,
+            ..
+        } => format!(
+            "Convection on element {element}, h = {}, ambient {}",
+            num(*coefficient),
+            num(*ambient)
+        ),
     }
 }
 
@@ -262,6 +282,10 @@ pub fn set_title(set: &sf_model::ResultSet, format: NumberFormat) -> String {
         ResultKind::Buckling { factor, .. } => (
             without(", factor ", "").or_else(|| without(" = ", "")),
             format!("factor {}", format.value(factor)),
+        ),
+        ResultKind::Frequency { frequency_hz } => (
+            without(", ", " Hz"),
+            format!("{} Hz", format.value(frequency_hz)),
         ),
         ResultKind::Static | ResultKind::Step { .. } => return set.title.clone(),
     };

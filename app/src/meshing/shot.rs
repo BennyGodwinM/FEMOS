@@ -49,6 +49,7 @@ fn start(s: &mut AppState) {
                 ge: 0.0,
                 allowables: [0.0; 3],
             },
+            plastic: Vec::new(),
             thermal: None,
         },
     );

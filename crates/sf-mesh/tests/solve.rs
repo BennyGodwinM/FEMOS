@@ -49,6 +49,7 @@ fn cantilever() -> Model {
                 ge: 0.0,
                 allowables: [0.0; 3],
             },
+            plastic: Vec::new(),
             thermal: None,
         },
     );
@@ -144,6 +145,7 @@ fn cantilever() -> Model {
             params: Default::default(),
             extra_lines: Vec::new(),
             solution: Default::default(),
+            settings: Default::default(),
         },
     );
     m

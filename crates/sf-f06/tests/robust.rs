@@ -20,6 +20,7 @@ fn finite(results: &Results) -> Result<(), String> {
             } => [frequency_hz, eigenvalue],
             ResultKind::Buckling { factor, .. } => [factor, 0.0],
             ResultKind::Step { time } => [time, 0.0],
+            ResultKind::Frequency { frequency_hz } => [frequency_hz, 0.0],
             ResultKind::Static => [0.0; 2],
         };
         if numbers.iter().any(|v| !v.is_finite()) {

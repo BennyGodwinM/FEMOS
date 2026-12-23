@@ -1,4 +1,4 @@
-//! Equations, boundary conditions, initial temperatures and steps.
+//! Equations, boundary conditions, initial conditions and steps.
 
 use super::mesh::Plan;
 use super::Writer;
@@ -9,20 +9,30 @@ use std::f64::consts::PI;
 
 const INITIAL: &str = "INITIAL CONDITIONS";
 
+/// Modes retained by a modal solution when the analysis does not say.
+pub const DEFAULT_RETAINED_MODES: u32 = 20;
+
 /// (node, dof) -> value
 type Values = BTreeMap<(Id, u8), f64>;
+
+/// (element, face 1.. or 0 for a shell) -> value
+type Faces<T> = BTreeMap<(Id, u8), T>;
 
 #[derive(Default)]
 struct Loads {
     cload: Values,
-    /// (element, face 1.. or 0 for a shell)
-    pressure: BTreeMap<(Id, u8), f64>,
+    pressure: Faces<f64>,
     gravity: Option<V3>,
     /// (omega squared, point, axis)
     spins: Vec<(f64, V3, V3)>,
     temps: BTreeMap<Id, f64>,
     default_temp: Option<f64>,
     enforced: Values,
+    /// Concentrated heat sources per node.
+    cflux: BTreeMap<Id, f64>,
+    dflux: Faces<f64>,
+    /// (coefficient, ambient temperature)
+    film: Faces<(f64, f64)>,
 }
 
 impl Loads {
@@ -35,21 +45,65 @@ impl Loads {
             || self.gravity.is_some()
             || !self.spins.is_empty()
     }
+    fn has_heat(&self) -> bool {
+        !self.cflux.is_empty() || !self.dflux.is_empty() || !self.film.is_empty()
+    }
 }
 
+/// The loads of one subcase: those applied as the procedure applies them, and
+/// those that follow a function of time or frequency.
+#[derive(Default)]
+struct StepLoads {
+    plain: Loads,
+    with: Vec<(Id, Loads)>,
+}
+
+impl StepLoads {
+    fn all(&self) -> impl Iterator<Item = &Loads> {
+        std::iter::once(&self.plain).chain(self.with.iter().map(|w| &w.1))
+    }
+}
+
+/// Which kinds of load an earlier step left behind (CalculiX keeps them).
 #[derive(Default)]
 struct Written {
     cload: bool,
     dload: bool,
     temps: bool,
+    cflux: bool,
+    dflux: bool,
+    film: bool,
+}
+
+fn is_heat(kind: &AnalysisKind) -> bool {
+    matches!(
+        kind,
+        AnalysisKind::SteadyHeat | AnalysisKind::TransientHeat { .. }
+    )
+}
+
+/// What the abscissa of a load's function is in this analysis, if it has one.
+fn function_domain(kind: &AnalysisKind) -> Option<FunctionDomain> {
+    match kind {
+        AnalysisKind::NonlinearStatic { .. }
+        | AnalysisKind::Transient { .. }
+        | AnalysisKind::TransientHeat { .. } => Some(FunctionDomain::Time),
+        AnalysisKind::FrequencyResponse { .. } => Some(FunctionDomain::Frequency),
+        _ => None,
+    }
+}
+
+fn amplitude_name(id: Id) -> String {
+    format!("SF_F{id}")
 }
 
 impl<'a> Writer<'a> {
-    /// The loads of a load set or load combination with their factors.
-    fn load_list(&mut self, id: Id) -> Vec<(f64, &'a Load)> {
+    /// The loads of a load set or load combination with their factors and the
+    /// set each comes from.
+    fn load_list(&mut self, id: Id) -> Vec<(f64, Id, &'a Load)> {
         let model = self.model;
         if let Some(set) = model.load_sets.get(&id) {
-            return set.loads.iter().map(|l| (1.0, l)).collect();
+            return set.loads.iter().map(|l| (1.0, id, l)).collect();
         }
         let Some(c) = model.load_combinations.get(&id) else {
             self.warn(format!("load set {id} does not exist"));
@@ -58,7 +112,7 @@ impl<'a> Writer<'a> {
         let mut out = Vec::new();
         for &(factor, set) in &c.terms {
             match model.load_sets.get(&set) {
-                Some(s) => out.extend(s.loads.iter().map(|l| (c.scale * factor, l))),
+                Some(s) => out.extend(s.loads.iter().map(|l| (c.scale * factor, set, l))),
                 None => self.warn(format!(
                     "load combination {id} refers to the missing load set {set}"
                 )),
@@ -215,8 +269,7 @@ impl<'a> Writer<'a> {
         }
     }
 
-    fn step_loads(&mut self, plan: &Plan, sub: &Subcase) -> Loads {
-        let mut out = Loads::default();
+    fn step_loads(&mut self, plan: &Plan, sub: &Subcase) -> StepLoads {
         let mut list = Vec::new();
         if let Some(id) = sub.load_set {
             list = self.load_list(id);
@@ -226,7 +279,7 @@ impl<'a> Writer<'a> {
             let before = temps.len();
             let temps: Vec<_> = temps
                 .into_iter()
-                .filter(|(_, l)| {
+                .filter(|(_, _, l)| {
                     matches!(
                         l,
                         Load::NodalTemperature { .. } | Load::DefaultTemperature { .. }
@@ -240,6 +293,81 @@ impl<'a> Writer<'a> {
             }
             list.extend(temps);
         }
+        let mut parts: BTreeMap<Option<Id>, Vec<(f64, &'a Load)>> = BTreeMap::new();
+        for (factor, set, load) in list {
+            let function = self.function_of(set);
+            parts.entry(function).or_default().push((factor, load));
+        }
+        let mut out = StepLoads::default();
+        for (function, list) in parts {
+            let loads = self.accumulate(plan, list);
+            match function {
+                Some(id) => out.with.push((id, loads)),
+                None => out.plain = loads,
+            }
+        }
+        let mut seen = BTreeSet::new();
+        if out
+            .all()
+            .flat_map(|l| l.cload.keys())
+            .any(|k| !seen.insert(*k))
+        {
+            self.warn(format!(
+                "subcase {}: a node and direction carries loads with different functions; CalculiX keeps only one of them",
+                sub.id
+            ));
+        }
+        out
+    }
+
+    /// The function a load set follows in this analysis.
+    fn function_of(&mut self, set: Id) -> Option<Id> {
+        let a = self.analysis?;
+        let id = *a.settings.load_functions.get(&set)?;
+        let wanted = function_domain(&a.kind);
+        match (self.model.functions.get(&id), wanted) {
+            (_, None) => {
+                self.count("load functions do not apply to this analysis type and are ignored");
+                None
+            }
+            (None, _) => {
+                self.warn(format!(
+                    "function {id} does not exist; load set {set} is applied without it"
+                ));
+                None
+            }
+            (Some(f), Some(domain)) if f.domain != domain => {
+                self.warn(format!("function {id} is not a {domain:?} function; load set {set} is applied without it"));
+                None
+            }
+            (Some(f), _) if f.points.is_empty() => {
+                self.warn(format!(
+                    "function {id} has no points; load set {set} is applied without it"
+                ));
+                None
+            }
+            _ => Some(id),
+        }
+    }
+
+    fn face_of(&self, plan: &Plan, element: Id, face: Option<(Id, Id)>) -> Option<u8> {
+        self.model
+            .elements
+            .get(&element)
+            .filter(|e| plan.emitted.contains(&e.id))
+            .and_then(|e| {
+                use ElementKind::*;
+                match e.kind {
+                    Tria3 | Quad4 | Tria6 | Quad8 => Some(0),
+                    _ => face
+                        .and_then(|f| order::face_from_pair(e.kind, &e.nodes, f))
+                        .map(|f| f as u8 + 1),
+                }
+            })
+    }
+
+    fn accumulate(&mut self, plan: &Plan, list: Vec<(f64, &'a Load)>) -> Loads {
+        let mut out = Loads::default();
         let mut gravity: Option<V3> = None;
         for (factor, load) in list {
             match load {
@@ -270,21 +398,7 @@ impl<'a> Writer<'a> {
                         self.count("pressures with a direction vector cannot be expressed");
                         continue;
                     }
-                    let found = self
-                        .model
-                        .elements
-                        .get(element)
-                        .filter(|e| plan.emitted.contains(&e.id))
-                        .and_then(|e| {
-                            use ElementKind::*;
-                            match e.kind {
-                                Tria3 | Quad4 | Tria6 | Quad8 => Some(0),
-                                _ => face
-                                    .and_then(|f| order::face_from_pair(e.kind, &e.nodes, f))
-                                    .map(|f| f as u8 + 1),
-                            }
-                        });
-                    match found {
+                    match self.face_of(plan, *element, *face) {
                         Some(f) => {
                             *out.pressure.entry((*element, f)).or_default() += factor * pressure
                         }
@@ -293,6 +407,35 @@ impl<'a> Writer<'a> {
                         }
                     }
                 }
+                Load::HeatSource { node, power } => {
+                    if self.positions.contains_key(node) {
+                        *out.cflux.entry(*node).or_default() += factor * power;
+                    } else {
+                        self.count("heat sources on missing nodes are not written");
+                    }
+                }
+                Load::HeatFlux {
+                    element,
+                    face,
+                    flux,
+                } => match self.face_of(plan, *element, *face) {
+                    Some(f) if f > 0 => {
+                        *out.dflux.entry((*element, f)).or_default() += factor * flux
+                    }
+                    _ => self.count("heat fluxes are written for solid element faces only"),
+                },
+                Load::Convection {
+                    element,
+                    face,
+                    coefficient,
+                    ambient,
+                } => match self.face_of(plan, *element, *face) {
+                    Some(f) if f > 0 => {
+                        out.film
+                            .insert((*element, f), (factor * coefficient, *ambient));
+                    }
+                    _ => self.count("convection is written for solid element faces only"),
+                },
                 Load::Gravity { cs, accel } => {
                     let at = [0.0; 3];
                     let basic = if *cs == 0 {
@@ -420,17 +563,20 @@ impl<'a> Writer<'a> {
     pub(super) fn conditions_and_steps(&mut self, plan: &Plan) {
         let model = self.model;
         let analysis = self.analysis;
-        let heat = analysis.is_some_and(|a| a.kind == AnalysisKind::SteadyHeat);
+        let heat = analysis.is_some_and(|a| is_heat(&a.kind));
+        let settings = analysis.map(|a| a.settings.clone()).unwrap_or_default();
         let subcases: &[Subcase] = analysis.map_or(&[], |a| &a.subcases);
         let initial = model.load_sets.values().find(|s| s.title == INITIAL);
 
-        let loads: Vec<Loads> = subcases.iter().map(|s| self.step_loads(plan, s)).collect();
+        self.amplitudes();
+        let loads: Vec<StepLoads> = subcases.iter().map(|s| self.step_loads(plan, s)).collect();
 
         // Constraints shared by every step are written once at model level.
         let mut boundaries: Vec<Values> = subcases
             .iter()
             .zip(&loads)
             .map(|(s, l)| {
+                let l = &l.plain;
                 let mut values = self.boundary_values(plan, s.constraint_set, &l.enforced, heat);
                 if heat {
                     if l.default_temp.is_some() {
@@ -456,7 +602,10 @@ impl<'a> Writer<'a> {
             }
         }
         let shared = boundaries.windows(2).all(|w| w[0] == w[1])
-            && loads.iter().all(|l| l.enforced.is_empty());
+            && loads
+                .iter()
+                .flat_map(StepLoads::all)
+                .all(|l| l.enforced.is_empty());
 
         let equation_sets: Vec<Id> = match analysis {
             None => model.constraint_sets.keys().copied().collect(),
@@ -489,13 +638,19 @@ impl<'a> Writer<'a> {
             }
         }
 
-        let thermal = !heat && loads.iter().any(Loads::has_temps);
-        let reference = if thermal {
-            self.reference_temperature()
-        } else {
-            0.0
+        let thermal = !heat && loads.iter().flat_map(StepLoads::all).any(Loads::has_temps);
+        let reference = match settings.initial_temperature {
+            Some(t) => t,
+            None if thermal => self.reference_temperature(),
+            None => 0.0,
         };
-        if initial.is_some() || thermal {
+        let transient_heat =
+            analysis.is_some_and(|a| matches!(a.kind, AnalysisKind::TransientHeat { .. }));
+        if initial.is_some()
+            || thermal
+            || transient_heat
+            || (heat && settings.initial_temperature.is_some())
+        {
             self.line("*INITIAL CONDITIONS, TYPE=TEMPERATURE");
             match initial {
                 Some(set) => {
@@ -520,6 +675,23 @@ impl<'a> Writer<'a> {
             }
         }
 
+        if let Some(v) = settings.initial_velocity.filter(|v| *v != [0.0; 3]) {
+            if analysis.is_some_and(|a| {
+                matches!(a.kind, AnalysisKind::Transient { .. })
+                    && a.settings.method == DynamicMethod::Direct
+            }) {
+                self.line("*INITIAL CONDITIONS, TYPE=VELOCITY");
+                for (dof, value) in v.iter().enumerate() {
+                    if *value != 0.0 {
+                        let value = self.real(*value);
+                        self.line(format!("SF_NALL, {}, {value}", dof + 1));
+                    }
+                }
+            } else {
+                self.warn("an initial velocity is written for a direct transient analysis only");
+            }
+        }
+
         self.not_written(initial.map(|s| s.id));
 
         for l in std::mem::take(&mut self.model_lines) {
@@ -539,6 +711,7 @@ impl<'a> Writer<'a> {
             }
             let needs_all = loads
                 .iter()
+                .flat_map(StepLoads::all)
                 .any(|l| l.gravity.is_some() || !l.spins.is_empty())
                 || self.opts.print_dat;
             if needs_all && !plan.loaded.is_empty() {
@@ -615,11 +788,112 @@ impl<'a> Writer<'a> {
         }
     }
 
+    /// `*AMPLITUDE` for every function the analysis applies a load set with.
+    fn amplitudes(&mut self) {
+        let Some(a) = self.analysis else { return };
+        let ids: BTreeSet<Id> = a.settings.load_functions.values().copied().collect();
+        let Some(domain) = function_domain(&a.kind) else {
+            return;
+        };
+        for id in ids {
+            let Some(f) = self.model.functions.get(&id) else {
+                continue;
+            };
+            if f.domain != domain || f.points.is_empty() {
+                continue;
+            }
+            self.line(format!("*AMPLITUDE, NAME={}", amplitude_name(id)));
+            for chunk in f.points.chunks(4) {
+                let line: Vec<String> = chunk.iter().map(|p| self.reals(p)).collect();
+                self.line(line.join(", "));
+            }
+        }
+    }
+
     /// A procedure card with the chosen equation solver.
     fn procedure(&self, card: &str) -> String {
         match self.solver {
             Some(s) => format!("{card}, SOLVER={s}"),
             None => card.to_string(),
+        }
+    }
+
+    /// The data line of an incremented procedure: first increment, period, and
+    /// the bounds where given.
+    fn increments(&mut self, first: f64, period: f64, a: &Analysis) {
+        let s = &a.settings;
+        let mut line = self.reals(&[first, period]);
+        match (s.min_increment, s.max_increment) {
+            (None, None) => {}
+            (Some(low), None) => line += &format!(", {}", self.real(low)),
+            (low, Some(high)) => {
+                let low = low.map(|v| self.real(v)).unwrap_or_default();
+                line += &format!(", {low}, {}", self.real(high));
+            }
+        }
+        self.line(line);
+    }
+
+    fn controls(&mut self, a: &Analysis) {
+        let s = &a.settings;
+        if s.residual_tolerance.is_none() && s.correction_tolerance.is_none() {
+            return;
+        }
+        self.line("*CONTROLS, PARAMETERS=FIELD");
+        // CalculiX's own values where only one is given.
+        let line = self.reals(&[
+            s.residual_tolerance.unwrap_or(0.005),
+            s.correction_tolerance.unwrap_or(0.01),
+        ]);
+        self.line(line);
+    }
+
+    fn modal_damping(&mut self, a: &Analysis, ratio: f64, modes: u32) {
+        let s = &a.settings;
+        if let Some([alpha, beta]) = s.rayleigh {
+            self.line("*MODAL DAMPING, RAYLEIGH");
+            let line = self.reals(&[alpha, beta]);
+            self.line(format!(",, {line}"));
+            if ratio != 0.0 || !s.damping_table.is_empty() {
+                self.warn(
+                    "Rayleigh damping is given, so the damping ratios are not written".to_string(),
+                );
+            }
+            return;
+        }
+        if !s.damping_table.is_empty() {
+            self.line("*MODAL DAMPING");
+            for d in &s.damping_table {
+                let value = self.real(d.ratio);
+                self.line(format!("{}, {}, {value}", d.first_mode, d.last_mode));
+            }
+        } else if ratio != 0.0 {
+            self.line("*MODAL DAMPING");
+            let value = self.real(ratio);
+            self.line(format!("1, {modes}, {value}"));
+        }
+    }
+
+    /// The first step of a modal solution: the modes it superposes.
+    fn mode_step(&mut self, a: &Analysis, boundary: Option<&(bool, Values)>) -> u32 {
+        let modes = a.settings.modes.unwrap_or(DEFAULT_RETAINED_MODES).max(1);
+        self.line("*STEP");
+        self.line(self.procedure("*FREQUENCY, STORAGE=YES"));
+        self.line(modes.to_string());
+        self.boundary_change(boundary);
+        self.line("*END STEP");
+        modes
+    }
+
+    fn boundary_change(&mut self, boundary: Option<&(bool, Values)>) {
+        if let Some((removes, values)) = boundary {
+            if *removes {
+                self.line("*BOUNDARY, OP=NEW");
+                self.boundary_lines(values);
+            } else if !values.is_empty() {
+                self.line("*BOUNDARY");
+                self.boundary_lines(values);
+            }
         }
     }
 
@@ -630,7 +904,7 @@ impl<'a> Writer<'a> {
         a: &Analysis,
         index: usize,
         sub: &Subcase,
-        load: &Loads,
+        load: &StepLoads,
         boundary: Option<&(bool, Values)>,
         reference: Option<f64>,
         written: &mut Written,
@@ -639,8 +913,9 @@ impl<'a> Writer<'a> {
             let title = sub.title.replace(['\n', '\r'], " ");
             self.line(format!("** {title}"));
         }
-        let heat = a.kind == AnalysisKind::SteadyHeat;
+        let heat = is_heat(&a.kind);
         let mut mechanical = !heat;
+        let mut boundary = boundary;
         match &a.kind {
             AnalysisKind::Static => {
                 self.line("*STEP");
@@ -653,11 +928,24 @@ impl<'a> Writer<'a> {
             } => {
                 let nlgeom = if *large_displacement { ", NLGEOM" } else { "" };
                 self.line(format!("*STEP, INC={max_increments}{nlgeom}"));
-                self.line(self.procedure("*STATIC"));
+                let fixed = if a.settings.fixed_increment {
+                    ", DIRECT"
+                } else {
+                    ""
+                };
+                self.line(self.procedure(&format!("*STATIC{fixed}")));
+                let period = a.settings.step_time.unwrap_or(1.0);
+                let s = &a.settings;
                 if *initial_increment > 0.0 {
-                    let line = self.reals(&[*initial_increment, 1.0]);
-                    self.line(line);
+                    self.increments(*initial_increment, period, a);
+                } else if s.step_time.is_some()
+                    || s.min_increment.is_some()
+                    || s.max_increment.is_some()
+                {
+                    // CalculiX's own first increment is the whole step.
+                    self.increments(period, period, a);
                 }
+                self.controls(a);
             }
             AnalysisKind::Modes {
                 count,
@@ -669,10 +957,28 @@ impl<'a> Writer<'a> {
                 if !method.is_empty() && !method.eq_ignore_ascii_case("LANCZOS") {
                     self.warn(format!("eigenvalue method {method} is not available; CalculiX uses Lanczos (ARPACK)"));
                 }
-                if load.has_mechanical() || load.has_temps() {
-                    self.count("loads of a frequency subcase are not written");
+                let preload = a.settings.prestressed;
+                if preload {
+                    let all = load.all().any(|l| l.has_mechanical() || l.has_temps());
+                    if !all {
+                        self.warn(format!(
+                            "subcase {}: prestressed modes without a load to stress the structure",
+                            sub.id
+                        ));
+                    }
+                    self.line("** Preload of the prestressed modes");
+                    self.line("*STEP");
+                    self.line(self.procedure("*STATIC"));
+                    self.boundary_change(boundary.take());
+                    self.step_body(plan, &load.plain, &[], true, reference, written);
+                    self.line("*END STEP");
+                    self.line("*STEP, PERTURBATION");
+                } else {
+                    if load.all().any(|l| l.has_mechanical() || l.has_temps()) {
+                        self.count("loads of a frequency subcase are not written");
+                    }
+                    self.line("*STEP");
                 }
-                self.line("*STEP");
                 self.line(self.procedure("*FREQUENCY"));
                 let mut line = count.to_string();
                 if f_min.is_some() || f_max.is_some() {
@@ -683,7 +989,7 @@ impl<'a> Writer<'a> {
                 self.line(line.trim_end_matches([' ', ',']));
             }
             AnalysisKind::Buckling { count } => {
-                if !load.has_mechanical() && !load.has_temps() {
+                if !load.plain.has_mechanical() && !load.plain.has_temps() {
                     self.warn(format!("subcase {}: buckling without a load", sub.id));
                 }
                 self.line("*STEP");
@@ -691,94 +997,86 @@ impl<'a> Writer<'a> {
                 self.line(count.to_string());
             }
             AnalysisKind::SteadyHeat => {
-                if load.has_mechanical() {
+                if load.all().any(Loads::has_mechanical) {
                     self.count("mechanical loads are not written in a heat transfer step");
                 }
                 self.line("*STEP");
                 self.line(self.procedure("*HEAT TRANSFER, STEADY STATE"));
             }
-            // Rejected before writing started.
-            AnalysisKind::FrequencyResponse { .. } | AnalysisKind::Transient { .. } => return,
+            AnalysisKind::TransientHeat { time_step, steps } => {
+                if load.all().any(Loads::has_mechanical) {
+                    self.count("mechanical loads are not written in a heat transfer step");
+                }
+                let period = time_step * f64::from(*steps);
+                let fixed = if a.settings.max_increment.is_none() {
+                    ", DIRECT"
+                } else {
+                    ""
+                };
+                self.line(format!("*STEP, INC={}", increment_limit(*steps)));
+                self.line(self.procedure(&format!("*HEAT TRANSFER{fixed}")));
+                self.increments(*time_step, period, a);
+            }
+            AnalysisKind::Transient {
+                time_step,
+                steps,
+                damping,
+            } => {
+                let period = time_step * f64::from(*steps);
+                if a.settings.method == DynamicMethod::Modal {
+                    let modes = self.mode_step(a, boundary.take());
+                    self.line(format!("*STEP, INC={}", increment_limit(*steps)));
+                    self.line("*MODAL DYNAMIC");
+                    let line = self.reals(&[*time_step, period]);
+                    self.line(line);
+                    self.modal_damping(a, *damping, modes);
+                } else {
+                    if *damping != 0.0 || !a.settings.damping_table.is_empty() {
+                        self.warn("modal damping ratios have no meaning in direct integration: use Rayleigh damping".to_string());
+                    }
+                    let fixed = if a.settings.max_increment.is_none() {
+                        ", DIRECT"
+                    } else {
+                        ""
+                    };
+                    self.line(format!("*STEP, INC={}", increment_limit(*steps)));
+                    self.line(self.procedure(&format!("*DYNAMIC{fixed}")));
+                    self.increments(*time_step, period, a);
+                }
+            }
+            AnalysisKind::FrequencyResponse {
+                f_start,
+                f_end,
+                steps,
+                damping,
+            } => {
+                let modes = self.mode_step(a, boundary.take());
+                self.line("*STEP");
+                self.line("*STEADY STATE DYNAMICS");
+                let mut line = format!("{}, {}", self.real(*f_start), self.real(*f_end));
+                line += &format!(", {}", (*steps).max(2));
+                if let Some(bias) = a.settings.frequency_bias {
+                    line += &format!(", {}", self.real(bias));
+                }
+                self.line(line);
+                self.modal_damping(a, *damping, modes);
+            }
         }
 
-        if let Some((removes, values)) = boundary {
-            if *removes {
-                self.line("*BOUNDARY, OP=NEW");
-                self.boundary_lines(values);
-            } else if !values.is_empty() {
-                self.line("*BOUNDARY");
-                self.boundary_lines(values);
-            }
-        }
-        let empty = Loads::default();
-        let applied = if mechanical { load } else { &empty };
-        // Loads persist from step to step in CalculiX, so later steps replace them.
-        if written.cload || !applied.cload.is_empty() {
-            self.line(if written.cload {
-                "*CLOAD, OP=NEW"
-            } else {
-                "*CLOAD"
-            });
-            written.cload = true;
-            for (&(node, dof), &v) in &applied.cload {
-                let v = self.real(v);
-                self.line(format!("{node}, {dof}, {v}"));
-            }
-        }
-        if plan.loaded.is_empty() && (applied.gravity.is_some() || !applied.spins.is_empty()) {
-            self.count("gravity and rotation loads are not written: no element carries mass");
-        }
-        let any_dload =
-            !applied.pressure.is_empty() || applied.gravity.is_some() || !applied.spins.is_empty();
-        if written.dload || any_dload {
-            self.line(if written.dload {
-                "*DLOAD, OP=NEW"
-            } else {
-                "*DLOAD"
-            });
-            written.dload = true;
-            for (&(element, face), &p) in &applied.pressure {
-                let label = if face == 0 {
-                    "P".to_string()
-                } else {
-                    format!("P{face}")
-                };
-                let p = self.real(p);
-                self.line(format!("{element}, {label}, {p}"));
-            }
-            if !plan.loaded.is_empty() {
-                if let Some(g) = applied.gravity {
-                    let size = order::dot(g, g).sqrt();
-                    let line = format!(
-                        "SF_ALL, GRAV, {}, {}",
-                        self.real(size),
-                        self.reals(&order::scale(g, 1.0 / size))
-                    );
-                    self.line(line);
-                }
-                for &(w2, p, n) in &applied.spins {
-                    let line = format!(
-                        "SF_ALL, CENTRIF, {}, {}, {}",
-                        self.real(w2),
-                        self.reals(&p),
-                        self.reals(&n)
-                    );
-                    self.line(line);
-                }
-            }
-        }
-        if let Some(reference) = reference {
-            if mechanical && (load.has_temps() || written.temps) {
-                written.temps = true;
-                self.line("*TEMPERATURE");
-                // Nodes without a value go back to the stress free state.
-                let t = self.real(load.default_temp.unwrap_or(reference));
-                self.line(format!("SF_NALL, {t}"));
-                for (&node, &t) in &load.temps {
-                    let t = self.real(t);
-                    self.line(format!("{node}, {t}"));
-                }
-            }
+        self.boundary_change(boundary);
+        if heat {
+            self.heat_body(&load.plain, &load.with, written);
+        } else {
+            let empty = StepLoads::default();
+            let applied = if mechanical { load } else { &empty };
+            self.step_body(
+                plan,
+                &applied.plain,
+                &applied.with,
+                mechanical,
+                reference,
+                written,
+            );
         }
         for block in self
             .passthrough
@@ -795,6 +1093,199 @@ impl<'a> Writer<'a> {
         }
         self.output_requests(plan, a, heat);
         self.line("*END STEP");
+    }
+
+    /// Heat loads and time-dependent prescribed temperatures of one step.
+    fn heat_body(&mut self, plain: &Loads, with: &[(Id, Loads)], written: &mut Written) {
+        for (function, l) in with {
+            let temps: Values = l.temps.iter().map(|(&n, &t)| ((n, 11), t)).collect();
+            if !temps.is_empty() {
+                self.line(format!(
+                    "*BOUNDARY, AMPLITUDE={}",
+                    amplitude_name(*function)
+                ));
+                self.boundary_lines(&temps);
+            }
+        }
+        let parts: Vec<(Option<Id>, &Loads)> = std::iter::once((None, plain))
+            .chain(with.iter().map(|(f, l)| (Some(*f), l)))
+            .collect();
+        let tail = |function: Option<Id>| {
+            function.map_or_else(String::new, |f| {
+                format!(", AMPLITUDE={}", amplitude_name(f))
+            })
+        };
+        // Loads persist from step to step, so later steps replace them.
+        if written.cflux || parts.iter().any(|p| !p.1.cflux.is_empty()) {
+            let mut op = if written.cflux { ", OP=NEW" } else { "" };
+            written.cflux = true;
+            for &(function, l) in &parts {
+                if l.cflux.is_empty() && op.is_empty() {
+                    continue;
+                }
+                self.line(format!("*CFLUX{op}{}", tail(function)));
+                op = "";
+                for (&node, &q) in &l.cflux {
+                    let q = self.real(q);
+                    self.line(format!("{node}, 11, {q}"));
+                }
+            }
+        }
+        if written.dflux || parts.iter().any(|p| !p.1.dflux.is_empty()) {
+            let mut op = if written.dflux { ", OP=NEW" } else { "" };
+            written.dflux = true;
+            for &(function, l) in &parts {
+                if l.dflux.is_empty() && op.is_empty() {
+                    continue;
+                }
+                self.line(format!("*DFLUX{op}{}", tail(function)));
+                op = "";
+                for (&(element, face), &q) in &l.dflux {
+                    let q = self.real(q);
+                    self.line(format!("{element}, S{face}, {q}"));
+                }
+            }
+        }
+        if written.film || parts.iter().any(|p| !p.1.film.is_empty()) {
+            let mut op = if written.film { ", OP=NEW" } else { "" };
+            written.film = true;
+            for &(function, l) in &parts {
+                if l.film.is_empty() && op.is_empty() {
+                    continue;
+                }
+                self.line(format!("*FILM{op}{}", tail(function)));
+                op = "";
+                for (&(element, face), &(h, ambient)) in &l.film {
+                    let line = self.reals(&[ambient, h]);
+                    self.line(format!("{element}, F{face}, {line}"));
+                }
+            }
+        }
+    }
+
+    /// Mechanical loads and temperatures of one step.
+    fn step_body(
+        &mut self,
+        plan: &Plan,
+        plain: &Loads,
+        with: &[(Id, Loads)],
+        mechanical: bool,
+        reference: Option<f64>,
+        written: &mut Written,
+    ) {
+        let parts: Vec<(Option<Id>, &Loads)> = std::iter::once((None, plain))
+            .chain(with.iter().map(|(f, l)| (Some(*f), l)))
+            .collect();
+        let tail = |function: Option<Id>| {
+            function.map_or_else(String::new, |f| {
+                format!(", AMPLITUDE={}", amplitude_name(f))
+            })
+        };
+        if parts.iter().any(|p| p.1.has_heat()) {
+            self.count("heat loads are not written in a structural step");
+        }
+        // Loads persist from step to step in CalculiX, so later steps replace them.
+        if written.cload || parts.iter().any(|p| !p.1.cload.is_empty()) {
+            let mut op = if written.cload { ", OP=NEW" } else { "" };
+            written.cload = true;
+            for &(function, l) in &parts {
+                if l.cload.is_empty() && op.is_empty() {
+                    continue;
+                }
+                self.line(format!("*CLOAD{op}{}", tail(function)));
+                op = "";
+                for (&(node, dof), &v) in &l.cload {
+                    let v = self.real(v);
+                    self.line(format!("{node}, {dof}, {v}"));
+                }
+            }
+        }
+        if plan.loaded.is_empty()
+            && parts
+                .iter()
+                .any(|p| p.1.gravity.is_some() || !p.1.spins.is_empty())
+        {
+            self.count("gravity and rotation loads are not written: no element carries mass");
+        }
+        let any_dload =
+            |l: &Loads| !l.pressure.is_empty() || l.gravity.is_some() || !l.spins.is_empty();
+        if written.dload || parts.iter().any(|p| any_dload(p.1)) {
+            let mut op = if written.dload { ", OP=NEW" } else { "" };
+            written.dload = true;
+            for &(function, l) in &parts {
+                if !any_dload(l) && op.is_empty() {
+                    continue;
+                }
+                self.line(format!("*DLOAD{op}{}", tail(function)));
+                op = "";
+                for (&(element, face), &p) in &l.pressure {
+                    let label = if face == 0 {
+                        "P".to_string()
+                    } else {
+                        format!("P{face}")
+                    };
+                    let p = self.real(p);
+                    self.line(format!("{element}, {label}, {p}"));
+                }
+                if plan.loaded.is_empty() {
+                    continue;
+                }
+                if let Some(g) = l.gravity {
+                    let size = order::dot(g, g).sqrt();
+                    let line = format!(
+                        "SF_ALL, GRAV, {}, {}",
+                        self.real(size),
+                        self.reals(&order::scale(g, 1.0 / size))
+                    );
+                    self.line(line);
+                }
+                for &(w2, p, n) in &l.spins {
+                    let line = format!(
+                        "SF_ALL, CENTRIF, {}, {}, {}",
+                        self.real(w2),
+                        self.reals(&p),
+                        self.reals(&n)
+                    );
+                    self.line(line);
+                }
+            }
+        }
+        // Enforced motion that follows a function.
+        for (function, l) in with {
+            if !l.enforced.is_empty() {
+                let values: Values = l
+                    .enforced
+                    .iter()
+                    .map(|(&(n, d), &v)| (Self::redirect(plan, n, d), v))
+                    .collect();
+                self.line(format!(
+                    "*BOUNDARY, AMPLITUDE={}",
+                    amplitude_name(*function)
+                ));
+                self.boundary_lines(&values);
+            }
+        }
+        if let Some(reference) = reference {
+            let temps = parts.iter().any(|p| p.1.has_temps());
+            if mechanical && (temps || written.temps) {
+                written.temps = true;
+                for &(function, l) in &parts {
+                    if function.is_some() && !l.has_temps() {
+                        continue;
+                    }
+                    self.line(format!("*TEMPERATURE{}", tail(function)));
+                    // Nodes without a value go back to the stress free state.
+                    if function.is_none() || l.default_temp.is_some() {
+                        let t = self.real(l.default_temp.unwrap_or(reference));
+                        self.line(format!("SF_NALL, {t}"));
+                    }
+                    for (&node, &t) in &l.temps {
+                        let t = self.real(t);
+                        self.line(format!("{node}, {t}"));
+                    }
+                }
+            }
+        }
     }
 
     fn output_requests(&mut self, plan: &Plan, a: &Analysis, heat: bool) {
@@ -818,6 +1309,8 @@ impl<'a> Writer<'a> {
         if !heat && o.element_forces && o.stress && beams {
             self.count("CalculiX replaces beam stresses with section forces, so only stresses are requested");
         }
+        let plastic = matches!(a.kind, AnalysisKind::NonlinearStatic { .. })
+            && self.model.materials.values().any(|m| !m.plastic.is_empty());
         let (node, element) = if heat {
             (
                 pick(&[(o.displacement, "NT"), (o.constraint_forces, "RFL")]),
@@ -833,31 +1326,44 @@ impl<'a> Writer<'a> {
                 ]),
             )
         };
+        let every = match a.settings.output_every {
+            Some(n) if n > 1 => format!(", FREQUENCY={n}"),
+            _ => String::new(),
+        };
+        let two_d = if section_forces { ", OUTPUT=2D" } else { "" };
         if !node.is_empty() {
-            self.line(if section_forces {
-                "*NODE FILE, OUTPUT=2D"
-            } else {
-                "*NODE FILE"
-            });
+            self.line(format!("*NODE FILE{two_d}{every}"));
             self.line(&node);
         }
-        if !element.is_empty() {
-            self.line(if section_forces {
-                "*EL FILE, SECTION FORCES"
+        // PEEQ goes to the .frd only.
+        let filed = match (plastic && !section_forces, element.is_empty()) {
+            (false, _) => element.clone(),
+            (true, true) => "PEEQ".to_string(),
+            (true, false) => format!("{element}, PEEQ"),
+        };
+        if !filed.is_empty() {
+            let forces = if section_forces {
+                ", SECTION FORCES"
             } else {
-                "*EL FILE"
-            });
-            self.line(&element);
+                ""
+            };
+            self.line(format!("*EL FILE{forces}{every}"));
+            self.line(&filed);
         }
         if self.opts.print_dat {
             if !node.is_empty() {
-                self.line("*NODE PRINT, NSET=SF_NALL");
+                self.line(format!("*NODE PRINT, NSET=SF_NALL{every}"));
                 self.line(&node);
             }
             if !element.is_empty() && !plan.loaded.is_empty() && !section_forces {
-                self.line("*EL PRINT, ELSET=SF_ALL");
+                self.line(format!("*EL PRINT, ELSET=SF_ALL{every}"));
                 self.line(&element);
             }
         }
     }
+}
+
+/// `INC` of a step of `steps` increments, with room for cut-backs.
+fn increment_limit(steps: u32) -> u64 {
+    u64::from(steps).saturating_mul(10).max(100)
 }

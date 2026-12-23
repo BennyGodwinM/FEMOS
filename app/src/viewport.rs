@@ -123,6 +123,8 @@ pub struct Viewport {
     shared: Shared,
     /// Which uploaded scene shows.
     scene_index: usize,
+    /// The first output set of a multi-set animation, from 0.
+    first_set: usize,
     last_time: Option<f64>,
     /// The value under the last click: where, and what to say.
     query: Option<(glam::Vec2, String)>,
@@ -194,6 +196,7 @@ impl Viewport {
         if !self.player.active() {
             self.deformed_before = self.display.deform;
         }
+        self.first_set = 0;
         self.player.start(mode);
         self.display.animate = true;
         self.display.deform = true;
@@ -210,12 +213,23 @@ impl Viewport {
         self.frames_built.clear();
     }
 
+    /// Animates the output sets from `first` (from 0) to the last one.
+    pub fn animate_sets_from(&mut self, first: usize) {
+        self.animate(Mode::Sets);
+        self.first_set = first;
+        self.frames_built.clear();
+    }
+
     /// Number of frames of the animation running.
     pub fn frame_count(&self, results: &Results, post: &PostSettings) -> usize {
         match self.player.mode {
             Mode::Off => 0,
             Mode::Single => post.animation_frames.max(2) as usize,
-            Mode::Sets => results.sets.len().min(post.animation_sets),
+            Mode::Sets => results
+                .sets
+                .len()
+                .saturating_sub(self.first_set)
+                .min(post.animation_sets),
         }
     }
 
@@ -474,7 +488,7 @@ impl Viewport {
             0
         };
         let index = if sets > 0 {
-            self.player.frame % sets
+            self.first_set + self.player.frame % sets
         } else {
             0
         };
@@ -484,7 +498,7 @@ impl Viewport {
         if fresh {
             self.query = None;
             self.frames_built.clear();
-            self.frames_built.resize(sets, None);
+            self.frames_built.resize(self.first_set + sets, None);
             self.shared = if sets > 0 {
                 self.common(doc, graphics, post, sets)
             } else {
@@ -580,7 +594,8 @@ impl Viewport {
         sets: usize,
     ) -> Shared {
         let v = &graphics.view;
-        let results = &doc.results.sets[..sets.min(doc.results.sets.len())];
+        let first = self.first_set.min(doc.results.sets.len());
+        let results = &doc.results.sets[first..(first + sets).min(doc.results.sets.len())];
         let vector = self.display.vector.clone().or_else(|| {
             let first = geometry::shown_set(&doc.results, &self.display, doc.active)?;
             first.vectors.first().map(|v| v.name.clone())

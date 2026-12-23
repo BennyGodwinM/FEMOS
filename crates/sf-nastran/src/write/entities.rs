@@ -75,8 +75,12 @@ impl Writer<'_> {
             }
             self.title("Load Set", set.id, &set.title);
             for load in &set.loads {
-                let e = self.load_entry(set.id, load);
-                self.emit(&e)?;
+                match self.load_entry(set.id, load) {
+                    Some(e) => self.emit(&e)?,
+                    None => self
+                        .warnings
+                        .add("heat loads are not written: MYSTRAN has no heat transfer solution"),
+                }
             }
         }
         for c in model.load_combinations.values() {
@@ -141,8 +145,8 @@ impl Writer<'_> {
         Ok(())
     }
 
-    fn load_entry(&self, sid: Id, load: &Load) -> Entry {
-        match load {
+    fn load_entry(&self, sid: Id, load: &Load) -> Option<Entry> {
+        Some(match load {
             Load::Force { node, cs, vector } | Load::Moment { node, cs, vector } => {
                 let mut e = Entry::new(if matches!(load, Load::Force { .. }) {
                     "FORCE"
@@ -161,7 +165,7 @@ impl Writer<'_> {
                 if self.traits.pload2 && face.is_none() && direction.is_none() {
                     let mut e = Entry::new("PLOAD2");
                     e.id(sid).real(*pressure).id(*element);
-                    return e;
+                    return Some(e);
                 }
                 let mut e = Entry::new("PLOAD4");
                 e.id(sid).id(*element).real(*pressure).blanks(3);
@@ -204,7 +208,10 @@ impl Writer<'_> {
                 e.id(sid).opt_id(*node).id(*cs).real(*omega).vector(*axis);
                 e
             }
-        }
+            Load::HeatSource { .. } | Load::HeatFlux { .. } | Load::Convection { .. } => {
+                return None
+            }
+        })
     }
 
     /// PSOLID `IN` for MYSTRAN: required by Hexa8 / Penta6, refused by Tetra10.

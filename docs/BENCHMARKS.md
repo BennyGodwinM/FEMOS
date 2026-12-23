@@ -217,3 +217,41 @@ In Stressfield (`sf_solve::CheckRules`, Preferences > Solvers, each switchable):
   (on by default; recorded in the output sets' provenance). With that turned off, a pre-flight warning.
 
 The upstream report is drafted, not sent: `docs/upstream/mystran-solid-buckling.md`.
+
+## Further analysis types
+
+Run by `cargo test -p sf-solve --test analyses -- --nocapture` (2026-12-23, MYSTRAN 19.0.0, CalculiX 2.24, deck options
+as the cross-solver checks: C3D8I). Units N, mm, t, s, K, mW; steel E = 210000, rho = 7.85e-9, k = 45, cp = 4.6e8,
+alpha = 1.2e-5. "Recalled" means the reference value or formula was not read from a document on this PC.
+
+| Case | Solver | Result | Reference | Error % | Limit % |
+|---|---|---|---|---|---|
+| Cantilever large deflection, P L^2/(EI) = 1, deflection / L (elastica of Bisshopp and Drucker, recalled) | CalculiX | 0.301692 | 0.30172 | -0.009 | 1 |
+| same, axial shortening / L (recalled) | CalculiX | 0.056426 | 0.05643 | -0.008 | 2 |
+| same, P L^2/(EI) = 3, deflection / L (recalled) | CalculiX | 0.603190 | 0.60325 | -0.010 | 1 |
+| same, axial / L (recalled) | CalculiX | 0.254381 | 0.25442 | -0.015 | 2 |
+| Plastic bar, stress 280, yield 250, H = 1000: elongation = L (s/E + (s - sy)/H) | CalculiX | 3.133333 | 3.133333 | 0.000 | 0.1 |
+| same, equivalent plastic strain (s - sy)/H | CalculiX | 0.029999 | 0.030 | -0.004 | 0.1 |
+| Conduction + film, end T = T0 (k/L)/(k/L + h) | CalculiX | 31.0345 | 31.0345 | 0.000 | 0.01 |
+| same, flux k (T0 - TL)/L | CalculiX | 31.0332 | 31.0345 | -0.004 | 0.01 |
+| Conduction + surface flux q, TL = T0 + q L/k | CalculiX | 120.000 | 120.000 | 0.000 | 0.01 |
+| same, the heat as point sources | CalculiX | 120.000 | 120.000 | 0.000 | 0.01 |
+| Transient conduction, face held, other insulated: insulated face at 100 s (series of Carslaw and Jaeger, recalled), 20 elements, dt = 2 s | CalculiX | 9.1592 | 9.0343 | +1.38 | 1.5 |
+| same at 200 s | CalculiX | 31.2775 | 31.3290 | -0.16 | 1.5 |
+| Free bar, thermal expansion alpha dT L | MYSTRAN, CalculiX | 0.120000 | 0.12 | 0.000 | 0.1 |
+| Bar held at both ends, von Mises = E alpha dT | MYSTRAN | 252.000 | 252 | 0.000 | 0.1 |
+| same | CalculiX | 251.990 | 252 | -0.004 | 0.1 |
+| Single freedom (k = 1000, m = 0.001, F = 10), zeta = 0.05, peak response F/(2 zeta k) | CalculiX | 0.100000 | 0.1 | 0.000 | 0.5 |
+| same, phase at resonance, degrees | CalculiX | -90.000 | -90 | 0.000 | 0.5 |
+| same, load doubled by a function of frequency | CalculiX | 0.200000 | 0.2 | 0.000 | 0.5 |
+| Step load, undamped, peak 2 F/k, modal | CalculiX | 0.020000 | 0.02 | -0.002 | 0.3 |
+| same, direct | CalculiX | 0.019997 | 0.02 | -0.017 | 0.3 |
+| Step load, zeta = 0.05 (modal ratio), F/k (1 + exp(-pi zeta / sqrt(1 - zeta^2))) | CalculiX | 0.018536 | 0.018545 | -0.048 | 0.3 |
+| same with Rayleigh alpha = 2 zeta omega | CalculiX | 0.018536 | 0.018545 | -0.048 | 0.3 |
+| Ramp over 0.2 s (32 periods): half way F/(2k), modal | CalculiX | 0.005025 | 0.005 | +0.51 | 1 |
+| same, direct | CalculiX | 0.005016 | 0.005 | +0.32 | 1 |
+| Pinned beam 1000 x 10 x 10, f1 = (pi/(2 L^2)) sqrt(EI/(rho A)) (recalled), Hz | CalculiX | 23.4775 | 23.4533 | +0.10 | 0.5 |
+| same with axial tension P = Euler load: f1 sqrt(2) (recalled), Hz | CalculiX | 33.1847 | 33.1680 | +0.05 | 0.5 |
+
+The frequency response matches the closed form at all nine points to the digits printed. MYSTRAN 19.0.0 runs none of
+these types except thermal stress (see `SOLVERS.md`, "Analysis types").

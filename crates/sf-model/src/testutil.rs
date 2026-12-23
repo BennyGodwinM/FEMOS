@@ -64,6 +64,7 @@ pub(crate) fn isotropic(id: Id, rho: f64) -> Material {
         id,
         title: "steel".into(),
         data,
+        plastic: Vec::new(),
         thermal: None,
     }
 }
@@ -581,6 +582,7 @@ pub(crate) fn every_variant_model() -> Model {
                 id,
                 title: format!("m{id}"),
                 data,
+                plastic: Vec::new(),
                 thermal: None,
             },
         );
@@ -723,6 +725,7 @@ pub(crate) fn every_variant_model() -> Model {
                 params: [("AUTOSPC".to_string(), "YES".to_string())].into(),
                 extra_lines: vec!["$ kept  verbatim\t".into()],
                 solution: Default::default(),
+                settings: Default::default(),
             },
         );
     }

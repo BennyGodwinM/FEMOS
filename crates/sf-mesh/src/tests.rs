@@ -52,6 +52,7 @@ fn base() -> Model {
                 id,
                 title: format!("m{id}"),
                 data: iso.clone(),
+                plastic: Vec::new(),
                 thermal: None,
             },
         );
@@ -1426,6 +1427,7 @@ fn everything() -> Model {
             params: Default::default(),
             extra_lines: vec![],
             solution: Default::default(),
+            settings: Default::default(),
         },
     );
     m

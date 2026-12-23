@@ -239,7 +239,7 @@ fn rows(
 ) -> BTreeMap<Id, V3> {
     let mode = match set.kind {
         ResultKind::Mode { index, .. } | ResultKind::Buckling { index, .. } => Some(index),
-        ResultKind::Static | ResultKind::Step { .. } => None,
+        ResultKind::Static | ResultKind::Step { .. } | ResultKind::Frequency { .. } => None,
     };
     tables
         .iter()
@@ -323,7 +323,12 @@ fn merge(
                 }
             }
         }
-        ResultKind::Static | ResultKind::Step { .. } => {}
+        ResultKind::Static | ResultKind::Step { .. } | ResultKind::Frequency { .. } => {}
+    }
+    if matches!(set.kind, ResultKind::Frequency { .. }) {
+        merge_complex(set, value, dat, model, forces);
+        set.add_magnitude_phase();
+        return;
     }
     let displacements = rows(&dat.displacements, set, value, model);
     let labels = [names::T1, names::T2, names::T3, names::T_TOTAL];
@@ -334,4 +339,55 @@ fn merge(
         .for_each(|(&id, f)| *f = forces.mask(id, *f));
     let (labels, quantity) = forces.names();
     overlay(set, reactions, labels, quantity);
+}
+
+/// The `.dat` of a steady state response holds each quantity twice for a
+/// frequency: the real part, then the imaginary part.
+fn merge_complex(
+    set: &mut ResultSet,
+    value: f64,
+    dat: &Dat,
+    model: Option<&Model>,
+    forces: &Forces,
+) {
+    for (part, suffix) in ["", names::IMAGINARY].into_iter().enumerate() {
+        for (tables, force) in [(&dat.displacements, false), (&dat.forces, true)] {
+            let found: Vec<&NodeTable> = tables
+                .iter()
+                .filter(|t| t.stamp.step == set.subcase && close(t.stamp.time, value, 1e-5))
+                .collect();
+            // Tables of several printed sets come in pairs as well.
+            let chosen: Vec<NodeTable> = found
+                .iter()
+                .enumerate()
+                .filter(|(i, t)| {
+                    found[..*i]
+                        .iter()
+                        .filter(|o| o.stamp.set == t.stamp.set)
+                        .count()
+                        == part
+                })
+                .map(|(_, t)| (*t).clone())
+                .collect();
+            let mut printed = rows(&chosen, set, value, model);
+            if printed.is_empty() {
+                continue;
+            }
+            let (labels, quantity) = if force {
+                printed
+                    .iter_mut()
+                    .for_each(|(&id, f)| *f = forces.mask(id, *f));
+                forces.names()
+            } else {
+                (
+                    [names::T1, names::T2, names::T3, names::T_TOTAL],
+                    Quantity::Displacement,
+                )
+            };
+            let named: Vec<String> = labels.iter().map(|l| format!("{l}{suffix}")).collect();
+            let labels = [&*named[0], &*named[1], &*named[2], &*named[3]];
+            overlay(set, printed, labels, quantity);
+            set.vectors.retain(|v| !v.name.starts_with("Total "));
+        }
+    }
 }

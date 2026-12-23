@@ -563,6 +563,9 @@ impl Check<'_> {
                         self.node_ref(L, id, node, "temperature")
                     }
                     Load::DefaultTemperature { .. } => {}
+                    Load::HeatSource { node, .. } => self.node_ref(L, id, node, "heat source"),
+                    Load::HeatFlux { element, face, .. }
+                    | Load::Convection { element, face, .. } => self.pressure(id, element, face),
                     Load::EnforcedDisplacement { node, .. } => {
                         self.node_ref(L, id, node, "enforced displacement")
                     }
@@ -847,6 +850,7 @@ mod tests {
                 params: Default::default(),
                 extra_lines: Vec::new(),
                 solution: Default::default(),
+                settings: Default::default(),
             },
         );
         m

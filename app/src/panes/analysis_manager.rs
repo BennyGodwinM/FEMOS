@@ -4,14 +4,15 @@
 //! `solve/`.
 
 use crate::entity::{analysis_kind_name, EntityRef, Kind};
-use crate::solve::{self, setup, State};
+use crate::solve::{self, forms, setup, State};
 use crate::state::AppState;
 use crate::theme::{rgb, Palette};
 use eframe::egui::{self, RichText};
 use sf_model::validate::EntityKind;
 use sf_model::{Analysis, AnalysisKind, Id, MassFormulation, Model, Subcase};
 use sf_solve::{
-    AnalysisFamily, Availability, Issue, MethodField, MethodOption, Severity, SolverDef, Stream,
+    AnalysisFamily, AnalysisType, Availability, Issue, MethodField, MethodOption, Severity,
+    SolverDef, Stream,
 };
 use std::collections::BTreeSet;
 
@@ -19,6 +20,7 @@ use std::collections::BTreeSet;
 pub enum Tab {
     #[default]
     Setup,
+    Functions,
     Text,
     Preview,
     Jobs,
@@ -45,6 +47,10 @@ pub struct PaneState {
     preview: Option<Preview>,
     new_param: (String, String),
     new_extra: (String, String),
+    /// The function shown on the Functions tab.
+    pub function: Option<Id>,
+    /// Whether the list of every analysis type, with reasons, is open.
+    pub show_types: bool,
 }
 
 /// The prefixes `Analysis::extra_lines` uses to say where a line goes.
@@ -328,7 +334,8 @@ fn tree(ui: &mut egui::Ui, s: &mut AppState) {
     }
 }
 
-fn general(ui: &mut egui::Ui, p: &Palette, s: &AppState, a: &mut Analysis) {
+fn general(ui: &mut egui::Ui, p: &Palette, s: &mut AppState, a: &mut Analysis) {
+    let mut show_types = s.solve.pane.show_types;
     heading(ui, p, "General");
     egui::Grid::new("am-general")
         .num_columns(2)
@@ -353,127 +360,24 @@ fn general(ui: &mut egui::Ui, p: &Palette, s: &AppState, a: &mut Analysis) {
                 });
             ui.end_row();
             ui.label("Analysis type");
+            let def = s.solve.registry.get(&a.solver).map(|x| x.def());
             egui::ComboBox::from_id_salt("am-type")
                 .width(230.0)
-                .selected_text(analysis_kind_name(&a.kind))
-                .show_ui(ui, |ui| {
-                    let kinds = [
-                        AnalysisKind::Static,
-                        AnalysisKind::Modes {
-                            count: 10,
-                            f_min: None,
-                            f_max: None,
-                            method: String::new(),
-                        },
-                        AnalysisKind::Buckling { count: 5 },
-                        AnalysisKind::NonlinearStatic {
-                            large_displacement: true,
-                            initial_increment: 0.1,
-                            max_increments: 100,
-                        },
-                        AnalysisKind::SteadyHeat,
-                        AnalysisKind::FrequencyResponse {
-                            f_start: 0.0,
-                            f_end: 100.0,
-                            steps: 100,
-                            damping: 0.02,
-                        },
-                        AnalysisKind::Transient {
-                            time_step: 0.001,
-                            steps: 100,
-                            damping: 0.02,
-                        },
-                    ];
-                    for k in kinds {
-                        let on = AnalysisFamily::of(&a.kind) == AnalysisFamily::of(&k);
-                        if ui.selectable_label(on, analysis_kind_name(&k)).clicked() && !on {
-                            a.kind = k;
-                        }
-                    }
-                });
+                .height(420.0)
+                .selected_text(AnalysisType::of(a).label())
+                .show_ui(ui, |ui| forms::type_list(ui, def, a, false));
             ui.end_row();
-            let number = |ui: &mut egui::Ui, label: &str, v: &mut f64| {
-                ui.label(label);
-                ui.add(
-                    egui::DragValue::new(v)
-                        .speed(0.01)
-                        .update_while_editing(false),
-                );
-                ui.end_row();
-            };
-            let whole = |ui: &mut egui::Ui, label: &str, v: &mut u32| {
-                ui.label(label);
-                ui.add(
-                    egui::DragValue::new(v)
-                        .speed(0.1)
-                        .update_while_editing(false),
-                );
-                ui.end_row();
-            };
-            let limit = |ui: &mut egui::Ui, label: &str, v: &mut Option<f64>, start: f64| {
-                ui.label(label);
-                ui.horizontal(|ui| {
-                    let mut on = v.is_some();
-                    if ui.checkbox(&mut on, "").changed() {
-                        *v = on.then_some(start);
-                    }
-                    match v {
-                        Some(x) => {
-                            ui.add(egui::DragValue::new(x).update_while_editing(false));
-                        }
-                        None => {
-                            ui.weak("not limited");
-                        }
-                    }
-                });
-                ui.end_row();
-            };
-            match &mut a.kind {
-                AnalysisKind::Modes {
-                    count,
-                    f_min,
-                    f_max,
-                    ..
-                } => {
-                    whole(ui, "Number of modes", count);
-                    limit(ui, "Lowest frequency", f_min, 0.0);
-                    limit(ui, "Highest frequency", f_max, 1000.0);
-                }
-                AnalysisKind::Buckling { count } => whole(ui, "Number of modes", count),
-                AnalysisKind::NonlinearStatic {
-                    large_displacement,
-                    initial_increment,
-                    max_increments,
-                } => {
-                    ui.label("Large displacement");
-                    ui.checkbox(large_displacement, "");
-                    ui.end_row();
-                    number(ui, "First increment", initial_increment);
-                    whole(ui, "Most increments", max_increments);
-                }
-                AnalysisKind::FrequencyResponse {
-                    f_start,
-                    f_end,
-                    steps,
-                    damping,
-                } => {
-                    number(ui, "Start frequency", f_start);
-                    number(ui, "End frequency", f_end);
-                    whole(ui, "Steps", steps);
-                    number(ui, "Damping ratio", damping);
-                }
-                AnalysisKind::Transient {
-                    time_step,
-                    steps,
-                    damping,
-                } => {
-                    number(ui, "Time step", time_step);
-                    whole(ui, "Steps", steps);
-                    number(ui, "Damping ratio", damping);
-                }
-                AnalysisKind::Static | AnalysisKind::SteadyHeat => {}
-            }
         });
+    let def = s.solve.registry.get(&a.solver).map(|x| x.def());
+    ui.checkbox(&mut show_types, "Show what this solver runs");
+    if show_types {
+        forms::type_list(ui, def, a, true);
+    }
+    if let Some(why) = forms::refusal(AnalysisType::of(a), def) {
+        ui.colored_label(ui.visuals().warn_fg_color, format!("Not available: {why}."));
+    }
+    forms::settings(ui, &s.doc.model, a);
+    s.solve.pane.show_types = show_types;
 }
 
 fn subcases(ui: &mut egui::Ui, p: &Palette, s: &AppState, a: &mut Analysis) {
@@ -1023,6 +927,19 @@ fn job_view(ui: &mut egui::Ui, s: &mut AppState) {
                     });
             });
     }
+    if let (Some(end), Some(t)) = (j.end_time, j.reached) {
+        if j.state == State::Running && end > 0.0 {
+            let text = format!(
+                "increment {}, time {} of {}",
+                j.increment.unwrap_or(0),
+                crate::entity::num(t),
+                crate::entity::num(end)
+            );
+            ui.add(egui::ProgressBar::new((t / end).clamp(0.0, 1.0) as f32).text(text));
+        }
+    } else if let Some(n) = j.increment.filter(|_| j.state == State::Running) {
+        ui.label(format!("increment {n}"));
+    }
     ui.separator();
     if j.dropped > 0 {
         ui.weak(format!(
@@ -1231,6 +1148,7 @@ fn body(ui: &mut egui::Ui, s: &mut AppState) {
             };
             for (tab, label) in [
                 (Tab::Setup, "Setup"),
+                (Tab::Functions, "Functions"),
                 (Tab::Text, "Extra deck text"),
                 (Tab::Preview, "Deck preview"),
             ] {
@@ -1303,6 +1221,22 @@ fn body(ui: &mut egui::Ui, s: &mut AppState) {
                         subcases(ui, &p, s, &mut a);
                     });
             });
+        }
+        Tab::Functions => {
+            let mut functions = s.doc.model.functions.clone();
+            let selected = &mut s.solve.pane.function;
+            egui::CentralPanel::default_margins().show(ui, |ui| {
+                egui::ScrollArea::vertical()
+                    .id_salt("am-functions")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| forms::functions(ui, &mut functions, selected));
+            });
+            if functions != s.doc.model.functions {
+                s.doc
+                    .edit("Edit Functions", Some(0x616e_6675_0000_0000), |m| {
+                        m.functions = functions;
+                    });
+            }
         }
         Tab::Text => {
             egui::CentralPanel::default_margins().show(ui, |ui| {
@@ -1476,6 +1410,7 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
             });
         s.solve.pane.open = open;
     }
+    crate::panes::charting::show(ctx, s);
     questions(ctx, s);
     closing_question(ctx, s);
 }

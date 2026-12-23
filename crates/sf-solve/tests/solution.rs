@@ -70,14 +70,49 @@ fn problem(key: &str, family: AnalysisFamily) -> (Model, Analysis) {
             (block(12, 3, 3), analysis(key, kind))
         }
         AnalysisFamily::SteadyHeat => heat(),
-        other => panic!("no test problem for {other:?}"),
+        AnalysisFamily::TransientHeat => {
+            let (m, _) = heat();
+            let kind = AnalysisKind::TransientHeat {
+                time_step: 10.0,
+                steps: 5,
+            };
+            (m, analysis(key, kind))
+        }
+        AnalysisFamily::FrequencyResponse => {
+            let kind = AnalysisKind::FrequencyResponse {
+                f_start: 10.0,
+                f_end: 1000.0,
+                steps: 3,
+                damping: 0.02,
+            };
+            (block(10, 2, 2), analysis(key, kind))
+        }
+        AnalysisFamily::Transient => {
+            let kind = AnalysisKind::Transient {
+                time_step: 1e-5,
+                steps: 10,
+                damping: 0.02,
+            };
+            (block(10, 2, 2), analysis(key, kind))
+        }
     }
 }
 
 /// The numbers a run is judged by.
 fn numbers(results: &Results, family: AnalysisFamily) -> Vec<f64> {
     let last = results.sets.last().unwrap();
-    let vector = |name: &str| last.vector(name).unwrap().values.clone();
+    let vector = |name: &str| {
+        last.vector(name)
+            .unwrap_or_else(|| {
+                panic!(
+                    "{family:?} {name}: {:?} {:?}",
+                    results.sets.iter().map(|s| &s.title).collect::<Vec<_>>(),
+                    last.vectors.iter().map(|v| &v.name).collect::<Vec<_>>()
+                )
+            })
+            .values
+            .clone()
+    };
     match family {
         AnalysisFamily::Modes => results
             .sets
@@ -88,7 +123,7 @@ fn numbers(results: &Results, family: AnalysisFamily) -> Vec<f64> {
             })
             .collect(),
         AnalysisFamily::Buckling => vec![buckling_factor(results, 1)],
-        AnalysisFamily::SteadyHeat => vector(names::TEMPERATURE),
+        AnalysisFamily::SteadyHeat | AnalysisFamily::TransientHeat => vector(names::TEMPERATURE),
         _ => [names::T1, names::T2, names::T3]
             .iter()
             .flat_map(|n| vector(n))

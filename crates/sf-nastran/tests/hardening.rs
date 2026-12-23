@@ -45,6 +45,7 @@ fn text_of_another_solver_is_left_out_and_named() {
         params: Default::default(),
         extra_lines: extra[..4].iter().map(|s| s.to_string()).collect(),
         solution: Default::default(),
+        settings: Default::default(),
     };
     let w = write_bdf_with_warnings(&model, Some(&analysis), &Options::default()).unwrap();
     assert!(

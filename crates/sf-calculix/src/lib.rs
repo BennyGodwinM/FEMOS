@@ -33,7 +33,7 @@ use std::fmt;
 
 pub use include::{IncludePolicy, ReadOptions};
 pub use reader::{read_inp, read_inp_file, read_inp_file_with, read_inp_with};
-pub use writer::{write_inp, write_inp_solver};
+pub use writer::{write_inp, write_inp_solver, DEFAULT_RETAINED_MODES};
 
 /// A model read from a deck, with everything the user should be told about.
 #[derive(Clone, Debug, Default)]

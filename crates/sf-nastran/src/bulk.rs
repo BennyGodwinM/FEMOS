@@ -1441,6 +1441,7 @@ impl Import {
                 id,
                 title: String::new(),
                 data,
+                plastic: Vec::new(),
                 thermal: None,
             },
             v,
@@ -1483,6 +1484,7 @@ impl Import {
                 id,
                 title: String::new(),
                 data,
+                plastic: Vec::new(),
                 thermal: None,
             },
             v,
@@ -1887,6 +1889,7 @@ impl Import {
             params,
             extra_lines: c.extra,
             solution: Default::default(),
+            settings: Default::default(),
         };
         (analysis, title)
     }

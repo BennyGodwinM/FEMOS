@@ -96,7 +96,11 @@ pub fn for_load(load: &Load) -> Icon {
         Load::Moment { .. } | Load::RotationalVelocity { .. } => Icon::Moment,
         Load::Pressure { .. } => Icon::Pressure,
         Load::Gravity { .. } => Icon::Gravity,
-        Load::NodalTemperature { .. } | Load::DefaultTemperature { .. } => Icon::Temperature,
+        Load::NodalTemperature { .. }
+        | Load::DefaultTemperature { .. }
+        | Load::HeatSource { .. }
+        | Load::HeatFlux { .. }
+        | Load::Convection { .. } => Icon::Temperature,
         Load::EnforcedDisplacement { .. } => Icon::NodalConstraint,
     }
 }

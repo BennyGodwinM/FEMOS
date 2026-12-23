@@ -28,6 +28,12 @@ pub enum ResultKind {
     Step {
         time: f64,
     },
+    /// Steady response at one frequency. Vectors with the plain name hold the
+    /// real part, those with [`names::IMAGINARY`] appended the imaginary part:
+    /// u(t) = Re((re + i im) exp(i 2 pi f t)).
+    Frequency {
+        frequency_hz: f64,
+    },
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -172,6 +178,97 @@ impl ResultSet {
     }
 }
 
+impl ResultSet {
+    /// The real vectors that have an imaginary partner, with that partner.
+    pub fn complex_pairs(&self) -> Vec<(&OutputVector, &OutputVector)> {
+        self.vectors
+            .iter()
+            .filter_map(|im| {
+                let name = im.name.strip_suffix(names::IMAGINARY)?;
+                Some((self.vector(name)?, im))
+            })
+            .collect()
+    }
+
+    /// Adds magnitude and phase (degrees, -180 to 180) beside every complex
+    /// vector, replacing those there before.
+    pub fn add_magnitude_phase(&mut self) {
+        self.vectors
+            .retain(|v| !v.name.ends_with(names::MAGNITUDE) && !v.name.ends_with(names::PHASE));
+        let mut added = Vec::new();
+        for (re, im) in self.complex_pairs() {
+            let magnitude = format!("{}{}", re.name, names::MAGNITUDE);
+            let both = || {
+                re.ids
+                    .iter()
+                    .zip(&re.values)
+                    .filter_map(|(&id, &a)| Some((id, a, im.get(id)?)))
+            };
+            added.push(OutputVector {
+                name: magnitude,
+                quantity: re.quantity,
+                location: re.location,
+                ids: both().map(|x| x.0).collect(),
+                values: both().map(|x| x.1.hypot(x.2)).collect(),
+            });
+            added.push(OutputVector {
+                name: format!("{}{}", re.name, names::PHASE),
+                quantity: Quantity::Other,
+                location: re.location,
+                ids: both().map(|x| x.0).collect(),
+                values: both().map(|x| x.2.atan2(x.1).to_degrees()).collect(),
+            });
+        }
+        self.vectors.extend(added);
+    }
+
+    /// A complex set as it stands at a phase angle: `re cos - im sin`, with the
+    /// total translation taken from the three components at that angle.
+    pub fn at_phase(&self, degrees: f64) -> ResultSet {
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        let mut vectors: Vec<OutputVector> = self
+            .complex_pairs()
+            .into_iter()
+            .map(|(re, im)| OutputVector {
+                values: re
+                    .ids
+                    .iter()
+                    .zip(&re.values)
+                    .map(|(&id, &a)| a * cos - im.get(id).unwrap_or(0.0) * sin)
+                    .collect(),
+                ..re.clone()
+            })
+            .collect();
+        let mut set = ResultSet {
+            title: format!("{}, phase {degrees} deg", self.title),
+            subcase: self.subcase,
+            kind: self.kind.clone(),
+            vectors: Vec::new(),
+            provenance: self.provenance.clone(),
+        };
+        let parts = [names::T1, names::T2, names::T3].map(|n| vectors.iter().find(|v| v.name == n));
+        if let [Some(x), Some(y), Some(z)] = parts {
+            let values = x
+                .ids
+                .iter()
+                .zip(&x.values)
+                .map(|(&id, &a)| {
+                    let b = y.get(id).unwrap_or(0.0);
+                    a.hypot(b).hypot(z.get(id).unwrap_or(0.0))
+                })
+                .collect();
+            let total = OutputVector {
+                name: names::T_TOTAL.to_string(),
+                values,
+                ..x.clone()
+            };
+            vectors.push(total);
+        }
+        set.vectors = vectors;
+        set
+    }
+}
+
 /// Standard output vector names. Readers must use these, and must deliver
 /// nodal vectors in the basic coordinate system.
 pub mod names {
@@ -192,6 +289,17 @@ pub mod names {
     pub const CM3: &str = "R3 Constraint Moment";
     pub const CM_TOTAL: &str = "Total Constraint Moment";
     pub const TEMPERATURE: &str = "Temperature";
+    /// Suffix of the imaginary part of a complex result.
+    pub const IMAGINARY: &str = " (Imaginary)";
+    /// Suffixes of what follows from the two parts of a complex result.
+    pub const MAGNITUDE: &str = " (Magnitude)";
+    pub const PHASE: &str = " (Phase)";
+    pub const PLASTIC_STRAIN: &str = "Equivalent Plastic Strain";
+    pub const HEAT_FLUX_X: &str = "X Heat Flux";
+    pub const HEAT_FLUX_Y: &str = "Y Heat Flux";
+    pub const HEAT_FLUX_Z: &str = "Z Heat Flux";
+    pub const HEAT_FLUX_TOTAL: &str = "Total Heat Flux";
+    pub const REACTION_HEAT: &str = "Reaction Heat Flux";
 
     // Shells: `{face}` is "Top" (z2, +normal side) or "Bot" (z1).
     // Stress components are in the element coordinate system.

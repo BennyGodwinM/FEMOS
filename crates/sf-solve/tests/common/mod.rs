@@ -437,6 +437,7 @@ pub fn block(nx: u32, ny: u32, nz: u32) -> Model {
                 ge: 0.0,
                 allowables: [0.0; 3],
             },
+            plastic: Vec::new(),
             thermal: None,
         },
     );
@@ -507,6 +508,7 @@ pub fn analysis(solver: &str, kind: AnalysisKind) -> Analysis {
         params: Default::default(),
         extra_lines: Vec::new(),
         solution: Default::default(),
+        settings: Default::default(),
     }
 }
 

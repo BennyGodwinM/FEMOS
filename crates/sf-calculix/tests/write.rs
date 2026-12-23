@@ -317,6 +317,7 @@ fn analysis(kind: AnalysisKind, subcases: Vec<Subcase>) -> Analysis {
         params: Default::default(),
         extra_lines: Vec::new(),
         solution: Default::default(),
+        settings: Default::default(),
     }
 }
 
@@ -324,26 +325,22 @@ fn analysis(kind: AnalysisKind, subcases: Vec<Subcase>) -> Analysis {
 fn step_kinds_and_extra_lines() {
     let m = everything();
     let subs = m.analyses[&1].subcases.clone();
-    for kind in [
+    // CalculiX has no direct steady state dynamics.
+    let mut direct = analysis(
         AnalysisKind::FrequencyResponse {
             f_start: 1.0,
             f_end: 2.0,
             steps: 3,
             damping: 0.0,
         },
-        AnalysisKind::Transient {
-            time_step: 1.0,
-            steps: 1,
-            damping: 0.0,
-        },
-    ] {
-        let e =
-            write_inp(&m, Some(&analysis(kind, subs.clone())), &Options::default()).unwrap_err();
-        assert!(
-            matches!(&e, Error::Unsupported(s) if s.contains("FrequencyResponse") || s.contains("Transient")),
-            "{e}"
-        );
-    }
+        subs.clone(),
+    );
+    direct.settings.method = DynamicMethod::Direct;
+    let e = write_inp(&m, Some(&direct), &Options::default()).unwrap_err();
+    assert!(
+        matches!(&e, Error::Unsupported(s) if s.contains("frequency")),
+        "{e}"
+    );
     let cases = [
         (
             AnalysisKind::Modes {

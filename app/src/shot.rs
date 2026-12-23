@@ -46,6 +46,8 @@ pub enum Show {
     Geom(String),
     /// A Gmsh scenario.
     Gmsh(String),
+    /// A solved case of an analysis type.
+    Study(String),
     /// A meshing tool scenario.
     Mesh(String),
     Script(crate::script::Show),
@@ -248,6 +250,9 @@ fn parse_one(spec: &str) -> Result<Show, String> {
         }
         ["geom", "form", key] => Ok(Show::Geom(format!("form:{key}"))),
         ["geom", name] if crate::geometry::shot::known(name) => Ok(Show::Geom((*name).to_string())),
+        ["study", name] if crate::charting::shot::SCENARIOS.contains(name) => {
+            Ok(Show::Study((*name).to_string()))
+        }
         ["recovery"] => Ok(Show::Recovery),
         ["dock", rest @ ..] => crate::dock::shot::Show::parse(rest)
             .map(Show::Dock)
@@ -343,6 +348,7 @@ pub fn apply(s: &mut AppState, shows: &[Show]) -> Option<String> {
             Show::Mesh(name) => crate::meshing::shot::scenario(s, name),
             Show::Geom(name) => crate::geometry::shot::scenario(s, name),
             Show::Gmsh(name) => crate::gmsh::shot::scenario(s, name),
+            Show::Study(name) => crate::charting::shot::scenario(s, name),
             Show::Dock(what) => what.apply(s),
             Show::Recovery => match &mut s.recovery {
                 Some(r) => r.dialog = true,

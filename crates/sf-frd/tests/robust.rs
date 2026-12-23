@@ -21,6 +21,7 @@ fn finite(results: &Results) -> Result<(), String> {
             } => [frequency_hz, eigenvalue],
             ResultKind::Buckling { factor, .. } => [factor, 0.0],
             ResultKind::Step { time } => [time, 0.0],
+            ResultKind::Frequency { frequency_hz } => [frequency_hz, 0.0],
             ResultKind::Static => [0.0; 2],
         };
         if numbers.iter().any(|v| !v.is_finite()) {
@@ -272,6 +273,18 @@ fn hash(text: &str) -> u64 {
 fn fixtures(extension: &str) -> Vec<(String, String)> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
     let mut out = Vec::new();
+    // Outputs of the analysis types the fixtures do not cover.
+    let own = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+    for file in std::fs::read_dir(own).unwrap().flatten().map(|f| f.path()) {
+        if file
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case(extension))
+        {
+            let name = file.file_name().unwrap().to_string_lossy().into_owned();
+            let text = std::fs::read(&file).unwrap();
+            out.push((name, String::from_utf8_lossy(&text).into_owned()));
+        }
+    }
     for case in std::fs::read_dir(&root).unwrap().flatten() {
         for solver in ["mystran", "calculix"] {
             let Ok(files) = std::fs::read_dir(case.path().join(solver)) else {

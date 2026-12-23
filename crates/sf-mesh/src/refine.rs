@@ -440,20 +440,13 @@ fn inherit_element(model: &mut Model, children: &BTreeMap<Id, Vec<Id>>) {
     for set in model.load_sets.values_mut() {
         let mut add = Vec::new();
         for l in &set.loads {
-            if let Load::Pressure {
-                element,
-                pressure,
-                face,
-                direction,
-            } = l
-            {
-                for &c in children.get(element).into_iter().flatten() {
-                    add.push(Load::Pressure {
-                        element: c,
-                        pressure: *pressure,
-                        face: *face,
-                        direction: *direction,
-                    });
+            if let Some((element, _)) = l.face_target() {
+                for &c in children.get(&element).into_iter().flatten() {
+                    let mut copy = l.clone();
+                    if let Some((e, _)) = copy.face_target_mut() {
+                        *e = c;
+                    }
+                    add.push(copy);
                 }
             }
         }
@@ -774,7 +767,7 @@ pub fn combine_tris(
     }
     for set in model.load_sets.values_mut() {
         set.loads
-            .retain(|l| !matches!(l, Load::Pressure { element, .. } if gone.contains_key(element)));
+            .retain(|l| !l.face_target().is_some_and(|(e, _)| gone.contains_key(&e)));
     }
     for e in joined {
         report.changed_elements.push(e.id);
@@ -1035,9 +1028,8 @@ pub fn refine(model: &mut Model, elements: Option<&[Id]>, rules: &IdRules) -> Re
             .collect();
         for set in model.load_sets.values_mut() {
             let before = set.loads.len();
-            set.loads.retain(
-                |l| !matches!(l, Load::Pressure { element, .. } if solids.contains(element)),
-            );
+            set.loads
+                .retain(|l| !l.face_target().is_some_and(|(e, _)| solids.contains(&e)));
             if set.loads.len() < before {
                 report.warn(format!(
                     "Load set {}: pressures on refined solids were removed; apply them again.",

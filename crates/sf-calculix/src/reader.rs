@@ -789,6 +789,7 @@ impl Reader {
                     id: m.id,
                     title: m.title.clone(),
                     data,
+                    plastic: Vec::new(),
                     thermal,
                 },
             );

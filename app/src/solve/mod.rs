@@ -1,6 +1,7 @@
 //! Running analyses: the queue of jobs, the questions asked before a run, and
 //! attaching results to the document. The pane is `panes/analysis_manager.rs`.
 
+pub mod forms;
 pub mod run;
 pub mod setup;
 #[cfg(test)]
@@ -133,6 +134,10 @@ pub struct JobEntry {
     /// Pre-flight warnings, shown with the question.
     pub preflight: Vec<String>,
     pub pid: Option<u32>,
+    /// Increment and time reached, and the time at which the run ends.
+    pub increment: Option<u32>,
+    pub reached: Option<f64>,
+    pub end_time: Option<f64>,
     /// The program waiting to be allowed.
     pub program: Option<setup::Found>,
     spec: Option<Box<run::Spec>>,
@@ -168,6 +173,7 @@ pub struct SolveState {
     /// Set for `--analyze`: nobody is there to answer a question.
     pub unattended: bool,
     pub pane: crate::panes::analysis_manager::PaneState,
+    pub chart: crate::panes::charting::State,
 }
 
 impl Default for SolveState {
@@ -182,6 +188,7 @@ impl Default for SolveState {
             closing: None,
             unattended: false,
             pane: Default::default(),
+            chart: Default::default(),
         }
     }
 }
@@ -228,6 +235,8 @@ impl SolveState {
 pub enum Action {
     /// Open the Analysis Manager.
     Manager,
+    /// Open the Charting window.
+    Chart,
     New,
     /// Run the selected analysis, or the only one.
     Analyze,
@@ -237,6 +246,7 @@ impl Action {
     pub fn label(&self) -> String {
         match self {
             Action::Manager => "Analysis Manager...".into(),
+            Action::Chart => "Charting...".into(),
             Action::New => "New Analysis...".into(),
             Action::Analyze => "Analyze".into(),
         }
@@ -268,6 +278,7 @@ pub fn command(s: &mut AppState, action: Action) {
                 s.solve.pane.selected = Some(id);
             }
         }
+        Action::Chart => s.solve.chart.open = true,
         Action::New => {
             new_analysis(s);
             s.solve.pane.open = true;
@@ -454,6 +465,9 @@ pub fn analyze(s: &mut AppState, id: Id) -> bool {
         warnings: Vec::new(),
         preflight: warnings,
         pid: None,
+        increment: None,
+        reached: None,
+        end_time: sf_solve::end_time(&spec.analysis),
         program: None,
         spec: Some(Box::new(spec)),
         cancel: Arc::default(),
@@ -711,6 +725,11 @@ fn collect(s: &mut AppState) {
                     j.log.push_back((Stream::Out, format!("> {command}")));
                 }
                 Ok(run::Msg::Line(stream, line)) => {
+                    match sf_solve::progress(&line) {
+                        Some(sf_solve::Progress::Increment(n)) => j.increment = Some(n),
+                        Some(sf_solve::Progress::Time(t)) => j.reached = Some(t),
+                        None => {}
+                    }
                     j.log.push_back((stream, line));
                     while j.log.len() > keep {
                         j.log.pop_front();
@@ -883,6 +902,9 @@ fn headline(set: &sf_model::ResultSet, format: crate::post::format::NumberFormat
             format!("frequency {} Hz", format.value(frequency_hz))
         }
         ResultKind::Buckling { factor, .. } => format!("buckling factor {}", format.value(factor)),
+        ResultKind::Frequency { frequency_hz } => {
+            format!("response at {} Hz", format.value(frequency_hz))
+        }
         ResultKind::Static | ResultKind::Step { .. } => {
             let largest = set.vector(sf_model::names::T_TOTAL).and_then(|v| {
                 v.ids

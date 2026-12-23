@@ -313,8 +313,15 @@ fn references(model: &mut Model, what: Numbered, f: &mut dyn FnMut(&mut Id)) {
                     | Load::Moment { node, .. }
                     | Load::NodalTemperature { node, .. }
                     | Load::EnforcedDisplacement { node, .. }
-                    | Load::RotationalVelocity { node, .. } => f(node),
+                    | Load::RotationalVelocity { node, .. }
+                    | Load::HeatSource { node, .. } => f(node),
                     Load::Pressure {
+                        face: Some((a, b)), ..
+                    }
+                    | Load::HeatFlux {
+                        face: Some((a, b)), ..
+                    }
+                    | Load::Convection {
                         face: Some((a, b)), ..
                     } => {
                         f(a);
@@ -339,7 +346,7 @@ fn references(model: &mut Model, what: Numbered, f: &mut dyn FnMut(&mut Id)) {
         }
         N::Elements => {
             for l in model.load_sets.values_mut().flat_map(|s| &mut s.loads) {
-                if let Load::Pressure { element, .. } = l {
+                if let Some((element, _)) = l.face_target_mut() {
                     f(element);
                 }
             }

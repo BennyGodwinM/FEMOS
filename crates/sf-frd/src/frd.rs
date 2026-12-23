@@ -128,7 +128,9 @@ pub(crate) fn parse(text: &str, warnings: &mut Vec<String>) -> Result<Frd, Error
             let rest: Vec<&str> = tokens.collect();
             let readable = match key {
                 "STEP" => {
-                    params.step = rest.last().and_then(|t| t.parse().ok());
+                    // Counter, increment, step: fewer fields would pass an
+                    // increment off as the step.
+                    params.step = rest.get(2).and_then(|t| t.parse().ok());
                     params.step.is_some()
                 }
                 "MODE" => {

@@ -268,13 +268,14 @@ impl<'a> Builder<'a> {
             .collect()
     }
 
-    pub fn block(&mut self, block: &Block, out: &mut Vec<OutputVector>) {
+    /// The vectors of one block, read as if it had `name`.
+    fn block(&mut self, block: &Block, name: &str, out: &mut Vec<OutputVector>) {
         let triples = |rows: BTreeMap<Id, Vec<f64>>| -> BTreeMap<Id, V3> {
             rows.into_iter()
                 .filter_map(|(i, v)| Some((i, [*v.first()?, *v.get(1)?, *v.get(2)?])))
                 .collect()
         };
-        match block.name.as_str() {
+        match name {
             "DISP" if block.comps.len() == 3 => {
                 let rows = triples(self.gather(block, false));
                 out.extend(triple(
@@ -292,13 +293,18 @@ impl<'a> Builder<'a> {
                 out.extend(triple(&rows, names, quantity));
             }
             "STRESS" | "TOSTRAIN" if block.comps.len() == 6 => {
-                self.tensors(block, block.name == "TOSTRAIN", out)
+                self.tensors(block, name == "TOSTRAIN", out)
             }
             name => {
                 let rows = self.gather(block, false);
                 for (k, comp) in block.comps.iter().enumerate() {
                     let (label, quantity) = match (name, comp.as_str()) {
                         ("NDTEMP", _) => (names::TEMPERATURE.to_string(), Quantity::Temperature),
+                        ("PE", _) => (names::PLASTIC_STRAIN.to_string(), Quantity::Strain),
+                        ("FLUX", "F1") => (names::HEAT_FLUX_X.to_string(), Quantity::Other),
+                        ("FLUX", "F2") => (names::HEAT_FLUX_Y.to_string(), Quantity::Other),
+                        ("FLUX", "F3") => (names::HEAT_FLUX_Z.to_string(), Quantity::Other),
+                        ("RFL", _) => (names::REACTION_HEAT.to_string(), Quantity::Other),
                         ("ERROR", "STR(%)") => {
                             ("Stress Error Estimate (%)".to_string(), Quantity::Other)
                         }
@@ -310,6 +316,18 @@ impl<'a> Builder<'a> {
                         .filter_map(|(&i, v)| v.get(k).map(|&x| (i, x)))
                         .collect();
                     out.push(vector(label, quantity, column));
+                }
+                if name == "FLUX" {
+                    let total = rows
+                        .iter()
+                        .filter_map(|(&i, v)| {
+                            Some((
+                                i,
+                                (v.first()?.powi(2) + v.get(1)?.powi(2) + v.get(2)?.powi(2)).sqrt(),
+                            ))
+                        })
+                        .collect();
+                    out.push(vector(names::HEAT_FLUX_TOTAL, Quantity::Other, total));
                 }
             }
         }
@@ -515,7 +533,13 @@ pub(crate) fn result_sets(builder: &mut Builder) -> Vec<Built> {
             continue;
         };
         let step = first.step;
-        let (title, kind) = if is_mode(first) {
+        let complex = group.iter().any(|b| imaginary(&b.name).is_some());
+        let (title, kind) = if complex {
+            let kind = ResultKind::Frequency {
+                frequency_hz: first.value,
+            };
+            (format!("Step {step}, {:.6} Hz", first.value), kind)
+        } else if is_mode(first) {
             let index = first.mode.unwrap_or(first.numstp);
             let eigenvalue = first
                 .eigenvalue
@@ -552,8 +576,35 @@ pub(crate) fn result_sets(builder: &mut Builder) -> Vec<Built> {
         };
         let mut vectors = Vec::new();
         for block in group {
-            builder.block(block, &mut vectors);
+            if !complex {
+                builder.block(block, &block.name, &mut vectors);
+                continue;
+            }
+            // Magnitude and phase follow from the two parts, and invariants
+            // of one part alone mean nothing.
+            if matches!(
+                block.name.as_str(),
+                "PDISP" | "PSTRESS" | "ERROR" | "ERRORI"
+            ) {
+                continue;
+            }
+            let start = vectors.len();
+            let part = imaginary(&block.name);
+            builder.block(block, part.unwrap_or(&block.name), &mut vectors);
+            let added: Vec<OutputVector> = vectors.split_off(start);
+            vectors.extend(
+                added
+                    .into_iter()
+                    .filter(|v| !derived(&v.name))
+                    .map(|mut v| {
+                        if part.is_some() {
+                            v.name.push_str(names::IMAGINARY);
+                        }
+                        v
+                    }),
+            );
         }
+        let at_end = out.len();
         out.push(Built {
             set: ResultSet {
                 title,
@@ -564,6 +615,28 @@ pub(crate) fn result_sets(builder: &mut Builder) -> Vec<Built> {
             },
             value: first.value,
         });
+        if let Some(built) = out.get_mut(at_end).filter(|_| complex) {
+            built.set.add_magnitude_phase();
+        }
     }
     out
+}
+
+/// The name of the real block an imaginary block belongs to.
+fn imaginary(name: &str) -> Option<&'static str> {
+    match name {
+        "DISPI" => Some("DISP"),
+        "FORCI" => Some("FORC"),
+        "STRESSI" => Some("STRESS"),
+        "TOSTRAII" => Some("TOSTRAIN"),
+        _ => None,
+    }
+}
+
+/// Totals and invariants, which do not superpose.
+fn derived(name: &str) -> bool {
+    name.starts_with("Total ")
+        || ["VonMises", "MajorPrn", "MinorPrn"]
+            .iter()
+            .any(|w| name.contains(w))
 }

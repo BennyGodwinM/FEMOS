@@ -237,6 +237,7 @@ fn nastran95_eigen_cards_read_back() {
         params: Default::default(),
         extra_lines: vec![],
         solution: Default::default(),
+        settings: Default::default(),
     };
     let opts = Options {
         flavor: Flavor::Nastran95,

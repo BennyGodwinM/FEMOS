@@ -310,8 +310,11 @@ fn on(load: &Load, target: Id) -> Load {
         | Load::Moment { node, .. }
         | Load::NodalTemperature { node, .. }
         | Load::EnforcedDisplacement { node, .. }
-        | Load::RotationalVelocity { node, .. } => *node = target,
-        Load::Pressure { element, .. } => *element = target,
+        | Load::RotationalVelocity { node, .. }
+        | Load::HeatSource { node, .. } => *node = target,
+        Load::Pressure { element, .. }
+        | Load::HeatFlux { element, .. }
+        | Load::Convection { element, .. } => *element = target,
         Load::Gravity { .. } | Load::DefaultTemperature { .. } => {}
     }
     l

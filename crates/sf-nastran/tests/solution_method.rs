@@ -15,6 +15,7 @@ fn buckling() -> Analysis {
         params: Default::default(),
         extra_lines: Vec::new(),
         solution: Default::default(),
+        settings: Default::default(),
     }
 }
 

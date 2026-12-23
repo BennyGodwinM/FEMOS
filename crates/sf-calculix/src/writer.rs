@@ -5,6 +5,8 @@ mod foreign;
 mod mesh;
 mod step;
 
+pub use step::DEFAULT_RETAINED_MODES;
+
 use crate::{Error, Options, Written};
 use sf_model::coords::Frames;
 use sf_model::*;
@@ -31,14 +33,12 @@ pub fn write_inp_solver(
     solver: Option<&str>,
 ) -> Result<Written, Error> {
     if let Some(a) = analysis {
-        match a.kind {
-            AnalysisKind::FrequencyResponse { .. } => {
-                return Err(Error::Unsupported("a FrequencyResponse analysis".into()))
-            }
-            AnalysisKind::Transient { .. } => {
-                return Err(Error::Unsupported("a Transient analysis".into()))
-            }
-            _ => {}
+        if matches!(a.kind, AnalysisKind::FrequencyResponse { .. })
+            && a.settings.method == DynamicMethod::Direct
+        {
+            return Err(Error::Unsupported(
+                "a direct frequency response (CalculiX has only the modal one)".into(),
+            ));
         }
     }
     // Loads and constraints on geometry become ones on nodes and elements.
@@ -279,6 +279,7 @@ impl Writer<'_> {
                 let c = self.real(t.specific_heat);
                 self.line(c);
             }
+            self.plasticity(m);
             for block in self
                 .passthrough
                 .materials
@@ -292,6 +293,29 @@ impl Writer<'_> {
             self.warn(format!(
                 "kept keywords of material {name} are not written: no material has that name"
             ));
+        }
+    }
+
+    /// `*PLASTIC` for a nonlinear analysis and `*DAMPING` for direct
+    /// integration: a linear analysis must not pick up a yield curve.
+    fn plasticity(&mut self, m: &Material) {
+        let kind = self.analysis.map(|a| &a.kind);
+        if !m.plastic.is_empty()
+            && matches!(kind, None | Some(AnalysisKind::NonlinearStatic { .. }))
+        {
+            self.line("*PLASTIC");
+            for p in &m.plastic {
+                let line = self.reals(p);
+                self.line(line);
+            }
+        }
+        let direct = self.analysis.filter(|a| {
+            matches!(a.kind, AnalysisKind::Transient { .. })
+                && a.settings.method == DynamicMethod::Direct
+        });
+        if let Some([alpha, beta]) = direct.and_then(|a| a.settings.rayleigh) {
+            let (alpha, beta) = (self.real(alpha), self.real(beta));
+            self.line(format!("*DAMPING, ALPHA={alpha}, BETA={beta}"));
         }
     }
 

@@ -134,6 +134,7 @@ fn shell_conventions_match_nastran() {
                 ge: 0.0,
                 allowables: [0.0; 3],
             },
+            plastic: Vec::new(),
             thermal: None,
         },
     );
@@ -204,6 +205,7 @@ fn shell_conventions_match_nastran() {
         params: Default::default(),
         extra_lines: Vec::new(),
         solution: Default::default(),
+        settings: Default::default(),
     };
     let opts = Options {
         print_dat: true,
@@ -279,6 +281,7 @@ fn solid_face_pressure_acts_on_the_named_face() {
                     ge: 0.0,
                     allowables: [0.0; 3],
                 },
+                plastic: Vec::new(),
                 thermal: None,
             },
         );
@@ -349,6 +352,7 @@ fn solid_face_pressure_acts_on_the_named_face() {
             params: Default::default(),
             extra_lines: Vec::new(),
             solution: Default::default(),
+            settings: Default::default(),
         };
         let text = write_inp(
             &m,

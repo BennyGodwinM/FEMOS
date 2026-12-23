@@ -388,14 +388,24 @@ pub fn apply(model: &mut Model, plan: &MergePlan) -> Result<Report> {
                         temperatures.insert(*node, *temperature);
                     }
                 }
-                Load::EnforcedDisplacement { node, .. } => fix(node),
+                Load::EnforcedDisplacement { node, .. } | Load::HeatSource { node, .. } => {
+                    fix(node)
+                }
                 Load::Pressure {
+                    face: Some((a, b)), ..
+                }
+                | Load::HeatFlux {
+                    face: Some((a, b)), ..
+                }
+                | Load::Convection {
                     face: Some((a, b)), ..
                 } => {
                     fix(a);
                     fix(b);
                 }
                 Load::Pressure { face: None, .. }
+                | Load::HeatFlux { face: None, .. }
+                | Load::Convection { face: None, .. }
                 | Load::Gravity { .. }
                 | Load::DefaultTemperature { .. } => {}
             }

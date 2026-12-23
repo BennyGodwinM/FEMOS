@@ -270,6 +270,7 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
                     Do(C::Analysis(Analyses::Manager)),
                     Item::As("New...", C::Analysis(Analyses::New)),
                     Do(C::Analysis(Analyses::Analyze)),
+                    Do(C::Analysis(Analyses::Chart)),
                 ],
             ),
             Sub(

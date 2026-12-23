@@ -284,6 +284,7 @@ pub fn traced_title(set: &ResultSet, solver: &str, done: &Done) -> String {
     let cut = match set.kind {
         ResultKind::Mode { .. } => title.ends_with(" Hz").then(|| title.rfind(", ")).flatten(),
         ResultKind::Buckling { .. } => title.rfind(", factor ").or_else(|| title.rfind(" = ")),
+        ResultKind::Frequency { .. } => title.ends_with(" Hz").then(|| title.rfind(", ")).flatten(),
         ResultKind::Static | ResultKind::Step { .. } => None,
     };
     match cut {

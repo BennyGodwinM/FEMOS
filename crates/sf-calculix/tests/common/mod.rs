@@ -125,6 +125,7 @@ fn material(m: &mut Model, id: Id, title: &str, data: MaterialData, thermal: Opt
             id,
             title: title.into(),
             data,
+            plastic: Vec::new(),
             thermal,
         },
     );
@@ -608,6 +609,7 @@ pub fn everything() -> Model {
         params: Default::default(),
         extra_lines: Vec::new(),
         solution: Default::default(),
+        settings: Default::default(),
     };
     m.analyses.insert(1, analysis);
     m

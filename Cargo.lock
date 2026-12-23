@@ -2686,6 +2686,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sf-n95"
+version = "0.1.0"
+dependencies = [
+ "sf-model",
+ "sf-nastran",
+]
+
+[[package]]
 name = "sf-nastran"
 version = "0.1.0"
 dependencies = [
@@ -2738,6 +2746,7 @@ dependencies = [
  "sf-frd",
  "sf-mesh",
  "sf-model",
+ "sf-n95",
  "sf-nastran",
  "windows-sys 0.61.2",
 ]

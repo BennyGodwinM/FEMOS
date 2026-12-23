@@ -129,7 +129,12 @@ impl Ctx<'_> {
             Load::NodalTemperature { node, .. } | Load::EnforcedDisplacement { node, .. } => {
                 *node = m.new_id
             }
-            Load::Pressure { .. } | Load::Gravity { .. } | Load::DefaultTemperature { .. } => {}
+            Load::HeatSource { node, .. } => *node = m.new_id,
+            Load::Pressure { .. }
+            | Load::HeatFlux { .. }
+            | Load::Convection { .. }
+            | Load::Gravity { .. }
+            | Load::DefaultTemperature { .. } => {}
         }
         Ok(l)
     }
@@ -395,6 +400,23 @@ pub fn copy(
                             Some(m) => ctx.load(m, l)?,
                             None => continue,
                         },
+                        Load::HeatSource { node, .. } => match moved.get(node) {
+                            Some(m) => ctx.load(m, l)?,
+                            None => continue,
+                        },
+                        Load::HeatFlux { .. } | Load::Convection { .. } => {
+                            let mut copy = l.clone();
+                            let Some((element, face)) = copy.face_target_mut() else {
+                                continue;
+                            };
+                            let Some(&new) = element_map.get(element) else {
+                                continue;
+                            };
+                            let f = |n: Id| moved.get(&n).map_or(n, |m| m.new_id);
+                            *element = new;
+                            *face = face.map(|(a, b)| (f(a), f(b)));
+                            copy
+                        }
                         Load::Pressure {
                             element,
                             pressure,

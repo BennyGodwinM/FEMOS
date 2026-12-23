@@ -700,3 +700,34 @@ fn damaged_input_does_not_panic() {
         );
     }
 }
+
+/// The blocks of the analysis types become named vectors.
+#[test]
+fn analysis_type_blocks_are_read() {
+    let data = |name: &str| {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/data")
+            .join(name);
+        std::fs::read_to_string(path).unwrap()
+    };
+    let context = sf_frd::Context {
+        model: None,
+        expansion_log: None,
+    };
+    let read = |name: &str| sf_frd::read_frd(&data(name), &context).unwrap().0;
+    let has = |r: &sf_model::Results, name: &str| r.sets.iter().any(|s| s.vector(name).is_some());
+    let ssd = read("ssd.frd");
+    assert!(ssd
+        .sets
+        .iter()
+        .all(|s| matches!(s.kind, sf_model::ResultKind::Frequency { .. })));
+    for suffix in ["", " (Imaginary)", " (Magnitude)", " (Phase)"] {
+        assert!(has(&ssd, &format!("T1 Translation{suffix}")), "{suffix}");
+    }
+    let turned = ssd.sets[0].at_phase(90.0);
+    assert!(turned.vector("T1 Translation").is_some());
+    let heat = read("heattr.frd");
+    assert!(heat.sets.len() > 1 && has(&heat, "Temperature"));
+    assert!(has(&read("heat.frd"), "Total Heat Flux"));
+    assert!(has(&read("plastic.frd"), "Equivalent Plastic Strain"));
+}

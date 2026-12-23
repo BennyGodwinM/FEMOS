@@ -155,3 +155,12 @@ for name in mesh-hole import-step tetmesh solved options form; do
     shot "$out_name" --solvers solvers --show "gmsh:$name"
 done
 shot prefs-solvers --solvers solvers --show prefs:solvers
+# Analysis types: the pictures of solved cases need the solvers folder.
+shot analysis-types --show study:types
+shot analysis-nonlinear --show study:nonlinear
+shot analysis-function --show study:function
+shot post-transient-chart --solvers solvers --show study:transient
+shot post-freq-response --solvers solvers --show study:frequency
+shot post-temperature --solvers solvers --show study:temperature
+shot post-large-deflection --solvers solvers --show study:large
+shot post-plastic --solvers solvers --show study:plastic

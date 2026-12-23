@@ -54,6 +54,7 @@ pub fn start(s: &mut AppState, title: &str, thickness: f64) {
                 ge: 0.0,
                 allowables: [0.0; 3],
             },
+            plastic: Vec::new(),
             thermal: None,
         },
     );

@@ -23,6 +23,7 @@ fn solver_is_added_to_the_procedure_card() {
             params: Default::default(),
             extra_lines: Vec::new(),
             solution: Default::default(),
+            settings: Default::default(),
         };
         let deck = write_inp_solver(&model, Some(&a), &options, Some("ITERATIVE SCALING"))
             .unwrap()
