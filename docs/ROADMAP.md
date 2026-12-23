@@ -53,14 +53,14 @@ a package lands.
 | B. Nastran deck I/O | `crates/sf-nastran` | done, tests re-run (34 pass); rewritten fixtures re-solved in MYSTRAN by the worker |
 | C. CalculiX deck I/O | `crates/sf-calculix` | done, tests re-run (17 pass, 4 of them run real ccx) |
 | D. Solvers and fixtures | `solvers/`, `fixtures/`, `docs/SOLVERS.md` | done, checked |
-| G. App shell | `app` | built; lead looked at `dist/shots/dark.png` only. Tests (23) and the other 8 pictures NOT yet re-checked by the lead |
+| G. App shell | `app` | done: tests and all pictures checked; FEMAP look pass and import/export landed in session 2 |
 | H. Scene logic | `crates/sf-scene` | done, tests re-run (18 pass); GPU side not yet seen on screen |
 | E. F06 result reader | `crates/sf-f06` | done, tests re-run (15 pass) against real MYSTRAN output |
 | F. FRD/DAT result reader | `crates/sf-frd` | done, tests re-run (14 pass) against real CalculiX output |
-| I. GPU viewport and selection | `app` | wave 2 (needs G, H) |
+| I. GPU viewport and selection | `app` | done (session 2): pictures checked by the lead, 55 app tests pass; real-mouse test owed |
 | J1. Solver runner, solution methods, benchmark suite | `crates/sf-solve` | wave 2 |
 | J2. Analysis Manager pane | `app` | wave 2 (needs G, J1) |
-| K. Entity editors and post-processing | `app` | wave 2 (needs G, I) |
+| K. Entity editors and post-processing | `app` | running (see HAND-OVER 2) |
 | L. Benchmark test suite | `tests/` | wave 3 |
 
 ## Findings that shape later packages
@@ -144,7 +144,7 @@ in `docs/theory/` for the user guide.
 |---|---|---|
 | S1. Laminate, ILS, ILT calculations | `crates/sf-laminate` | done, tests re-run (42 pass) |
 | S2. Fastener and bonded joint calculations | `crates/sf-joints` | done, tests re-run (28 pass); five flexibility values recomputed by hand |
-| S3. Strength-check panes and contour output in the app | `app` | after stage 1 |
+| S3. Strength-check panes and contour output in the app | `app` | running (see HAND-OVER 2) |
 
 ## Open fix list (small items found in review)
 
@@ -355,3 +355,108 @@ Their final reports go to session 1, which appends each one verbatim to
 - Fastener flexibility formulas must be checked against printed sources before
   the guide calls them verified.
 - Keep handing over at about 300K context; update this file each time.
+
+## HAND-OVER 2 (2026-12-23, lead session 2 -> session 3)
+
+Session 2 reached 282K of 400K context and handed over here. The owner is
+asleep and said: "No need to stop other than handoff, keep going till
+completion", "You need to automatically hand over sessions", and "You have
+full admin right to publish, create and manage and merge PRs etc" (see
+Decisions). Plan usage when handing over: 58% of the weekly limit used, resets
+2026-12-25 14:00 UTC; keep workers on Sonnet medium and do not waste lead
+tokens.
+
+### Owner feedback received in session 2
+- Open-hole logo (concept A) chosen. Done and wired (window, About, exe icon).
+- "The app looks very monotone, you need more FEMAP feel and layout": the look
+  pass landed (coloured vector icons, eleven toolbars, caption bars, property
+  grids, status cells). Screenshots sent; no reply yet. Still unlike FEMAP:
+  toolbars and panes cannot be dragged or floated; unpinned panes do not fly
+  out on hover.
+- "Ensure the product is enterprise grade" and "Add scripting api to
+  enterprise list": see that section; Q5 scripting is designed, not started.
+- Screenshots sent so far: FEMAP look (dark, light, selected material, icon
+  sheet), viewport contour on deformed shape (sample data), and a real
+  MYSTRAN F06 contoured on the deformed plate cantilever (loaded from disk,
+  not yet run from inside the app). Still owed: a result produced by running
+  MYSTRAN and CalculiX from the Analysis Manager.
+
+### Committed and pushed in session 2 (all on origin/main)
+Logo assets; sf-metallic, sf-panels, sf-fatigue (tests re-run by the lead);
+app: 3D graphics window (package I), deck/result import-export, FEMAP look;
+quality docs (QUALITY, CHANGELOG, CONTRIBUTING, SECURITY, deny.toml);
+sf-f06/sf-frd hardening with mutation tests (Q3a); `docs/theory/SOURCES.md`
+(Q6) and its two fixes (Huth bolted metallic a = 2/3, edge-crack polynomial);
+`tools/bigmodel` and `docs/PERFORMANCE.md` (Q4a).
+
+### Workers still running when session 2 handed over
+Their reports go to session 2, which appends each verbatim to
+`docs/WORKER-REPORTS.md` and commits nothing. Session 3 verifies (tests,
+pictures looked at, risky part read) and commits each. Do not start a worker
+in a folder whose report has not arrived.
+
+| Worker | Writes to | Review focus |
+|---|---|---|
+| J1 solver runner (started by session 1; report goes to session 1) | `crates/sf-solve`, additive edits in `crates/sf-nastran`, `crates/sf-calculix`, `docs/SOLVERS.md`, `docs/BENCHMARKS.md` | benchmark numbers from real runs; solution-method options really tested; no stray solver processes; `docs/QUALITY.md` says the runner can pick up a planted `solvers` executable (config.rs:68) |
+| K post-processing and entity editors | `app/src/post/`, `panes/postprocessing.rs`, `panes/entity_editor/`, `panes/data_table.rs`, additions in `viewport.rs`, `gfx/`, sf-scene (additive) | pictures `post-*.png`, `edit-*.png`; cantilever tip T3 about -4.67; undo on every editor |
+| Q2 robustness | `app/src/document.rs`, `recovery.rs`, `safeio.rs`, `crash.rs`, `log.rs`, `dialogs/recovery.rs`, `main.rs` | its real-process crash and recovery checks; nothing written to real %LOCALAPPDATA% by tests; include pre-scan |
+| S3 strength-check panes | `app/src/checks/`, `panes/strength.rs` | hand-check numbers in its report; shell moment sign per solver; warnings on unconservative methods; no invented allowables |
+| Q4b scale fixes | `crates/sf-scene/src/pick.rs`, free-face code in `scene.rs`, sf-model validation, `docs/PERFORMANCE.md` | brute-force equivalence test; budgets before/after |
+
+K, Q2 and S3 share `app/` files (commands, menus, settings, state, shot,
+README, shots.sh): commit them together once all three have reported and
+`cargo test -p stressfield` passes.
+
+### Not verified on screen yet
+The real-mouse click-through of the new build (menus, right-click menus, tick
+boxes, pin/close, drop-downs, splitter drag, file dialogs, drag-and-drop,
+camera rotate/pan/zoom, click and box picking) is NOT done: the computer
+access request for the new exe timed out while the owner was away. Toolbar
+buttons, tree, Entity Editor, undo/redo and Preferences were clicked on the
+first shell build through background accessibility actions. Session 3: copy
+`target\debug\stressfield.exe` to `dist\verify\` (so workers can keep
+building), start it, call `request_access` once the owner is back; menus and
+the 3D view need real mouse input (`request_full_control`). Do not block on
+it: if the request times out, carry on and record it as owed.
+
+### Next packages, in order
+1. Verify and commit the five running workers as their reports arrive.
+2. **J2 Analysis Manager** (needs J1 committed): pane with analyses,
+   subcases, output requests, solver choice, the solution-method options
+   (move `SolutionOptions` into `sf_model::Analysis`, fix every construction
+   site), run on a background thread with live log, cancel, results loaded on
+   finish, job folders kept, solver path validation (no planted executable).
+   Then run every fixture on MYSTRAN and CalculiX from the app, send the
+   owner a contoured deformed result that was solved inside the app, and
+   make `docs/BENCHMARKS.md` the verification manual. That completes stage 1.
+3. **Lint and format sweep + CI**: when no worker is mid-edit, run
+   `cargo fmt --all`, fix the clippy warnings listed in `docs/QUALITY.md`,
+   then commit `.github/workflows/ci.yml` (written, deliberately not yet
+   committed because it would be red) and watch the first run with `gh`.
+   Add a `.gitattributes` (`* text=auto eol=lf`) to stop the CRLF warnings.
+4. Crate fixes waiting for J1 to leave sf-nastran / sf-calculix: CalculiX
+   writer must not replay Nastran `EXEC:`/`CASE:` passthrough into INP (tag
+   passthrough with its source format); reader memory (a String per line and
+   field, 2 GB peak at 1M nodes); memory-exhaustion and UNC-include findings
+   in `docs/QUALITY.md`; Q3b mutation tests for the two deck readers;
+   linear-to-quadratic shell promotion for CalculiX, then tighten the
+   plate_pressure cross-solver benchmark.
+5. **Q5 scripting API** (design in the enterprise section).
+6. FEMAP layout gaps: dockable/floatable toolbars and panes, fly-out panes,
+   per-view display toggles, Window Tile/Cascade, multiple graphics views.
+7. Strength constants still without a source (`docs/theory/SOURCES.md`).
+8. Stages 2 onward (hand-built mesh, geometry and Gmsh meshing, CAD import,
+   more analyses, more solvers, user guide, installer, release). With the
+   owner's standing publish rights, a pre-release may be published once
+   stage 1 is verified end to end; report what was published.
+
+### Method notes that worked
+- Three workers can edit `app/` at once if each owns named modules and the
+  brief lists the shared files with the rule "re-read before each edit, small
+  additive edits, never revert others' lines".
+- Run the app from a copy under `dist\verify\` so a running window does not
+  lock the exe the workers rebuild.
+- Picture mode can verify real results:
+  `stressfield <deck> --results <file> --show "contour:1:T3 Translation,deform:auto" --shot out.png`.
+- An outside source check found a wrong constant that every internal check
+  had passed; keep doing source audits for anything empirical.
