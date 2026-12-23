@@ -494,3 +494,46 @@ Open problems:
   is not imported; corner/centroid results and axis-aware nodal averaging are
   missing; label culling in the view is still linear; toolbars and panes do
   not float or dock by dragging; real-mouse click-through still owed.
+
+### Addendum 2 to HAND-OVER 2 (2026-12-23): stage 1 complete
+Verified by the lead and pushed in one commit ("Stage 1 complete"):
+- **J1 solver runner** (f058352) and **J2 Analysis Manager**: the lead ran
+  `stressfield <deck> --solvers solvers --analyze 1 --show ... --shot ...` on
+  the plate cantilever: MYSTRAN tip 4.6719, CalculiX 4.5352, closed form 4.762
+  (-1.9% / -4.8%, as in docs/BENCHMARKS.md); exit code 0; no solver left
+  running. Stage 1 (import, solve on both solvers, deformed shape and
+  contours) is done.
+- **Stage 2 mesh tools** (`crates/sf-mesh`, Meshing Toolbox): 29 tests.
+- **Q5 scripting API** (`crates/sf-script`, Rhai): 15 tests; the lead ran the
+  four example scripts headless, all exit 0.
+- **Q3b / reader fixes**: sf-nastran, sf-calculix, sf-solve tests pass (94).
+- App tests: 159 pass.
+
+Open items, in rough priority:
+1. Lint and format sweep, then commit `.github/workflows/ci.yml` (still
+   uncommitted) and watch the first run. No worker is editing now, so this is
+   the moment.
+2. CalculiX linear shells: use `sf_mesh` linear-to-quadratic conversion in the
+   CalculiX deck writer path as an analysis option (plate_pressure is -64%).
+3. Unexplained: MYSTRAN vs CalculiX solid-block buckling differ ~20%; one
+   MYSTRAN failure on a 60x12x12 model that passed on reruns; rare stall with
+   iterative solver plus threads. `sf-solve` defaults still search parent
+   folders and PATH (the app restricts it); a user "extra environment" entry
+   can still override the forced SPOOLES thread count in the runner (the app
+   shows the forced row; preflight warns).
+4. Analysis Manager gaps: closing cancels jobs without asking; File > Export
+   ignores solution options; output requests are per analysis; dialogs and
+   Analyze multiple never clicked live.
+5. Mesh gaps: quadratic elements cannot be swept or refined; refining solids
+   drops pressures; Move To / Rotate To / Project / Color planned; quality
+   metric definitions unverified.
+6. Scripting gaps: no solver runs, meshing or geometry in the API; several
+   calculators missing; output-set removal by a script is not undoable;
+   `smartstring` is replaced by an empty stand-in crate (rhai is built with
+   `compact_str`) and `deny.toml` allows CC0 for `tiny-keccak`: owner to
+   confirm the licence policy.
+7. Contract gaps: CBUSH CID/OCID/S fields (kept as passthrough); result sets
+   carry solver, version, date and run time only.
+8. `tools/bigmodel/target` cleanup still waits for the owner (see above).
+9. Real-mouse click-through of the whole app; stage 3 (geometry and CAD
+   import, automatic meshing); pre-release build.
