@@ -4,3 +4,6 @@
 
 # Script example output
 /examples/scripts/output/
+
+# Build output of the standalone tools (each has its own workspace)
+/tools/*/target/
