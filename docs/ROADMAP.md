@@ -45,7 +45,7 @@ a package lands.
 | 0. Contract and skeleton | workspace, `sf-model` types | done |
 | A. Model logic | `crates/sf-model` | done, tests re-run (34 pass), coordinate code read |
 | B. Nastran deck I/O | `crates/sf-nastran` | wave 1 |
-| C. CalculiX deck I/O | `crates/sf-calculix` | wave 1 |
+| C. CalculiX deck I/O | `crates/sf-calculix` | done, tests re-run (17 pass, 4 of them run real ccx) |
 | D. Solvers and fixtures | `solvers/`, `fixtures/`, `docs/SOLVERS.md` | done, checked |
 | G. App shell | `app` | wave 1 |
 | H. Scene logic | `crates/sf-scene` | done, tests re-run (18 pass); GPU side not yet seen on screen |
@@ -135,7 +135,7 @@ in `docs/theory/` for the user guide.
 
 | Package | Crate | State |
 |---|---|---|
-| S1. Laminate, ILS, ILT calculations | `crates/sf-laminate` | wave 1b |
+| S1. Laminate, ILS, ILT calculations | `crates/sf-laminate` | done, tests re-run (42 pass) |
 | S2. Fastener and bonded joint calculations | `crates/sf-joints` | done, tests re-run (28 pass); five flexibility values recomputed by hand |
 | S3. Strength-check panes and contour output in the app | `app` | after stage 1 |
 
@@ -161,3 +161,43 @@ in `docs/theory/` for the user guide.
   the printed sources. Do that before the guide presents them as verified.
   Only Huth covers double shear. No prying or contact. Thermal mismatch is in
   Volkersen only.
+
+## Owner requirement: all forms of materials analysis (2026-12-22)
+
+"All forms of composite, metallic, aerospace materials analysis."
+
+Scope taken from that, as calculation crates the app then exposes as checks on
+solver results (each with margins, intermediate values and a theory page):
+
+| Package | Crate | Covers | State |
+|---|---|---|---|
+| S1 | `sf-laminate` | lamination theory, ply failure, ILS, ILT | done, tests re-run (42 pass) |
+| S2 | `sf-joints` | fasteners, bolt groups, bearing/bypass, bonded joints | done |
+| M1 | `sf-metallic` | Ramberg-Osgood curves, static margins, plastic bending, columns, plate and curved-panel buckling, crippling, inter-rivet buckling, effective width, beam-columns | wave 1c |
+| M2 | `sf-fatigue` | rainflow counting, S-N with mean-stress corrections, Miner, notch factors, strain-life, stress intensity solutions, crack growth laws, residual strength | wave 1c |
+| M3 | `sf-panels` | orthotropic and laminate panel buckling, sandwich wrinkling/dimpling/crimping/core shear, notched laminates (point and average stress), | wave 1c |
+| later | — | lugs, diagonal tension, Puck and LaRC criteria, progressive failure, thermal stress, creep, margin summary report | open |
+
+Limits to keep honest:
+- Design allowables (MMPDS, CMH-17 and similar) are licensed data and are not
+  bundled. The material library ships editable entries with typical values
+  marked as typical, not for design; the user supplies allowables.
+- Methods that rest on published charts are implemented only where a source
+  equation can be stated; otherwise the coefficient is a user input.
+- **Shell moment sign differs by solver.** MYSTRAN prints shell moments with
+  the opposite sign to "positive moment = +z face in tension" (fixture
+  plate_cantilever: Mxx = -47.5 with +z stress +71.25). `sf-laminate` requires
+  the caller to state the sign (`BridgeOptions::MomentSign`); the app must set
+  it per solver, and CalculiX's convention and moment reference plane still
+  need checking before ply recovery is wired to its results.
+- `sf-laminate`: Hashin and Hoffman definitions and the S23 = Yc/2 default are
+  from memory (only the Kaw textbook example was checked against a source).
+- `Load::Pressure.face` on solids: tetra = (face corner, the off-face node),
+  wedge triangle face = (corner, 0). `sf-calculix` and `sf-scene` use this;
+  confirm `sf-nastran` does too.
+- `sf-calculix`: CalculiX `OFFSET` has the opposite sign to `z_offset`
+  (handled). Not supported, kept as passthrough: face-based coupling surfaces,
+  `*MPC`, `*AMPLITUDE`, dynamics, heat flux, line loads, anisotropic
+  elasticity. `Beam` reads back as `Bar`.
+- App logo (owner: "Don't forget app logo"): window icon, About box, title
+  bar, installer, repo readme.

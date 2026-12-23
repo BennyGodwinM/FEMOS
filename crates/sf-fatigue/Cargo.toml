@@ -1,0 +1,9 @@
+[package]
+name = "sf-fatigue"
+description = "Fatigue and damage tolerance: cycle counting, S-N and strain-life, stress intensity, crack growth, residual strength"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true

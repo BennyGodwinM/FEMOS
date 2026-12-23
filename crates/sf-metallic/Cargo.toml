@@ -1,0 +1,9 @@
+[package]
+name = "sf-metallic"
+description = "Metallic strength: material curves, static margins, plastic bending, column, plate and shell stability, crippling"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true

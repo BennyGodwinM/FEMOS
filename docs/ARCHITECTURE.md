@@ -29,6 +29,9 @@ NASTRAN-95, and more later). Written from scratch in Rust with egui.
 | `crates/sf-scene` | Model to drawable buffers, camera, picking, contour mapping. No GPU, no egui | sf-model, glam |
 | `crates/sf-laminate` | Lamination theory, ply failure criteria, interlaminar shear (ILS) and tension (ILT) | sf-model |
 | `crates/sf-joints` | Fastener flexibility and checks, bolt groups, bearing/bypass, bonded joints | serde |
+| `crates/sf-metallic` | Material curves, static margins, plastic bending, column/plate/shell stability, crippling | serde |
+| `crates/sf-fatigue` | Cycle counting, S-N and strain-life fatigue, stress intensity, crack growth, residual strength | serde |
+| `crates/sf-panels` | Orthotropic plate buckling, sandwich failure modes, notched laminate strength | serde |
 | `app` (binary `stressfield`) | Window, panes, GPU viewport, solver runner, settings | all of the above |
 
 Shared dependency versions live in the root `Cargo.toml` under

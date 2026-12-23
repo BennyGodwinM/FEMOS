@@ -17,6 +17,9 @@ sf-f06 = { path = "crates/sf-f06" }
 sf-frd = { path = "crates/sf-frd" }
 sf-laminate = { path = "crates/sf-laminate" }
 sf-joints = { path = "crates/sf-joints" }
+sf-metallic = { path = "crates/sf-metallic" }
+sf-fatigue = { path = "crates/sf-fatigue" }
+sf-panels = { path = "crates/sf-panels" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 glam = "0.34"
