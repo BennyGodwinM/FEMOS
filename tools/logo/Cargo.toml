@@ -1,0 +1,13 @@
+[package]
+name = "stressfield-logo"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Stand-alone: not a member of the main workspace.
+[workspace]
+
+[dependencies]
+resvg = { version = "0.45", default-features = false }
+ico = "0.4"
+

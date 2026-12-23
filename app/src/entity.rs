@@ -1,0 +1,269 @@
+//! A uniform way to name anything in the document: kind + id (+ sub-index).
+
+use crate::document::Document;
+use sf_model::{AnalysisKind, ElementKind, Load, MaterialData, PropertyData};
+
+/// The kinds of entity the tree, editor, table and commands understand.
+/// The declaration order is the order kinds are listed in.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
+pub enum Kind {
+    CoordSys,
+    Node,
+    Element,
+    Material,
+    Property,
+    LoadSet,
+    /// `id` is the load set, `sub` the index of the load in it.
+    Load,
+    ConstraintSet,
+    Group,
+    Analysis,
+    /// `id` is the result set index + 1.
+    OutputSet,
+    /// `id` is the result set index + 1, `sub` the vector index.
+    OutputVector,
+}
+
+impl Kind {
+    pub const ALL: [Kind; 12] = [
+        Kind::CoordSys, Kind::Node, Kind::Element, Kind::Material, Kind::Property, Kind::LoadSet,
+        Kind::Load, Kind::ConstraintSet, Kind::Group, Kind::Analysis, Kind::OutputSet, Kind::OutputVector,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Kind::CoordSys => "Coordinate System",
+            Kind::Node => "Node",
+            Kind::Element => "Element",
+            Kind::Material => "Material",
+            Kind::Property => "Property",
+            Kind::LoadSet => "Load Set",
+            Kind::Load => "Load",
+            Kind::ConstraintSet => "Constraint Set",
+            Kind::Group => "Group",
+            Kind::Analysis => "Analysis",
+            Kind::OutputSet => "Output Set",
+            Kind::OutputVector => "Output Vector",
+        }
+    }
+
+    /// The word used in `--show select:<kind>:<id>`.
+    pub fn key(self) -> &'static str {
+        match self {
+            Kind::CoordSys => "coordsys",
+            Kind::Node => "node",
+            Kind::Element => "element",
+            Kind::Material => "material",
+            Kind::Property => "property",
+            Kind::LoadSet => "loadset",
+            Kind::Load => "load",
+            Kind::ConstraintSet => "constraintset",
+            Kind::Group => "group",
+            Kind::Analysis => "analysis",
+            Kind::OutputSet => "outputset",
+            Kind::OutputVector => "outputvector",
+        }
+    }
+
+    pub fn from_key(s: &str) -> Option<Kind> {
+        Kind::ALL.into_iter().find(|k| k.key() == s)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
+pub struct EntityRef {
+    pub kind: Kind,
+    pub id: u32,
+    pub sub: u32,
+}
+
+impl EntityRef {
+    pub fn new(kind: Kind, id: u32) -> Self {
+        EntityRef { kind, id, sub: 0 }
+    }
+    pub fn sub(kind: Kind, id: u32, sub: u32) -> Self {
+        EntityRef { kind, id, sub }
+    }
+    /// Short name such as "Material 2" for messages.
+    pub fn name(self) -> String {
+        match self.kind {
+            Kind::Load => format!("Load {} of set {}", self.sub + 1, self.id),
+            Kind::OutputVector => format!("Output vector {} of set {}", self.sub + 1, self.id),
+            k => format!("{} {}", k.label(), self.id),
+        }
+    }
+}
+
+pub fn element_kind_name(k: ElementKind) -> &'static str {
+    match k {
+        ElementKind::Rod => "Rod",
+        ElementKind::Bar => "Bar",
+        ElementKind::Beam => "Beam",
+        ElementKind::Spring => "Spring",
+        ElementKind::Bush => "Bush",
+        ElementKind::Mass => "Mass",
+        ElementKind::Tria3 => "Tria3",
+        ElementKind::Quad4 => "Quad4",
+        ElementKind::Tria6 => "Tria6",
+        ElementKind::Quad8 => "Quad8",
+        ElementKind::Shear => "Shear",
+        ElementKind::Tetra4 => "Tetra4",
+        ElementKind::Tetra10 => "Tetra10",
+        ElementKind::Penta6 => "Penta6",
+        ElementKind::Penta15 => "Penta15",
+        ElementKind::Hexa8 => "Hexa8",
+        ElementKind::Hexa20 => "Hexa20",
+        ElementKind::Rigid => "Rigid",
+        ElementKind::Interp => "Interpolation",
+    }
+}
+
+pub fn material_type_name(d: &MaterialData) -> &'static str {
+    match d {
+        MaterialData::Isotropic { .. } => "Isotropic",
+        MaterialData::Orthotropic2d { .. } => "2D Orthotropic",
+        MaterialData::Anisotropic2d { .. } => "2D Anisotropic",
+        MaterialData::Orthotropic3d { .. } => "3D Orthotropic",
+    }
+}
+
+pub fn property_type_name(d: &PropertyData) -> &'static str {
+    match d {
+        PropertyData::Rod { .. } => "Rod",
+        PropertyData::Bar { .. } => "Bar",
+        PropertyData::Beam { .. } => "Beam",
+        PropertyData::Shell { .. } => "Shell",
+        PropertyData::Laminate { .. } => "Laminate",
+        PropertyData::Solid { .. } => "Solid",
+        PropertyData::Shear { .. } => "Shear Panel",
+        PropertyData::Spring { .. } => "Spring",
+        PropertyData::Bush { .. } => "Bush",
+    }
+}
+
+pub fn analysis_kind_name(k: &AnalysisKind) -> &'static str {
+    match k {
+        AnalysisKind::Static => "Static",
+        AnalysisKind::Modes { .. } => "Normal Modes",
+        AnalysisKind::Buckling { .. } => "Buckling",
+        AnalysisKind::NonlinearStatic { .. } => "Nonlinear Static",
+        AnalysisKind::SteadyHeat => "Steady Heat",
+        AnalysisKind::FrequencyResponse { .. } => "Frequency Response",
+        AnalysisKind::Transient { .. } => "Transient",
+    }
+}
+
+pub fn load_type_name(l: &Load) -> &'static str {
+    match l {
+        Load::Force { .. } => "Force",
+        Load::Moment { .. } => "Moment",
+        Load::Pressure { .. } => "Pressure",
+        Load::Gravity { .. } => "Gravity",
+        Load::NodalTemperature { .. } => "Nodal Temperature",
+        Load::DefaultTemperature { .. } => "Default Temperature",
+        Load::EnforcedDisplacement { .. } => "Enforced Displacement",
+        Load::RotationalVelocity { .. } => "Rotational Velocity",
+    }
+}
+
+/// One-line description of a load: what it is and where it acts.
+pub fn load_description(l: &Load) -> String {
+    let v = |a: &[f64; 3]| format!("({}, {}, {})", num(a[0]), num(a[1]), num(a[2]));
+    match l {
+        Load::Force { node, vector, .. } => format!("Force on node {node} {}", v(vector)),
+        Load::Moment { node, vector, .. } => format!("Moment on node {node} {}", v(vector)),
+        Load::Pressure { element, pressure, .. } => format!("Pressure on element {element} = {}", num(*pressure)),
+        Load::Gravity { accel, .. } => format!("Gravity {}", v(accel)),
+        Load::NodalTemperature { node, temperature } => format!("Temperature on node {node} = {}", num(*temperature)),
+        Load::DefaultTemperature { temperature } => format!("Default temperature = {}", num(*temperature)),
+        Load::EnforcedDisplacement { node, dofs, value } => {
+            format!("Enforced motion of node {node} dof {} = {}", dofs.digits(), num(*value))
+        }
+        Load::RotationalVelocity { node, omega, .. } => format!("Spin through node {node} = {}", num(*omega)),
+    }
+}
+
+/// Compact number for listings: no trailing noise, exponent form when very large or small.
+pub fn num(v: f64) -> String {
+    if v == 0.0 {
+        return "0".into();
+    }
+    let a = v.abs();
+    if !(1e-4..1e7).contains(&a) {
+        return format!("{v:.5e}");
+    }
+    let s = format!("{v:.6}");
+    s.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+/// The entity's own title, or "" when it has none or does not exist.
+pub fn title(doc: &Document, r: EntityRef) -> String {
+    let m = &doc.model;
+    let t = match r.kind {
+        Kind::CoordSys => m.coord_systems.get(&r.id).map(|e| e.title.clone()),
+        Kind::Node => None,
+        Kind::Element => m.elements.get(&r.id).map(|e| element_kind_name(e.kind).to_string()),
+        Kind::Material => m.materials.get(&r.id).map(|e| e.title.clone()),
+        Kind::Property => m.properties.get(&r.id).map(|e| e.title.clone()),
+        Kind::LoadSet => m.load_sets.get(&r.id).map(|e| e.title.clone()),
+        Kind::Load => m.load_sets.get(&r.id).and_then(|s| s.loads.get(r.sub as usize)).map(load_description),
+        Kind::ConstraintSet => m.constraint_sets.get(&r.id).map(|e| e.title.clone()),
+        Kind::Group => m.groups.get(&r.id).map(|e| e.title.clone()),
+        Kind::Analysis => m.analyses.get(&r.id).map(|e| e.title.clone()),
+        Kind::OutputSet => result_set(doc, r.id).map(|s| s.title.clone()),
+        Kind::OutputVector => result_set(doc, r.id).and_then(|s| s.vectors.get(r.sub as usize)).map(|v| v.name.clone()),
+    };
+    t.unwrap_or_default()
+}
+
+pub fn result_set(doc: &Document, id: u32) -> Option<&sf_model::ResultSet> {
+    doc.results.sets.get((id as usize).checked_sub(1)?)
+}
+
+/// Every existing entity of one kind, in id order.
+pub fn all_of(doc: &Document, kind: Kind) -> Vec<EntityRef> {
+    let m = &doc.model;
+    let of = |it: Vec<u32>| it.into_iter().map(|id| EntityRef::new(kind, id)).collect::<Vec<_>>();
+    match kind {
+        Kind::CoordSys => of(m.coord_systems.keys().copied().collect()),
+        Kind::Node => of(m.nodes.keys().copied().collect()),
+        Kind::Element => of(m.elements.keys().copied().collect()),
+        Kind::Material => of(m.materials.keys().copied().collect()),
+        Kind::Property => of(m.properties.keys().copied().collect()),
+        Kind::LoadSet => of(m.load_sets.keys().copied().collect()),
+        Kind::Load => m
+            .load_sets
+            .values()
+            .flat_map(|s| (0..s.loads.len() as u32).map(move |i| EntityRef::sub(kind, s.id, i)))
+            .collect(),
+        Kind::ConstraintSet => of(m.constraint_sets.keys().copied().collect()),
+        Kind::Group => of(m.groups.keys().copied().collect()),
+        Kind::Analysis => of(m.analyses.keys().copied().collect()),
+        Kind::OutputSet => of((1..=doc.results.sets.len() as u32).collect()),
+        Kind::OutputVector => doc
+            .results
+            .sets
+            .iter()
+            .enumerate()
+            .flat_map(|(s, set)| (0..set.vectors.len() as u32).map(move |i| EntityRef::sub(kind, s as u32 + 1, i)))
+            .collect(),
+    }
+}
+
+pub fn exists(doc: &Document, r: EntityRef) -> bool {
+    let m = &doc.model;
+    match r.kind {
+        Kind::CoordSys => m.coord_systems.contains_key(&r.id),
+        Kind::Node => m.nodes.contains_key(&r.id),
+        Kind::Element => m.elements.contains_key(&r.id),
+        Kind::Material => m.materials.contains_key(&r.id),
+        Kind::Property => m.properties.contains_key(&r.id),
+        Kind::LoadSet => m.load_sets.contains_key(&r.id),
+        Kind::Load => m.load_sets.get(&r.id).is_some_and(|s| (r.sub as usize) < s.loads.len()),
+        Kind::ConstraintSet => m.constraint_sets.contains_key(&r.id),
+        Kind::Group => m.groups.contains_key(&r.id),
+        Kind::Analysis => m.analyses.contains_key(&r.id),
+        Kind::OutputSet => result_set(doc, r.id).is_some(),
+        Kind::OutputVector => result_set(doc, r.id).is_some_and(|s| (r.sub as usize) < s.vectors.len()),
+    }
+}

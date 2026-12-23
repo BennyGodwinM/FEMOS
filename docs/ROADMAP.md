@@ -47,7 +47,7 @@ a package lands.
 | B. Nastran deck I/O | `crates/sf-nastran` | done, tests re-run (34 pass); rewritten fixtures re-solved in MYSTRAN by the worker |
 | C. CalculiX deck I/O | `crates/sf-calculix` | done, tests re-run (17 pass, 4 of them run real ccx) |
 | D. Solvers and fixtures | `solvers/`, `fixtures/`, `docs/SOLVERS.md` | done, checked |
-| G. App shell | `app` | wave 1 |
+| G. App shell | `app` | built; lead looked at `dist/shots/dark.png` only. Tests (23) and the other 8 pictures NOT yet re-checked by the lead |
 | H. Scene logic | `crates/sf-scene` | done, tests re-run (18 pass); GPU side not yet seen on screen |
 | E. F06 result reader | `crates/sf-f06` | done, tests re-run (15 pass) against real MYSTRAN output |
 | F. FRD/DAT result reader | `crates/sf-frd` | done, tests re-run (14 pass) against real CalculiX output |
@@ -208,3 +208,72 @@ Limits to keep honest:
 - MYSTRAN 19 cannot run CBEAM or CTRIA6 and rejects grounded springs (writer
   warns). NASTRAN-95 flavour is untested; its solids and rigid elements are
   not translated yet.
+
+## HAND-OVER 1 (2026-12-22, lead session 1 -> session 2)
+
+Session 1 reached 339K of 400K context and handed over here.
+
+### State of the repository
+- Committed and pushed to `origin/main`: contract, sf-model, sf-scene,
+  sf-nastran, sf-calculix, sf-f06, sf-frd, sf-laminate, sf-joints, fixtures,
+  docs. Committed in this hand-over: `app/` (shell) and `tools/`.
+- Remote: https://github.com/BennyGodwinM/stressfield (public, MIT). Commit as
+  `BennyGodwinM <BennyGodwinM@users.noreply.github.com>`; git and gh live in
+  `C:\Program Files\Git\cmd` and `C:\Program Files\GitHub CLI`.
+- A fresh clone must run `tools\make-importlibs.ps1` once before building the
+  app (creates the Windows import libraries the gnullvm toolchain lacks).
+- App shell: eframe/egui 0.38.1 with glow, fixed resizable docks with tabs (no
+  docking crate). Pictures: `dist\shots\*.png`; picture mode and `--show`
+  specs are documented in `app\README.md`. Import/Export, viewport commands,
+  element and individual load/constraint creation, Analysis and Output
+  commands are present but disabled.
+
+### Workers still running when session 1 handed over
+Their final reports go to session 1, which appends each one verbatim to
+`docs/WORKER-REPORTS.md` and commits nothing else. Session 2 must verify each
+(re-run the crate's tests, read the risky part) and commit it.
+
+| Worker | Writes to | Review focus |
+|---|---|---|
+| M1 metallic | `crates/sf-metallic`, `docs/theory/metallic.md` | every empirical default (crippling, knock-downs, plate k formulas) it lists as from memory |
+| M2 fatigue | `crates/sf-fatigue`, `docs/theory/fatigue.md` | SIF polynomials, Newman-Raju, NASGRO closure coefficients, rainflow E1049 example |
+| M3 panels | `crates/sf-panels`, `docs/theory/panels.md` | wrinkling/dimpling coefficients, Rayleigh-Ritz shear k values |
+| Logo | `assets/`, `tools/logo/` | look at `assets/concepts/sheet.png`, pick a concept, show the owner |
+| J1 runner | `crates/sf-solve`, additive edits in sf-nastran/sf-calculix, `docs/SOLVERS.md`, `docs/BENCHMARKS.md` | benchmark numbers come from real runs; solution-method options really tested; no stray solver processes |
+
+### Next packages (stage 1 is not finished)
+1. **Verify the shell**: `cargo test -p stressfield`, look at all nine
+   pictures, then click through the real window (the owner approved computer
+   access in session 1 and asked for tests to be run that way; session 2 must
+   request access again).
+2. **I. GPU viewport** in `app` (needs sf-scene): glow renderer for
+   `sf_scene::Scene` (vertex layouts are in the sf-scene crate docs; contour
+   via colour-map texture and the per-vertex scalar), camera interaction,
+   picking and selection, view toolbar, load/constraint symbols, colour legend.
+   Verify by `--shot` pictures and on screen.
+3. **Import/Export wiring**: File > Import / Export through sf-nastran and
+   sf-calculix, import log with warnings and passthrough counts; swap the
+   app's own JSON open/save for `sf_model::io`.
+4. **J2. Analysis Manager** pane using sf-solve: analyses, subcases, output
+   requests, solver choice, the solution-method options (owner requirement),
+   run in a background thread with live log, cancel, results loaded on finish.
+   Add `solution: SolutionOptions` to `sf_model::Analysis` (move the type from
+   sf-solve) and fix every construction site in one go.
+5. **K. Entity editors and post-processing**: editors for elements, loads,
+   constraints, analyses; deformed shape, contour, animation of modes, output
+   set and vector pickers, data table of results, min/max labels.
+6. **S3. Strength-check panes** wiring sf-laminate, sf-joints, sf-metallic,
+   sf-fatigue, sf-panels to results, with margins as contourable vectors and a
+   report. Set the shell moment sign per solver (see the fix list).
+7. CalculiX writer option to promote linear shells to quadratic, then tighten
+   the plate_pressure cross-solver benchmark.
+8. Wire the logo into the window icon, About box and readme.
+9. Then stages 2 onward as listed at the top of this file.
+
+### Still owed to the owner
+- A screenshot was sent once the shell built (done). They also asked for the
+  logo, the faster solution methods as options, and the full materials
+  analysis scope: all recorded above.
+- Fastener flexibility formulas must be checked against printed sources before
+  the guide calls them verified.
+- Keep handing over at about 300K context; update this file each time.
