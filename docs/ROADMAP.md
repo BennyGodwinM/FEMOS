@@ -537,3 +537,34 @@ Open items, in rough priority:
 8. `tools/bigmodel/target` cleanup still waits for the owner (see above).
 9. Real-mouse click-through of the whole app; stage 3 (geometry and CAD
    import, automatic meshing); pre-release build.
+
+### Addendum 3 to HAND-OVER 2 (2026-12-23)
+Pushed and verified by the lead (format check, clippy with warnings denied,
+615 tests):
+- cc75ac7 format and lint sweep + `.github/workflows/ci.yml`; first CI run
+  green on both jobs (build/test/lint, licences and advisories).
+- 6fc0f8f stage 3 foundation (`crates/sf-geom`, `crates/sf-automesh`,
+  `app/src/geometry/`, `docs/GEOMETRY.md`): own B-rep, `spade` for
+  constrained Delaunay; plate with hole from geometry, meshed, solved:
+  peak 142.7 vs 157.0 MPa (-9.1%) at 96 divisions (worker's number).
+  Solve path: CalculiX linear shells promoted to quadratic by default
+  (plate under pressure 0.42243 vs 0.4225 closed form, seen by the lead in
+  the picture), forced SPOOLES thread count, safe solver search, result
+  provenance. Buckling study (unverified by the lead): MYSTRAN solid
+  geometric stiffness incomplete; CalculiX can miss the lowest mode when few
+  modes are requested.
+
+Running now (reports come to session 2):
+| Worker | Writes to | Review focus |
+|---|---|---|
+| Buckling follow-up | `crates/sf-solve`, `app/src/solve/`, `docs/BENCHMARKS.md`, `docs/upstream/` | did the two claims hold when re-run; preflight rules; picture mode must not write to real `%LOCALAPPDATA%` |
+| CAD import and solid meshing | `crates/sf-geom`, `sf-automesh`, new `sf-step`, `app/src/geometry/`, `fixtures/step/` | watertight boundary, tetra conformity and volume sum, bar-in-tension on both solvers, STEP mutation test |
+| FEMAP docking and multiple views | new `app/src/dock/`, `app.rs` layout, `panes/chrome.rs`, `toolbars.rs` | dock-model tests, every old picture still renders, FEMAP default arrangement; needs a real-mouse check |
+
+Owner decisions pending: `tools/bigmodel/target` cleanup; licence policy
+(empty stand-in for `smartstring`, CC0 exception for `tiny-keccak`);
+upstream MYSTRAN report (draft only, not to be posted without the owner);
+real-mouse click-through (computer access must be requested again).
+
+After these: stages 4+ (see the stage list), remaining gaps listed in
+Addendum 2, pre-release build once the click-through is done.
