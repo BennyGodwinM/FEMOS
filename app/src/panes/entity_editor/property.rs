@@ -54,10 +54,9 @@ fn shape(ui: &mut egui::Ui, s: &mut Option<SectionShape>) {
 
 /// The plies of a laminate, first ply at the bottom (z0).
 fn ply_table(ui: &mut egui::Ui, plies: &mut Vec<Ply>, ids: &Ids) {
-    ui.add_space(6.0);
+    category(ui, "Plies");
     ui.horizontal(|ui| {
         ui.add_space(4.0);
-        ui.strong("Plies");
         let total: f64 = plies.iter().map(|p| p.thickness).sum();
         ui.weak(format!("{} plies, total thickness {}", plies.len(), num(total)));
     });
@@ -182,6 +181,7 @@ pub fn show(ui: &mut egui::Ui, x: &mut Property, ids: &Ids) {
     let mats = &ids.materials;
     let current = property_type_name(&x.data);
     grid(ui, "property", |ui| {
+        category(ui, "General");
         fixed(ui, "ID", x.id.to_string());
         text(ui, "Title", &mut x.title);
         row(ui, "Type", |ui| {
@@ -198,6 +198,7 @@ pub fn show(ui: &mut egui::Ui, x: &mut Property, ids: &Ids) {
                 }
             });
         });
+        category(ui, "Property values");
         match &mut x.data {
             PropertyData::Rod { mid, area, j, c, nsm } => {
                 row(ui, "Material", |ui| material_picker(ui, "mid", mid, mats));

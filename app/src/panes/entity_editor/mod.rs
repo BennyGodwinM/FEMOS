@@ -6,6 +6,8 @@ mod material;
 mod property;
 mod readonly;
 
+pub use fields::category;
+
 use crate::document::Document;
 use crate::entity::{self, Kind};
 use eframe::egui;
@@ -29,7 +31,9 @@ impl Ids {
 
 fn node(ui: &mut egui::Ui, n: &mut Node, ids: &Ids, m: &Model) {
     grid(ui, "node", |ui| {
+        category(ui, "General");
         fixed(ui, "ID", n.id.to_string());
+        category(ui, "Location");
         row(ui, "Definition CS", |ui| cs_picker(ui, "cs", &mut n.cs, &ids.coords));
         let names = match m.coord_systems.get(&n.cs).map(|c| c.kind) {
             Some(CoordKind::Cylindrical) => ["R", "Theta (deg)", "Z"],
@@ -39,6 +43,7 @@ fn node(ui: &mut egui::Ui, n: &mut Node, ids: &Ids, m: &Model) {
         for (name, v) in names.iter().zip(n.xyz.iter_mut()) {
             number(ui, name, v);
         }
+        category(ui, "Analysis");
         row(ui, "Output CS", |ui| cs_picker(ui, "out", &mut n.out_cs, &ids.coords));
         row(ui, "Permanent SPC", |ui| dofs(ui, &mut n.permanent_spc));
     });
@@ -46,6 +51,7 @@ fn node(ui: &mut egui::Ui, n: &mut Node, ids: &Ids, m: &Model) {
 
 fn coord_sys(ui: &mut egui::Ui, c: &mut CoordSys, ids: &Ids) {
     grid(ui, "coord", |ui| {
+        category(ui, "General");
         fixed(ui, "ID", c.id.to_string());
         text(ui, "Title", &mut c.title);
         row(ui, "Type", |ui| {
@@ -57,6 +63,7 @@ fn coord_sys(ui: &mut egui::Ui, c: &mut CoordSys, ids: &Ids) {
         });
         let others: Vec<(u32, String)> = ids.coords.iter().filter(|(i, _)| *i != c.id).cloned().collect();
         row(ui, "Reference CS", |ui| cs_picker(ui, "ref", &mut c.ref_cs, &others));
+        category(ui, "Definition points");
         vector(ui, "Origin", &mut c.origin);
         vector(ui, "Point on +Z", &mut c.z_point);
         vector(ui, "Point in +XZ", &mut c.xz_point);
@@ -81,22 +88,25 @@ fn commit<T: PartialEq>(
     doc.edit(&label, key, |m| store(m, after));
 }
 
-pub fn show(ui: &mut egui::Ui, doc: &mut Document) {
+pub fn show(ui: &mut egui::Ui, doc: &mut Document, chrome: &crate::panes::chrome::ChromeSettings) {
     let Some(r) = doc.selection.primary.filter(|r| entity::exists(doc, *r)) else {
         ui.add_space(8.0);
         ui.vertical_centered(|ui| ui.weak("Nothing selected."));
         return;
     };
     let ids = Ids::of(&doc.model);
+    configure(ui, chrome.property_label_width, chrome.row_tint);
+    ui.add_space(2.0);
     ui.horizontal(|ui| {
         ui.add_space(4.0);
+        crate::icons::image(ui, crate::icons::for_kind(r.kind), 18.0);
         ui.strong(r.name());
         let extra = doc.selection.items.len().saturating_sub(1);
         if extra > 0 {
             ui.weak(format!("(+{extra} more selected)"));
         }
     });
-    ui.separator();
+    ui.add_space(2.0);
     egui::ScrollArea::both().id_salt("editor").auto_shrink([false, false]).show(ui, |ui| {
         // Separate widget ids per entity, so typing never carries over to another one.
         ui.push_id(r, |ui| {

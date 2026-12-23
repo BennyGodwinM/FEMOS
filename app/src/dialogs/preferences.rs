@@ -12,16 +12,18 @@ pub enum Tab {
     General,
     Solvers,
     Graphics,
+    Layout,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 4] = [Tab::Appearance, Tab::General, Tab::Solvers, Tab::Graphics];
+    pub const ALL: [Tab; 5] = [Tab::Appearance, Tab::General, Tab::Solvers, Tab::Graphics, Tab::Layout];
     pub fn label(self) -> &'static str {
         match self {
             Tab::Appearance => "Appearance",
             Tab::General => "General",
             Tab::Solvers => "Solvers",
             Tab::Graphics => "Graphics",
+            Tab::Layout => "Layout",
         }
     }
     pub fn from_key(s: &str) -> Option<Tab> {
@@ -144,15 +146,17 @@ fn solvers(ui: &mut egui::Ui, d: &mut Settings) {
 }
 
 fn graphics(ui: &mut egui::Ui, d: &mut Settings) {
-    ui.weak("Background colours apply now; element colours are stored for the 3D viewport.");
-    ui.add_space(4.0);
-    for (label, c) in d.graphics.colors_mut() {
-        swatch(ui, label, c);
-    }
-    ui.add_space(4.0);
-    if ui.button("Restore defaults").clicked() {
-        d.graphics = Default::default();
-    }
+    crate::gfx::prefs::show(ui, &mut d.graphics);
+}
+
+/// Toolbars, caption bars, tree and property grid.
+fn layout(ui: &mut egui::Ui, d: &mut Settings) {
+    ui.columns(2, |cols| {
+        cols[0].strong("Toolbars");
+        crate::toolbars::preferences(&mut cols[0], &mut d.toolbars);
+        cols[1].strong("Panes");
+        crate::panes::chrome::preferences(&mut cols[1], &mut d.chrome);
+    });
 }
 
 pub fn show(ctx: &egui::Context, s: &mut AppState) {
@@ -175,6 +179,7 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
                 Tab::General => general(ui, &mut prefs.draft),
                 Tab::Solvers => solvers(ui, &mut prefs.draft),
                 Tab::Graphics => graphics(ui, &mut prefs.draft),
+                Tab::Layout => layout(ui, &mut prefs.draft),
             },
         );
         ui.separator();
@@ -206,6 +211,7 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
         let mut new = prefs.draft.clone();
         new.layout = s.settings.layout.clone();
         new.recent = s.settings.recent.clone();
+        new.export = s.settings.export.clone();
         new.recent.truncate(new.recent_count);
         new.sanitise();
         if new.theme != s.settings.theme {

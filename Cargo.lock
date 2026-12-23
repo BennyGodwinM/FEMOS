@@ -2558,6 +2558,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "sf-solve"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sf-calculix",
+ "sf-f06",
+ "sf-frd",
+ "sf-model",
+ "sf-nastran",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2724,11 +2738,17 @@ version = "0.1.0"
 dependencies = [
  "eframe",
  "egui_extras",
+ "glam",
  "png",
  "rfd",
  "serde",
  "serde_json",
+ "sf-calculix",
+ "sf-f06",
+ "sf-frd",
  "sf-model",
+ "sf-nastran",
+ "sf-scene",
 ]
 
 [[package]]

@@ -1,16 +1,35 @@
 //! Help > About.
 
+use crate::icons;
 use crate::state::AppState;
 use eframe::egui;
+
+/// The logo tile, uploaded once.
+fn logo(ctx: &egui::Context) -> Option<egui::TextureHandle> {
+    let id = egui::Id::unique("logo-texture");
+    if let Some(t) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(id)) {
+        return Some(t);
+    }
+    let (w, h, data) = icons::logo(icons::LOGO_256)?;
+    let image = egui::ColorImage::from_rgba_unmultiplied([w as usize, h as usize], &data);
+    let texture = ctx.load_texture("logo", image, egui::TextureOptions::LINEAR.with_mipmap_mode(Some(egui::TextureFilter::Linear)));
+    ctx.data_mut(|d| d.insert_temp(id, texture.clone()));
+    Some(texture)
+}
 
 pub fn show(ctx: &egui::Context, s: &mut AppState) {
     if !s.about_open {
         return;
     }
+    let picture = logo(ctx);
     let modal = egui::Modal::new(egui::Id::unique("about")).show(ctx, |ui| {
         ui.set_width(380.0);
         ui.vertical_centered(|ui| {
-            ui.add_space(4.0);
+            ui.add_space(8.0);
+            if let Some(t) = &picture {
+                ui.add(egui::Image::new(t).fit_to_exact_size(egui::Vec2::splat(96.0)));
+                ui.add_space(6.0);
+            }
             ui.heading("Stressfield");
             ui.weak(format!("Version {}", env!("CARGO_PKG_VERSION")));
             ui.add_space(8.0);

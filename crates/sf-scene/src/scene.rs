@@ -169,6 +169,15 @@ pub(crate) fn bounds_of<I: IntoIterator<Item = Vec3>>(points: I) -> Option<(Vec3
     })
 }
 
+/// Translation of a node, taking a component the result set does not carry as
+/// zero (a plate bending result may hold T3 only). `None` when the node has
+/// none of the three.
+fn translation(set: &ResultSet, node: Id) -> Option<V3> {
+    use sf_model::results::names;
+    let parts = [names::T1, names::T2, names::T3].map(|n| set.vector(n).and_then(|v| v.get(node)));
+    parts.iter().any(Option::is_some).then(|| parts.map(|p| p.unwrap_or(0.0)))
+}
+
 /// Deformation scale that makes the largest translation equal to
 /// `fraction_of_model_size` times the model's bounding-box diagonal. Returns 0
 /// when there is nothing to scale.
@@ -177,7 +186,7 @@ pub fn auto_deform_scale(model: &Model, set: &ResultSet, fraction_of_model_size:
     let size = size_of_points(positions.values().map(|p| vec3(*p)));
     let largest = positions
         .keys()
-        .filter_map(|id| set.translation(*id))
+        .filter_map(|id| translation(set, *id))
         .map(|t| DVec3::from_array(t).length())
         .filter(|l| l.is_finite())
         .fold(0.0_f64, f64::max);
@@ -406,7 +415,7 @@ pub fn build_scene(model: &Model, options: &SceneOptions, post: Option<&Post<'_>
         .map(|(id, p)| {
             let mut p = DVec3::from_array(p);
             if let Some(d) = deform {
-                if let Some(t) = d.set.translation(id) {
+                if let Some(t) = translation(d.set, id) {
                     let moved = p + DVec3::from_array(t) * f64::from(d.scale);
                     if moved.is_finite() {
                         p = moved;

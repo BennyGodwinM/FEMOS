@@ -48,15 +48,18 @@ pub struct Graphics {
     pub mass: [u8; 3],
     pub load: [u8; 3],
     pub constraint: [u8; 3],
+    /// Everything else about the graphics window.
+    pub view: crate::gfx::config::ViewConfig,
 }
 
 impl Default for Graphics {
     fn default() -> Self {
         Graphics {
-            dark_top: [0, 0, 0],
-            dark_bottom: [13, 22, 38],
-            light_top: [255, 255, 255],
-            light_bottom: [214, 224, 238],
+            // FEMAP's blue-to-black shading; the light theme fades blue to white.
+            dark_top: [24, 50, 102],
+            dark_bottom: [0, 0, 0],
+            light_top: [176, 198, 236],
+            light_bottom: [250, 251, 254],
             node: [230, 232, 236],
             line_element: [255, 196, 66],
             shell_element: [86, 156, 214],
@@ -65,6 +68,7 @@ impl Default for Graphics {
             mass: [240, 130, 80],
             load: [255, 92, 92],
             constraint: [80, 200, 220],
+            view: Default::default(),
         }
     }
 }
@@ -173,7 +177,12 @@ impl Layout {
 pub struct Settings {
     pub theme: ThemeChoice,
     pub dark: Palette,
+    #[serde(deserialize_with = "crate::theme::light_palette")]
     pub light: Palette,
+    /// Toolbar rows, visibility and icon size.
+    pub toolbars: crate::toolbars::ToolbarSettings,
+    /// Caption bars, splitters, tree and property grid sizes.
+    pub chrome: crate::panes::chrome::ChromeSettings,
     pub ui_scale: f32,
     pub font_size: f32,
     pub undo_levels: usize,
@@ -183,6 +192,8 @@ pub struct Settings {
     pub solvers: Vec<SolverEntry>,
     pub graphics: Graphics,
     pub layout: Layout,
+    /// Deck writer choices, as last used in File > Export.
+    pub export: crate::interop::ExportSettings,
 }
 
 impl Default for Settings {
@@ -192,6 +203,8 @@ impl Default for Settings {
             theme: ThemeChoice::Dark,
             dark: Palette::dark(),
             light: Palette::light(),
+            toolbars: Default::default(),
+            chrome: Default::default(),
             ui_scale: 1.0,
             font_size: 12.5,
             undo_levels: 50,
@@ -201,6 +214,7 @@ impl Default for Settings {
             solvers: vec![solver("mystran", "MYSTRAN"), solver("calculix", "CalculiX"), solver("nastran95", "NASA NASTRAN-95")],
             graphics: Graphics::default(),
             layout: Layout::default(),
+            export: Default::default(),
         }
     }
 }
@@ -255,6 +269,9 @@ impl Settings {
         l.window = [clamp(l.window[0], 800.0, 7680.0, 1440.0), clamp(l.window[1], 500.0, 4320.0, 880.0)];
         self.undo_levels = self.undo_levels.min(1000);
         self.recent_count = self.recent_count.min(30);
+        self.toolbars.sanitise();
+        self.chrome.sanitise();
+        self.graphics.view.sanitise();
     }
 
     pub fn add_recent(&mut self, path: &Path) {

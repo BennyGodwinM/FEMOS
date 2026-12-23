@@ -8,7 +8,9 @@ mod demo;
 mod dialogs;
 mod document;
 mod entity;
+mod gfx;
 mod icons;
+mod interop;
 mod log;
 mod menus;
 mod model_ops;
@@ -27,12 +29,13 @@ use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 use theme::ThemeChoice;
 
-const USAGE: &str = "stressfield [file.sfm] [--demo] [--theme dark|light] [--settings <file>] \
+const USAGE: &str = "stressfield [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo] [--theme dark|light] [--settings <file>] \
 [--show <spec>[,<spec>...]] [--shot <file.png>]";
 
 #[derive(Default, Debug, PartialEq)]
 struct Args {
     file: Option<PathBuf>,
+    results: Vec<PathBuf>,
     demo: bool,
     theme: Option<ThemeChoice>,
     settings: Option<PathBuf>,
@@ -50,6 +53,7 @@ fn parse_args(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args
         match word.as_str() {
             "--demo" => out.demo = true,
             "--help" | "-h" => out.help = true,
+            "--results" => out.results.push(value()?.into()),
             "--settings" => out.settings = Some(value()?.into()),
             "--shot" => out.shot = Some(value()?.into()),
             "--show" => out.show.extend(shot::parse_show(&value()?.to_string_lossy())?),
@@ -68,22 +72,12 @@ fn parse_args(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args
     Ok(out)
 }
 
-/// A plain window icon drawn here: a small stress contour square.
+/// The logo tile from `assets`, for the window and the taskbar.
 fn window_icon() -> eframe::egui::IconData {
-    const N: u32 = 32;
-    let mut rgba = Vec::with_capacity((N * N * 4) as usize);
-    for y in 0..N {
-        for x in 0..N {
-            let grid = x % 10 == 1 || y % 10 == 1;
-            let t = (x + y) as f32 / (2 * N) as f32;
-            let inside = (1..N - 1).contains(&x) && (1..N - 1).contains(&y);
-            let c = if grid { [10, 12, 18] } else { [(20.0 + 90.0 * t) as u8, (90.0 + 120.0 * t) as u8, 255] };
-            rgba.extend_from_slice(&[c[0], c[1], c[2], if inside { 255 } else { 0 }]);
-        }
-    }
-    eframe::egui::IconData { rgba, width: N, height: N }
+    icons::logo(icons::LOGO_256)
+        .map(|(width, height, rgba)| eframe::egui::IconData { rgba, width, height })
+        .unwrap_or_default()
 }
-
 /// Settings come from `--settings`, else `%APPDATA%`. A picture run never
 /// writes them, and without `--settings` does not read the user's either.
 fn startup_state(args: &Args) -> state::AppState {
@@ -101,7 +95,7 @@ fn startup_state(args: &Args) -> state::AppState {
         s.log.warn(w);
     }
     if let Some(file) = &args.file {
-        commands::dispatch(&mut s, Command::OpenPath(file.clone()));
+        commands::dispatch(&mut s, commands::command_for(file.clone()));
     } else if args.demo {
         commands::dispatch(&mut s, Command::OpenExample);
     } else if !picture {
@@ -114,6 +108,9 @@ fn startup_state(args: &Args) -> state::AppState {
                 }
             }
         }
+    }
+    for results in &args.results {
+        commands::dispatch(&mut s, Command::LoadResults(results.clone()));
     }
     s
 }

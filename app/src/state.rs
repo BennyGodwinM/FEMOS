@@ -30,6 +30,12 @@ pub struct AppState {
     pub clipboard: Option<String>,
     /// Whether a Windows icon font was loaded.
     pub icons: bool,
+    /// The open export dialog.
+    pub export: Option<crate::dialogs::export::ExportDialog>,
+    /// A file being read on another thread.
+    pub job: Option<crate::interop::Job>,
+    /// Whether file reads may use a thread (only once the window is up).
+    pub background: bool,
 }
 
 pub struct View {
@@ -58,6 +64,9 @@ impl AppState {
             quit: false,
             clipboard: None,
             icons: false,
+            export: None,
+            job: None,
+            background: false,
         }
     }
 
@@ -85,5 +94,12 @@ impl AppState {
         doc.undo_levels = self.settings.undo_levels;
         self.doc = doc;
         self.tree.reset();
+        self.views.iter_mut().for_each(|v| v.viewport.document_replaced());
+    }
+
+    /// The graphics window that view commands act on.
+    pub fn viewport_mut(&mut self) -> Option<&mut Viewport> {
+        let i = self.active_view.min(self.views.len().saturating_sub(1));
+        self.views.get_mut(i).map(|v| &mut v.viewport)
     }
 }

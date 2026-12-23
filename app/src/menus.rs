@@ -2,6 +2,8 @@
 
 use crate::commands::{Command, Stage};
 use crate::entity::Kind;
+use crate::icons::Icon;
+use crate::interop::Format;
 use crate::model_ops::PropKind;
 use crate::settings::Pane;
 use crate::state::AppState;
@@ -12,6 +14,8 @@ pub enum Item {
     /// A command with a label of its own.
     As(&'static str, Command),
     Check(Command, bool),
+    /// A tick entry with a label of its own.
+    CheckAs(&'static str, Command, bool),
     Sub(&'static str, Vec<Item>),
     Sep,
 }
@@ -46,17 +50,23 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
             vec![
                 Do(C::New), Do(C::Open), Do(C::Save), Do(C::SaveAs), Sep,
                 Sub("Import", vec![
-                    plan("Analysis Model...", Stage::Import),
-                    plan("Analysis Results...", Stage::Results),
+                    Do(C::ImportDeck(Format::Nastran)),
+                    Do(C::ImportDeck(Format::CalculiX)),
+                    Do(C::ImportResults),
+                    Sep,
                     plan("Geometry...", Stage::Cad),
                 ]),
-                Sub("Export", vec![plan("Analysis Model...", Stage::Import)]),
+                Sub("Export", vec![Do(C::Export(Format::Nastran)), Do(C::Export(Format::CalculiX))]),
                 Sep, Do(C::Preferences), Sub("Recent", recent), Sep, Do(C::Exit),
             ]
         }
         "Tools" => {
             let mut v = vec![Do(C::Undo), Do(C::Redo), Sep];
             v.extend(Pane::ALL.map(|p| Item::Check(C::TogglePane(p), s.settings.layout.shows(p))));
+            let bars = crate::toolbars::bars();
+            let mut toolbars: Vec<Item> = bars.iter().map(|b| Item::CheckAs(b.title, C::ToggleToolbar(b.id), s.settings.toolbars.shows(b.id))).collect();
+            toolbars.extend([Sep, Do(C::ResetToolbars)]);
+            v.push(Sub("Toolbars", toolbars));
             v.extend([Do(C::ResetLayout), Do(C::SwitchTheme), Sep]);
             v.extend(planned(Stage::Later, &["Measure...", "Mass Properties...", "Check Model..."]));
             v
@@ -100,13 +110,22 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
             plan("Operations...", Stage::Later),
             plan("Automatic Add...", Stage::Later),
         ],
-        "View" => vec![
-            plan("Rotate...", Stage::Viewport), plan("Autoscale", Stage::Viewport),
-            plan("View Select...", Stage::Viewport), plan("View Options...", Stage::Viewport), Sep,
-            Sub("Orientation", planned(Stage::Viewport, &["Top (XY)", "Bottom", "Front (XZ)", "Back", "Right (YZ)", "Left", "Isometric", "Dimetric", "Trimetric"])),
-            Sep,
-            Do(C::ToggleVisibility), Do(C::ShowAll), Do(C::ClearSelection),
-        ],
+        "View" => {
+            use crate::gfx::config::{DisplayMode, SelectMode, View, ViewItem};
+            let v = &s.settings.graphics.view;
+            let styles = DisplayMode::ALL.iter().map(|m| Item::Check(C::RenderStyle(*m), v.display_mode == *m)).collect();
+            let shown = ViewItem::ALL.iter().map(|i| Item::CheckAs(i.label(), C::ToggleView(*i), i.is_on(v))).collect();
+            let picking = SelectMode::ALL.iter().map(|k| Item::CheckAs(k.label(), C::PickKind(*k), v.select_mode == *k)).collect();
+            vec![
+                Do(C::RotateView), Do(C::Autoscale), Do(C::ViewSelect), Do(C::ViewOptions), Do(C::Redraw), Sep,
+                Sub("Orientation", View::ALL.iter().map(|o| Do(C::Orient(*o))).collect()),
+                Sub("Render Style", styles),
+                Sub("Show", shown),
+                Sub("Pick", picking),
+                Sep,
+                Do(C::ToggleVisibility), Do(C::ShowAll), Do(C::ClearSelection),
+            ]
+        }
         "Window" => {
             let mut v = vec![Do(C::NewView), Do(C::CloseView), Sep];
             v.extend(planned(Stage::Viewport, &["Tile Horizontally", "Tile Vertically", "Cascade"]));
@@ -134,16 +153,41 @@ fn checked(ui: &egui::Ui, icons: bool, on: bool, label: &str) -> LayoutJob {
     job
 }
 
+/// Width kept free at the left of every entry for an icon or a tick.
+const GUTTER: f32 = 22.0;
+
+fn indented(ui: &egui::Ui, label: &str) -> LayoutJob {
+    let format = egui::TextFormat {
+        font_id: egui::TextStyle::Button.resolve(ui.style()),
+        color: egui::Color32::PLACEHOLDER,
+        valign: egui::Align::Center,
+        ..Default::default()
+    };
+    let mut job = LayoutJob::default();
+    job.append(label, GUTTER, format);
+    job
+}
+
+fn gutter_icon(ui: &egui::Ui, r: &egui::Response, icon: Option<Icon>, enabled: bool) {
+    if let Some(icon) = icon {
+        let at = egui::pos2(r.rect.left() + ui.spacing().button_padding.x + 8.0, r.rect.center().y);
+        crate::icons::paint(ui.painter(), egui::Rect::from_center_size(at, egui::Vec2::splat(16.0)), icon, enabled);
+    }
+}
+
 fn entry(ui: &mut egui::Ui, s: &AppState, label: String, cmd: &Command, check: Option<bool>, out: &mut Option<Command>) {
     let mut button = match check {
         Some(on) => egui::Button::new(checked(ui, s.icons, on, &label)),
-        None => egui::Button::new(label),
+        None => egui::Button::new(indented(ui, &label)),
     };
     if let Some(key) = cmd.shortcut() {
         button = button.shortcut_text(key);
     }
     let enabled = cmd.enabled(s);
     let r = ui.add_enabled(enabled, button);
+    if check.is_none() {
+        gutter_icon(ui, &r, crate::toolbars::icon_for(cmd), enabled);
+    }
     if !enabled {
         r.on_disabled_hover_text(cmd.disabled_note());
     } else if r.clicked() {
@@ -158,11 +202,30 @@ fn draw(ui: &mut egui::Ui, s: &AppState, list: &[Item], out: &mut Option<Command
             Item::Do(c) => entry(ui, s, c.label(), c, None, out),
             Item::As(label, c) => entry(ui, s, (*label).to_string(), c, None, out),
             Item::Check(c, on) => entry(ui, s, c.label(), c, Some(*on), out),
+            Item::CheckAs(label, c, on) => entry(ui, s, (*label).to_string(), c, Some(*on), out),
             Item::Sub(name, inner) => {
-                ui.menu_button(*name, |ui| {
+                let icon = match *name {
+                    "Import" => Some(Icon::Import),
+                    "Export" => Some(Icon::Export),
+                    "Coord Sys" => Some(Icon::Coord),
+                    "Node" => Some(Icon::Node),
+                    "Element" => Some(Icon::Element),
+                    "Material" => Some(Icon::Material),
+                    "Property" => Some(Icon::Property),
+                    "Load" => Some(Icon::LoadSet),
+                    "Constraint" => Some(Icon::ConstraintSet),
+                    "Analysis" => Some(Icon::Analysis),
+                    "Output" => Some(Icon::OutputSet),
+                    "Orientation" => Some(Icon::ViewIso),
+                    "Toolbars" => Some(Icon::ResetLayout),
+                    _ => None,
+                };
+                let label = indented(ui, name);
+                let r = ui.menu_button(label, |ui| {
                     ui.set_min_width(190.0);
                     draw(ui, s, inner, out);
                 });
+                gutter_icon(ui, &r.response, icon, true);
             }
             Item::Sep => {
                 ui.separator();

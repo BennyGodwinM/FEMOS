@@ -4,10 +4,11 @@
 use crate::commands::Command;
 use crate::document::Document;
 use crate::entity::{self, EntityRef, Kind};
-use crate::icons;
+use crate::icons::{self, Icon};
+use crate::theme::rgb;
 use crate::state::AppState;
 use eframe::egui::text::{LayoutJob, TextWrapping};
-use eframe::egui::{self, Align2, FontId, Sense};
+use eframe::egui::{self, FontId, Sense, Stroke};
 use sf_model::{ElementKind, ResultKind};
 use std::collections::BTreeSet;
 
@@ -71,19 +72,71 @@ struct Row {
     group: Vec<EntityRef>,
     active: bool,
     hidden: bool,
+    icon: Icon,
+    /// What the row's tick box shows and hides; empty means no box.
+    boxed: Vec<EntityRef>,
 }
 
 struct Builder<'a> {
     doc: &'a Document,
     open: &'a BTreeSet<String>,
     rows: Vec<Row>,
+    /// Treat every branch as open (Expand All).
+    everything: bool,
+}
+
+/// Kinds the Model Info tree offers a visibility box for.
+fn can_hide(k: Kind) -> bool {
+    matches!(k, Kind::CoordSys | Kind::Node | Kind::Element | Kind::LoadSet | Kind::Load | Kind::ConstraintSet | Kind::Group)
+}
+
+fn heading_icon(key: &str) -> Icon {
+    match key {
+        "coord" => Icon::Coord,
+        "geometry" => Icon::GeoSolid,
+        "conn" => Icon::Connection,
+        "model" => Icon::Model,
+        "materials" => Icon::Material,
+        "properties" => Icon::Property,
+        "loads" => Icon::LoadSet,
+        "constraints" => Icon::ConstraintSet,
+        "mesh" => Icon::Mesh,
+        "nodes" => Icon::Node,
+        "groups" => Icon::Group,
+        "analyses" => Icon::Analysis,
+        "results" => Icon::OutputSet,
+        _ => Icon::Element,
+    }
 }
 
 impl Builder<'_> {
     /// Adds a branch row and returns whether its children should be added.
     fn branch(&mut self, depth: usize, key: &str, label: String, entity: Option<EntityRef>, group: Vec<EntityRef>) -> bool {
+        let icon = match entity {
+            Some(r) => icons::for_kind(r.kind),
+            None => heading_icon(key),
+        };
         self.push(depth, Some(key.to_string()), label, entity, group);
-        self.open.contains(key)
+        if let Some(row) = self.rows.last_mut() {
+            row.icon = icon;
+        }
+        self.everything || self.open.contains(key)
+    }
+
+    fn set_icon(&mut self, icon: Icon) {
+        if let Some(row) = self.rows.last_mut() {
+            row.icon = icon;
+        }
+    }
+
+    fn icon_of(&self, r: EntityRef) -> Icon {
+        let m = &self.doc.model;
+        match r.kind {
+            Kind::Element => m.elements.get(&r.id).map(|e| icons::for_element(e.kind)),
+            Kind::Load => m.load_sets.get(&r.id).and_then(|s| s.loads.get(r.sub as usize)).map(icons::for_load),
+            _ => None,
+        }
+        .unwrap_or_else(|| icons::for_kind(r.kind))
     }
 
     fn push(&mut self, depth: usize, branch: Option<String>, label: String, entity: Option<EntityRef>, group: Vec<EntityRef>) {
@@ -101,7 +154,13 @@ impl Builder<'_> {
             slot == Some(r.id)
         });
         let hidden = entity.is_some_and(|r| self.doc.hidden.contains(&r));
-        self.rows.push(Row { depth, branch, label, entity, group, active, hidden });
+        let icon = entity.map_or(Icon::Element, |r| self.icon_of(r));
+        let boxed = match entity {
+            Some(r) if can_hide(r.kind) => vec![r],
+            None if group.first().is_some_and(|r| can_hide(r.kind)) => group.clone(),
+            _ => Vec::new(),
+        };
+        self.rows.push(Row { depth, branch, label, entity, group, active, hidden, icon, boxed });
     }
 
     fn leaves(&mut self, depth: usize, items: &[EntityRef]) {
@@ -119,6 +178,7 @@ impl Builder<'_> {
         if items.len() > BRANCH_LIMIT {
             let more = format!("... {} more (select the heading to see all in Data Table)", items.len() - BRANCH_LIMIT);
             self.push(depth, None, more, None, Vec::new());
+            self.set_icon(Icon::List);
         }
     }
 
@@ -140,7 +200,9 @@ impl Builder<'_> {
         let (rigid, interp) = (of_kind(ElementKind::Rigid), of_kind(ElementKind::Interp));
         if self.branch(0, "conn", format!("Connections  ({})", rigid.len() + interp.len()), None, Vec::new()) {
             self.push(1, None, format!("Rigid  ({})", rigid.len()), None, rigid);
+            self.set_icon(Icon::Rigid);
             self.push(1, None, format!("Interpolation  ({})", interp.len()), None, interp);
+            self.set_icon(Icon::Interp);
         }
 
         if self.branch(0, "model", "Model".into(), None, Vec::new()) {
@@ -176,7 +238,9 @@ impl Builder<'_> {
                     let items = of_kind(k);
                     let name = entity::element_kind_name(k);
                     let label = format!("{name}  ({})", items.len());
-                    if self.branch(2, &format!("kind:{name}"), label, None, items.clone()) {
+                    let open = self.branch(2, &format!("kind:{name}"), label, None, items.clone());
+                    self.set_icon(icons::for_element(k));
+                    if open {
                         self.leaves(3, &items);
                     }
                 }
@@ -227,11 +291,20 @@ fn new_kind(row: &Row) -> Option<Kind> {
 }
 
 fn context_menu(ui: &mut egui::Ui, s: &AppState, row: &Row, out: &mut Option<Command>) {
-    ui.set_min_width(160.0);
+    ui.set_min_width(170.0);
     let mut item = |ui: &mut egui::Ui, label: &str, cmd: Command| {
         let enabled = cmd.enabled(s);
-        let r = ui.add_enabled(enabled, egui::Button::new(label));
-        if r.clicked() {
+        let icon = match label {
+            "New" => Some(row.icon),
+            "Edit" => Some(Icon::Select),
+            "Copy" => Some(Icon::Copy),
+            "Delete" => Some(Icon::Delete),
+            "Show / Hide" => Some(Icon::Visibility),
+            "Activate" => Some(Icon::Activate),
+            "Select All" => Some(Icon::SelectAll),
+            _ => Some(Icon::List),
+        };
+        if crate::toolbars::menu_item(ui, icon, label, enabled, None).clicked() && enabled {
             *out = Some(cmd);
             ui.close();
         }
@@ -278,16 +351,83 @@ fn click(s: &mut AppState, rows: &[Row], index: usize, ctrl: bool, shift: bool) 
     }
 }
 
+/// The pane's own small toolbar, as FEMAP's Model Info has.
+fn pane_toolbar(ui: &mut egui::Ui, s: &mut AppState, command: &mut Option<Command>) {
+    let p = s.palette();
+    let mut expand = None;
+    egui::Frame::new().fill(rgb(p.header)).inner_margin(egui::Margin::symmetric(3, 1)).show(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 1.0;
+            let size = 16.0;
+            if icons::tool_button(ui, Icon::ExpandAll, size, "Expand All", true, false).on_hover_text("Expand All").clicked() {
+                expand = Some(true);
+            }
+            if icons::tool_button(ui, Icon::CollapseAll, size, "Collapse All", true, false).on_hover_text("Collapse All").clicked() {
+                expand = Some(false);
+            }
+            let groups: [&[(Icon, Command)]; 3] = [
+                &[(Icon::ShowAll, Command::ShowAll), (Icon::Visibility, Command::ToggleVisibility)],
+                &[
+                    (Icon::Select, Command::EditSelected),
+                    (Icon::Copy, Command::CopySelected),
+                    (Icon::Delete, Command::DeleteSelected),
+                ],
+                &[(Icon::Activate, Command::ActivateSelected), (Icon::ClearSelection, Command::ClearSelection)],
+            ];
+            for group in groups {
+                let (r, _) = ui.allocate_exact_size(egui::vec2(6.0, size + 6.0), Sense::hover());
+                ui.painter().vline(r.center().x, r.y_range().shrink(3.0), Stroke::new(1.0, rgb(p.toolbar_edge)));
+                for (icon, cmd) in group {
+                    let enabled = cmd.enabled(s);
+                    let label = cmd.label();
+                    let r = icons::tool_button(ui, *icon, size, &label, enabled, false);
+                    if enabled {
+                        if r.on_hover_text(&label).clicked() {
+                            *command = Some(cmd.clone());
+                        }
+                    } else {
+                        r.on_hover_text(format!("{label}\n{}", cmd.disabled_note()));
+                    }
+                }
+            }
+            ui.add_space(ui.available_width());
+        });
+    });
+    match expand {
+        Some(true) => {
+            let b = Builder { doc: &s.doc, open: &s.tree.open, rows: Vec::new(), everything: true };
+            let keys: Vec<String> = b.build().into_iter().filter_map(|r| r.branch).collect();
+            s.tree.open.extend(keys);
+        }
+        Some(false) => s.tree.open.clear(),
+        None => {}
+    }
+}
+
+/// A dotted line one pixel wide, for the branches of the tree.
+fn dots(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2, color: egui::Color32) {
+    let along = to - from;
+    let steps = (along.length() / 3.0) as usize;
+    for i in 0..=steps {
+        let at = from + along * (i as f32 / steps.max(1) as f32);
+        painter.rect_filled(egui::Rect::from_center_size(at, egui::Vec2::splat(1.0)), 0.0, color);
+    }
+}
+
 pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
-    let rows = Builder { doc: &s.doc, open: &s.tree.open, rows: Vec::new() }.build();
-    let palette = s.palette();
-    let size = egui::TextStyle::Body.resolve(ui.style()).size;
-    let height = (size + 7.0).round();
     let mut command = None;
+    ui.spacing_mut().item_spacing.y = 0.0;
+    pane_toolbar(ui, s, &mut command);
+
+    let rows = Builder { doc: &s.doc, open: &s.tree.open, rows: Vec::new(), everything: false }.build();
+    let palette = s.palette();
+    let chrome = s.settings.chrome.clone();
+    let size = egui::TextStyle::Body.resolve(ui.style()).size;
+    let icon_size = chrome.tree_icon_size;
+    let height = (size + 8.0).max(icon_size + 3.0).round();
     let mut toggle = None;
     let mut clicked = None;
 
-    ui.spacing_mut().item_spacing.y = 0.0;
     let mut area = egui::ScrollArea::vertical().id_salt("tree").auto_shrink([false, false]);
     if let Some(target) = s.tree.scroll_to.take() {
         if let Some(i) = rows.iter().position(|r| r.entity == Some(target)) {
@@ -295,6 +435,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
             area = area.vertical_scroll_offset((i as f32 * height - ui.available_height() / 3.0).max(0.0));
         }
     }
+    const INDENT: f32 = 16.0;
     area.show_rows(ui, height, rows.len(), |ui, range| {
         for i in range {
             let row = &rows[i];
@@ -302,60 +443,99 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
             let selected = row.entity.is_some_and(|r| s.doc.selection.contains(r));
             let painter = ui.painter_at(rect);
             if selected {
-                painter.rect_filled(rect, 0.0, crate::theme::rgb(palette.selection));
+                painter.rect_filled(rect, 0.0, rgb(palette.selection));
                 let edge = egui::Rect::from_min_size(rect.min, egui::vec2(2.0, rect.height()));
-                painter.rect_filled(edge, 0.0, crate::theme::rgb(palette.accent));
+                painter.rect_filled(edge, 0.0, rgb(palette.accent));
             } else if response.hovered() {
-                painter.rect_filled(rect, 0.0, crate::theme::rgb(palette.hover));
+                painter.rect_filled(rect, 0.0, rgb(palette.hover));
             }
-            let x = rect.left() + 6.0 + row.depth as f32 * 14.0;
+            let x = rect.left() + 5.0 + row.depth as f32 * INDENT;
             let mid = rect.center().y;
-            let weak = crate::theme::rgb(palette.weak);
-            if let Some(key) = &row.branch {
-                let open = s.tree.open.contains(key);
-                let icon = if open { icons::CHEVRON_DOWN } else { icons::CHEVRON_RIGHT };
-                let (glyph, font) = if s.icons {
-                    (icon.glyph.to_string(), FontId::new(size * 0.7, egui::FontFamily::Name(crate::theme::ICONS.into())))
-                } else {
-                    (icon.text.to_string(), FontId::proportional(size))
-                };
-                painter.text(egui::pos2(x + 5.0, mid), Align2::CENTER_CENTER, glyph, font, weak);
+            let weak = rgb(palette.weak);
+            let line = rgb(palette.toolbar_edge);
+            if chrome.tree_lines && row.depth > 0 {
+                for d in 0..row.depth {
+                    let lx = (rect.left() + 10.0 + d as f32 * INDENT).floor() + 0.5;
+                    dots(&painter, egui::pos2(lx, rect.top()), egui::pos2(lx, rect.bottom()), line);
+                }
+                let lx = (x - INDENT + 5.0).floor() + 0.5;
+                dots(&painter, egui::pos2(lx, mid), egui::pos2(x + 1.0, mid), line);
             }
+            if let Some(key) = &row.branch {
+                // An expand box: plus when closed, minus when open.
+                let b = egui::Rect::from_center_size(egui::pos2(x + 5.0, mid), egui::Vec2::splat(11.0));
+                painter.rect(b, 1.0, rgb(palette.input), Stroke::new(1.0, weak), egui::StrokeKind::Inside);
+                let ink = Stroke::new(1.0, rgb(palette.text));
+                painter.hline(b.x_range().shrink(2.5), b.center().y, ink);
+                if !s.tree.open.contains(key) {
+                    painter.vline(b.center().x, b.y_range().shrink(2.5), ink);
+                }
+            }
+            let mut at = x + 13.0;
+            let mut tick = None;
+            if !row.boxed.is_empty() {
+                let off = row.boxed.iter().filter(|r| s.doc.hidden.contains(r)).count();
+                let b = egui::Rect::from_center_size(egui::pos2(at + 6.5, mid), egui::Vec2::splat(13.0));
+                tick = Some((b, off));
+                at += 17.0;
+            }
+            let icon_at = egui::Rect::from_center_size(egui::pos2(at + icon_size / 2.0, mid), egui::Vec2::splat(icon_size));
+            icons::paint(&painter, icon_at, row.icon, !row.hidden);
+            at += icon_size + 4.0;
+
             let color = if row.hidden {
                 weak
             } else if row.active {
-                crate::theme::rgb(palette.accent)
+                rgb(palette.accent)
             } else {
-                crate::theme::rgb(palette.text)
+                rgb(palette.text)
             };
             // Active sets carry a marker as well as the accent colour.
             let mut text = row.label.clone();
             if row.active {
                 text = format!("● {text}");
             }
-            if row.hidden {
+            if row.hidden && tick.is_none() {
                 text = format!("(hidden)  {text}");
             }
             // Long titles end in an ellipsis; the full text is shown on hover.
             let mut job = LayoutJob::simple_singleline(text.clone(), FontId::proportional(size), color);
-            job.wrap = TextWrapping::truncate_at_width((rect.right() - x - 18.0).max(10.0));
+            job.wrap = TextWrapping::truncate_at_width((rect.right() - at - 4.0).max(10.0));
             let galley = painter.layout_job(job);
             let cut = galley.elided;
-            painter.galley(egui::pos2(x + 14.0, mid - galley.size().y / 2.0), galley, color);
+            painter.galley(egui::pos2(at, mid - galley.size().y / 2.0), galley, color);
             let spoken = if row.active { format!("{}, active", row.label) } else { text.clone() };
             response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, &spoken));
             let response = if cut { response.on_hover_text(&text) } else { response };
 
-            let on_chevron = response.interact_pointer_pos().is_some_and(|p| p.x < x + 13.0 && p.x > x - 6.0);
+            if let Some((b, off)) = tick {
+                let r = ui.interact(b.expand(2.0), ui.scope_id().with(("tick", i)), Sense::click());
+                let shown = off < row.boxed.len();
+                r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, shown, format!("Show {}", row.label)));
+                let edge = if r.hovered() { rgb(palette.accent) } else { weak };
+                painter.rect(b, 2.0, rgb(palette.input), Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+                if off == 0 {
+                    let mark = vec![b.min + egui::vec2(3.0, 6.5), b.min + egui::vec2(5.5, 9.5), b.min + egui::vec2(10.0, 3.5)];
+                    painter.add(egui::Shape::line(mark, Stroke::new(1.8, rgb(palette.accent))));
+                } else if shown {
+                    // Some of the branch is hidden.
+                    painter.rect_filled(b.shrink(3.5), 1.0, rgb(palette.accent));
+                }
+                if r.clicked() {
+                    command = Some(Command::SetVisible(row.boxed.clone(), off > 0));
+                }
+            }
+
+            let on_box = response.interact_pointer_pos().is_some_and(|p| p.x < x + 12.0 && p.x > x - 4.0);
             if response.clicked() {
-                if row.branch.is_some() && (on_chevron || (row.entity.is_none() && row.group.is_empty())) {
+                if row.branch.is_some() && (on_box || (row.entity.is_none() && row.group.is_empty())) {
                     toggle = row.branch.clone();
                 } else {
                     let m = ui.input(|i| i.modifiers);
                     clicked = Some((i, m.command, m.shift));
                 }
             }
-            if response.double_clicked() && !on_chevron {
+            if response.double_clicked() && !on_box {
                 match row.entity {
                     Some(r) => command = Some(Command::Edit(r)),
                     None => toggle = row.branch.clone(),
@@ -378,7 +558,6 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
     }
     command
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -388,7 +567,7 @@ mod tests {
         let doc = Document::new(crate::demo::model(), 1);
         let state = TreeState::default();
         let labels: Vec<String> =
-            Builder { doc: &doc, open: &state.open, rows: Vec::new() }.build().into_iter().map(|r| r.label).collect();
+            Builder { doc: &doc, open: &state.open, rows: Vec::new(), everything: false }.build().into_iter().map(|r| r.label).collect();
         for want in ["Coordinate Systems  (1)", "Rigid  (1)", "Materials  (2)", "Quad4  (48)", "Bar  (24)", "Groups  (2)", "Analyses  (2)"] {
             assert!(labels.iter().any(|l| l == want), "{want} missing from {labels:?}");
         }
@@ -400,7 +579,7 @@ mod tests {
         let mut state = TreeState::default();
         let r = EntityRef::new(Kind::Element, 1);
         state.reveal(&doc, r);
-        let rows = Builder { doc: &doc, open: &state.open, rows: Vec::new() }.build();
+        let rows = Builder { doc: &doc, open: &state.open, rows: Vec::new(), everything: false }.build();
         assert!(rows.iter().any(|row| row.entity == Some(r)));
     }
 }

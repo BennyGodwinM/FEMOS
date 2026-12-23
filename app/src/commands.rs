@@ -3,18 +3,19 @@
 
 use crate::document::{self, Document};
 use crate::entity::{self, EntityRef, Kind};
+use crate::interop::{self, FileType, Format};
 use crate::log::Level;
 use crate::model_ops::{self, PropKind};
 use crate::settings::{Layout, Pane};
 use crate::state::{AppState, View};
 use crate::theme::ThemeChoice;
+use crate::gfx::config::{DisplayMode, MouseTool, SelectMode, View as Orientation, ViewItem};
 use crate::viewport::Viewport;
 use std::path::{Path, PathBuf};
 
 /// The roadmap work that will bring a command that is not available yet.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Stage {
-    Import,
     Results,
     Viewport,
     Solve,
@@ -29,7 +30,6 @@ pub enum Stage {
 impl Stage {
     pub fn note(self) -> &'static str {
         match self {
-            Stage::Import => "Stage 1: deck import and export (packages B and C)",
             Stage::Results => "Stage 1: result readers (packages E and F)",
             Stage::Viewport => "Stage 1: 3D viewport and selection (package I)",
             Stage::Solve => "Stage 1: solver runner and Analysis Manager (package J)",
@@ -53,6 +53,12 @@ pub enum Command {
     SaveAs,
     SaveAsPath(PathBuf),
     ClearRecent,
+    /// Import a deck of either format.
+    Import,
+    ImportDeck(Format),
+    ImportResults,
+    LoadResults(PathBuf),
+    Export(Format),
     Preferences,
     Exit,
     Undo,
@@ -60,6 +66,11 @@ pub enum Command {
     TogglePane(Pane),
     ResetLayout,
     SwitchTheme,
+    /// Show or hide one toolbar, by id.
+    ToggleToolbar(&'static str),
+    ResetToolbars,
+    /// Tick or clear the visibility boxes of the Model Info tree.
+    SetVisible(Vec<EntityRef>, bool),
     Create(Kind),
     NewProperty(PropKind),
     Edit(EntityRef),
@@ -83,6 +94,18 @@ pub enum Command {
     SaveMessages,
     ClearMessages,
     About,
+    // Graphics window.
+    Redraw,
+    Autoscale,
+    RotateView,
+    ViewSelect,
+    ViewOptions,
+    Orient(Orientation),
+    RenderStyle(DisplayMode),
+    ToggleView(ViewItem),
+    PickKind(SelectMode),
+    /// Switches a left-button tool on or off.
+    UseTool(MouseTool),
     /// Shown in its place in the menus, disabled, until its stage lands.
     Planned(&'static str, Stage),
 }
@@ -106,6 +129,13 @@ impl Command {
             SaveAs => "Save As...".into(),
             SaveAsPath(p) => format!("Save As {}", p.display()),
             ClearRecent => "Clear Recent Files".into(),
+            Import => "Import Analysis Model...".into(),
+            ImportDeck(Format::Nastran) => "Nastran bulk data (.bdf, .dat, .nas)...".into(),
+            ImportDeck(Format::CalculiX) => "CalculiX / Abaqus input (.inp)...".into(),
+            ImportResults => "Results...".into(),
+            LoadResults(p) => format!("Load results {}", p.display()),
+            Export(Format::Nastran) => "Nastran bulk data...".into(),
+            Export(Format::CalculiX) => "CalculiX input...".into(),
             Preferences => "Preferences...".into(),
             Exit => "Exit".into(),
             Undo => "Undo".into(),
@@ -113,6 +143,12 @@ impl Command {
             TogglePane(p) => p.label().into(),
             ResetLayout => "Reset Pane Layout".into(),
             SwitchTheme => "Switch Dark / Light Theme".into(),
+            ToggleToolbar(id) => {
+                let title = crate::toolbars::bars().into_iter().find(|b| b.id == *id).map_or(*id, |b| b.title);
+                format!("Show / Hide {title} Toolbar")
+            }
+            ResetToolbars => "Reset Toolbars".into(),
+            SetVisible(items, on) => format!("{} {} item(s)", if *on { "Show" } else { "Hide" }, items.len()),
             Create(k) => format!("New {}", kind_word(*k)),
             NewProperty(p) => format!("New {} Property", crate::entity::property_type_name(&p.blank(0))),
             Edit(r) => format!("Edit {}", r.name()),
@@ -134,6 +170,18 @@ impl Command {
             SaveMessages => "Save Messages...".into(),
             ClearMessages => "Clear Messages".into(),
             About => "About Stressfield".into(),
+            Redraw => "Redraw".into(),
+            Autoscale => "Autoscale".into(),
+            RotateView => "Rotate...".into(),
+            ViewSelect => "View Select...".into(),
+            ViewOptions => "View Options...".into(),
+            Orient(v) => v.label().into(),
+            RenderStyle(m) => m.label().into(),
+            ToggleView(i) => format!("Show {}", i.label()),
+            PickKind(k) => format!("Pick {}", k.label()),
+            UseTool(MouseTool::Pan) => "Pan".into(),
+            UseTool(MouseTool::Zoom) => "Zoom".into(),
+            UseTool(MouseTool::ZoomWindow) => "Zoom Window".into(),
             Planned(name, _) => (*name).into(),
         }
     }
@@ -151,9 +199,9 @@ impl Command {
             CopySelected => "Ctrl+D",
             DeleteSelected => "Del",
             ClearSelection => "Esc",
-            Planned("Autoscale", _) => "Ctrl+A",
-            Planned("View Select...", _) => "F5",
-            Planned("View Options...", _) => "F6",
+            Autoscale => "Ctrl+A",
+            ViewSelect => "F5",
+            ViewOptions => "F6",
             _ => return None,
         })
     }
@@ -180,6 +228,7 @@ impl Command {
             CloseView => s.views.len() > 1,
             CopyTable => selected,
             ClearRecent => !s.settings.recent.is_empty(),
+            Export(_) => s.doc.model != sf_model::Model::default(),
             _ => true,
         }
     }
@@ -192,13 +241,14 @@ impl Command {
             Command::DeleteKind(k) => format!("Select one or more of: {}.", kind_word(*k)),
             Command::List(k) | Command::SelectKind(k) => format!("The model has no {}.", kind_word(*k)),
             Command::CloseView => "This is the only view.".into(),
+            Command::Export(_) => "The model is empty.".into(),
             _ => "Nothing suitable is selected.".into(),
         }
     }
 
     /// Commands that throw the open document away.
     fn discards_document(&self) -> bool {
-        matches!(self, Command::New | Command::Open | Command::OpenPath(_) | Command::OpenExample | Command::Exit)
+        matches!(self, Command::New | Command::Open | Command::OpenPath(_) | Command::Import | Command::ImportDeck(_) | Command::OpenExample | Command::Exit)
     }
 }
 
@@ -206,6 +256,10 @@ impl Command {
 pub fn dispatch(s: &mut AppState, cmd: Command) {
     if let Command::Planned(name, stage) = cmd {
         s.log.warn(format!("{name} is not available yet. {}.", stage.note()));
+        return;
+    }
+    // Nothing may change the document while a file is being read.
+    if s.job.is_some() && cmd != Command::Exit {
         return;
     }
     if !cmd.enabled(s) {
@@ -232,6 +286,18 @@ pub fn run(s: &mut AppState, cmd: Command) {
             }
         }
         OpenPath(p) => open(s, &p),
+        Import => pick_deck(s, &[Format::Nastran, Format::CalculiX]),
+        ImportDeck(f) => pick_deck(s, &[f]),
+        ImportResults => {
+            let dialog = rfd::FileDialog::new()
+                .add_filter("Results (.f06, .frd, .dat)", &["f06", "frd", "dat"])
+                .add_filter("All files", &["*"]);
+            if let Some(p) = dialog.pick_file() {
+                run(s, LoadResults(p));
+            }
+        }
+        LoadResults(p) => load_results(s, p),
+        Export(f) => s.export = Some(crate::dialogs::export::ExportDialog::new(f, s)),
         OpenExample => {
             let model = crate::demo::model();
             let mut doc = Document::new(model, s.settings.undo_levels);
@@ -245,7 +311,9 @@ pub fn run(s: &mut AppState, cmd: Command) {
             None => run(s, SaveAs),
         },
         SaveAs => {
-            let dialog = rfd::FileDialog::new().add_filter("Stressfield model", &["sfm"]).set_file_name("model.sfm");
+            let stem = s.doc.source.as_ref().and_then(|p| p.file_stem()).map(|n| n.to_string_lossy().into_owned());
+            let name = format!("{}.sfm", stem.as_deref().unwrap_or("model"));
+            let dialog = rfd::FileDialog::new().add_filter("Stressfield model", &["sfm"]).set_file_name(name);
             if let Some(p) = dialog.save_file() {
                 run(s, SaveAsPath(p));
             }
@@ -287,6 +355,23 @@ pub fn run(s: &mut AppState, cmd: Command) {
             };
             s.theme_override = None;
             s.save_settings();
+        }
+        ToggleToolbar(id) => {
+            s.settings.toolbars.toggle(id);
+            s.save_settings();
+        }
+        ResetToolbars => {
+            s.settings.toolbars = Default::default();
+            s.save_settings();
+        }
+        SetVisible(items, on) => {
+            for r in items {
+                if on {
+                    s.doc.hidden.remove(&r);
+                } else {
+                    s.doc.hidden.insert(r);
+                }
+            }
         }
         Create(kind) => create(s, kind, PropKind::Shell),
         NewProperty(p) => create(s, Kind::Property, p),
@@ -367,15 +452,121 @@ pub fn run(s: &mut AppState, cmd: Command) {
         }
         ClearMessages => s.log.entries.clear(),
         About => s.about_open = true,
+        Redraw => with_view(s, |v| v.redraw()),
+        Autoscale => with_view(s, |v| v.fit()),
+        RotateView => with_view(s, |v| v.rotate_open = !v.rotate_open),
+        ViewSelect => with_view(s, |v| v.view_select_open = !v.view_select_open),
+        ViewOptions => {
+            let mut p = crate::dialogs::preferences::Preferences::new(&s.settings);
+            p.tab = crate::dialogs::preferences::Tab::Graphics;
+            s.prefs = Some(p);
+        }
+        Orient(o) => with_view(s, |v| v.set_view(o)),
+        RenderStyle(m) => {
+            s.settings.graphics.view.display_mode = m;
+            s.save_settings();
+        }
+        ToggleView(i) => {
+            let flag = i.flag(&mut s.settings.graphics.view);
+            *flag = !*flag;
+            s.save_settings();
+        }
+        PickKind(k) => {
+            s.settings.graphics.view.select_mode = k;
+            s.save_settings();
+        }
+        UseTool(t) => with_view(s, |v| v.tool = (v.tool != Some(t)).then_some(t)),
         Planned(..) => {}
     }
 }
 
+/// The command that a file given on the command line or dropped on the window asks for.
+pub fn command_for(path: PathBuf) -> Command {
+    match interop::file_type(&path) {
+        FileType::Results => Command::LoadResults(path),
+        FileType::Model | FileType::Deck(_) => Command::OpenPath(path),
+    }
+}
+
+fn pick_deck(s: &mut AppState, formats: &[Format]) {
+    let mut dialog = rfd::FileDialog::new();
+    if formats.len() > 1 {
+        let all: Vec<&str> = formats.iter().flat_map(|f| f.extensions()).copied().collect();
+        dialog = dialog.add_filter("Analysis models", &all);
+    }
+    for f in formats {
+        dialog = dialog.add_filter(f.label(), f.extensions());
+    }
+    if let Some(p) = dialog.add_filter("All files", &["*"]).pick_file() {
+        // The extension decides; a single-format menu entry covers odd ones.
+        let format = match (interop::file_type(&p), formats) {
+            (_, [only]) => *only,
+            (FileType::Deck(f), _) => f,
+            _ => Format::Nastran,
+        };
+        import(s, p, format);
+    }
+}
+
+fn import(s: &mut AppState, path: PathBuf, format: Format) {
+    interop::start_job(s, format!("Importing {}", path.display()), move || {
+        let read = interop::import_deck(&path, format);
+        Box::new(move |s: &mut AppState| {
+            match read {
+                Ok(deck) => {
+                    let mut doc = Document::new(deck.model, s.settings.undo_levels);
+                    doc.source = Some(path.clone());
+                    s.set_document(doc);
+                    interop::log_all(s, deck.log);
+                    s.settings.add_recent(&path);
+                    s.save_settings();
+                }
+                Err(e) => s.log.error(format!("Cannot import {}: {e}", path.display())),
+            }
+            s.settings.layout.activate(Pane::Messages);
+        })
+    });
+}
+
+fn load_results(s: &mut AppState, path: PathBuf) {
+    let model = s.doc.model.clone();
+    interop::start_job(s, format!("Reading {}", path.display()), move || {
+        let read = interop::load_results(&path, &model);
+        Box::new(move |s: &mut AppState| {
+            match read {
+                Ok((results, log)) => {
+                    s.doc.add_results(results);
+                    interop::log_all(s, log);
+                }
+                Err(e) => s.log.error(format!("Results not loaded from {}: {e}.", path.display())),
+            }
+            s.settings.layout.activate(Pane::Messages);
+        })
+    });
+}
+
+fn with_view(s: &mut AppState, f: impl FnOnce(&mut Viewport)) {
+    if let Some(v) = s.viewport_mut() {
+        f(v);
+    }
+}
+
 fn open(s: &mut AppState, path: &Path) {
+    match interop::file_type(path) {
+        FileType::Deck(f) => return import(s, path.to_path_buf(), f),
+        FileType::Results => return load_results(s, path.to_path_buf()),
+        FileType::Model => {}
+    }
     match document::read_model(path) {
         Ok(model) => {
             let mut doc = Document::new(model, s.settings.undo_levels);
             doc.path = Some(path.to_path_buf());
+            let (results, warning) = document::read_results(path);
+            doc.results = results;
+            doc.activate_defaults();
+            if let Some(w) = warning {
+                s.log.warn(w);
+            }
             s.set_document(doc);
             s.settings.add_recent(path);
             s.save_settings();
@@ -391,7 +582,7 @@ fn save(s: &mut AppState, path: &Path) {
     if path.extension().is_none() {
         path.set_extension("sfm");
     }
-    match document::write_model(&s.doc.model, &path) {
+    match document::write_document(&s.doc.model, &s.doc.results, &path) {
         Ok(()) => {
             s.log.info(format!("Saved {}", path.display()));
             s.settings.add_recent(&path);

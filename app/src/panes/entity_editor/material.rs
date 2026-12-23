@@ -46,6 +46,7 @@ fn convert(from: &MaterialData, to: &str) -> MaterialData {
 
 pub fn show(ui: &mut egui::Ui, x: &mut Material) {
     grid(ui, "material", |ui| {
+        category(ui, "General");
         fixed(ui, "ID", x.id.to_string());
         text(ui, "Title", &mut x.title);
         let current = material_type_name(&x.data);
@@ -58,6 +59,7 @@ pub fn show(ui: &mut egui::Ui, x: &mut Material) {
                 }
             });
         });
+        category(ui, "Material constants");
         match &mut x.data {
             MaterialData::Isotropic { e, g, nu, rho, alpha, tref, ge, allowables } => {
                 optional(ui, "Young's modulus E", e, 0.0, "from G and nu");
@@ -100,6 +102,7 @@ pub fn show(ui: &mut egui::Ui, x: &mut Material) {
                 number(ui, "Damping GE", ge);
             }
         }
+        category(ui, "Thermal");
         row(ui, "Heat transfer", |ui| {
             let mut has = x.thermal.is_some();
             if ui.checkbox(&mut has, "Has thermal constants").changed() {

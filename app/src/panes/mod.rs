@@ -1,5 +1,6 @@
-//! The dockable panes.
+//! The dockable panes and the chrome around them.
 
+pub mod chrome;
 pub mod data_table;
 pub mod entity_editor;
 pub mod meshing_toolbox;

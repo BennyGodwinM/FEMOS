@@ -8,6 +8,12 @@ repository.workspace = true
 
 [dependencies]
 sf-model.workspace = true
+sf-scene.workspace = true
+glam.workspace = true
+sf-nastran.workspace = true
+sf-calculix.workspace = true
+sf-f06.workspace = true
+sf-frd.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 eframe = { version = "0.38.1", default-features = false, features = ["glow", "accesskit", "default_fonts", "clipboard", "links"] }

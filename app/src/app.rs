@@ -1,6 +1,7 @@
 //! The window: lays out the bars, docks and dialogs, and turns keys into commands.
 
 use crate::commands::{self, Command, Stage};
+use crate::panes::chrome::{self, Dock};
 use crate::settings::Pane;
 use crate::shot::Shot;
 use crate::state::AppState;
@@ -13,7 +14,7 @@ pub struct App {
     pub shot: Option<Shot>,
     /// Menu held open for `--show menu:<name>`.
     pub force_menu: Option<String>,
-    applied: Option<(ThemeChoice, Palette, f32, f32)>,
+    applied: Option<(ThemeChoice, Palette, f32, f32, f32)>,
     title: String,
     closing: bool,
 }
@@ -32,9 +33,9 @@ fn shortcuts() -> [(KeyboardShortcut, Command); 14] {
         (ctrl(Key::Z), Command::Undo),
         (ctrl(Key::Y), Command::Redo),
         (ctrl(Key::D), Command::CopySelected),
-        (ctrl(Key::A), Command::Planned("Autoscale", Stage::Viewport)),
-        (plain(Key::F5), Command::Planned("View Select...", Stage::Viewport)),
-        (plain(Key::F6), Command::Planned("View Options...", Stage::Viewport)),
+        (ctrl(Key::A), Command::Autoscale),
+        (plain(Key::F5), Command::ViewSelect),
+        (plain(Key::F6), Command::ViewOptions),
         (plain(Key::F1), Command::Planned("User Guide", Stage::Release)),
         (plain(Key::Delete), Command::DeleteSelected),
         (plain(Key::Escape), Command::ClearSelection),
@@ -45,15 +46,17 @@ impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, mut state: AppState, shot: Option<Shot>, force_menu: Option<String>) -> Self {
         state.icons = theme::load_fonts(&cc.egui_ctx);
         if !state.icons {
-            state.log.warn("No Windows icon font found; toolbar buttons show text instead.");
+            state.log.warn("No Windows icon font found; menu ticks show as text.");
         }
+        // Picture runs read at once, so the picture cannot catch a half-loaded model.
+        state.background = shot.is_none();
         App { state, shot, force_menu, applied: None, title: String::new(), closing: false }
     }
 
     fn keyboard(&mut self, ctx: &egui::Context) -> Option<Command> {
         let s = &self.state;
         // Dialogs and text fields keep their own keys.
-        if s.prefs.is_some() || s.about_open || s.pending.is_some() || egui::Popup::is_any_open(ctx) {
+        if s.export.is_some() || s.job.is_some() || s.prefs.is_some() || s.about_open || s.pending.is_some() || egui::Popup::is_any_open(ctx) {
             return None;
         }
         if ctx.egui_wants_keyboard_input() {
@@ -62,11 +65,50 @@ impl App {
         shortcuts().into_iter().find(|(k, _)| ctx.input_mut(|i| i.consume_shortcut(k))).map(|(_, c)| c)
     }
 
+    /// Files dropped on the window, and the wait for a file being read.
+    fn files(&mut self, ctx: &egui::Context) {
+        let s = &mut self.state;
+        crate::interop::poll_job(s);
+        if let Some(job) = &s.job {
+            egui::Modal::new(egui::Id::unique("job")).show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(&job.label);
+                });
+            });
+            return;
+        }
+        let dropped: Vec<std::path::PathBuf> =
+            ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect());
+        if dropped.is_empty() || s.pending.is_some() || s.prefs.is_some() || s.export.is_some() {
+            return;
+        }
+        // One model at a time; several result files may be dropped together.
+        let (results, models): (Vec<_>, Vec<_>) =
+            dropped.into_iter().map(commands::command_for).partition(|c| matches!(c, Command::LoadResults(_)));
+        if models.is_empty() {
+            // Read one after another, so without a thread.
+            let background = std::mem::replace(&mut s.background, false);
+            for c in results {
+                commands::dispatch(s, c);
+            }
+            s.background = background;
+            return;
+        }
+        if models.len() + results.len() > 1 {
+            s.log.warn("Only one model can be opened at a time; the other dropped files were ignored.");
+        }
+        if let Some(first) = models.into_iter().next() {
+            commands::dispatch(s, first);
+        }
+    }
+
     fn apply_theme(&mut self, ctx: &egui::Context) {
         let s = &self.state;
-        let wanted = (s.theme(), s.palette(), s.settings.font_size, s.settings.ui_scale);
+        let wanted = (s.theme(), s.palette(), s.settings.font_size, s.settings.ui_scale, s.settings.toolbars.disabled_strength);
         if self.applied != Some(wanted) {
             theme::apply(ctx, wanted.0, &wanted.1, wanted.2, wanted.3);
+            icons::set_look(ctx, &wanted.1, wanted.4);
             self.applied = Some(wanted);
         }
     }
@@ -103,215 +145,145 @@ impl App {
         self.state.save_settings();
     }
 
+    /// A docked pane's frame: a border, and half a splitter around it.
+    fn dock_frame(&self) -> Frame {
+        let half = (self.state.settings.chrome.splitter_width / 2.0).round() as i8;
+        self.frame(self.state.palette().panel, Margin::ZERO).outer_margin(Margin::same(half))
+    }
+
     fn frame(&self, fill: [u8; 3], margin: Margin) -> Frame {
         Frame::new().fill(rgb(fill)).inner_margin(margin).stroke(Stroke::new(1.0, rgb(self.state.palette().border)))
     }
 
-    /// A dock's header: one tab per pane and a button closing the active one.
-    fn dock_header(&self, ui: &mut egui::Ui, tabs: &[Pane], active: Pane) -> (Option<Pane>, Option<Command>) {
-        let p = self.state.palette();
-        let (mut picked, mut command) = (None, None);
-        Frame::new().fill(rgb(p.header)).inner_margin(Margin::symmetric(4, 2)).show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 2.0;
-                for &pane in tabs {
-                    let on = pane == active;
-                    let mut text = egui::RichText::new(pane.label());
-                    text = if on { text.strong() } else { text.color(rgb(p.weak)) };
-                    let r = ui.add(egui::Button::new(text).frame(false));
-                    if on {
-                        let y = r.rect.bottom() + 1.0;
-                        ui.painter().hline(r.rect.x_range(), y, Stroke::new(2.0, rgb(p.accent)));
-                    }
-                    if r.clicked() {
-                        picked = Some(pane);
-                    }
-                    ui.add_space(6.0);
-                }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let label = format!("Close {}", active.label());
-                    let r = icons::button(ui, icons::CLOSE, self.state.icons, &label, true);
-                    if r.on_hover_text(label).clicked() {
-                        command = Some(Command::TogglePane(active));
-                    }
-                });
-            });
-        });
-        (picked, command)
-    }
-
-    fn status_bar(&mut self, ui: &mut egui::Ui) -> Option<Command> {
-        use crate::entity::{self, Kind};
-        let s = &self.state;
-        let mut command = None;
-        ui.horizontal_wrapped(|ui| {
-            let m = &s.doc.model;
-            ui.label(format!("Nodes {}", m.nodes.len()));
-            ui.separator();
-            ui.label(format!("Elements {}", m.elements.len()));
-            let a = s.doc.active;
-            let trays = [
-                ("Property", Kind::Property, a.property),
-                ("Load Set", Kind::LoadSet, a.load_set),
-                ("Constraint Set", Kind::ConstraintSet, a.constraint_set),
-                ("Group", Kind::Group, a.group),
-                ("Output Set", Kind::OutputSet, a.output_set),
-            ];
-            for (name, kind, active) in trays {
-                ui.separator();
-                let shown = match active {
-                    Some(id) => {
-                        let title = entity::title(&s.doc, entity::EntityRef::new(kind, id));
-                        let short: String = title.chars().take(22).collect();
-                        let cut = if short.len() < title.len() { "..." } else { "" };
-                        format!("{name}: {id}..{short}{cut}")
-                    }
-                    None => format!("{name}: none"),
-                };
-                ui.menu_button(shown, |ui| {
-                    ui.set_min_width(180.0);
-                    let all = entity::all_of(&s.doc, kind);
-                    if all.is_empty() {
-                        ui.weak("None in the model");
-                    }
-                    for r in all {
-                        let text = format!("{}..{}", r.id, entity::title(&s.doc, r));
-                        if ui.selectable_label(active == Some(r.id), text).clicked() {
-                            command = Some(Command::Activate(r));
-                            ui.close();
-                        }
-                    }
-                });
+    fn show_pane(&mut self, ui: &mut egui::Ui, pane: Pane, commands: &mut Vec<Command>) {
+        match pane {
+            Pane::ModelInfo => commands.extend(panes::model_info::show(ui, &mut self.state)),
+            Pane::EntityEditor => {
+                panes::entity_editor::show(ui, &mut self.state.doc, &self.state.settings.chrome);
             }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.add_space(4.0);
-                ui.weak("No job running");
-            });
-        });
-        command
+            Pane::MeshingToolbox => panes::meshing_toolbox::show(ui),
+            Pane::Messages => commands.extend(panes::messages::show(ui, &mut self.state)),
+            Pane::DataTable => commands.extend(panes::data_table::show(ui, &mut self.state)),
+        }
     }
 
-    fn view_tabs(&mut self, ui: &mut egui::Ui) -> Option<Command> {
+    /// One dock: caption bar, the active pane, and tabs along the bottom when
+    /// it holds more than one. Unpinned it is a strip of names.
+    fn dock(&mut self, ui: &mut egui::Ui, dock: Dock, all: &[Pane], commands: &mut Vec<Command>) {
+        let layout = self.state.settings.layout.clone();
+        let shown: Vec<Pane> = all.iter().copied().filter(|x| layout.shows(*x)).collect();
+        let Some(&first) = shown.first() else { return };
+        let wanted = match dock {
+            Dock::Left => first,
+            Dock::Right => layout.right_tab,
+            Dock::Bottom => layout.bottom_tab,
+        };
+        let active = if shown.contains(&wanted) { wanted } else { first };
         let p = self.state.palette();
-        let mut command = None;
-        Frame::new().fill(rgb(p.header)).inner_margin(Margin::symmetric(4, 2)).show(ui, |ui| {
-            ui.horizontal(|ui| {
-                for i in 0..self.state.views.len() {
-                    let on = i == self.state.active_view;
-                    let mut text = egui::RichText::new(format!("Graphics {}", self.state.views[i].number));
-                    text = if on { text.strong() } else { text.color(rgb(p.weak)) };
-                    let r = ui.add(egui::Button::new(text).frame(false));
-                    if on {
-                        ui.painter().hline(r.rect.x_range(), r.rect.bottom() + 1.0, Stroke::new(2.0, rgb(p.accent)));
+        let name = ["left", "right", "bottom"][dock as usize];
+        let new_panel = |id: String| match dock {
+            Dock::Left => Panel::left(id),
+            Dock::Right => Panel::right(id),
+            Dock::Bottom => Panel::bottom(id),
+        };
+
+        if !self.state.settings.chrome.pinned(dock) {
+            let upright = dock != Dock::Bottom;
+            let mut picked = None;
+            new_panel(format!("{name}-strip"))
+                .resizable(false)
+                .exact_size(chrome::STRIP + 2.0)
+                .show_separator_line(false)
+                .frame(self.frame(p.tab_strip, Margin::ZERO))
+                .show(ui, |ui| picked = chrome::strip(ui, &p, &shown, upright));
+            if let Some(pane) = picked {
+                self.state.settings.chrome.set_pinned(dock, true);
+                self.state.settings.layout.activate(pane);
+                self.state.save_settings();
+            }
+            return;
+        }
+
+        let (size, range) = match dock {
+            Dock::Left => (layout.left_width, 160.0..=700.0),
+            Dock::Right => (layout.right_width, 220.0..=800.0),
+            Dock::Bottom => (layout.bottom_height, 80.0..=600.0),
+        };
+        let r = new_panel(format!("{name}-dock"))
+            .resizable(true)
+            .default_size(size)
+            .size_range(range)
+            .show_separator_line(false)
+            .frame(self.dock_frame())
+            .show(ui, |ui| {
+                let height = self.state.settings.chrome.caption_height;
+                let spacing = ui.spacing().item_spacing.y;
+                ui.spacing_mut().item_spacing.y = 0.0;
+                let lit = chrome::active_pane(ui.ctx()) == active;
+                let click = chrome::caption(ui, &p, active, height, lit, true);
+                if click.close {
+                    commands.push(Command::TogglePane(active));
+                }
+                if click.pin {
+                    self.state.settings.chrome.set_pinned(dock, false);
+                    self.state.save_settings();
+                }
+                if shown.len() > 1 {
+                    let mut picked = None;
+                    Panel::bottom(format!("{name}-tabs"))
+                        .resizable(false)
+                        .show_separator_line(false)
+                        .frame(Frame::new().fill(rgb(p.tab_strip)))
+                        .show(ui, |ui| picked = chrome::tabs(ui, &p, &shown, active));
+                    match (picked, dock) {
+                        (Some(t), Dock::Right) => self.state.settings.layout.right_tab = t,
+                        (Some(t), Dock::Bottom) => self.state.settings.layout.bottom_tab = t,
+                        _ => {}
                     }
-                    if r.clicked() {
-                        self.state.active_view = i;
-                    }
-                    ui.add_space(6.0);
                 }
-                if ui.add(egui::Button::new("+").frame(false)).on_hover_text("New View").clicked() {
-                    command = Some(Command::NewView);
-                }
-                if self.state.views.len() > 1 {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let r = icons::button(ui, icons::CLOSE, self.state.icons, "Close View", true);
-                        if r.on_hover_text("Close View").clicked() {
-                            command = Some(Command::CloseView);
-                        }
-                    });
-                }
+                ui.spacing_mut().item_spacing.y = spacing;
+                self.show_pane(ui, active, commands);
+                ui.take_available_space();
             });
-        });
-        command
+        chrome::track(ui.ctx(), r.response.rect, active);
+        let layout = &mut self.state.settings.layout;
+        match dock {
+            Dock::Left => layout.left_width = r.response.rect.width(),
+            Dock::Right => layout.right_width = r.response.rect.width(),
+            Dock::Bottom => layout.bottom_height = r.response.rect.height(),
+        }
     }
 
     fn layout(&mut self, ui: &mut egui::Ui) -> Vec<Command> {
         let mut commands = Vec::new();
         let p = self.state.palette();
-        let none = Margin::ZERO;
 
         let force = self.force_menu.clone();
         Panel::top("menu").resizable(false).frame(self.frame(p.bar, Margin::symmetric(4, 2))).show(ui, |ui| {
             commands.extend(menus::bar(ui, &self.state, force.as_deref()));
         });
-        Panel::top("toolbars").resizable(false).frame(self.frame(p.bar, Margin::symmetric(4, 2))).show(ui, |ui| {
-            commands.extend(toolbars::show(ui, &self.state));
+        Panel::top("toolbars").resizable(false).frame(self.frame(p.bar, Margin::symmetric(3, 3))).show(ui, |ui| {
+            commands.extend(toolbars::show(ui, &self.state, force.as_deref() == Some("toolbars")));
         });
-        Panel::bottom("status").resizable(false).frame(self.frame(p.bar, Margin::symmetric(8, 2))).show(ui, |ui| {
-            commands.extend(self.status_bar(ui));
+        Panel::bottom("status").resizable(false).frame(self.frame(p.bar, Margin::symmetric(6, 3))).show(ui, |ui| {
+            commands.extend(chrome::status_bar(ui, &self.state));
         });
 
-        let layout = self.state.settings.layout.clone();
-        if layout.shows(Pane::ModelInfo) {
-            let r = Panel::left("left-dock")
-                .resizable(true)
-                .default_size(layout.left_width)
-                .size_range(160.0..=700.0)
-                .frame(self.frame(p.panel, none))
-                .show(ui, |ui| {
-                    commands.extend(self.dock_header(ui, &[Pane::ModelInfo], Pane::ModelInfo).1);
-                    commands.extend(panes::model_info::show(ui, &mut self.state));
-                    ui.take_available_space();
-                });
-            self.state.settings.layout.left_width = r.response.rect.width();
-        }
+        self.dock(ui, Dock::Left, &[Pane::ModelInfo], &mut commands);
+        self.dock(ui, Dock::Right, &[Pane::EntityEditor, Pane::MeshingToolbox], &mut commands);
+        self.dock(ui, Dock::Bottom, &[Pane::Messages, Pane::DataTable], &mut commands);
 
-        let right: Vec<Pane> = [Pane::EntityEditor, Pane::MeshingToolbox].into_iter().filter(|x| layout.shows(*x)).collect();
-        if let Some(&first) = right.first() {
-            let active = if right.contains(&layout.right_tab) { layout.right_tab } else { first };
-            let r = Panel::right("right-dock")
-                .resizable(true)
-                .default_size(layout.right_width)
-                .size_range(220.0..=800.0)
-                .frame(self.frame(p.panel, none))
-                .show(ui, |ui| {
-                    let (picked, close) = self.dock_header(ui, &right, active);
-                    commands.extend(close);
-                    if let Some(t) = picked {
-                        self.state.settings.layout.right_tab = t;
-                    }
-                    if active == Pane::EntityEditor {
-                        panes::entity_editor::show(ui, &mut self.state.doc);
-                    } else {
-                        panes::meshing_toolbox::show(ui);
-                    }
-                    ui.take_available_space();
-                });
-            self.state.settings.layout.right_width = r.response.rect.width();
-        }
-
-        let bottom: Vec<Pane> = [Pane::Messages, Pane::DataTable].into_iter().filter(|x| layout.shows(*x)).collect();
-        if let Some(&first) = bottom.first() {
-            let active = if bottom.contains(&layout.bottom_tab) { layout.bottom_tab } else { first };
-            let r = Panel::bottom("bottom-dock")
-                .resizable(true)
-                .default_size(layout.bottom_height)
-                .size_range(80.0..=600.0)
-                .frame(self.frame(p.panel, none))
-                .show(ui, |ui| {
-                    let (picked, close) = self.dock_header(ui, &bottom, active);
-                    commands.extend(close);
-                    if let Some(t) = picked {
-                        self.state.settings.layout.bottom_tab = t;
-                    }
-                    if active == Pane::Messages {
-                        commands.extend(panes::messages::show(ui, &mut self.state));
-                    } else {
-                        commands.extend(panes::data_table::show(ui, &mut self.state));
-                    }
-                    ui.take_available_space();
-                });
-            self.state.settings.layout.bottom_height = r.response.rect.height();
-        }
-
-        egui::CentralPanel::default_margins().frame(self.frame(p.bar, none)).show(ui, |ui| {
+        egui::CentralPanel::default_margins().frame(self.dock_frame()).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
-            commands.extend(self.view_tabs(ui));
+            commands.extend(chrome::view_tabs(ui, &mut self.state));
             let theme = self.state.theme();
             let s = &mut self.state;
             let i = s.active_view.min(s.views.len().saturating_sub(1));
             if let Some(view) = s.views.get_mut(i) {
-                view.viewport.ui(ui, &mut s.doc, &s.settings.graphics, theme, &p);
+                let picked = view.viewport.ui(ui, &mut s.doc, &mut s.settings.graphics, theme, &p, &mut s.log);
+                if let Some(r) = picked {
+                    s.tree.reveal(&s.doc, r);
+                }
             }
         });
         commands
@@ -324,7 +296,12 @@ impl eframe::App for App {
         self.apply_theme(&ctx);
         let key = self.keyboard(&ctx);
 
-        let mut queued = self.layout(ui);
+        let mut queued = if self.force_menu.as_deref() == Some("icons") {
+            icons::sheet(ui);
+            Vec::new()
+        } else {
+            self.layout(ui)
+        };
         queued.extend(key);
         for c in queued {
             commands::dispatch(&mut self.state, c);
@@ -333,6 +310,8 @@ impl eframe::App for App {
         dialogs::preferences::show(&ctx, &mut self.state);
         dialogs::about::show(&ctx, &mut self.state);
         dialogs::confirm::show(&ctx, &mut self.state);
+        dialogs::export::show(&ctx, &mut self.state);
+        self.files(&ctx);
 
         if let Some(text) = self.state.clipboard.take() {
             ctx.copy_text(text);
@@ -352,7 +331,8 @@ impl eframe::App for App {
     }
 
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
-        let [r, g, b] = self.state.palette().bar;
+        // What shows between the docks is the splitter.
+        let [r, g, b] = self.state.palette().splitter;
         [f32::from(r) / 255.0, f32::from(g) / 255.0, f32::from(b) / 255.0, 1.0]
     }
 }

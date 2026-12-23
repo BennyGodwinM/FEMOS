@@ -8,6 +8,7 @@ use eframe::egui;
 pub fn show(ui: &mut egui::Ui, doc: &Document, r: EntityRef) {
     let (headers, rows) = crate::panes::data_table::table(doc, r.kind, &[r]);
     grid(ui, "readonly", |ui| {
+        category(ui, "General");
         if let Some(cells) = rows.first() {
             for (h, c) in headers.iter().zip(cells) {
                 fixed(ui, h, c.text());

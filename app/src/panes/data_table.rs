@@ -5,6 +5,7 @@ use crate::document::Document;
 use crate::entity::{self, num, EntityRef, Kind};
 use crate::state::AppState;
 use eframe::egui;
+use crate::theme::rgb;
 use egui_extras::{Column, TableBuilder};
 use std::cmp::Ordering;
 
@@ -177,6 +178,18 @@ pub fn selection_tsv(doc: &Document, state: &TableState) -> String {
     out
 }
 
+/// A cell's fill and its grid lines.
+fn band(ui: &egui::Ui, fill: Option<egui::Color32>, line: egui::Color32) {
+    let rect = ui.max_rect().expand2(ui.spacing().item_spacing / 2.0);
+    let painter = ui.painter();
+    if let Some(fill) = fill {
+        painter.rect_filled(rect, 0.0, fill);
+    }
+    let stroke = egui::Stroke::new(1.0, line);
+    painter.vline(rect.right() - 0.5, rect.y_range(), stroke);
+    painter.hline(rect.x_range(), rect.bottom() - 0.5, stroke);
+}
+
 pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
     let Some(kind) = current_kind(&s.doc, &s.table) else {
         ui.add_space(8.0);
@@ -188,6 +201,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
     ui.horizontal(|ui| {
         ui.add_space(4.0);
         for k in kinds(&s.doc) {
+            crate::icons::image(ui, crate::icons::for_kind(k), 16.0);
             if ui.selectable_label(k == kind, k.label()).clicked() {
                 s.table = TableState { kind: Some(k), sort: None };
             }
@@ -202,6 +216,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
     });
     ui.separator();
 
+    let palette = s.palette();
     let row_h = ui.spacing().interact_size.y;
     let available = ui.available_height();
     let mut clicked = None;
@@ -217,6 +232,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
             .header(row_h, |mut header| {
                 for (i, h) in headers.iter().enumerate() {
                     header.col(|ui| {
+                        band(ui, Some(rgb(palette.header)), rgb(palette.gridline));
                         let mark = match s.table.sort {
                             Some((c, true)) if c == i => " ▲",
                             Some((c, false)) if c == i => " ▼",
@@ -234,6 +250,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
                     let cells = &rows[row.index()];
                     for cell in cells {
                         row.col(|ui| {
+                            band(ui, None, rgb(palette.gridline));
                             ui.add(egui::Label::new(cell.text()).extend());
                         });
                     }
