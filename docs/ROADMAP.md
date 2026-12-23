@@ -43,7 +43,7 @@ a package lands.
 | Package | Crate / folder | State |
 |---|---|---|
 | 0. Contract and skeleton | workspace, `sf-model` types | done |
-| A. Model logic | `crates/sf-model` | wave 1 |
+| A. Model logic | `crates/sf-model` | done, tests re-run (34 pass), coordinate code read |
 | B. Nastran deck I/O | `crates/sf-nastran` | wave 1 |
 | C. CalculiX deck I/O | `crates/sf-calculix` | wave 1 |
 | D. Solvers and fixtures | `solvers/`, `fixtures/`, `docs/SOLVERS.md` | done, checked |
@@ -138,3 +138,11 @@ in `docs/theory/` for the user guide.
 | S1. Laminate, ILS, ILT calculations | `crates/sf-laminate` | wave 1b |
 | S2. Fastener and bonded joint calculations | `crates/sf-joints` | wave 1b |
 | S3. Strength-check panes and contour output in the app | `app` | after stage 1 |
+
+## Open fix list (small items found in review)
+
+- `sf-model` validate: an isotropic material with only E is reported as an
+  Error; Nastran accepts E alone for rods. Make it a Warning.
+- `sf-scene`: bar/shell offsets not drawn; no glyphs for temperature, enforced
+  displacement and rotation loads; beam cross-section display draws as a line;
+  annotations ignore deformation and hidden elements.

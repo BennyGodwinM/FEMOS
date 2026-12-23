@@ -4,8 +4,21 @@
 //! Model logic (coordinate transforms, element topology, validation, mass
 //! summary) lives in further modules of this crate.
 
+pub mod coords;
+pub mod edit;
+pub mod io;
+pub mod mass;
+pub mod material;
 pub mod results;
+pub mod topology;
 pub mod types;
+pub mod validate;
+
+mod finite;
+mod vec3;
+
+#[cfg(test)]
+mod testutil;
 
 pub use results::*;
 pub use types::*;
