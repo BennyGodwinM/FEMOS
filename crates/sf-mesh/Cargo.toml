@@ -1,0 +1,13 @@
+[package]
+name = "sf-mesh"
+description = "Stressfield mesh operations: create, copy, sweep, merge, refine, renumber, check"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sf-model.workspace = true
+
+[dev-dependencies]
+sf-nastran.workspace = true
+sf-f06.workspace = true

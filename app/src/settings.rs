@@ -103,10 +103,11 @@ pub enum Pane {
     DataTable,
     PostProcessing,
     StrengthChecks,
+    Script,
 }
 
 impl Pane {
-    pub const ALL: [Pane; 7] = [
+    pub const ALL: [Pane; 8] = [
         Pane::ModelInfo,
         Pane::EntityEditor,
         Pane::MeshingToolbox,
@@ -114,6 +115,7 @@ impl Pane {
         Pane::DataTable,
         Pane::PostProcessing,
         Pane::StrengthChecks,
+        Pane::Script,
     ];
     pub fn label(self) -> &'static str {
         match self {
@@ -124,6 +126,7 @@ impl Pane {
             Pane::DataTable => "Data Table",
             Pane::PostProcessing => "PostProcessing",
             Pane::StrengthChecks => "Strength Checks",
+            Pane::Script => "Script",
         }
     }
     pub fn key(self) -> &'static str {
@@ -135,6 +138,7 @@ impl Pane {
             Pane::DataTable => "data-table",
             Pane::PostProcessing => "post",
             Pane::StrengthChecks => "strength",
+            Pane::Script => "script",
         }
     }
     pub fn from_key(s: &str) -> Option<Pane> {
@@ -147,7 +151,7 @@ impl Pane {
 pub struct Layout {
     /// Visibility in the order of `Pane::ALL`.
     #[serde(deserialize_with = "pane_flags")]
-    pub visible: [bool; 7],
+    pub visible: [bool; 8],
     pub left_width: f32,
     pub right_width: f32,
     pub bottom_height: f32,
@@ -159,7 +163,7 @@ pub struct Layout {
 impl Default for Layout {
     fn default() -> Self {
         Layout {
-            visible: [true; 7],
+            visible: [true; 8],
             left_width: 270.0,
             right_width: 340.0,
             bottom_height: 180.0,
@@ -181,7 +185,7 @@ impl Layout {
     pub fn activate(&mut self, p: Pane) {
         self.set_shown(p, true);
         match p {
-            Pane::EntityEditor | Pane::MeshingToolbox | Pane::PostProcessing | Pane::StrengthChecks => self.right_tab = p,
+            Pane::EntityEditor | Pane::MeshingToolbox | Pane::PostProcessing | Pane::StrengthChecks | Pane::Script => self.right_tab = p,
             Pane::Messages | Pane::DataTable => self.bottom_tab = p,
             Pane::ModelInfo => {}
         }
@@ -189,9 +193,9 @@ impl Layout {
 }
 
 /// A file written before a pane existed shows the new one.
-fn pane_flags<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[bool; 7], D::Error> {
+fn pane_flags<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[bool; 8], D::Error> {
     let stored = Vec::<bool>::deserialize(d)?;
-    let mut out = [true; 7];
+    let mut out = [true; 8];
     out.iter_mut().zip(stored).for_each(|(o, s)| *o = s);
     Ok(out)
 }
@@ -291,6 +295,8 @@ pub struct Settings {
     /// Ask to save an imported deck before dropping it, even if not edited.
     pub ask_save_imported: bool,
     pub solvers: Vec<SolverEntry>,
+    /// Job folders, limits, searching and the programs allowed to run.
+    pub analysis: crate::solve::AnalysisSettings,
     pub graphics: Graphics,
     pub layout: Layout,
     /// Autosave, backups, logs, crash reports, includes.
@@ -299,6 +305,10 @@ pub struct Settings {
     pub export: crate::interop::ExportSettings,
     /// Legend and marker numbers, animation, results table.
     pub post: crate::post::settings::PostSettings,
+    /// Meshing tolerances, id rules and quality limits.
+    pub meshing: crate::meshing::settings::MeshSettings,
+    /// Script folders, limits and the script toolbar.
+    pub script: crate::script::ScriptSettings,
 }
 
 impl Default for Settings {
@@ -318,10 +328,13 @@ impl Default for Settings {
             startup: Startup::Empty,
             ask_save_imported: true,
             solvers: vec![solver("mystran", "MYSTRAN"), solver("calculix", "CalculiX"), solver("nastran95", "NASA NASTRAN-95")],
+            analysis: Default::default(),
             graphics: Graphics::default(),
             layout: Layout::default(),
             export: Default::default(),
             post: Default::default(),
+            meshing: Default::default(),
+            script: Default::default(),
             safety: Default::default(),
         }
     }
@@ -408,6 +421,7 @@ impl Settings {
     /// Keeps a hand-edited file from making the window unusable.
     pub fn sanitise(&mut self) {
         let clamp = |v: f32, lo: f32, hi: f32, d: f32| if v.is_finite() { v.clamp(lo, hi) } else { d };
+        self.meshing.sanitise();
         self.ui_scale = clamp(self.ui_scale, 0.6, 2.5, 1.0);
         self.font_size = clamp(self.font_size, 9.0, 22.0, 12.5);
         let l = &mut self.layout;
@@ -422,6 +436,8 @@ impl Settings {
         self.graphics.view.sanitise();
         self.post.sanitise();
         self.safety.sanitise();
+        self.analysis.sanitise();
+        self.script.sanitise();
     }
 
     pub fn add_recent(&mut self, path: &Path) {

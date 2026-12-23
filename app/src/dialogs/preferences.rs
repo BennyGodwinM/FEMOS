@@ -1,6 +1,8 @@
 //! File > Preferences. Edits a copy; Apply or OK makes it take effect.
 
+use crate::panes::analysis_manager::date;
 use crate::settings::{Settings, SolverEntry, Startup};
+use crate::solve::setup;
 use crate::state::AppState;
 use crate::theme::{Palette, ThemeChoice};
 use eframe::egui;
@@ -122,39 +124,126 @@ fn field(ui: &mut egui::Ui, value: &mut String, width: f32, hint: &str) {
     ui.add_sized(size, egui::TextEdit::singleline(value).hint_text(hint));
 }
 
-fn solvers(ui: &mut egui::Ui, d: &mut Settings) {
-    ui.weak("Stored for the solver runner; not used yet.");
-    ui.add_space(4.0);
-    let mut remove = None;
-    egui::Grid::new("solvers").num_columns(5).striped(true).spacing([6.0, 5.0]).show(ui, |ui| {
-        for h in ["Key", "Name", "Executable", "Extra arguments", ""] {
-            ui.strong(h);
-        }
-        ui.end_row();
-        for (i, s) in d.solvers.iter_mut().enumerate() {
-            field(ui, &mut s.key, 76.0, "");
-            field(ui, &mut s.name, 130.0, "");
-            ui.horizontal(|ui| {
-                field(ui, &mut s.path, 200.0, "Path to program");
-                if ui.button("Browse...").clicked() {
-                    if let Some(p) = rfd::FileDialog::new().add_filter("Programs", &["exe", "bat", "cmd"]).pick_file() {
-                        s.path = p.display().to_string();
-                    }
+/// One solver: its path, what would be run, and what is known about it.
+fn solver_block(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, key: &str, forget: &mut Vec<String>) {
+    let Some(solver) = s.solve.registry.get(key) else { return };
+    let def = solver.def();
+    let i = d.solvers.iter().position(|e| e.key == key).unwrap_or_else(|| {
+        d.solvers.push(SolverEntry { key: key.into(), name: def.name.into(), ..SolverEntry::default() });
+        d.solvers.len() - 1
+    });
+    ui.strong(def.name);
+    let found = setup::locate(d, &s.solve.solver_dirs, def);
+    egui::Grid::new(("solver", def.key)).num_columns(2).spacing([10.0, 3.0]).show(ui, |ui| {
+        let entry = &mut d.solvers[i];
+        ui.label("Executable");
+        ui.horizontal(|ui| {
+            field(ui, &mut entry.path, 400.0, "empty: search for it");
+            if ui.button("Browse...").clicked() {
+                if let Some(p) = rfd::FileDialog::new().add_filter("Programs", &["exe", "bat", "cmd"]).pick_file() {
+                    entry.path = p.display().to_string();
                 }
-            });
-            field(ui, &mut s.extra_args, 130.0, "");
-            if ui.button("Remove").clicked() {
-                remove = Some(i);
             }
-            ui.end_row();
+            if ui.button("Detect").on_hover_text("Forget the path set here and search again").clicked() {
+                entry.path.clear();
+            }
+        });
+        ui.end_row();
+        ui.label("Extra arguments");
+        field(ui, &mut entry.extra_args, 400.0, "added after the command line");
+        ui.end_row();
+        match &found {
+            Ok(f) => {
+                ui.label("Will run");
+                ui.add(egui::Label::new(f.path.display().to_string()).wrap());
+                ui.end_row();
+                ui.label("Found by");
+                ui.label(f.how.text());
+                ui.end_row();
+                ui.label("Version");
+                let file = format!("{} bytes, changed {}", f.size, date(f.modified));
+                ui.label(match crate::solve::version_of(s, key, f) {
+                    Some(v) => format!("{v} ({file})"),
+                    None => format!("not known until it has run; {file}"),
+                });
+                ui.end_row();
+                ui.label("Allowed to run");
+                ui.horizontal(|ui| {
+                    let path = f.path.display().to_string();
+                    let trusted = setup::is_trusted(&s.settings.analysis.trusted, f) && !forget.contains(&path);
+                    ui.label(if trusted { "yes" } else { "not yet: you are asked before the first run" });
+                    if trusted && ui.small_button("Forget").clicked() {
+                        forget.push(path);
+                    }
+                });
+                ui.end_row();
+            }
+            Err(e) => {
+                ui.label("Will run");
+                ui.add(egui::Label::new(egui::RichText::new(e).color(ui.visuals().warn_fg_color)).wrap());
+                ui.end_row();
+            }
         }
     });
-    if let Some(i) = remove {
-        d.solvers.remove(i);
+    ui.add_space(6.0);
+}
+
+fn solvers(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, forget: &mut Vec<String>) {
+    let keys: Vec<&str> = s.solve.registry.iter().map(|x| x.key).collect();
+    for key in keys {
+        solver_block(ui, d, s, key, forget);
     }
+    ui.separator();
+    ui.strong("Running analyses");
+    let a = &mut d.analysis;
+    egui::Grid::new("analysis-settings").num_columns(2).spacing([10.0, 4.0]).show(ui, |ui| {
+        ui.label("Scratch folder for jobs");
+        ui.horizontal(|ui| {
+            field(ui, &mut a.scratch_folder, 400.0, "empty: <model>.jobs beside the model");
+            if ui.button("Browse...").clicked() {
+                if let Some(p) = rfd::FileDialog::new().pick_folder() {
+                    a.scratch_folder = p.display().to_string();
+                }
+            }
+        });
+        ui.end_row();
+        ui.label("Job folders kept");
+        ui.add(egui::DragValue::new(&mut a.keep_jobs).custom_formatter(|v, _| if v == 0.0 { "all".into() } else { format!("{v:.0}") }));
+        ui.end_row();
+        ui.label("Jobs running at once");
+        ui.add(egui::DragValue::new(&mut a.parallel_jobs).range(1..=64));
+        ui.end_row();
+        ui.label("Time limit per job");
+        ui.add(egui::DragValue::new(&mut a.timeout_seconds).custom_formatter(|v, _| if v == 0.0 { "none".into() } else { format!("{v:.0} s") }));
+        ui.end_row();
+        ui.label("Solver of a new analysis");
+        egui::ComboBox::from_id_salt("default-solver").selected_text(a.default_solver.clone()).show_ui(ui, |ui| {
+            for def in s.solve.registry.iter() {
+                ui.selectable_value(&mut a.default_solver, def.key.to_string(), def.name);
+            }
+        });
+        ui.end_row();
+        ui.label("Solver log lines shown");
+        ui.add(egui::DragValue::new(&mut a.log_lines).speed(100.0).range(100..=2_000_000));
+        ui.end_row();
+        ui.label("Solver working files");
+        ui.checkbox(&mut a.keep_solver_files, "Keep them in the job folder after a good run");
+        ui.end_row();
+        ui.label("Warnings");
+        ui.checkbox(&mut a.ask_on_warnings, "Ask before running when the check warns");
+        ui.end_row();
+        ui.label("Solver search");
+        ui.checkbox(&mut a.search_elsewhere, "Also search parent folders and PATH");
+        ui.end_row();
+    });
+    ui.weak("Off: only the paths above and the solvers folder beside Stressfield. On: a program planted in another folder could be found.");
     ui.add_space(4.0);
-    if ui.button("Add solver").clicked() {
-        d.solvers.push(SolverEntry::default());
+    if ui.button("Restore defaults").clicked() {
+        let company = Settings::company();
+        let trusted = std::mem::take(&mut a.trusted);
+        *a = company.analysis;
+        a.trusted = trusted;
+        d.solvers = company.solvers;
     }
 }
 
@@ -175,6 +264,7 @@ fn layout(ui: &mut egui::Ui, d: &mut Settings) {
 pub fn show(ctx: &egui::Context, s: &mut AppState) {
     let Some(mut prefs) = s.prefs.take() else { return };
     let (mut apply, mut close) = (false, false);
+    let mut forget = Vec::new();
     let height = (ctx.content_rect().height() - 130.0).clamp(200.0, 470.0);
     let modal = egui::Modal::new(egui::Id::unique("preferences")).show(ctx, |ui| {
         ui.set_width(720.0);
@@ -190,7 +280,7 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
             |ui| match prefs.tab {
                 Tab::Appearance => appearance(ui, &mut prefs.draft),
                 Tab::General => general(ui, &mut prefs.draft),
-                Tab::Solvers => solvers(ui, &mut prefs.draft),
+                Tab::Solvers => solvers(ui, &mut prefs.draft, s, &mut forget),
                 Tab::Graphics => graphics(ui, &mut prefs.draft),
                 Tab::Layout => layout(ui, &mut prefs.draft),
                 Tab::Safety => crate::dialogs::recovery::preferences(ui, &mut prefs.draft.safety),
@@ -220,12 +310,18 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
             },
         );
     });
+    // Takes effect at once, like the confirmation it withdraws.
+    if !forget.is_empty() {
+        s.settings.analysis.trusted.retain(|t| !forget.contains(&t.path));
+        s.save_settings();
+    }
     if apply {
         // Layout and recent files may have changed since the copy was made.
         let mut new = prefs.draft.clone();
         new.layout = s.settings.layout.clone();
         new.recent = s.settings.recent.clone();
         new.export = s.settings.export.clone();
+        new.analysis.trusted = s.settings.analysis.trusted.clone();
         new.recent.truncate(new.recent_count);
         new.sanitise();
         if new.theme != s.settings.theme {

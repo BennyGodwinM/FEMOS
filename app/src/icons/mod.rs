@@ -46,6 +46,8 @@ icons! {
     NewView, View, Close, Pin, Unpin, ChevronRight, ChevronDown,
     // Post-processing.
     PostPane, PreviousSet, NextSet, Play, Pause, StepBack, StepForward, Summary, Markers,
+    // Scripts.
+    Script, Stop, Record,
 }
 
 /// The icon standing for an entity kind everywhere it appears.

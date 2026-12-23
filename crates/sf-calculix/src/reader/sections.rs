@@ -46,6 +46,7 @@ impl Reader {
         let Some(set) = self.sets.get(&name) else {
             return Err(b.error(format!("unknown element set \"{name}\"")));
         };
+        self.budget.charge(b, set.elements.len())?;
         let ids: Vec<Id> = set.elements.iter().copied().filter(|e| self.model.elements.contains_key(e)).collect();
         if ids.is_empty() {
             self.keep(b);
@@ -110,7 +111,7 @@ impl Reader {
         self.wrong_kind(b, ids.len(), rods.len() + solids.len());
         if !rods.is_empty() {
             let area = match b.lines().next() {
-                Some(d) => b.opt_real(d, 0)?.unwrap_or(1.0),
+                Some(ref d) => b.opt_real(d, 0)?.unwrap_or(1.0),
                 None => 1.0,
             };
             self.property(b, &rods, PropertyData::Rod { mid, area, j: 0.0, c: 0.0, nsm: 0.0 });
@@ -132,7 +133,7 @@ impl Reader {
         let (normal, e1) = order::shell_frame(&corners)?;
         let e2 = order::cross(normal, e1);
         let angle = order::dot(a, e2).atan2(order::dot(a, e1)).to_degrees();
-        Some((angle * 1e9).round() / 1e9)
+        Some((angle * 1e9).round() / 1e9).filter(|a| a.is_finite())
     }
 
     fn shell_section(&mut self, b: &Block) -> Result<(), Error> {
@@ -162,9 +163,9 @@ impl Reader {
 
         let data = if b.has("COMPOSITE") {
             let mut plies = Vec::new();
-            for d in b.lines() {
+            for ref d in b.lines() {
                 let thickness = b.real(d, 0)?;
-                let name = d.fields.get(2).map(String::as_str).unwrap_or("");
+                let name = d.fields.get(2).copied().unwrap_or("");
                 let mid = self
                     .materials
                     .get(&name.to_ascii_uppercase())
@@ -187,7 +188,7 @@ impl Reader {
         } else {
             let mid = self.material_id(b)?;
             let thickness = match b.lines().next() {
-                Some(d) => b.real(d, 0)?,
+                Some(ref d) => b.real(d, 0)?,
                 None => return Err(b.error("a thickness line is required")),
             };
             PropertyData::Shell {
@@ -207,6 +208,10 @@ impl Reader {
             PropertyData::Shell { thickness, .. } if offset != 0.0 => -offset * thickness,
             _ => 0.0,
         };
+        if let PropertyData::Laminate { z0: Some(z), .. } = &data {
+            finite(b, &[*z])?;
+        }
+        finite(b, &[z_offset])?;
         self.property(b, &ids, data);
         for id in ids {
             let angle = match (angle_cs, angle_vector) {
@@ -223,7 +228,7 @@ impl Reader {
 
     /// The fourth field of a composite ply: an orientation name or an angle.
     fn ply_angle(&mut self, b: &Block, d: &DataLine, ids: &[Id]) -> Result<f64, Error> {
-        let name = d.fields.get(3).map(String::as_str).unwrap_or("");
+        let name = d.fields.get(3).copied().unwrap_or("");
         if name.is_empty() {
             return Ok(0.0);
         }
@@ -233,6 +238,7 @@ impl Reader {
         match self.orientations.get(&name.to_ascii_uppercase()) {
             Some(Orientation::Angle(a)) => {
                 let a = *a;
+                self.budget.charge(b, ids.len())?;
                 let angles: Vec<f64> = ids.iter().filter_map(|&id| self.angle_on(id, a)).collect();
                 let first = angles.first().copied().unwrap_or(0.0);
                 if angles.iter().any(|v| (v - first).abs() > 1e-6) {
@@ -261,8 +267,8 @@ impl Reader {
         }
         let mid = self.material_id(b)?;
         let kind = b.req_param("SECTION")?.to_ascii_uppercase();
-        let lines: Vec<&DataLine> = b.data.iter().skip_while(|d| d.fields.iter().all(String::is_empty)).collect();
-        let first = *lines.first().ok_or_else(|| b.error("a dimension line is required"))?;
+        let lines: Vec<DataLine> = b.all_lines().skip_while(|d| d.fields.iter().all(|f| f.is_empty())).collect();
+        let first = lines.first().ok_or_else(|| b.error("a dimension line is required"))?;
         let dim = |i: usize| b.real(first, i);
         let (constants, shape) = match kind.as_str() {
             "RECT" => section::rect(dim(0)?, dim(1)?),
@@ -285,11 +291,18 @@ impl Reader {
             Some(d) if d.fields.iter().any(|f| !f.is_empty()) => [b.real(d, 0)?, b.real(d, 1)?, b.real(d, 2)?],
             _ => [0.0, 0.0, -1.0],
         };
+        let c = &constants;
+        finite(b, &[c.area, c.i1, c.i2, c.i12, c.j])?;
+        finite(b, &c.stress_points.concat())?;
+        finite(b, shape.as_ref().map_or(&[], |s| &s.dims))?;
         self.property(b, &ids, PropertyData::Bar { mid, section: constants, k1: None, k2: None, shape });
         for id in ids {
             let node = self.model.elements.get(&id).and_then(|e| e.nodes.first()).and_then(|n| self.model.nodes.get(n));
             let local = match node {
-                Some(n) if n.out_cs != 0 => frames.vector_from_basic(n.out_cs, n.xyz, direction).unwrap_or(direction),
+                Some(n) if n.out_cs != 0 => frames
+                    .vector_from_basic(n.out_cs, n.xyz, direction)
+                    .filter(|v| v.iter().all(|x| x.is_finite()))
+                    .unwrap_or(direction),
                 _ => direction,
             };
             if let Some(e) = self.model.elements.get_mut(&id) {
@@ -315,12 +328,12 @@ impl Reader {
         self.wrong_kind(b, all.len(), ids.len());
         let Some(first) = ids.first() else { return Ok(()) };
         let axial = self.spring_types.get(first).is_some_and(|t| t == "SPRINGA");
-        let lines: Vec<&DataLine> = b.lines().collect();
+        let lines: Vec<DataLine> = b.lines().collect();
         let (dof_line, k_line) = if axial { (None, lines.first()) } else { (lines.first(), lines.get(1)) };
-        let k_line = *k_line.ok_or_else(|| b.error("a stiffness line is required"))?;
+        let k_line = k_line.ok_or_else(|| b.error("a stiffness line is required"))?;
         let k = b.real(k_line, 0)?;
         let (mut dof_a, mut dof_b) = (0, 0);
-        if let Some(&d) = dof_line {
+        if let Some(d) = dof_line {
             dof_a = b.int(d, 0)?;
             if d.fields.get(1).is_some_and(|f| !f.is_empty()) {
                 dof_b = b.int(d, 1)?;
@@ -350,7 +363,7 @@ impl Reader {
         }
         let ids = self.of_kind(&all, |k| k == ElementKind::Mass);
         self.wrong_kind(b, all.len(), ids.len());
-        let d = b.lines().next().ok_or_else(|| b.error("a mass line is required"))?;
+        let d = &b.lines().next().ok_or_else(|| b.error("a mass line is required"))?;
         let value = b.real(d, 0)?;
         for id in ids {
             if let Some(ElementExtra::Mass { mass, .. }) = self.model.elements.get_mut(&id).map(|e| &mut e.extra) {
@@ -401,11 +414,16 @@ impl Reader {
         let reference = self.single_node(b, "REF NODE")?;
         let (name, nodes) = if let Some(set) = b.param("NSET") {
             let s = self.sets.get(&set.to_ascii_uppercase()).ok_or_else(|| b.error(format!("unknown node set \"{set}\"")))?;
+            self.budget.charge(b, s.nodes.len())?;
             (set, s.nodes.clone())
         } else {
             let set = b.req_param("ELSET")?;
             let s = self.sets.get(&set.to_ascii_uppercase()).ok_or_else(|| b.error(format!("unknown element set \"{set}\"")))?;
-            let nodes = s.elements.iter().filter_map(|e| self.model.elements.get(e)).flat_map(|e| e.nodes.clone()).collect();
+            let mut nodes = BTreeSet::new();
+            for e in s.elements.iter().filter_map(|e| self.model.elements.get(e)) {
+                self.budget.charge(b, e.nodes.len())?;
+                nodes.extend(e.nodes.iter().copied());
+            }
             (set, nodes)
         };
         if b.has("ROT NODE") {
@@ -434,11 +452,11 @@ impl Reader {
         self.check_params(b, &["REF NODE", "SURFACE", "CONSTRAINT NAME"]);
         let reference = self.single_node(b, "REF NODE")?;
         let mut nodes = BTreeSet::new();
-        for d in s.lines() {
-            nodes.extend(self.nodes_named(s, d, &d.fields[0])?);
+        for ref d in s.lines() {
+            nodes.extend(self.nodes_named(s, d, d.fields[0])?);
         }
         let mut dofs = Dofs::NONE;
-        for d in kind.lines() {
+        for ref d in kind.lines() {
             let from = kind.int(d, 0)?;
             let to = if d.fields.get(1).is_some_and(|f| !f.is_empty()) { kind.int(d, 1)? } else { from };
             for dof in from.max(1)..=to.min(6) {
@@ -468,15 +486,16 @@ impl Reader {
             .get(&name)
             .map(|s| s.elements.iter().filter_map(|e| self.dcoup.get(e).map(|&n| (*e, n))).collect())
             .unwrap_or_default();
+        self.budget.charge(b, self.sets.get(&name).map_or(0, |s| s.elements.len()))?;
         let [(id, reference)] = found[..] else {
             self.warn(format!("line {}: *DISTRIBUTING COUPLING needs one DCOUP3D element; kept as passthrough", b.line));
             self.keep(b);
             return Ok(());
         };
         let mut terms: Vec<InterpTerm> = Vec::new();
-        for d in b.lines() {
+        for ref d in b.lines() {
             let weight = b.opt_real(d, 1)?.unwrap_or(1.0);
-            let nodes = self.nodes_named(b, d, &d.fields[0])?;
+            let nodes = self.nodes_named(b, d, d.fields[0])?;
             match terms.iter_mut().find(|t| t.weight == weight) {
                 Some(t) => t.nodes.extend(nodes),
                 None => terms.push(InterpTerm { weight, dofs: Dofs::TRANSLATIONS, nodes }),
@@ -487,5 +506,14 @@ impl Reader {
         let extra = ElementExtra::Interp { ref_dofs: Dofs::TRANSLATIONS, terms };
         self.model.elements.insert(id, Element { id, kind: ElementKind::Interp, pid: 0, nodes: list, extra });
         Ok(())
+    }
+}
+
+/// Fails unless every number is finite: huge values can overflow once combined.
+fn finite(b: &Block, values: &[f64]) -> Result<(), Error> {
+    if values.iter().all(|v| v.is_finite()) {
+        Ok(())
+    } else {
+        Err(b.error("the values are too large: a number computed from them overflows"))
     }
 }

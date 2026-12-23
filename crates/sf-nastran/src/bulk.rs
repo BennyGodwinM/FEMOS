@@ -4,8 +4,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use sf_model::*;
 
-use crate::control::{self, thru_list, Control, Solution};
-use crate::deck::{self, Card, Line};
+use crate::control::{self, expand, id_ranges, Budget, Control, IdRange, Solution};
+use crate::deck::{self, Cards, Fields, Line};
+use crate::include::ReadOptions;
 use crate::sections::{dim_count, section_properties};
 use crate::{num, Error, Imported, Warnings};
 
@@ -14,13 +15,29 @@ const DIALECT: Dialect = Dialect::Nastran;
 /// Typed access to the fields of one card. `i` counts data fields from field 2.
 #[derive(Clone, Copy)]
 struct View<'a> {
-    card: &'a Card,
-    line: &'a Line,
+    name: &'a str,
+    fields: &'a Fields,
+    line: Line<'a>,
+}
+
+/// The card `k`, its fields split into `scratch`.
+fn view<'s>(cards: &'s Cards<'_, '_>, k: usize, scratch: &'s mut Fields) -> View<'s> {
+    cards.fields(k, scratch);
+    View { name: cards.name(k), fields: scratch, line: cards.line(k) }
+}
+
+/// Fails unless every number is finite: huge fields can overflow once combined.
+fn finite(v: View, values: &[f64]) -> Result<(), Error> {
+    if values.iter().all(|x| x.is_finite()) {
+        Ok(())
+    } else {
+        Err(v.error("the values are too large: a number computed from them overflows"))
+    }
 }
 
 impl<'a> View<'a> {
     fn error(&self, message: impl Into<String>) -> Error {
-        self.line.error(&self.card.name, message)
+        self.line.error(self.name, message)
     }
 
     fn bad(&self, i: usize, what: &str) -> Error {
@@ -31,11 +48,11 @@ impl<'a> View<'a> {
     }
 
     fn text(&self, i: usize) -> &'a str {
-        self.card.fields.get(i).map_or("", String::as_str)
+        self.fields.get(i)
     }
 
     fn len(&self) -> usize {
-        self.card.fields.len()
+        self.fields.len()
     }
 
     fn blank(&self, range: std::ops::Range<usize>) -> bool {
@@ -106,15 +123,14 @@ impl<'a> View<'a> {
         }
     }
 
-    /// Ids from field `from` to the end, with `THRU` / `BY`.
-    fn list(&self, from: usize) -> Result<Vec<(Id, bool)>, Error> {
+    /// Ids and `THRU` / `BY` ranges from field `from` to the end.
+    fn ranges(&self, from: usize) -> Result<Vec<IdRange>, Error> {
         let tokens: Vec<&str> = (from..self.len()).map(|i| self.text(i)).collect();
-        let parsed = thru_list(&tokens).ok_or_else(|| self.error("bad id list"))?;
-        parsed
-            .into_iter()
-            .filter(|&(v, _)| v != 0)
-            .map(|(v, r)| Id::try_from(v).map(|v| (v, r)).map_err(|_| self.error("negative id in list")))
-            .collect()
+        let ranges = id_ranges(&tokens).ok_or_else(|| self.error("bad id list"))?;
+        if ranges.iter().any(|r| r.first < 0 || r.last > i64::from(Id::MAX)) {
+            return Err(self.error("negative id or id beyond 4294967295 in list"));
+        }
+        Ok(ranges)
     }
 }
 
@@ -135,6 +151,7 @@ struct Import {
     model: Model,
     warnings: Warnings,
     keep: BTreeSet<usize>,
+    budget: Budget,
     grdset: (Id, Id, Dofs),
     baror: Orientation,
     beamor: Orientation,
@@ -165,16 +182,17 @@ fn is_element_card(name: &str) -> bool {
     )
 }
 
-pub(crate) fn import(lines: Vec<Line>) -> Result<Imported, Error> {
+pub(crate) fn import(lines: Vec<Line>, opts: &ReadOptions) -> Result<Imported, Error> {
     let mut warnings = Warnings::default();
-    let comments = Comments::read(&lines);
+    let mut budget = Budget::new(opts.max_generated);
+    let comments = Comments::read(&lines, &mut budget, &mut warnings);
     let begin = deck::begin_bulk(&lines);
     let bulk: &[Line] = match begin {
         Some(i) => &lines[i + 1..],
         None => {
             if let Some(l) = lines.iter().find(|l| {
-                let code = l.code().trim().to_ascii_uppercase();
-                code == "CEND" || code.starts_with("SOL ")
+                let code = l.code().trim();
+                code.eq_ignore_ascii_case("CEND") || code.get(..4).is_some_and(|w| w.eq_ignore_ascii_case("SOL "))
             }) {
                 return Err(l.error("BEGIN BULK", "deck has control sections but no BEGIN BULK"));
             }
@@ -183,8 +201,8 @@ pub(crate) fn import(lines: Vec<Line>) -> Result<Imported, Error> {
     };
 
     let head: &[Line] = begin.map_or(&[], |i| &lines[..i]);
-    let control = if head.iter().any(|l| !l.code().trim().is_empty() && deck::include_rest(&l.text).is_none()) {
-        Some(control::parse(head, &mut warnings)?)
+    let control = if head.iter().any(|l| !l.code().trim().is_empty() && deck::include_rest(l.text).is_none()) {
+        Some(control::parse(head, &mut warnings, &mut budget)?)
     } else {
         None
     };
@@ -192,6 +210,7 @@ pub(crate) fn import(lines: Vec<Line>) -> Result<Imported, Error> {
     let mut im = Import {
         model: Model::default(),
         warnings,
+        budget,
         keep: BTreeSet::new(),
         grdset: (0, 0, Dofs::NONE),
         baror: Orientation::default(),
@@ -199,17 +218,19 @@ pub(crate) fn import(lines: Vec<Line>) -> Result<Imported, Error> {
     };
     if control.is_none() {
         // INCLUDE statements ahead of BEGIN BULK have nowhere else to go.
-        for l in head.iter().filter(|l| deck::include_rest(&l.text).is_some()) {
+        for l in head.iter().filter(|l| deck::include_rest(l.text).is_some()) {
             im.warnings.add("INCLUDE before BEGIN BULK was not followed");
-            im.model.passthrough.push(Passthrough { dialect: DIALECT, text: l.text.clone() });
+            im.model.passthrough.push(Passthrough { dialect: DIALECT, text: l.text.to_string() });
         }
     }
 
     let cards = deck::cards(bulk)?;
-    let view = |k: usize| View { card: &cards[k], line: &bulk[cards[k].lines[0]] };
+    let mut scratch = Fields::default();
 
     for k in 0..cards.len() {
-        im.defaults(view(k))?;
+        if matches!(cards.name(k), "GRDSET" | "BAROR" | "BEAMOR") {
+            im.defaults(view(&cards, k, &mut scratch))?;
+        }
     }
 
     let mut cord1 = Vec::new();
@@ -217,30 +238,31 @@ pub(crate) fn import(lines: Vec<Line>) -> Result<Imported, Error> {
     let mut conrods = Vec::new();
     let mut thermal = Vec::new();
     let mut used_pids = BTreeSet::new();
-    for (k, card) in cards.iter().enumerate() {
-        let v = view(k);
+    for k in 0..cards.len() {
+        let name = cards.name(k);
         // Ids of property cards, including kinds kept as text.
-        if card.name.starts_with('P') && !card.name.starts_with("PLO") && card.name != "PARAM" {
-            used_pids.extend(v.text(0).parse::<Id>().ok());
+        if name.starts_with('P') && !name.starts_with("PLO") && name != "PARAM" {
+            used_pids.extend(view(&cards, k, &mut scratch).text(0).parse::<Id>().ok());
         }
-        match card.name.as_str() {
-            "GRID" => im.grid(v)?,
-            "CORD2R" | "CORD2C" | "CORD2S" => im.cord2(v)?,
+        match name {
+            "GRID" => im.grid(view(&cards, k, &mut scratch))?,
+            "CORD2R" | "CORD2C" | "CORD2S" => im.cord2(view(&cards, k, &mut scratch))?,
             "CORD1R" | "CORD1C" | "CORD1S" => {
+                let v = view(&cards, k, &mut scratch);
                 for base in [0, 4] {
                     if base == 0 || !v.blank(4..8) {
                         let g = [v.id(base + 1)?, v.id(base + 2)?, v.id(base + 3)?];
-                        cord1.push((v.id(base)?, coord_kind(&card.name), g, k));
+                        cord1.push((v.id(base)?, coord_kind(name), g, k));
                     }
                 }
             }
-            "MAT1" | "MAT2" | "MAT8" => im.material(v)?,
-            "MAT9" => im.mat9(v, k)?,
+            "MAT1" | "MAT2" | "MAT8" => im.material(view(&cards, k, &mut scratch))?,
+            "MAT9" => im.mat9(view(&cards, k, &mut scratch), k)?,
             "MAT4" => thermal.push(k),
             "CONROD" => conrods.push(k),
-            "CONM2" if v.int(2)? == Some(-1) => absolute_mass.push(k),
-            name if is_property_card(name) => im.property(v, k)?,
-            name if is_element_card(name) => im.element(v, k)?,
+            "CONM2" if view(&cards, k, &mut scratch).int(2)? == Some(-1) => absolute_mass.push(k),
+            name if is_property_card(name) => im.property(view(&cards, k, &mut scratch), k)?,
+            name if is_element_card(name) => im.element(view(&cards, k, &mut scratch), k)?,
             _ => {}
         }
     }
@@ -254,7 +276,9 @@ pub(crate) fn import(lines: Vec<Line>) -> Result<Imported, Error> {
             match (at.get(&g[0]), at.get(&g[1]), at.get(&g[2])) {
                 (Some(&origin), Some(&z_point), Some(&xz_point)) => {
                     let cs = CoordSys { id: cid, title: String::new(), kind, ref_cs: 0, origin, z_point, xz_point };
-                    insert(&mut im.model.coord_systems, cid, cs, view(k))?;
+                    let v = view(&cards, k, &mut scratch);
+                    finite(v, &[origin, z_point, xz_point].concat())?;
+                    insert(&mut im.model.coord_systems, cid, cs, v)?;
                     im.warnings.add("CORD1x converted to the three-point (CORD2x) form in basic coordinates");
                 }
                 _ => left.push((cid, kind, g, k)),
@@ -262,7 +286,8 @@ pub(crate) fn import(lines: Vec<Line>) -> Result<Imported, Error> {
         }
         if left.len() == before {
             if let Some(&(cid, _, _, k)) = left.first() {
-                return Err(view(k).error(format!("system {cid}: grid points missing or circular definition")));
+                let v = view(&cards, k, &mut scratch);
+                return Err(v.error(format!("system {cid}: grid points missing or circular definition")));
             }
         }
         cord1 = left;
@@ -271,20 +296,21 @@ pub(crate) fn import(lines: Vec<Line>) -> Result<Imported, Error> {
     if !absolute_mass.is_empty() {
         let at = im.model.node_positions();
         for k in absolute_mass {
-            let v = view(k);
+            let v = view(&cards, k, &mut scratch);
             let g = v.id(1)?;
             let p = at.get(&g).ok_or_else(|| v.error(format!("CID -1 needs the position of grid {g}")))?;
             let x: [f64; 3] = v.reals(4)?;
             let offset = [x[0] - p[0], x[1] - p[1], x[2] - p[2]];
+            finite(v, &offset)?;
             im.mass(v, 0, offset)?;
             im.warnings.add("CONM2 with CID -1 converted to an offset in the basic system");
         }
     }
 
-    im.conrods(&conrods, &used_pids, &view)?;
+    im.conrods(&conrods, &used_pids, &cards, &mut scratch)?;
 
     for k in thermal {
-        let v = view(k);
+        let v = view(&cards, k, &mut scratch);
         let mid = v.id(0)?;
         match im.model.materials.get_mut(&mid) {
             Some(m) if m.thermal.is_none() && v.blank(3..v.len().max(3)) => {
@@ -298,26 +324,29 @@ pub(crate) fn import(lines: Vec<Line>) -> Result<Imported, Error> {
     let mut eigs: BTreeMap<Id, (Eig, usize)> = BTreeMap::new();
     let mut params: BTreeMap<String, String> = BTreeMap::new();
     let mut adds = Vec::new();
-    for (k, card) in cards.iter().enumerate() {
-        let v = view(k);
-        match card.name.as_str() {
-            "FORCE" | "MOMENT" | "PLOAD2" | "PLOAD4" | "GRAV" | "TEMP" | "TEMPD" | "SPCD" | "RFORCE" => im.load(v)?,
-            "LOAD" => im.combination(v)?,
-            "SPC" | "SPC1" | "MPC" => im.constraint(v)?,
+    for k in 0..cards.len() {
+        match cards.name(k) {
+            "FORCE" | "MOMENT" | "PLOAD2" | "PLOAD4" | "GRAV" | "TEMP" | "TEMPD" | "SPCD" | "RFORCE" => {
+                im.load(view(&cards, k, &mut scratch))?
+            }
+            "LOAD" => im.combination(view(&cards, k, &mut scratch))?,
+            "SPC" | "SPC1" | "MPC" => im.constraint(view(&cards, k, &mut scratch))?,
             "SPCADD" | "MPCADD" => adds.push(k),
             "EIGRL" | "EIGR" | "EIGB" if control.is_some() => {
+                let v = view(&cards, k, &mut scratch);
                 let sid = v.id(0)?;
                 eigs.insert(sid, (im.eig(v)?, k));
             }
             "PARAM" if control.is_some() => {
+                let v = view(&cards, k, &mut scratch);
                 let values: Vec<&str> = (1..v.len()).map(|i| v.text(i)).filter(|s| !s.is_empty()).collect();
                 if v.text(0).is_empty() {
                     return Err(v.error("parameter name missing"));
                 }
                 params.insert(v.text(0).to_string(), values.join(","));
             }
-            "EIGRL" | "EIGR" | "EIGB" | "PARAM" => {
-                im.unsupported(k, &format!("{}: kept unchanged (deck has no case control)", card.name));
+            name @ ("EIGRL" | "EIGR" | "EIGB" | "PARAM") => {
+                im.unsupported(k, &format!("{name}: kept unchanged (deck has no case control)"));
             }
             "GRID" | "GRDSET" | "BAROR" | "BEAMOR" | "CORD2R" | "CORD2C" | "CORD2S" | "CORD1R" | "CORD1C"
             | "CORD1S" | "MAT1" | "MAT2" | "MAT4" | "MAT8" | "MAT9" => {}
@@ -327,12 +356,12 @@ pub(crate) fn import(lines: Vec<Line>) -> Result<Imported, Error> {
         }
     }
     for k in adds {
-        im.add_sets(view(k))?;
+        im.add_sets(view(&cards, k, &mut scratch))?;
     }
 
     let analysis = control.map(|c| im.analysis(c, &mut eigs, params, &comments));
     for (_, (_, k)) in eigs {
-        let name = cards[k].name.clone();
+        let name = cards.name(k);
         im.unsupported(k, &format!("{name}: kept unchanged (not used by the solution)"));
     }
     if let Some((analysis, title)) = analysis {
@@ -343,12 +372,33 @@ pub(crate) fn import(lines: Vec<Line>) -> Result<Imported, Error> {
     }
 
     for &k in &im.keep {
-        let text: Vec<&str> = cards[k].lines.iter().map(|&i| bulk[i].text.as_str()).collect();
-        im.model.passthrough.push(Passthrough { dialect: DIALECT, text: text.join("\n") });
+        im.model.passthrough.push(Passthrough { dialect: DIALECT, text: cards.text(k) });
     }
     comments.apply(&mut im.model);
 
     Ok(Imported { model: im.model, warnings: im.warnings.finish() })
+}
+
+/// The ids of a list, each charged to `budget` when it came from a range. A
+/// range skips ids `map` does not hold, unless `map` is empty.
+fn listed<T>(ranges: &[IdRange], map: &BTreeMap<Id, T>, budget: &mut Budget) -> Result<Vec<Id>, String> {
+    let mut out = Vec::new();
+    for r in ranges {
+        // `View::ranges` has checked that both ends are ids.
+        let (first, last, step) = (r.first as Id, r.last as Id, r.step);
+        if !r.ranged {
+            out.extend((first != 0).then_some(first));
+        } else if map.is_empty() {
+            budget.charge(r.count())?;
+            out.extend((0..r.count() as i64).map(|k| (r.first + k * step) as Id).filter(|&id| id != 0));
+        } else {
+            let found = map.range(first..=last).map(|e| *e.0).filter(|&id| id != 0 && i64::from(id - first) % step == 0);
+            let before = out.len();
+            out.extend(found);
+            budget.charge(out.len() - before)?;
+        }
+    }
+    Ok(out)
 }
 
 fn coord_kind(name: &str) -> CoordKind {
@@ -367,7 +417,7 @@ impl Import {
     }
 
     fn defaults(&mut self, v: View) -> Result<(), Error> {
-        match v.card.name.as_str() {
+        match v.name {
             "GRDSET" => self.grdset = (v.id0(1)?, v.id0(5)?, v.dofs(6)?),
             name @ ("BAROR" | "BEAMOR") => {
                 let orient = if v.blank(4..7) { None } else { Some(orientation(v, 4)?) };
@@ -407,7 +457,7 @@ impl Import {
         let cs = CoordSys {
             id,
             title: String::new(),
-            kind: coord_kind(&v.card.name),
+            kind: coord_kind(v.name),
             ref_cs: v.id0(1)?,
             origin: v.reals(2)?,
             z_point: v.reals(5)?,
@@ -418,7 +468,7 @@ impl Import {
 
     fn element(&mut self, v: View, k: usize) -> Result<(), Error> {
         let id = v.id(0)?;
-        let name = v.card.name.as_str();
+        let name = v.name;
         let pid_or_eid = |i: usize| -> Result<Id, Error> { Ok(v.opt_id(i)?.unwrap_or(id)) };
         let ids = |from: usize, n: usize| -> Result<Vec<Id>, Error> { (from..from + n).map(|i| v.id(i)).collect() };
         let element = |kind, pid, nodes, extra| Element { id, kind, pid, nodes, extra };
@@ -451,7 +501,10 @@ impl Import {
                 element(kind, pid, ids(2, 2)?, extra)
             }
             "CBUSH" => {
-                if !v.blank(7..v.len().max(7)) {
+                // CID, S, OCID, S1-S3. S = 0.5 and OCID = -1 are the defaults
+                // (S1-S3 are then ignored); anything else has nowhere to go.
+                let default_location = v.opt_real(8)?.is_none_or(|s| s == 0.5) && matches!(v.text(9), "" | "-1");
+                if !v.text(7).is_empty() || !default_location || !v.blank(13..v.len().max(13)) {
                     self.unsupported(k, "CBUSH: element system (CID) or location fields cannot be held, kept unchanged");
                     return Ok(());
                 }
@@ -516,7 +569,8 @@ impl Import {
                     end -= 1;
                 }
                 let tokens: Vec<&str> = (3..end).map(|i| v.text(i)).collect();
-                let list = thru_list(&tokens).ok_or_else(|| v.error("bad grid list"))?;
+                let ranges = id_ranges(&tokens).ok_or_else(|| v.error("bad grid list"))?;
+                let list = expand(&ranges, &mut self.budget).map_err(|e| v.error(e))?;
                 let mut nodes = vec![independent];
                 for (g, _) in list {
                     nodes.push(Id::try_from(g).map_err(|_| v.error("negative grid id"))?);
@@ -554,13 +608,13 @@ impl Import {
         let mut nodes: Vec<Id> = (2..2 + corners).map(|i| v.id(i)).collect::<Result<_, _>>()?;
         let mid: Vec<Id> = (2 + corners..2 + all).map(|i| v.id0(i)).collect::<Result<_, _>>()?;
         if mid.iter().all(|&g| g == 0) {
-            if matches!(v.card.name.as_str(), "CTRIA6" | "CQUAD8") {
-                self.warnings.add(format!("{} without midside nodes read as a linear element", v.card.name));
+            if matches!(v.name, "CTRIA6" | "CQUAD8") {
+                self.warnings.add(format!("{} without midside nodes read as a linear element", v.name));
             }
             return Ok((linear, nodes));
         }
         if mid.contains(&0) {
-            self.warnings.add(format!("{}: missing midside nodes are recorded as 0", v.card.name));
+            self.warnings.add(format!("{}: missing midside nodes are recorded as 0", v.name));
         }
         nodes.extend(mid);
         Ok((quadratic, nodes))
@@ -647,16 +701,17 @@ impl Import {
         insert(&mut self.model.elements, id, e, v)
     }
 
-    fn conrods<'a>(
+    fn conrods(
         &mut self,
         conrods: &[usize],
         used: &BTreeSet<Id>,
-        view: &dyn Fn(usize) -> View<'a>,
+        cards: &Cards,
+        scratch: &mut Fields,
     ) -> Result<(), Error> {
         let mut next = used.iter().chain(self.model.properties.keys()).max().copied().unwrap_or(0);
         let mut made: HashMap<[u64; 5], Id> = HashMap::new();
         for &k in conrods {
-            let v = view(k);
+            let v = view(cards, k, scratch);
             let id = v.id(0)?;
             let (mid, area, j, c, nsm) = (v.id(3)?, v.real(4)?, v.real(5)?, v.real(6)?, v.real(7)?);
             let key = [u64::from(mid), area.to_bits(), j.to_bits(), c.to_bits(), nsm.to_bits()];
@@ -683,7 +738,7 @@ impl Import {
 
     fn property(&mut self, v: View, k: usize) -> Result<(), Error> {
         let id = v.id(0)?;
-        let data = match v.card.name.as_str() {
+        let data = match v.name {
             "PROD" => PropertyData::Rod { mid: v.id(1)?, area: v.real(2)?, j: v.real(3)?, c: v.real(4)?, nsm: v.real(5)? },
             "PBAR" => {
                 let shear = |i| -> Result<Option<f64>, Error> { Ok(v.opt_real(i)?.filter(|&k| k != 0.0)) };
@@ -833,7 +888,7 @@ impl Import {
     fn library_header(&mut self, v: View) -> Result<(Id, String, Vec<f64>, f64), Error> {
         let mid = v.id(1)?;
         if !matches!(v.text(2), "" | "MSCBML0") {
-            self.warnings.add(format!("{}: section library name replaced by MSCBML0", v.card.name));
+            self.warnings.add(format!("{}: section library name replaced by MSCBML0", v.name));
         }
         let kind = v.text(3).to_string();
         if kind.is_empty() {
@@ -860,11 +915,16 @@ impl Import {
 
     fn shape_section(&mut self, v: View, kind: &str, dims: &[f64]) -> Result<BarSection, Error> {
         match section_properties(kind, dims) {
-            Some(s) => Ok(s),
+            Some(s) => {
+                let points = s.stress_points.concat();
+                finite(v, &[s.area, s.i1, s.i2, s.i12, s.j])?;
+                finite(v, &points)?;
+                Ok(s)
+            }
             None => {
                 self.warnings.add(format!(
                     "{}: constants of shape {kind} are not computed (left zero), the shape is kept",
-                    v.card.name
+                    v.name
                 ));
                 Ok(BarSection::default())
             }
@@ -883,7 +943,8 @@ impl Import {
         let mut stations = 0;
         if let Some(n) = dim_count(&kind) {
             let mut i = 8 + n + 1;
-            while i < v.len() && !v.blank(i..v.len()) {
+            let filled = (0..v.len()).rev().find(|&j| !v.text(j).is_empty()).map_or(0, |j| j + 1);
+            while i < filled {
                 // SO, X/XB, dimensions, NSM
                 if !matches!(v.text(i), "" | "YES" | "NO" | "YESA") {
                     return Err(v.bad(i, "a stress output flag YES or NO"));
@@ -972,7 +1033,7 @@ impl Import {
 
     fn material(&mut self, v: View) -> Result<(), Error> {
         let id = v.id(0)?;
-        let data = match v.card.name.as_str() {
+        let data = match v.name {
             "MAT1" => {
                 if !matches!(v.text(11), "" | "0") {
                     self.warnings.add("MAT1: MCSID dropped");
@@ -1041,9 +1102,12 @@ impl Import {
             self.unsupported(k, "MAT9: general anisotropic material, card kept unchanged");
             return Ok(());
         };
+        let e = [1.0 / s[0][0], 1.0 / s[1][1], 1.0 / s[2][2]];
+        let nu = [-s[0][1] / s[0][0], -s[1][2] / s[1][1], -s[2][0] / s[2][2]];
+        finite(v, &[e, nu].concat())?;
         let data = MaterialData::Orthotropic3d {
-            e: [1.0 / s[0][0], 1.0 / s[1][1], 1.0 / s[2][2]],
-            nu: [-s[0][1] / s[0][0], -s[1][2] / s[1][1], -s[2][0] / s[2][2]],
+            e,
+            nu,
             g: [t[15], t[18], t[20]],
             rho: v.real(22)?,
             alpha: [alpha[0], alpha[1], alpha[2]],
@@ -1059,11 +1123,12 @@ impl Import {
     }
 
     fn load(&mut self, v: View) -> Result<(), Error> {
-        match v.card.name.as_str() {
+        match v.name {
             name @ ("FORCE" | "MOMENT") => {
                 let (sid, node, cs, f) = (v.id(0)?, v.id(1)?, v.id0(2)?, v.real(3)?);
                 let n: V3 = v.reals(4)?;
                 let vector = [f * n[0], f * n[1], f * n[2]];
+                finite(v, &vector)?;
                 let load = if name == "FORCE" {
                     Load::Force { node, cs, vector }
                 } else {
@@ -1073,10 +1138,9 @@ impl Import {
             }
             "PLOAD2" => {
                 let (sid, pressure) = (v.id(0)?, v.real(1)?);
-                for (element, ranged) in v.list(2)? {
-                    if !ranged || self.model.elements.is_empty() || self.model.elements.contains_key(&element) {
-                        self.push_load(sid, Load::Pressure { element, pressure, face: None, direction: None });
-                    }
+                let ids = listed(&v.ranges(2)?, &self.model.elements, &mut self.budget).map_err(|e| v.error(e))?;
+                for element in ids {
+                    self.push_load(sid, Load::Pressure { element, pressure, face: None, direction: None });
                 }
             }
             "PLOAD4" => self.pload4(v)?,
@@ -1086,7 +1150,9 @@ impl Import {
                 if !matches!(v.text(6), "" | "0") {
                     self.warnings.add("GRAV: MB dropped");
                 }
-                self.push_load(sid, Load::Gravity { cs, accel: [a * n[0], a * n[1], a * n[2]] });
+                let accel = [a * n[0], a * n[1], a * n[2]];
+                finite(v, &accel)?;
+                self.push_load(sid, Load::Gravity { cs, accel });
             }
             "TEMP" => {
                 let sid = v.id(0)?;
@@ -1149,7 +1215,7 @@ impl Import {
         let mut last = first;
         if v.text(6) == "THRU" {
             last = v.id(7)?;
-            if last < first || last - first > 10_000_000 {
+            if last < first {
                 return Err(v.error("bad element range"));
             }
         } else if let Some(g1) = v.opt_id(6)?.filter(|&g| g > 0) {
@@ -1159,11 +1225,21 @@ impl Import {
         if !matches!(v.text(12), "" | "SURF") || !matches!(v.text(13), "" | "NORM") {
             self.warnings.add("PLOAD4: SORL / LDIR options dropped");
         }
-        for element in first..=last {
+        let push = |im: &mut Import, element| {
+            im.push_load(sid, Load::Pressure { element, pressure, face, direction });
+        };
+        finite(v, &[pressure])?;
+        if first == last {
+            push(self, first);
+        } else if self.model.elements.is_empty() {
+            let count = (last - first) as usize + 1;
+            self.budget.charge(count).map_err(|e| v.error(e))?;
+            (first..=last).for_each(|element| push(self, element));
+        } else {
             // Gaps in a THRU range are skipped.
-            if first == last || self.model.elements.is_empty() || self.model.elements.contains_key(&element) {
-                self.push_load(sid, Load::Pressure { element, pressure, face, direction });
-            }
+            let found: Vec<Id> = self.model.elements.range(first..=last).map(|e| *e.0).collect();
+            self.budget.charge(found.len()).map_err(|e| v.error(e))?;
+            found.into_iter().for_each(|element| push(self, element));
         }
         Ok(())
     }
@@ -1188,7 +1264,7 @@ impl Import {
 
     fn constraint(&mut self, v: View) -> Result<(), Error> {
         let sid = v.id(0)?;
-        match v.card.name.as_str() {
+        match v.name {
             "SPC" => {
                 for i in [1, 4] {
                     if !v.text(i).is_empty() {
@@ -1199,11 +1275,8 @@ impl Import {
             }
             "SPC1" => {
                 let dofs = v.dofs(1)?;
-                for (node, ranged) in v.list(2)? {
-                    if !ranged || self.model.nodes.is_empty() || self.model.nodes.contains_key(&node) {
-                        self.set(sid).spcs.push(Spc { node, dofs, value: 0.0 });
-                    }
-                }
+                let ids = listed(&v.ranges(2)?, &self.model.nodes, &mut self.budget).map_err(|e| v.error(e))?;
+                self.set(sid).spcs.extend(ids.into_iter().map(|node| Spc { node, dofs, value: 0.0 }));
             }
             _ => {
                 let mut terms = Vec::new();
@@ -1225,25 +1298,32 @@ impl Import {
 
     fn add_sets(&mut self, v: View) -> Result<(), Error> {
         let sid = v.id(0)?;
-        let mpc = v.card.name == "MPCADD";
+        let mpc = v.name == "MPCADD";
         let (mut spcs, mut equations) = (Vec::new(), Vec::new());
-        for (other, _) in v.list(1)? {
+        for other in listed(&v.ranges(1)?, &self.model.constraint_sets, &mut self.budget).map_err(|e| v.error(e))? {
             match self.model.constraint_sets.get(&other) {
-                Some(s) if mpc => equations.extend(s.equations.iter().cloned()),
-                Some(s) => spcs.extend(s.spcs.iter().cloned()),
-                None => self.warnings.add(format!("{}: set {other} is not defined", v.card.name)),
+                Some(s) if mpc => {
+                    let terms: usize = s.equations.iter().map(|e| e.terms.len() + 1).sum();
+                    self.budget.charge(terms).map_err(|e| v.error(e))?;
+                    equations.extend(s.equations.iter().cloned());
+                }
+                Some(s) => {
+                    self.budget.charge(s.spcs.len()).map_err(|e| v.error(e))?;
+                    spcs.extend(s.spcs.iter().cloned());
+                }
+                None => self.warnings.add(format!("{}: set {other} is not defined", v.name)),
             }
         }
         let set = self.set(sid);
         set.spcs.extend(spcs);
         set.equations.extend(equations);
-        self.warnings.add(format!("{}: set {sid} flattened into one constraint set", v.card.name));
+        self.warnings.add(format!("{}: set {sid} flattened into one constraint set", v.name));
         Ok(())
     }
 
     fn eig(&mut self, v: View) -> Result<Eig, Error> {
         let count = |i| -> Result<u32, Error> { v.id0(i) };
-        Ok(match v.card.name.as_str() {
+        Ok(match v.name {
             "EIGRL" => {
                 if !v.blank(4..7) || !matches!(v.text(7), "" | "MASS") {
                     self.warnings.add("EIGRL: solver tuning options dropped");
@@ -1323,6 +1403,7 @@ impl Import {
             outputs: c.outputs,
             params,
             extra_lines: c.extra,
+            solution: Default::default(),
         };
         (analysis, title)
     }
@@ -1366,7 +1447,7 @@ struct Comments {
 }
 
 impl Comments {
-    fn read(lines: &[Line]) -> Comments {
+    fn read(lines: &[Line], budget: &mut Budget, warnings: &mut Warnings) -> Comments {
         let mut out = Comments::default();
         for line in lines.iter().filter(|l| l.is_comment()) {
             let body = line.text.trim_start().trim_start_matches('$').trim_start();
@@ -1393,7 +1474,14 @@ impl Comments {
                     match kind.as_str() {
                         "groupnodes" | "groupelements" => {
                             let tokens: Vec<&str> = value.split_whitespace().collect();
-                            let Some(ids) = thru_list(&tokens) else { continue };
+                            let Some(ranges) = id_ranges(&tokens) else { continue };
+                            let ids = match expand(&ranges, budget) {
+                                Ok(ids) => ids,
+                                Err(e) => {
+                                    warnings.add(format!("group comment not read: {e}"));
+                                    continue;
+                                }
+                            };
                             let group = out.groups.entry(id).or_insert_with(|| Group { id, ..Default::default() });
                             let target = if kind == "groupnodes" { &mut group.nodes } else { &mut group.elements };
                             target.extend(ids.into_iter().filter_map(|(n, _)| Id::try_from(n).ok()));

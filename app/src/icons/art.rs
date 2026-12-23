@@ -555,6 +555,16 @@ pub fn draw(c: &Canvas, p: &Palette, icon: Icon) {
         I::Play => {
             c.poly(&[(4.0, 2.0), (13.5, 8.0), (4.0, 14.0)], k.run, shade(k.run, -0.45));
         }
+        I::Script => {
+            page(c, k, 3.5, 2.0);
+            c.line(&[(7.0, 7.0), (5.5, 9.0), (7.0, 11.0)], k.z, 1.3);
+            c.line(&[(9.0, 7.0), (10.5, 9.0), (9.0, 11.0)], k.z, 1.3);
+        }
+        I::Stop => c.boxed(3.5, 3.5, 12.5, 12.5, k.x, shade(k.x, -0.45)),
+        I::Record => {
+            c.disc((8.0, 8.0), 5.0, k.x);
+            c.ring((8.0, 8.0), 5.0, shade(k.x, -0.45), 1.0);
+        }
         I::Pause => {
             c.rect(3.5, 2.5, 6.5, 13.5, k.ink);
             c.rect(9.5, 2.5, 12.5, 13.5, k.ink);

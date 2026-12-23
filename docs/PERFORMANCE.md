@@ -1,8 +1,9 @@
 # Large-model performance
 
 Measured on 2026-12-22 with `tools/bigmodel`. At one million nodes every time
-budget is now met by the library crates; **peak memory while reading is still
-over budget**. The pick budgets are met through `sf_scene::PickIndex`, which a
+budget is now met by the library crates, and since the readers stopped keeping a
+`String` per line and field (2026-12-23) so is peak memory while reading. The
+pick budgets are met through `sf_scene::PickIndex`, which a
 caller has to keep beside its scene: code that still calls
 `Picker::pick_element` directly scans every primitive (39 ms on the barrel).
 
@@ -133,10 +134,32 @@ callers get that gain. The index adds about 60 MB to the barrel's working set
 | visible-only box pick | 1 s (a drag-release should feel immediate) | 6.2 s | 0.44 s | met |
 | save .sfm | 5 s | 1.33 s | 1.26 s | met |
 | load .sfm | 5 s | 1.85 s | 1.55 s | met |
-| peak memory | 1.5 GB (leaves room for results and the GPU buffers on a 16 GB machine) | 1.98 GB | 1.99 GB | **missed** |
+| peak memory | 1.5 GB (leaves room for results and the GPU buffers on a 16 GB machine) | 1.98 GB | 1.01 GB over the run, 0.81 GB reading | met |
 
 A 1000-pick total has no budget of its own: it is 1000 single picks. The INP
 barrel was not re-run.
+
+## Reader memory, before and after
+
+Read of the 1M-node decks, old and new readers run alternately on the same
+machine (2026-12-23; time is the median of three or four runs, single runs
+spread from 2.1 to 4.2 s after and 3.6 to 13 s before).
+
+| 1M nodes | read before | read after | peak before | peak after |
+|---|---|---|---|---|
+| barrel BDF | 6.5 s | 2.4 s | 1984 MB | **806 MB** |
+| block BDF | 5.7 s | 2.3 s | 1652 MB | **647 MB** |
+| barrel INP | 3.8 s | 2.3 s | 1689 MB | **769 MB** |
+
+    cargo build --release --manifest-path tools\bigmodel\Cargo.toml --target-dir target\bigmodel-build
+    $bm = "target\bigmodel-build\release\bigmodel.exe"
+    & $bm bench target\bigmodel\barrel_1M.bdf    # also barrel_1M.inp, block_1M.bdf
+
+The readers now keep the file text and a table of borrowed lines. A card (or
+keyword block) records which lines it spans, and its fields are split into a
+reused buffer when it is converted. Peak over the whole `bench` run of the
+barrel BDF is 1.0 GB, reached while the scene is built, and 1.4 GB after
+loading a `.sfm`.
 
 ## First measurements (before)
 
@@ -193,27 +216,10 @@ vector, then sort and dedup. Next are `resolve_faces` (0.6 s) and, for solids,
 the loop that collects node positions for every element before looking at its
 shape.
 
-### Peak memory (missed)
-
-The finished model is about 0.5 GB; the peak of 1.65 to 1.98 GB is reached while
-reading. The Nastran reader holds every line as its own `String`, copies each one
-again after loading (`sf-nastran/src/deck.rs:116`, `line.clone()`), and then
-builds every card with a `String` per field (`deck.rs:241-247`, `315`) before
-converting any of them. The INP reader also keeps the whole deck as
-`SourceLine` strings (`sf-calculix/src/deck.rs:96`) and then as blocks of
-`String` fields.
-
-Fix: keep the file as one buffer with fields borrowed as `&str`, and convert and
-drop cards as they are read (two passes over the buffer handle the ordering).
-
 ### Met, but worth knowing
 
-* BDF read, barrel: 8.6 s profiled, of which `deck::cards` (`deck.rs:262`) is
-  6.0 s, building the model 1.7 s and file load 0.9 s. The memory fix above
-  would also remove most of the card time. It is the margin to watch for 5M,
-  where linear scaling puts the read near 35 s and peak memory near 10 GB
-  (estimates, not measured).
-* INP read, barrel: 4.6 s profiled: blocks 1.5 s, definitions 1.6 s, file 0.8 s.
+* Reading 5M nodes, by linear scaling from the figures above, would take about
+  12 s and 4 GB (estimates, not measured).
 * `.sfm` load parses the whole JSON twice, once only for the header
   (`sf-model/src/io.rs:176` and `181`): 0.5 s of 2.5 s profiled. Read the header
   and body in one pass. The files are about 2.5 times the size of the BDF; a

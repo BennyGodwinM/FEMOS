@@ -10,10 +10,18 @@
 //!
 //! Anything the reader does not understand is kept in `Model::passthrough`
 //! and reported in [`Imported::warnings`].
+//!
+//! Decks are treated as untrusted: `INCLUDE` stays inside the deck's folder and
+//! the entries a deck can generate are capped (see [`ReadOptions`]). Text kept
+//! from another solver's deck is not written, and is named in the warnings.
+//!
+//! Writing a model that was read and reading it again gives the same model:
+//! same entities, ids and text, numbers within 1e-6 relative.
 
 mod bulk;
 mod control;
 mod deck;
+mod include;
 mod num;
 mod sections;
 mod write;
@@ -23,6 +31,7 @@ use std::path::{Path, PathBuf};
 
 use sf_model::{Analysis, Model};
 
+pub use include::{IncludePolicy, ReadOptions};
 pub use sections::section_properties;
 
 /// Result of reading a deck.
@@ -125,12 +134,24 @@ impl Default for Options {
 
 /// Reads a deck held in memory. `INCLUDE` statements are kept, not followed.
 pub fn read_bdf(text: &str) -> Result<Imported, Error> {
-    bulk::import(deck::from_text(text))
+    read_bdf_with(text, &ReadOptions::default())
+}
+
+/// As [`read_bdf`], with other limits.
+pub fn read_bdf_with(text: &str, opts: &ReadOptions) -> Result<Imported, Error> {
+    bulk::import(deck::from_text(text), opts)
 }
 
 /// Reads a deck from disk, following `INCLUDE` relative to the including file.
+/// Only files in the deck's folder tree are opened; see [`ReadOptions`].
 pub fn read_bdf_file(path: impl AsRef<Path>) -> Result<Imported, Error> {
-    bulk::import(deck::from_file(path.as_ref())?)
+    read_bdf_file_with(path, &ReadOptions::default())
+}
+
+/// As [`read_bdf_file`], with other limits and include rules.
+pub fn read_bdf_file_with(path: impl AsRef<Path>, opts: &ReadOptions) -> Result<Imported, Error> {
+    let sources = deck::Sources::load(path.as_ref(), opts)?;
+    bulk::import(sources.lines(), opts)
 }
 
 /// Writes a deck. With `analysis = None` only bulk data is written.

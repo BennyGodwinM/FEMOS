@@ -1,6 +1,7 @@
 //! Deck writer. Model data here, elements and sections in `mesh`, boundary
 //! conditions and steps in `step`.
 
+mod foreign;
 mod mesh;
 mod step;
 
@@ -41,14 +42,21 @@ pub fn write_inp_solver(model: &Model, analysis: Option<&Analysis>, opts: &Optio
         next_node: model.nodes.keys().next_back().copied().unwrap_or(0).saturating_add(1),
         materials: BTreeMap::new(),
         passthrough: Passed::default(),
+        left_out: foreign::LeftOut::default(),
+        model_lines: Vec::new(),
+        step_lines: Vec::new(),
     };
     if !errors.is_empty() {
         w.warn(format!("{} coordinate system(s) cannot be resolved", errors.len()));
     }
     w.name_materials();
     w.sort_passthrough();
+    if let Some(a) = analysis {
+        (w.model_lines, w.step_lines) = foreign::extra_lines(a, &mut w.left_out);
+    }
     w.deck()?;
     let mut warnings = w.warnings;
+    warnings.extend(w.left_out.message());
     warnings.extend(w.counted.into_iter().map(|(what, n)| format!("{what} ({n})")));
     Ok(Written { text: w.out, warnings })
 }
@@ -74,6 +82,10 @@ struct Writer<'a> {
     counted: BTreeMap<String, usize>,
     next_node: Id,
     materials: BTreeMap<Id, String>,
+    left_out: foreign::LeftOut,
+    /// The analysis' own lines, for the model and for the last step.
+    model_lines: Vec<&'a str>,
+    step_lines: Vec<&'a str>,
     passthrough: Passed,
 }
 
@@ -166,7 +178,7 @@ impl Writer<'_> {
     fn sort_passthrough(&mut self) {
         for p in &self.model.passthrough {
             if p.dialect != Dialect::CalculiX {
-                self.count("passthrough blocks of another solver are not written");
+                self.left_out.block(p);
                 continue;
             }
             let (first, rest) = p.text.split_once('\n').unwrap_or((&p.text, ""));

@@ -28,6 +28,9 @@ allow = [
 # Font licences for the fonts built into egui: allowed for that crate only.
 exceptions = [
     { crate = "epaint_default_fonts", allow = ["OFL-1.1", "Ubuntu-font-1.0"] },
+    # Public-domain hashing used at build time by `ahash`, which the script
+    # language (rhai) turns on with a compile-time seed. 2026-12-23.
+    { crate = "tiny-keccak", allow = ["CC0-1.0"] },
 ]
 
 [bans]

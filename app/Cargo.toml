@@ -19,6 +19,9 @@ sf-joints.workspace = true
 sf-metallic.workspace = true
 sf-fatigue.workspace = true
 sf-panels.workspace = true
+sf-solve.workspace = true
+sf-mesh.workspace = true
+sf-script.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 eframe = { version = "0.38.1", default-features = false, features = ["glow", "accesskit", "default_fonts", "clipboard", "links"] }

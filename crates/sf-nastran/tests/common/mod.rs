@@ -418,6 +418,7 @@ pub fn full_model(x: f64) -> Model {
         },
         params: BTreeMap::from([("POST".into(), "-1".into()), ("GRDPNT".into(), "0".into()), ("WTMASS".into(), "2.588-3".into())]),
         extra_lines: vec!["EXEC:DIAG 8".into(), "CASE:ECHO = UNSORT".into(), "CASE:GPFORCE = ALL".into()],
+        solution: Default::default(),
     };
     m.analyses.insert(1, analysis);
     m

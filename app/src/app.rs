@@ -76,7 +76,7 @@ impl App {
         let s = &self.state;
         // Dialogs and text fields keep their own keys.
         let recovering = s.recovery.as_ref().is_some_and(|r| r.dialog);
-        if s.export.is_some() || s.job.is_some() || s.prefs.is_some() || s.about_open || s.pending.is_some() || recovering || egui::Popup::is_any_open(ctx) {
+        if s.export.is_some() || s.job.is_some() || s.prefs.is_some() || s.about_open || s.pending.is_some() || recovering || s.solve.asking() || s.script.running() || egui::Popup::is_any_open(ctx) {
             return None;
         }
         if ctx.egui_wants_keyboard_input() {
@@ -90,6 +90,7 @@ impl App {
         let s = &mut self.state;
         crate::interop::poll_job(s);
         crate::panes::strength::poll(s, ctx);
+        crate::script::poll(s, ctx);
         if let Some(job) = &s.job {
             egui::Modal::new(egui::Id::unique("job")).show(ctx, |ui| {
                 ui.horizontal(|ui| {
@@ -141,6 +142,12 @@ impl App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.title = title;
         }
+        // A running script has the document: stop it first.
+        if ctx.input(|i| i.viewport().close_requested()) && self.state.script.running() && !self.closing {
+            crate::script::run::stop(&mut self.state);
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            return;
+        }
         if ctx.input(|i| i.viewport().close_requested()) && !self.closing {
             if self.state.needs_saving() && self.shot.is_none() {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
@@ -182,11 +189,12 @@ impl App {
             Pane::EntityEditor => {
                 panes::entity_editor::show(ui, &mut self.state);
             }
-            Pane::MeshingToolbox => panes::meshing_toolbox::show(ui),
+            Pane::MeshingToolbox => commands.extend(panes::meshing_toolbox::show(ui, &mut self.state)),
             Pane::PostProcessing => panes::postprocessing::show(ui, &mut self.state),
             Pane::Messages => commands.extend(panes::messages::show(ui, &mut self.state)),
             Pane::DataTable => commands.extend(panes::data_table::show(ui, &mut self.state)),
             Pane::StrengthChecks => panes::strength::show(ui, &mut self.state),
+            Pane::Script => commands.extend(panes::script::show(ui, &mut self.state)),
         }
     }
 
@@ -287,18 +295,21 @@ impl App {
         });
         Panel::top("toolbars").resizable(false).frame(self.frame(p.bar, Margin::symmetric(3, 3))).show(ui, |ui| {
             commands.extend(toolbars::show(ui, &self.state, force.as_deref() == Some("toolbars")));
+            commands.extend(crate::script::toolbar(ui, &self.state));
         });
         Panel::bottom("status").resizable(false).frame(self.frame(p.bar, Margin::symmetric(6, 3))).show(ui, |ui| {
             commands.extend(chrome::status_bar(ui, &self.state));
         });
 
         self.dock(ui, Dock::Left, &[Pane::ModelInfo], &mut commands);
-        self.dock(ui, Dock::Right, &[Pane::EntityEditor, Pane::MeshingToolbox, Pane::PostProcessing, Pane::StrengthChecks], &mut commands);
+        self.dock(ui, Dock::Right, &[Pane::EntityEditor, Pane::MeshingToolbox, Pane::PostProcessing, Pane::StrengthChecks, Pane::Script], &mut commands);
         self.dock(ui, Dock::Bottom, &[Pane::Messages, Pane::DataTable], &mut commands);
 
         egui::CentralPanel::default_margins().frame(self.dock_frame()).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             commands.extend(chrome::view_tabs(ui, &mut self.state));
+            // Where scripts' pictures of the graphics window are cut from.
+            self.state.script.view_rect = Some(ui.available_rect_before_wrap());
             let theme = self.state.theme();
             let s = &mut self.state;
             let i = s.active_view.min(s.views.len().saturating_sub(1));
@@ -330,6 +341,9 @@ impl eframe::App for App {
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.state.log.info("Stressfield closed.");
         // Anything but a close the user was asked about keeps the recovery copy.
+        // No solver outlives the window.
+        crate::solve::shutdown(&mut self.state);
+        crate::script::run::stop(&mut self.state);
         if let Some(mut r) = self.state.recovery.take() {
             r.close(self.closing);
         }
@@ -352,6 +366,10 @@ impl App {
 
     /// Autosave, background failures and the hidden crash test.
     fn safety(&mut self, ctx: &egui::Context) {
+        crate::solve::poll(&mut self.state);
+        if self.state.solve.active() > 0 {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
         let s = &mut self.state;
         crate::crash::set_open_file(s.doc.path.as_deref().or(s.doc.source.as_deref()));
         for message in crate::crash::take_worker_failures() {
@@ -369,7 +387,8 @@ impl App {
         if let Some(r) = &mut s.recovery {
             if !self.closing {
                 let typing = busy || now - self.typed_at < 1.0;
-                let next = r.tick(&s.doc, &s.settings.safety, s.job.is_some(), typing, left, &mut s.log);
+                let busy = s.job.is_some() || s.script.running();
+                let next = r.tick(&s.doc, &s.settings.safety, busy, typing, left, &mut s.log);
                 if let Some(after) = next {
                     ctx.request_repaint_after(after);
                 }
@@ -400,6 +419,7 @@ impl App {
             commands::dispatch(&mut self.state, c);
         }
 
+        panes::analysis_manager::show(&ctx, &mut self.state);
         dialogs::preferences::show(&ctx, &mut self.state);
         dialogs::about::show(&ctx, &mut self.state);
         dialogs::confirm::show(&ctx, &mut self.state);
@@ -413,6 +433,7 @@ impl App {
         // A drag or a visit to a field has ended, so the next edit is a new undo step.
         if !ctx.input(|i| i.pointer.any_down()) && ctx.memory(|m| m.focused()).is_none() {
             self.state.doc.end_group();
+            crate::script::record::flush(&mut self.state);
         }
         self.window_events(&ctx);
         if let Some(shot) = &mut self.shot {

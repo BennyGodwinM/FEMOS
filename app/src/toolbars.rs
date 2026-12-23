@@ -1,6 +1,7 @@
 //! FEMAP-style toolbars: named strips with a grip, docked in rows under the
 //! menu bar. They are data; every button sends a [`Command`].
 
+use crate::meshing::{form::Motion, Preset, Tool as MeshTool};
 use crate::commands::{Command, Stage};
 use crate::panes::entity_editor::draft::DraftKind;
 use crate::post::Action as PostAction;
@@ -117,6 +118,7 @@ pub fn bars() -> Vec<Bar> {
     let go = |i: Icon, c: Command| Tool::Button(entry(i, c));
     let plan = |i: Icon, n: &'static str, s: Stage| Tool::Button(entry(i, C::Planned(n, s)));
     let planned = |i: Icon, n: &'static str, s: Stage| entry(i, C::Planned(n, s));
+    let tool = |i: Icon, t: MeshTool, p: Preset| Tool::Button(entry(i, C::Mesh(crate::meshing::Action::Open(t, p))));
     let drop = |i: Icon, c: Command, more: Vec<Entry>| Tool::Drop(entry(i, c), more);
     let pane = |i: Icon, p: Pane| Tool::Button(entry(i, C::TogglePane(p)));
     let bar = |id, title, row, tools| Bar { id, title, row, tools };
@@ -190,7 +192,7 @@ pub fn bars() -> Vec<Bar> {
             go(I::LoadSet, C::Create(Kind::LoadSet)),
             go(I::ConstraintSet, C::Create(Kind::ConstraintSet)),
             go(I::Group, C::Create(Kind::Group)),
-            plan(I::Analysis, "Analysis Manager...", S::Solve),
+            go(I::Analysis, C::Analysis(crate::solve::Action::Manager)),
         ]),
         bar("select", "Select", 1, vec![
             go(I::Select, C::EditSelected),
@@ -216,7 +218,7 @@ pub fn bars() -> Vec<Bar> {
             ]),
         ]),
         bar("post", "Post", 1, vec![
-            plan(I::Analyze, "Analyze", S::Solve),
+            go(I::Analyze, C::Analysis(crate::solve::Action::Analyze)),
             go(I::OutputSet, C::ImportResults),
             go(I::Deform, C::Post(PostAction::ToggleDeform)),
             go(I::Contour, C::Post(PostAction::ToggleContour)),
@@ -225,6 +227,12 @@ pub fn bars() -> Vec<Bar> {
             go(I::PreviousSet, C::Post(PostAction::PreviousSet)),
             go(I::NextSet, C::Post(PostAction::NextSet)),
             go(I::Markers, C::Post(PostAction::ToggleMarkers)),
+        ]),
+        bar("script", "Script", 1, vec![
+            go(I::Script, C::Script(crate::script::Action::OpenPane)),
+            go(I::Play, C::Script(crate::script::Action::RunChosen)),
+            go(I::Stop, C::Script(crate::script::Action::Stop)),
+            go(I::Record, C::Script(crate::script::Action::ToggleRecord)),
         ]),
         bar("geometry", "Geometry", 2, vec![
             plan(I::GeoPoint, "Point...", S::Geometry),
@@ -235,13 +243,13 @@ pub fn bars() -> Vec<Bar> {
         bar("mesh", "Solids / Mesh", 2, vec![
             plan(I::MeshControl, "Mesh Control...", S::Geometry),
             plan(I::MeshRegion, "Mesh Geometry...", S::Geometry),
-            plan(I::Mesh, "Mesh Between...", S::Geometry),
+            tool(I::Mesh, MeshTool::Between, Preset::Keep),
             Tool::Sep,
-            plan(I::Extrude, "Extrude...", S::Mesh),
-            plan(I::Revolve, "Revolve...", S::Mesh),
-            plan(I::Reflect, "Reflect...", S::Mesh),
-            plan(I::MergeNodes, "Merge Nodes...", S::Mesh),
-            plan(I::MeshQuality, "Mesh Quality...", S::Later),
+            tool(I::Extrude, MeshTool::Sweep, Preset::Extrude),
+            tool(I::Revolve, MeshTool::Sweep, Preset::Revolve),
+            tool(I::Reflect, MeshTool::Transform, Preset::Copy(Motion::Reflect)),
+            tool(I::MergeNodes, MeshTool::Merge, Preset::Keep),
+            tool(I::MeshQuality, MeshTool::Quality, Preset::Keep),
         ]),
         bar("loads", "Loads / Constraints", 2, vec![
             go(I::NodalLoad, C::NewDraft(DraftKind::NodalLoad)),
@@ -259,6 +267,7 @@ pub fn bars() -> Vec<Bar> {
             pane(I::TablePane, Pane::DataTable),
             pane(I::TablePane, Pane::StrengthChecks),
             pane(I::PostPane, Pane::PostProcessing),
+            pane(I::Script, Pane::Script),
             Tool::Sep,
             go(I::ResetLayout, C::ResetLayout),
             go(I::Theme, C::SwitchTheme),
@@ -321,6 +330,7 @@ fn is_on(s: &AppState, cmd: &Command) -> bool {
     let v = &s.settings.graphics.view;
     match cmd {
         Command::TogglePane(p) => s.settings.layout.shows(*p),
+        Command::Script(crate::script::Action::ToggleRecord) => s.script.recording(),
         Command::ToggleView(i) => i.is_on(v),
         Command::RenderStyle(m) => v.display_mode == *m,
         Command::PickKind(k) => v.select_mode == *k,

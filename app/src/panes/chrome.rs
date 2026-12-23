@@ -120,6 +120,7 @@ pub fn pane_icon(pane: Pane) -> Icon {
         Pane::DataTable => Icon::TablePane,
         Pane::PostProcessing => Icon::PostPane,
         Pane::StrengthChecks => Icon::TablePane,
+        Pane::Script => Icon::Script,
     }
 }
 
@@ -404,7 +405,7 @@ pub fn status_bar(ui: &mut egui::Ui, s: &AppState) -> Option<Command> {
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add_space(4.0);
-            ui.weak("No job running");
+            ui.weak(s.solve.status_text());
         });
     });
     command

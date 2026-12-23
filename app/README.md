@@ -1,7 +1,7 @@
 # Stressfield application (`app`, binary `stressfield`)
 
 The window, panes, commands, document, settings, and file import and export.
-The solver runner is another package.
+Analyses run through the `sf-solve` crate (see "Running analyses").
 
 ## Building
 
@@ -27,6 +27,8 @@ to run scripts, allow it for that one command as your policy permits.
 stressfield [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo]
             [--theme dark|light] [--settings <file>]
             [--show <spec>[,<spec>...]] [--shot <file.png>]
+            [--solvers <dir>]... [--analyze <id|all>]...
+            [--run <script> [--arg <name>=<value>]... [--allow <folder>]...]
 ```
 
 | Option | Meaning |
@@ -39,6 +41,10 @@ stressfield [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo]
 | `--settings <file>` | Use this settings file instead of `%APPDATA%\Stressfield\settings.json` |
 | `--show <specs>` | Put the window into a state (below) |
 | `--shot <png>` | Open without taking the keyboard, save a picture of the window contents, exit |
+| `--solvers <dir>` | Also look for solver executables in this folder (and its `mystran` / `calculix` subfolders); may be repeated. The environment variable `STRESSFIELD_SOLVERS` does the same |
+| `--analyze <id|all>` | Run the analysis (may be repeated) before the picture is taken, or, without `--shot`, run without a window, print the messages and exit. Exit code non-zero if a job fails |
+| `--run <script>` | Run a script without a window, print its output and exit (0 success, 1 failed, 2 bad command line); with `--shot`, run it and then take the picture. See `docs/SCRIPTING.md` |
+| `--arg <name>=<value>`, `--allow <folder>` | For `--run`: a value the script reads from `args`; a further folder it may use |
 
 A `--shot` run writes nothing but the picture: no settings, log, crash report or
 recovery copy. It reads settings only if `--settings` is
@@ -78,6 +84,9 @@ window's client area (without the Windows title bar) in physical pixels.
 | `anim:<frame>`, `anim-sets:<frame>` | Animation paused at a frame (from 1): one set swinging, or across the output sets |
 | `table:results`, `table:results:elements` | Data Table in results mode, all nodes or all elements |
 | `summary` | Write the output summary to Messages |
+| `analysis-manager` or `analysis-manager:<id>` | The Analysis Manager, on that analysis |
+| `deck-text:<id>`, `preview:<id>` | Its extra deck text, or the deck as it will be written |
+| `jobs` | The Jobs / Monitor tab with the last job's output |
 | `csv:<path>` | Save the results table (relative path, no `:`) |
 | `bottom:<points>` | Height of the bottom panes |
 | `draft:<kind>` | New-entity form: `element`, `nodal-load`, `elemental-load`, `body-load`, `constraint`, `equation` |
@@ -86,8 +95,34 @@ window's client area (without the Windows title bar) in physical pixels.
 | `strength:edit:<id>`, `strength:select:<id>` | Open a check in the pane; select its critical entity and contour its margin |
 | `strength:calc:<key>` | A calculator with its worked example: `flexibility`, `bonded`, `crippling`, `column`, `ramberg`, `sandwich`, `notched`, `fatigue`, `growth` |
 | `strength:report:<file.html>` | Write the strength report (and the summary CSV beside it) |
+| `mesh:<scenario>` | A meshing tool on a new model built by the tools themselves: `toolbox`, `between`, `extrude`, `merge-preview`, `quality`, `free-edges` |
+| `pane:script` | Front the Script pane |
+| `script:load:<file>`, `script:run`, `script:start` | Put a script in the editor; run it to the end, or run it while frames are drawn |
+| `script:record`, `script:stop-recording`, `script:command:<name>` | Recording, and a command by its script name |
+| `script:width:<points>`, `script:settings` | Width of the right-hand panes; the script settings |
 
 `tools\shots.sh` (Git Bash) regenerates the reference pictures in `dist\shots`.
+
+## Running analyses
+
+Model > Analysis, File > Analyze or the toolbar. Sources: `solve/` (queue,
+executables, job record) and `panes/analysis_manager.rs`.
+
+* Solvers are looked for at the path set in Preferences > Solvers, then in
+  `--solvers` / `STRESSFIELD_SOLVERS` folders, then in `solvers` beside the
+  program. Parent folders and PATH only with "Also search parent folders and
+  PATH". A development build does not see the repository's `solvers` folder
+  without `--solvers solvers`.
+* A program not seen before (path, size, modification time) is run only after
+  the user says yes. An unattended `--analyze` accepts allowed programs and
+  those in a folder named by `--solvers` or the environment variable.
+* Job folders: `<model>.jobs/<analysis>-<time>`, or under the scratch folder.
+  Each holds the deck, the solver's files and `job.json`.
+* Cancelling a job, or closing Stressfield, ends the solver's process tree.
+
+```powershell
+stressfield wing.bdf --solvers solvers --analyze 1 --show "contour:1:T3 Translation,deform:auto" --shot out.png
+```
 
 ## Files
 
@@ -106,6 +141,25 @@ window's client area (without the Windows title bar) in physical pixels.
   by early development builds are refused with a message.
 * Dropping a file on the window opens, imports or loads it by its extension.
   Decks appear in the recent files. Reading runs on its own thread.
+
+## Hand-built mesh
+
+The Meshing Toolbox (and the Mesh, Modify and Tools menus) creates nodes and
+elements, meshes between corners or lines of nodes, extrudes and revolves,
+copies, moves, rotates, reflects and scales, merges coincident nodes, splits,
+combines, refines and converts elements, changes properties and orientation,
+renumbers, deletes, and checks the model and element quality
+(`docs/theory/mesh-quality.md`). The operations are the `sf-mesh` crate.
+
+* Pick boxes take typed ids (`1,5,10:20:2`; order matters for corners and
+  curves) or, left empty, the current selection. **Pick** copies the selection
+  into the box.
+* Merge, delete, renumber, combine and quadratic-to-linear are previewed before
+  Apply is enabled. Each operation is one undo step.
+* Quality values are written to an output set called "Mesh Quality" and
+  contoured; checks list their findings, which can be selected or grouped.
+* Tolerances, first ids, the creation limit and quality limits are under
+  Meshing Options, saved in the settings, with Restore Defaults.
 
 ## Strength checks
 
@@ -206,6 +260,8 @@ that, or a file that is not JSON, is reported and the file is copied to
 | `state.rs` | Everything shown, independent of the window |
 | `commands.rs` | The `Command` enum and the one dispatcher; roadmap stage of unbuilt commands |
 | `menus.rs`, `toolbars.rs` | Menu bar and FEMAP-style toolbars, both as data; rows, order and visibility are settings |
+| `meshing/` | Hand-built mesh: tool forms, operations as undo steps, checks, meshing settings |
+| `script/`, `panes/script.rs` | Scripting: the object model of `crates/sf-script` on the open document, recording, `--run`, settings, script toolbar (`docs/SCRIPTING.md`) |
 | `document.rs` | Model, results, path, selection, snapshot undo, `.sfm` read/write |
 | `interop.rs` | Deck import and export, result loading, background reading |
 | `entity.rs` | Naming any entity as kind + id |

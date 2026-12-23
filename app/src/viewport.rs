@@ -445,7 +445,7 @@ impl Viewport {
         });
         let shown = geometry::shown_set(&doc.results, &display, doc.active);
         if let (Some(info), Some(set)) = (built.contour.as_mut(), shown) {
-            info.set_title = crate::entity::set_title(set, post.value_format);
+            info.set_title = crate::entity::set_title(set, post.value_format).replacen(" [", "\n[", 1);
         }
         // The first geometry to appear in an empty view is brought into sight.
         if self.built.as_ref().is_none_or(|b| b.bounds.is_none()) && built.bounds.is_some() {

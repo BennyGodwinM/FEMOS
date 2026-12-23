@@ -9,6 +9,7 @@ use crate::panes::entity_editor::draft::DraftKind;
 use crate::post::anim::Mode;
 use crate::post::Action;
 use crate::viewport::Range;
+use crate::panes::analysis_manager::Tab as Tab2;
 use crate::interop::Format;
 use crate::settings::Pane;
 use crate::state::AppState;
@@ -38,7 +39,12 @@ pub enum Show {
     Add(Kind, u32),
     Hide(Kind, u32),
     Mouse(Scripted),
+    /// The Analysis Manager, on an analysis, a tab of it, or the job log.
+    Analyses(crate::panes::analysis_manager::Tab, Option<u32>),
     ViewSelect,
+    /// A meshing tool scenario.
+    Mesh(String),
+    Script(crate::script::Show),
     /// The recovery dialog, listing what the recovery folder holds.
     Recovery,
 }
@@ -157,6 +163,7 @@ fn parse_one(spec: &str) -> Result<Show, String> {
         ["draft", key] => DraftKind::ALL.into_iter().find(|k| k.key() == *key).map(Show::Draft).ok_or_else(bad),
         ["bands" | "map" | "convert" | "markers" | "range" | "anim" | "anim-sets" | "table" | "summary" | "bottom"
         | "csv", ..] => parse_post(&parts).map(Show::Post).ok_or_else(bad),
+        ["script", rest @ ..] => crate::script::Show::parse(rest).map(Show::Script).ok_or_else(bad),
         ["about"] => Ok(Show::About),
         ["view", key] => View::from_key(key).map(Show::Orient).ok_or_else(bad),
         ["mode", key] => DisplayMode::from_key(key).map(Show::Mode).ok_or_else(bad),
@@ -185,6 +192,12 @@ fn parse_one(spec: &str) -> Result<Show, String> {
         ["click", x, y] => fractions([x, y]).map(|p| Show::Mouse(Scripted::Click(p))).ok_or_else(bad),
         ["box", x0, y0, x1, y1] => fractions([x0, y0, x1, y1]).map(|p| Show::Mouse(Scripted::Box(p))).ok_or_else(bad),
         ["viewselect"] => Ok(Show::ViewSelect),
+        ["analysis-manager"] => Ok(Show::Analyses(Tab2::Setup, None)),
+        ["analysis-manager", id] => id.parse().map(|id| Show::Analyses(Tab2::Setup, Some(id))).map_err(|_| bad()),
+        ["deck-text", id] => id.parse().map(|id| Show::Analyses(Tab2::Text, Some(id))).map_err(|_| bad()),
+        ["preview", id] => id.parse().map(|id| Show::Analyses(Tab2::Preview, Some(id))).map_err(|_| bad()),
+        ["jobs"] => Ok(Show::Analyses(Tab2::Jobs, None)),
+        ["mesh", name] if crate::meshing::shot::SCENARIOS.contains(name) => Ok(Show::Mesh((*name).to_string())),
         ["recovery"] => Ok(Show::Recovery),
         // Held open like a menu: the toolbar show/hide list, and the icon sheet.
         ["toolbars"] => Ok(Show::Menu("toolbars".into())),
@@ -216,6 +229,7 @@ pub fn apply(s: &mut AppState, shows: &[Show]) -> Option<String> {
             }
             Show::Pane(p) => s.settings.layout.activate(*p),
             Show::Strength(what) => crate::panes::strength::script(s, what),
+            Show::Script(what) => what.apply(s),
             Show::About => s.about_open = true,
             Show::Export(f) => commands::dispatch(s, Command::Export(*f)),
             Show::Orient(v) => commands::dispatch(s, Command::Orient(*v)),
@@ -257,6 +271,18 @@ pub fn apply(s: &mut AppState, shows: &[Show]) -> Option<String> {
                 }
             }
             Show::ViewSelect => commands::dispatch(s, Command::ViewSelect),
+            Show::Analyses(tab, id) => {
+                s.solve.pane.open = true;
+                s.solve.pane.tab = *tab;
+                match id {
+                    Some(id) if !s.doc.model.analyses.contains_key(id) => {
+                        s.log.error(format!("--show: analysis {id} does not exist."));
+                    }
+                    Some(id) => s.solve.pane.selected = Some(*id),
+                    None => {}
+                }
+            }
+            Show::Mesh(name) => crate::meshing::shot::scenario(s, name),
             Show::Recovery => match &mut s.recovery {
                 Some(r) => r.dialog = true,
                 None => s.log.error("--show: no recovery folder to list."),
@@ -332,7 +358,7 @@ impl Shot {
     }
 }
 
-fn write_png(path: &Path, image: &egui::ColorImage) -> Result<(), String> {
+pub(crate) fn write_png(path: &Path, image: &egui::ColorImage) -> Result<(), String> {
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }

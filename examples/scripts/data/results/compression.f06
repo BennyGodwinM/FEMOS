@@ -1,0 +1,1080 @@
+  1222215949
+
+ MYSTRAN Version 19.0.0   JUN 28 2026 MYSTRAN developed by Dr Bill Case
+*** Please report any problems to mystransolver@gmail.com ***                                                                                                                                                                                                   
+
+ >> MYSTRAN BEGIN  : 12/22/2026 at 21:59:49. 64 The input file is plate_cantilever_buckling.bdf                                                                                                                                                                                                                                   
+
+
+ >> LINK  0 BEGIN
+
+
+SOL 105                                                                                                                                                                                                                                                         
+CEND                                                                                                                                                                                                                                                            
+TITLE = PLATE CANTILEVER BUCKLING                                                                                                                                                                                                                               
+ECHO = UNSORT                                                                                                                                                                                                                                                   
+SPC = 1                                                                                                                                                                                                                                                         
+DISPLACEMENT(PRINT,PUNCH,PLOT) = ALL                                                                                                                                                                                                                            
+SPCFORCES(PRINT,PUNCH,PLOT) = ALL                                                                                                                                                                                                                               
+STRESS(PRINT,PUNCH,PLOT) = ALL                                                                                                                                                                                                                                  
+ELFORCE(PRINT,PUNCH,PLOT) = ALL                                                                                                                                                                                                                                 
+SUBCASE 1                                                                                                                                                                                                                                                       
+  LOAD = 2                                                                                                                                                                                                                                                      
+SUBCASE 2                                                                                                                                                                                                                                                       
+  METHOD = 10                                                                                                                                                                                                                                                   
+BEGIN BULK                                                                                                                                                                                                                                                      
+ECHO: loadb PARAM,POST,-1                                                                                                                                                                                                                                                   
+ECHO: loadb PARAM,GRDPNT,0                                                                                                                                                                                                                                                  
+ECHO: loadb EIGRL,10,,,3                                                                                                                                                                                                                                                    
+ECHO: loadb GRID,1,,0.0,0.0,0.0                                                                                                                                                                                                                                             
+ECHO: loadb GRID,2,,20.0,0.0,0.0                                                                                                                                                                                                                                            
+ECHO: loadb GRID,3,,40.0,0.0,0.0                                                                                                                                                                                                                                            
+ECHO: loadb GRID,4,,60.0,0.0,0.0                                                                                                                                                                                                                                            
+ECHO: loadb GRID,5,,80.0,0.0,0.0                                                                                                                                                                                                                                            
+ECHO: loadb GRID,6,,100.0,0.0,0.0                                                                                                                                                                                                                                           
+ECHO: loadb GRID,7,,120.0,0.0,0.0                                                                                                                                                                                                                                           
+ECHO: loadb GRID,8,,140.0,0.0,0.0                                                                                                                                                                                                                                           
+ECHO: loadb GRID,9,,160.0,0.0,0.0                                                                                                                                                                                                                                           
+ECHO: loadb GRID,10,,180.0,0.0,0.0                                                                                                                                                                                                                                          
+ECHO: loadb GRID,11,,200.0,0.0,0.0                                                                                                                                                                                                                                          
+ECHO: loadb GRID,12,,0.0,20.0,0.0                                                                                                                                                                                                                                           
+ECHO: loadb GRID,13,,20.0,20.0,0.0                                                                                                                                                                                                                                          
+ECHO: loadb GRID,14,,40.0,20.0,0.0                                                                                                                                                                                                                                          
+ECHO: loadb GRID,15,,60.0,20.0,0.0                                                                                                                                                                                                                                          
+ECHO: loadb GRID,16,,80.0,20.0,0.0                                                                                                                                                                                                                                          
+ECHO: loadb GRID,17,,100.0,20.0,0.0                                                                                                                                                                                                                                         
+ECHO: loadb GRID,18,,120.0,20.0,0.0                                                                                                                                                                                                                                         
+ECHO: loadb GRID,19,,140.0,20.0,0.0                                                                                                                                                                                                                                         
+ECHO: loadb GRID,20,,160.0,20.0,0.0                                                                                                                                                                                                                                         
+ECHO: loadb GRID,21,,180.0,20.0,0.0                                                                                                                                                                                                                                         
+ECHO: loadb GRID,22,,200.0,20.0,0.0                                                                                                                                                                                                                                         
+ECHO: loadb GRID,23,,0.0,40.0,0.0                                                                                                                                                                                                                                           
+ECHO: loadb GRID,24,,20.0,40.0,0.0                                                                                                                                                                                                                                          
+ECHO: loadb GRID,25,,40.0,40.0,0.0                                                                                                                                                                                                                                          
+ECHO: loadb GRID,26,,60.0,40.0,0.0                                                                                                                                                                                                                                          
+ECHO: loadb GRID,27,,80.0,40.0,0.0                                                                                                                                                                                                                                          
+ECHO: loadb GRID,28,,100.0,40.0,0.0                                                                                                                                                                                                                                         
+ECHO: loadb GRID,29,,120.0,40.0,0.0                                                                                                                                                                                                                                         
+ECHO: loadb GRID,30,,140.0,40.0,0.0                                                                                                                                                                                                                                         
+ECHO: loadb GRID,31,,160.0,40.0,0.0                                                                                                                                                                                                                                         
+ECHO: loadb GRID,32,,180.0,40.0,0.0                                                                                                                                                                                                                                         
+ECHO: loadb GRID,33,,200.0,40.0,0.0                                                                                                                                                                                                                                         
+ECHO: loadb CQUAD4,1,1,1,2,13,12                                                                                                                                                                                                                                            
+ECHO: loadb CQUAD4,2,1,2,3,14,13                                                                                                                                                                                                                                            
+ECHO: loadb CQUAD4,3,1,3,4,15,14                                                                                                                                                                                                                                            
+ECHO: loadb CQUAD4,4,1,4,5,16,15                                                                                                                                                                                                                                            
+ECHO: loadb CQUAD4,5,1,5,6,17,16                                                                                                                                                                                                                                            
+ECHO: loadb CQUAD4,6,1,6,7,18,17                                                                                                                                                                                                                                            
+ECHO: loadb CQUAD4,7,1,7,8,19,18                                                                                                                                                                                                                                            
+ECHO: loadb CQUAD4,8,1,8,9,20,19                                                                                                                                                                                                                                            
+ECHO: loadb CQUAD4,9,1,9,10,21,20                                                                                                                                                                                                                                           
+ECHO: loadb CQUAD4,10,1,10,11,22,21                                                                                                                                                                                                                                         
+ECHO: loadb CQUAD4,11,1,12,13,24,23                                                                                                                                                                                                                                         
+ECHO: loadb CQUAD4,12,1,13,14,25,24                                                                                                                                                                                                                                         
+ECHO: loadb CQUAD4,13,1,14,15,26,25                                                                                                                                                                                                                                         
+ECHO: loadb CQUAD4,14,1,15,16,27,26                                                                                                                                                                                                                                         
+ECHO: loadb CQUAD4,15,1,16,17,28,27                                                                                                                                                                                                                                         
+ECHO: loadb CQUAD4,16,1,17,18,29,28                                                                                                                                                                                                                                         
+ECHO: loadb CQUAD4,17,1,18,19,30,29                                                                                                                                                                                                                                         
+ECHO: loadb CQUAD4,18,1,19,20,31,30                                                                                                                                                                                                                                         
+ECHO: loadb CQUAD4,19,1,20,21,32,31                                                                                                                                                                                                                                         
+ECHO: loadb CQUAD4,20,1,21,22,33,32                                                                                                                                                                                                                                         
+ECHO: loadb PSHELL,1,1,2.0,1,,1                                                                                                                                                                                                                                             
+ECHO: loadb MAT1,1,210000.,,0.3,7.85E-9                                                                                                                                                                                                                                     
+ *INFORMATION: MAT1 ENTRY        1 HAD FIELD FOR G  BLANK. MYSTRAN CALCULATED G  =  8.076923E+04
+ECHO: loadb SPC1,1,123456,1,12,23                                                                                                                                                                                                                                           
+ECHO: loadb FORCE,2,11,0,1.0,-0.25,0.0,0.0                                                                                                                                                                                                                                  
+ECHO: loadb FORCE,2,22,0,1.0,-0.5,0.0,0.0                                                                                                                                                                                                                                   
+ECHO: loadb FORCE,2,33,0,1.0,-0.25,0.0,0.0                                                                                                                                                                                                                                  
+ECHO: loadb ENDDATA                                                                                                                                                                                                                                                         
+
+
+
+
+
+       O U T P U T   F R O M   T H E   G R I D   P O I N T   W E I G H T   G E N E R A T O R   F O R   O V E R A L L   M O D E L
+                                             (reference point is basic coord system origin)
+
+                                                      Total mass =  1.256000E-04
+
+                                                             X             Y             Z
+                                       C.G. location :  1.000000E+02  2.000000E+01  0.000000E+00
+                                        (relative to reference point in basic coordinate system)
+
+
+                             6x6 Rigid body mass matrix - about reference point in basic coordinate system
+                      ***                                                                                     ***
+                      *  1.256000E-04  0.000000E+00  0.000000E+00  *  0.000000E+00  0.000000E+00 -2.512000E-03  *
+                      *  0.000000E+00  1.256000E-04  0.000000E+00  * -0.000000E+00  0.000000E+00  1.256000E-02  *
+                      *  0.000000E+00  0.000000E+00  1.256000E-04  *  2.512000E-03 -1.256000E-02  0.000000E+00  *
+                      *  ************  ************  ************  *  ************  ************  ************  *
+                      *  0.000000E+00  0.000000E+00  0.000000E+00  *  7.536000E-02 -2.512000E-01  0.000000E+00  *
+                      *  0.000000E+00  0.000000E+00  0.000000E+00  * -2.512000E-01  1.683040E+00  0.000000E+00  *
+                      *  0.000000E+00  0.000000E+00  0.000000E+00  *  0.000000E+00  0.000000E+00  1.758400E+00  *
+                      ***                                                                                     ***
+
+
+                                    M.O.I. matrix - about reference point in basic coordinate system
+                                             ***                                        ***
+                                             *  7.536000E-02 -2.512000E-01  0.000000E+00  *
+                                             * -2.512000E-01  1.683040E+00  0.000000E+00  *
+                                             *  0.000000E+00  0.000000E+00  1.758400E+00  *
+                                             ***                                        ***
+
+
+                                  M.O.I. matrix - about above c.g. location in basic coordinate system
+                                             ***                                        ***
+                                             *  2.512000E-02  1.110223E-16  0.000000E+00  *
+                                             *  1.110223E-16  4.270400E-01  0.000000E+00  *
+                                             *  0.000000E+00  0.000000E+00  4.521600E-01  *
+                                             ***                                        ***
+
+
+                                     M.O.I. matrix - about above c.g. location in principal directions
+                                             ***                                        ***
+                                             *  2.512000E-02  0.000000E+00  0.000000E+00  *
+                                             * -9.244464E-33  4.270400E-01  0.000000E+00  *
+                                             *  0.000000E+00  0.000000E+00  4.521600E-01  *
+                                             ***                                        ***
+
+
+                                     Transformation from basic coordinates to principal directions
+                                             ***                                        ***
+                                             * -1.000000E+00  2.762299E-16  0.000000E+00  *
+                                             *  2.762299E-16  1.000000E+00  0.000000E+00  *
+                                             *  0.000000E+00  0.000000E+00  1.000000E+00  *
+                                             ***                                        ***
+
+
+
+ >> LINK  0 END
+
+
+ >> LINK  1 BEGIN
+
+               DEALLOCATED  1.84E-01 MB MEMORY FROM ARRAY STF3
+
+
+ *INFORMATION: AUTOSPC Summary, Stage 1 after identification of AUTOSPC's at the grid level                                                 
+
+                                     AUTOSPC_RAT = 1.000000E-08
+
+                       Number of DOF's identified for AUTOSPC in component  1         =            0
+                       Number of DOF's identified for AUTOSPC in component  2         =            0
+                       Number of DOF's identified for AUTOSPC in component  3         =            0
+                       Number of DOF's identified for AUTOSPC in component  4         =            0
+                       Number of DOF's identified for AUTOSPC in component  5         =            0
+                       Number of DOF's identified for AUTOSPC in component  6         =           30
+                                                                                        ------------
+                       Total number of DOF's identified in this stage                 =           30
+
+               DEALLOCATED  7.92E-04 MB MEMORY FROM ARRAY STFKEY
+               DEALLOCATED  1.84E-01 MB MEMORY FROM ARRAY STF3
+
+ >> LINK  1 END
+
+
+ >> LINK  2 BEGIN
+
+
+
+ *INFORMATION: AUTOSPC Summary, Overall: after identification of all AUTOSPC's                                                               
+
+                                     AUTOSPC_RAT = 1.000000E-08
+
+                       Number of DOF's identified for AUTOSPC in component  1         =            0
+                       Number of DOF's identified for AUTOSPC in component  2         =            0
+                       Number of DOF's identified for AUTOSPC in component  3         =            0
+                       Number of DOF's identified for AUTOSPC in component  4         =            0
+                       Number of DOF's identified for AUTOSPC in component  5         =            0
+                       Number of DOF's identified for AUTOSPC in component  6         =           30
+                                                                                        ------------
+                       Total number of DOF's identified overall                       =           30
+
+
+ >> LINK  2 END
+
+
+ >> LINK  3 BEGIN
+
+ SUPERLU FACTORIZATION OF MATRIX KLL SUCCEEDED IN SUBR SYM_MAT_DECOMP_SUPRLU          
+
+ *INFORMATION: FOR INTERNAL SUBCASE NUMBER        1 EPSILON ERROR ESTIMATE            =  2.389424E-15 Based on U'*(K*U - P)/(U'*P)
+
+ *WARNING    : CANNOT CALCULATE EPSILON ERROR ESTIMATE FOR INTERNAL SUBCASE NUMBER        2
+               THE DOT PRODUCT OF DISPL AND LOAD VECTORS                     =    0.000000E+00 CANNOT BE INVERTED.
+               IT IS TOO SMALL COMPARED TO MACHINE SAFE MINIMUM (MACH_SFMIN) =    2.225074-308
+
+
+ >> LINK  3 END
+
+
+ >> LINK  5 BEGIN
+
+
+ >> LINK  5 END
+
+
+ >> LINK  9 BEGIN
+
+
+
+ OUTPUT FOR SUBCASE        1
+ PLATE CANTILEVER BUCKLING                                                                                                                                                                                                                                       
+
+                                                       D I S P L A C E M E N T S
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+              1        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              2        0 -1.187666E-06 -3.828064E-07  0.0           0.0           0.0           0.0         
+              3        0 -2.332361E-06 -3.659751E-07  0.0           0.0           0.0           0.0         
+              4        0 -3.526870E-06 -3.555879E-07  0.0           0.0           0.0           0.0         
+              5        0 -4.718415E-06 -3.570038E-07  0.0           0.0           0.0           0.0         
+              6        0 -5.908674E-06 -3.572029E-07  0.0           0.0           0.0           0.0         
+              7        0 -7.099136E-06 -3.571420E-07  0.0           0.0           0.0           0.0         
+              8        0 -8.289620E-06 -3.571411E-07  0.0           0.0           0.0           0.0         
+              9        0 -9.480096E-06 -3.571430E-07  0.0           0.0           0.0           0.0         
+             10        0 -1.067057E-05 -3.571429E-07  0.0           0.0           0.0           0.0         
+             11        0 -1.186105E-05 -3.571428E-07  0.0           0.0           0.0           0.0         
+             12        0  0.0           0.0           0.0           0.0           0.0           0.0         
+             13        0 -1.093842E-06  1.270694E-21  0.0           0.0           0.0           0.0         
+             14        0 -2.340449E-06  4.258132E-21  0.0           0.0           0.0           0.0         
+             15        0 -3.529075E-06  8.613132E-21  0.0           0.0           0.0           0.0         
+             16        0 -4.717975E-06  1.244790E-20  0.0           0.0           0.0           0.0         
+             17        0 -5.908644E-06  1.807852E-20  0.0           0.0           0.0           0.0         
+             18        0 -7.099152E-06  2.497643E-20  0.0           0.0           0.0           0.0         
+             19        0 -8.289620E-06  3.301508E-20  0.0           0.0           0.0           0.0         
+             20        0 -9.480096E-06  4.082361E-20  0.0           0.0           0.0           0.0         
+             21        0 -1.067057E-05  5.029998E-20  0.0           0.0           0.0           0.0         
+             22        0 -1.186105E-05  5.890979E-20  0.0           0.0           0.0           0.0         
+             23        0  0.0           0.0           0.0           0.0           0.0           0.0         
+             24        0 -1.187666E-06  3.828064E-07  0.0           0.0           0.0           0.0         
+             25        0 -2.332361E-06  3.659751E-07  0.0           0.0           0.0           0.0         
+             26        0 -3.526870E-06  3.555879E-07  0.0           0.0           0.0           0.0         
+             27        0 -4.718415E-06  3.570038E-07  0.0           0.0           0.0           0.0         
+             28        0 -5.908674E-06  3.572029E-07  0.0           0.0           0.0           0.0         
+             29        0 -7.099136E-06  3.571420E-07  0.0           0.0           0.0           0.0         
+             30        0 -8.289620E-06  3.571411E-07  0.0           0.0           0.0           0.0         
+             31        0 -9.480096E-06  3.571430E-07  0.0           0.0           0.0           0.0         
+             32        0 -1.067057E-05  3.571429E-07  0.0           0.0           0.0           0.0         
+             33        0 -1.186105E-05  3.571428E-07  0.0           0.0           0.0           0.0         
+                         ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    0.0           3.828064E-07  0.0           0.0           0.0           0.0         
+                MIN* :   -1.186105E-05 -3.828064E-07  0.0           0.0           0.0           0.0         
+
+                ABS* :    1.186105E-05  3.828064E-07  0.0           0.0           0.0           0.0         
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ PLATE CANTILEVER BUCKLING                                                                                                                                                                                                                                       
+
+                                                          S P C   F O R C E S
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+              1        0  2.652791E-01  6.119910E-02  0.0           0.0           0.0           0.0         
+             12        0  4.694419E-01  1.387779E-17  0.0           0.0           0.0           0.0         
+             23        0  2.652791E-01 -6.119910E-02  0.0           0.0           0.0           0.0         
+                         ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    4.694419E-01  6.119910E-02  0.0           0.0           0.0           0.0         
+                MIN* :    0.0          -6.119910E-02  0.0           0.0           0.0           0.0         
+
+                ABS* :    4.694419E-01  6.119910E-02  0.0           0.0           0.0           0.0         
+                *for output set
+                         ------------- ------------- ------------- ------------- ------------- -------------
+     SPC FORCE TOTALS:    1.000000E+00 -1.526557E-16  0.0           0.0           0.0           0.0         
+     (for output set)
+
+                                                    SPC Force Summary on AUTOSPC'd DOF's
+                                                 (in global coordinate system at each grid)
+        For detailed information on the SPC forces for the AUTOSPC DOF's, set field 7 (AUTOSPC_SPCF) on the PARAM AUTOSPC entry to Y
+
+                              T1             T2             T3             R1             R2             R3
+
+ ABS AUTOSPC FORCES  :   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00
+ AUTOSPC FORCE TOTALS:   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00
+     (for output set)
+
+
+ OUTPUT FOR SUBCASE        1
+ PLATE CANTILEVER BUCKLING                                                                                                                                                                                                                                       
+
+                                                       E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                           F O R   E L E M E N T   T Y P E   Q U A D 4  
+  Element Location               N o r m a l   F o r c e s                       M o m e n t s                   T r a n s v e r s e
+     ID                                                                                                        S h e a r   F o r c e s
+                              Nxx           Nyy           Nxy           Mxx           Myy           Mxy            Qx           Qy
+        1                -2.500000E-02 -3.480533E-03 -1.167045E-03  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+        2                -2.500000E-02  3.622054E-04  4.142145E-04  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+        3                -2.500000E-02  7.641061E-05  3.837259E-07  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+        4                -2.500000E-02 -1.778786E-05 -1.284247E-05  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+        5                -2.500000E-02 -8.295928E-07  1.095194E-06  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+        6                -2.500000E-02  6.215949E-07  3.027379E-07  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+        7                -2.500000E-02 -2.793008E-08 -5.996474E-08  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+        8                -2.500000E-02 -1.681449E-08 -4.189445E-09  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+        9                -2.500000E-02  2.358308E-09  2.187372E-09  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+       10                -2.500000E-02  1.786224E-10 -9.161637E-11  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+       11                -2.500000E-02 -3.480533E-03  1.167045E-03  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+       12                -2.500000E-02  3.622054E-04 -4.142145E-04  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+       13                -2.500000E-02  7.641061E-05 -3.837259E-07  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+       14                -2.500000E-02 -1.778786E-05  1.284247E-05  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+       15                -2.500000E-02 -8.295928E-07 -1.095194E-06  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+       16                -2.500000E-02  6.215949E-07 -3.027379E-07  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+       17                -2.500000E-02 -2.793008E-08  5.996474E-08  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+       18                -2.500000E-02 -1.681449E-08  4.189445E-09  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+       19                -2.500000E-02  2.358308E-09 -2.187372E-09  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+       20                -2.500000E-02  1.786224E-10  9.161635E-11  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+                          ------------- ------------- ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :   -2.500000E-02  3.622054E-04  1.167045E-03  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+                MIN* :   -2.500000E-02 -3.480533E-03 -1.167045E-03  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+
+                ABS* :    2.500000E-02  3.480533E-03  1.167045E-03  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ PLATE CANTILEVER BUCKLING                                                                                                                                                                                                                                       
+
+                                          E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                                                       F O R   E L E M E N T   T Y P E   Q U A D 4  
+    Elem  Location        Fiber      Stresses In Element Coord System     Principal Stresses (Zero Shear)                Transverse   Transverse   % Poly
+     ID                  Distance   Normal-X     Normal-Y     Shear-XY     Angle     Major        Minor      von Mises    Shear-XZ     Shear-YZ    Fit Err
+                                                                                                                         (max through thickness)
+
+        1  CENTER      -1.000E+00 -1.25000E-02 -1.74027E-03 -5.83522E-04  -86.90 -1.70871E-03 -1.25316E-02  1.17706E-02  0.00000E+00  0.00000E+00
+                        1.000E+00 -1.25000E-02 -1.74027E-03 -5.83522E-04  -86.90 -1.70871E-03 -1.25316E-02  1.17706E-02
+
+        2  CENTER      -1.000E+00 -1.25000E-02  1.81103E-04  2.07107E-04   89.06  1.84484E-04 -1.25034E-02  1.25966E-02  0.00000E+00  0.00000E+00
+                        1.000E+00 -1.25000E-02  1.81103E-04  2.07107E-04   89.06  1.84484E-04 -1.25034E-02  1.25966E-02
+
+        3  CENTER      -1.000E+00 -1.25000E-02  3.82053E-05  1.91863E-07   90.00  3.82053E-05 -1.25000E-02  1.25191E-02  0.00000E+00  0.00000E+00
+                        1.000E+00 -1.25000E-02  3.82053E-05  1.91863E-07   90.00  3.82053E-05 -1.25000E-02  1.25191E-02
+
+        4  CENTER      -1.000E+00 -1.25000E-02 -8.89393E-06 -6.42123E-06  -89.97 -8.89063E-06 -1.25000E-02  1.24956E-02  0.00000E+00  0.00000E+00
+                        1.000E+00 -1.25000E-02 -8.89393E-06 -6.42123E-06  -89.97 -8.89063E-06 -1.25000E-02  1.24956E-02
+
+        5  CENTER      -1.000E+00 -1.25000E-02 -4.14796E-07  5.47597E-07   90.00 -4.14772E-07 -1.25000E-02  1.24998E-02  0.00000E+00  0.00000E+00
+                        1.000E+00 -1.25000E-02 -4.14796E-07  5.47597E-07   90.00 -4.14772E-07 -1.25000E-02  1.24998E-02
+
+        6  CENTER      -1.000E+00 -1.25000E-02  3.10797E-07  1.51369E-07   90.00  3.10799E-07 -1.25000E-02  1.25002E-02  0.00000E+00  0.00000E+00
+                        1.000E+00 -1.25000E-02  3.10797E-07  1.51369E-07   90.00  3.10799E-07 -1.25000E-02  1.25002E-02
+
+        7  CENTER      -1.000E+00 -1.25000E-02 -1.39650E-08 -2.99824E-08  -90.00 -1.39650E-08 -1.25000E-02  1.25000E-02  0.00000E+00  0.00000E+00
+                        1.000E+00 -1.25000E-02 -1.39650E-08 -2.99824E-08  -90.00 -1.39650E-08 -1.25000E-02  1.25000E-02
+
+        8  CENTER      -1.000E+00 -1.25000E-02 -8.40725E-09 -2.09472E-09  -90.00 -8.40725E-09 -1.25000E-02  1.25000E-02  0.00000E+00  0.00000E+00
+                        1.000E+00 -1.25000E-02 -8.40725E-09 -2.09472E-09  -90.00 -8.40725E-09 -1.25000E-02  1.25000E-02
+
+        9  CENTER      -1.000E+00 -1.25000E-02  1.17915E-09  1.09369E-09   90.00  1.17915E-09 -1.25000E-02  1.25000E-02  0.00000E+00  0.00000E+00
+                        1.000E+00 -1.25000E-02  1.17915E-09  1.09369E-09   90.00  1.17915E-09 -1.25000E-02  1.25000E-02
+
+       10  CENTER      -1.000E+00 -1.25000E-02  8.93112E-11 -4.58082E-11  -90.00  8.93112E-11 -1.25000E-02  1.25000E-02  0.00000E+00  0.00000E+00
+                        1.000E+00 -1.25000E-02  8.93112E-11 -4.58082E-11  -90.00  8.93112E-11 -1.25000E-02  1.25000E-02
+
+       11  CENTER      -1.000E+00 -1.25000E-02 -1.74027E-03  5.83522E-04   86.90 -1.70871E-03 -1.25316E-02  1.17706E-02  0.00000E+00  0.00000E+00
+                        1.000E+00 -1.25000E-02 -1.74027E-03  5.83522E-04   86.90 -1.70871E-03 -1.25316E-02  1.17706E-02
+
+       12  CENTER      -1.000E+00 -1.25000E-02  1.81103E-04 -2.07107E-04  -89.06  1.84484E-04 -1.25034E-02  1.25966E-02  0.00000E+00  0.00000E+00
+                        1.000E+00 -1.25000E-02  1.81103E-04 -2.07107E-04  -89.06  1.84484E-04 -1.25034E-02  1.25966E-02
+
+       13  CENTER      -1.000E+00 -1.25000E-02  3.82053E-05 -1.91863E-07  -90.00  3.82053E-05 -1.25000E-02  1.25191E-02  0.00000E+00  0.00000E+00
+                        1.000E+00 -1.25000E-02  3.82053E-05 -1.91863E-07  -90.00  3.82053E-05 -1.25000E-02  1.25191E-02
+
+       14  CENTER      -1.000E+00 -1.25000E-02 -8.89393E-06  6.42123E-06   89.97 -8.89063E-06 -1.25000E-02  1.24956E-02  0.00000E+00  0.00000E+00
+                        1.000E+00 -1.25000E-02 -8.89393E-06  6.42123E-06   89.97 -8.89063E-06 -1.25000E-02  1.24956E-02
+
+       15  CENTER      -1.000E+00 -1.25000E-02 -4.14796E-07 -5.47597E-07  -90.00 -4.14772E-07 -1.25000E-02  1.24998E-02  0.00000E+00  0.00000E+00
+                        1.000E+00 -1.25000E-02 -4.14796E-07 -5.47597E-07  -90.00 -4.14772E-07 -1.25000E-02  1.24998E-02
+
+       16  CENTER      -1.000E+00 -1.25000E-02  3.10797E-07 -1.51369E-07  -90.00  3.10799E-07 -1.25000E-02  1.25002E-02  0.00000E+00  0.00000E+00
+                        1.000E+00 -1.25000E-02  3.10797E-07 -1.51369E-07  -90.00  3.10799E-07 -1.25000E-02  1.25002E-02
+
+       17  CENTER      -1.000E+00 -1.25000E-02 -1.39650E-08  2.99824E-08   90.00 -1.39650E-08 -1.25000E-02  1.25000E-02  0.00000E+00  0.00000E+00
+                        1.000E+00 -1.25000E-02 -1.39650E-08  2.99824E-08   90.00 -1.39650E-08 -1.25000E-02  1.25000E-02
+
+       18  CENTER      -1.000E+00 -1.25000E-02 -8.40725E-09  2.09472E-09   90.00 -8.40725E-09 -1.25000E-02  1.25000E-02  0.00000E+00  0.00000E+00
+                        1.000E+00 -1.25000E-02 -8.40725E-09  2.09472E-09   90.00 -8.40725E-09 -1.25000E-02  1.25000E-02
+
+       19  CENTER      -1.000E+00 -1.25000E-02  1.17915E-09 -1.09369E-09  -90.00  1.17915E-09 -1.25000E-02  1.25000E-02  0.00000E+00  0.00000E+00
+                        1.000E+00 -1.25000E-02  1.17915E-09 -1.09369E-09  -90.00  1.17915E-09 -1.25000E-02  1.25000E-02
+
+       20  CENTER      -1.000E+00 -1.25000E-02  8.93112E-11  4.58082E-11   90.00  8.93112E-11 -1.25000E-02  1.25000E-02  0.00000E+00  0.00000E+00
+                        1.000E+00 -1.25000E-02  8.93112E-11  4.58082E-11   90.00  8.93112E-11 -1.25000E-02  1.25000E-02
+                                  ------------ ------------ ------------         ------------ ------------ ------------ ------------ ------------ --------
+ MAX* :                           -1.25000E-02  1.81103E-04  5.83522E-04          1.84484E-04 -1.25000E-02  1.25966E-02  0.00000E+00  0.00000E+00  0.0E+00
+ MIN* :                           -1.25000E-02 -1.74027E-03 -5.83522E-04         -1.70871E-03 -1.25316E-02  1.17706E-02  0.00000E+00  0.00000E+00  0.0E+00
+
+ ABS* :                            1.25000E-02  1.74027E-03  5.83522E-04          1.70871E-03  1.25316E-02  1.25966E-02  0.00000E+00  0.00000E+00  0.0E+00
+ *for output set
+
+ >> LINK  9 END
+
+ >> LINK  1 BEGIN
+
+               DEALLOCATED  1.84E-01 MB MEMORY FROM ARRAY STF3
+               DEALLOCATED  7.92E-04 MB MEMORY FROM ARRAY STFKEY
+               DEALLOCATED  1.84E-01 MB MEMORY FROM ARRAY STF3
+
+ >> LINK  1 END
+
+
+ >> LINK  2 BEGIN
+
+ *INFORMATION: MAX DIAGONAL TERM IN THE KGGD MATRIX IS =  0.00E+00 WHICH IS TOO SMALL FOR CALCULATION OF MATRIX STATS
+               IN SUBR GET_MATRIX_DIAG_STATS          
+ *INFORMATION: MAX DIAGONAL TERM IN THE KNND MATRIX IS =  0.00E+00 WHICH IS TOO SMALL FOR CALCULATION OF MATRIX STATS
+               IN SUBR GET_MATRIX_DIAG_STATS          
+ *INFORMATION: MAX DIAGONAL TERM IN THE KAAD MATRIX IS =  0.00E+00 WHICH IS TOO SMALL FOR CALCULATION OF MATRIX STATS
+               IN SUBR GET_MATRIX_DIAG_STATS          
+ *INFORMATION: MAX DIAGONAL TERM IN THE KLLD MATRIX IS =  0.00E+00 WHICH IS TOO SMALL FOR CALCULATION OF MATRIX STATS
+               IN SUBR GET_MATRIX_DIAG_STATS          
+
+ >> LINK  2 END
+
+
+ >> LINK  4 BEGIN
+
+ SUPERLU FACTORIZATION OF MATRIX KMSM SUCCEEDED IN SUBR SYM_MAT_DECOMP_SUPRLU          
+
+ OUTPUT FOR SUBCASE        2
+ PLATE CANTILEVER BUCKLING                                                                                                                                                                                                                                       
+
+
+                           E I G E N V A L U E   A N A L Y S I S   S U M M A R Y   (LANCZOS  Mode 2 DGB, Shift eigen = -1.00E+00)
+                                                                      (SPARSE solution)
+
+                                NUMBER OF EIGENVALUES EXTRACTED  . . . . . .         3
+
+                                LARGEST OFF-DIAGONAL GENERALIZED MASS TERM     4.5E-09 (Vecs renormed to 1.0 for gen masses)
+
+                                                                       . . .         2
+                                          MODE PAIR . . . . . . . . . .
+                                                                       . . .         1
+
+                                NUMBER OF OFF DIAGONAL GENERALIZED MASS
+                                TERMS FAILING CRITERION OF  1.0E-04. . . . .         0
+
+
+
+ OUTPUT FOR SUBCASE        2
+ PLATE CANTILEVER BUCKLING                                                                                                                                                                                                                                       
+
+
+                                            R E A L   E I G E N V A L U E S
+                                      (subcase       2 buckling load factors)
+
+                                         MODE  EXTRACTION      EIGENVALUE
+                                        NUMBER   ORDER
+
+                                             1       1        3.508746E+02
+                                             2       2        3.220680E+03
+                                             3       3        9.301633E+03
+
+
+
+ >> LINK  4 END
+
+
+ >> LINK  5 BEGIN
+
+
+ >> LINK  5 END
+
+
+ >> LINK  9 BEGIN
+
+
+
+ OUTPUT FOR SUBCASE        2
+ OUTPUT FOR EIGENVECTOR        1
+ PLATE CANTILEVER BUCKLING                                                                                                                                                                                                                                       
+
+                                                         E I G E N V E C T O R
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+              1        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              2        0  2.306050E-18  2.088873E-18  1.263961E-01  3.761924E-03 -1.455344E-02  0.0         
+              3        0  9.375391E-19  5.877937E-18  5.738427E-01  4.421628E-03 -3.028056E-02  0.0         
+              4        0  2.156889E-18  5.356364E-18  1.328248E+00  4.226168E-03 -4.499940E-02  0.0         
+              5        0  5.041689E-18  6.672972E-18  2.366960E+00  3.860510E-03 -5.859593E-02  0.0         
+              6        0  7.479024E-18  1.517255E-17  3.663748E+00  3.378642E-03 -7.073085E-02  0.0         
+              7        0  1.310879E-17  2.203371E-17  5.186203E+00  2.810560E-03 -8.110043E-02  0.0         
+              8        0  1.567479E-17  3.804452E-17  6.896330E+00  2.172519E-03 -8.944709E-02  0.0         
+              9        0  1.916768E-17  5.491904E-17  8.751446E+00  1.483909E-03 -9.556102E-02  0.0         
+             10        0  2.012480E-17  7.875341E-17  1.070520E+01  7.852075E-04 -9.929390E-02  0.0         
+             11        0  2.143564E-17  9.719051E-17  1.270817E+01  1.814119E-04 -1.005190E-01  0.0         
+             12        0  0.0           0.0           0.0           0.0           0.0           0.0         
+             13        0  4.697250E-19  1.684085E-18  1.609593E-01  9.245363E-17 -1.539698E-02  0.0         
+             14        0 -4.394618E-19  7.015111E-18  6.175234E-01  2.996173E-16 -3.026759E-02  0.0         
+             15        0 -6.214984E-19  4.052232E-18  1.370404E+00  8.436537E-16 -4.491153E-02  0.0         
+             16        0  9.037190E-21  7.044003E-18  2.405467E+00  1.940609E-15 -5.846760E-02  0.0         
+             17        0  6.601190E-19  1.377023E-17  3.697464E+00  4.125525E-15 -7.057253E-02  0.0         
+             18        0  1.075138E-20  2.194061E-17  5.214250E+00  7.138381E-15 -8.091889E-02  0.0         
+             19        0  1.139315E-19  3.899934E-17  6.918011E+00  9.175213E-15 -8.924695E-02  0.0         
+             20        0  4.552314E-19  5.537386E-17  8.766278E+00  7.845946E-15 -9.535167E-02  0.0         
+             21        0  9.890006E-19  7.781497E-17  1.071306E+01  2.926103E-15 -9.908571E-02  0.0         
+             22        0 -2.261327E-19  9.677045E-17  1.271084E+01 -2.291563E-15 -1.004317E-01  0.0         
+             23        0  0.0           0.0           0.0           0.0           0.0           0.0         
+             24        0 -2.699285E-18  2.052688E-18  1.263961E-01 -3.761924E-03 -1.455344E-02  0.0         
+             25        0 -2.163717E-18  6.572580E-18  5.738427E-01 -4.421628E-03 -3.028056E-02  0.0         
+             26        0 -1.826791E-18  4.548823E-18  1.328248E+00 -4.226168E-03 -4.499940E-02  0.0         
+             27        0 -4.792060E-18  6.759616E-18  2.366960E+00 -3.860510E-03 -5.859593E-02  0.0         
+             28        0 -7.677574E-18  1.429704E-17  3.663748E+00 -3.378642E-03 -7.073085E-02  0.0         
+             29        0 -1.284488E-17  2.413973E-17  5.186203E+00 -2.810560E-03 -8.110043E-02  0.0         
+             30        0 -1.550659E-17  3.973371E-17  6.896330E+00 -2.172519E-03 -8.944709E-02  0.0         
+             31        0 -1.860493E-17  5.658986E-17  8.751446E+00 -1.483909E-03 -9.556102E-02  0.0         
+             32        0 -2.075862E-17  7.567841E-17  1.070520E+01 -7.852075E-04 -9.929390E-02  0.0         
+             33        0 -2.197449E-17  1.005664E-16  1.270817E+01 -1.814119E-04 -1.005190E-01  0.0         
+                         ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    2.143564E-17  1.005664E-16  1.271084E+01  4.421628E-03  0.0           0.0         
+                MIN* :   -2.197449E-17  0.0           0.0          -4.421628E-03 -1.005190E-01  0.0         
+
+                ABS* :    2.197449E-17  1.005664E-16  1.271084E+01  4.421628E-03  1.005190E-01  0.0         
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        2
+ OUTPUT FOR EIGENVECTOR        1
+ PLATE CANTILEVER BUCKLING                                                                                                                                                                                                                                       
+
+                                                          S P C   F O R C E S
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+              1        0  2.094484E-20  2.568099E-20  1.868725E-03  0.0           0.0           0.0         
+             12        0  5.417824E-21  4.253611E-20  3.469932E-03  0.0           0.0           0.0         
+             23        0 -1.908194E-20  2.539163E-20  1.868725E-03  0.0           0.0           0.0         
+                         ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    2.094484E-20  4.253611E-20  3.469932E-03  0.0           0.0           0.0         
+                MIN* :   -1.908194E-20  0.0           0.0           0.0           0.0           0.0         
+
+                ABS* :    2.094484E-20  4.253611E-20  3.469932E-03  0.0           0.0           0.0         
+                *for output set
+                         ------------- ------------- ------------- ------------- ------------- -------------
+     SPC FORCE TOTALS:    7.280721E-21  9.360874E-20  7.207383E-03  0.0           0.0           0.0         
+     (for output set)
+
+                                                    SPC Force Summary on AUTOSPC'd DOF's
+                                                 (in global coordinate system at each grid)
+        For detailed information on the SPC forces for the AUTOSPC DOF's, set field 7 (AUTOSPC_SPCF) on the PARAM AUTOSPC entry to Y
+
+                              T1             T2             T3             R1             R2             R3
+
+ ABS AUTOSPC FORCES  :   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00
+ AUTOSPC FORCE TOTALS:   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00
+     (for output set)
+
+
+ OUTPUT FOR SUBCASE        2
+ OUTPUT FOR EIGENVECTOR        1
+ PLATE CANTILEVER BUCKLING                                                                                                                                                                                                                                       
+
+                                                       E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                           F O R   E L E M E N T   T Y P E   Q U A D 4  
+  Element Location               N o r m a l   F o r c e s                       M o m e n t s                   T r a n s v e r s e
+     ID                                                                                                        S h e a r   F o r c e s
+                              Nxx           Nyy           Nxy           Mxx           Myy           Mxy            Qx           Qy
+        1                 3.062698E-14  4.937829E-15  7.821020E-15  1.108533E+02  2.008924E+01  6.199659E+00  6.322218E-02 -9.491981E-01
+        2                -2.374593E-14  5.662879E-16  2.385424E-14  1.082410E+02  3.829865E+00  2.006121E+00  1.980045E-01 -1.191555E-01
+        3                 1.139107E-14  1.664265E-15 -3.085320E-14  1.029555E+02  6.193694E-01 -3.988801E-01  3.305428E-01 -6.345972E-02
+        4                 3.733160E-14  1.401916E-15 -1.414536E-14  9.510228E+01  2.273112E-01 -7.832721E-01  4.547813E-01 -1.132858E-02
+        5                 3.206573E-14 -1.208826E-15  1.362675E-14  8.487736E+01  1.261780E-01 -1.034551E+00  5.677110E-01 -1.114930E-02
+        6                 5.228967E-14 -1.500788E-17 -1.972954E-14  7.253530E+01  9.838302E-02 -1.222236E+00  6.664951E-01 -8.318640E-03
+        7                 3.378110E-14  1.918245E-14  1.781226E-14  5.838381E+01  7.436255E-02 -1.372698E+00  7.486542E-01 -6.539880E-03
+        8                 4.912022E-14  2.953734E-14 -4.136433E-15  4.277587E+01  3.526235E-02 -1.478205E+00  8.121394E-01 -3.227739E-03
+        9                 1.552851E-14 -4.194440E-16  3.403302E-14  2.610072E+01 -1.116898E-01 -1.502622E+00  8.553752E-01 -1.159974E-04
+       10                -3.598251E-15 -1.534375E-14 -1.375093E-14  8.773486E+00 -7.511219E-01 -1.210517E+00  8.773486E-01  7.471940E-02
+       11                -2.444976E-14 -3.464599E-15  2.292892E-15  1.108533E+02  2.008924E+01 -6.199659E+00  6.322218E-02  9.491981E-01
+       12                -4.566890E-15 -2.146316E-15  2.002129E-14  1.082410E+02  3.829865E+00 -2.006121E+00  1.980045E-01  1.191555E-01
+       13                 1.974311E-15  1.159918E-15 -3.196920E-14  1.029555E+02  6.193694E-01  3.988801E-01  3.305428E-01  6.345972E-02
+       14                -2.620468E-14 -5.633262E-15 -3.246215E-15  9.510228E+01  2.273112E-01  7.832721E-01  4.547813E-01  1.132858E-02
+       15                -2.494273E-14 -4.937302E-15  4.542719E-15  8.487736E+01  1.261780E-01  1.034551E+00  5.677110E-01  1.114930E-02
+       16                -5.767957E-14  1.131852E-14 -1.284337E-14  7.253530E+01  9.838302E-02  1.222236E+00  6.664951E-01  8.318640E-03
+       17                -1.936703E-14  2.499155E-14  1.686687E-14  5.838381E+01  7.436255E-02  1.372698E+00  7.486542E-01  6.539880E-03
+       18                -2.506072E-14  1.296061E-14 -5.855788E-15  4.277587E+01  3.526235E-02  1.478205E+00  8.121394E-01  3.227739E-03
+       19                -2.187799E-14 -1.622932E-14  2.915261E-15  2.610072E+01 -1.116898E-01  1.502622E+00  8.553752E-01  1.159974E-04
+       20                -2.230602E-14  1.073188E-14  1.403342E-15  8.773486E+00 -7.511219E-01  1.210517E+00  8.773486E-01 -7.471940E-02
+                          ------------- ------------- ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    5.228967E-14  2.953734E-14  3.403302E-14  1.108533E+02  2.008924E+01  6.199659E+00  8.773486E-01  9.491981E-01
+                MIN* :   -5.767957E-14 -1.622932E-14 -3.196920E-14  8.773486E+00 -7.511219E-01 -6.199659E+00  6.322218E-02 -9.491981E-01
+
+                ABS* :    5.767957E-14  2.953734E-14  3.403302E-14  1.108533E+02  2.008924E+01  6.199659E+00  8.773486E-01  9.491981E-01
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        2
+ OUTPUT FOR EIGENVECTOR        1
+ PLATE CANTILEVER BUCKLING                                                                                                                                                                                                                                       
+
+                                          E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                                                       F O R   E L E M E N T   T Y P E   Q U A D 4  
+    Elem  Location        Fiber      Stresses In Element Coord System     Principal Stresses (Zero Shear)                Transverse   Transverse   % Poly
+     ID                  Distance   Normal-X     Normal-Y     Shear-XY     Angle     Major        Minor      von Mises    Shear-XZ     Shear-YZ    Fit Err
+                                                                                                                         (max through thickness)
+
+        1  CENTER      -1.000E+00  1.66280E+02  3.01339E+01  9.29949E+00    3.89  1.66912E+02  2.95016E+01  1.54291E+02  3.79333E-02 -5.69519E-01
+                        1.000E+00 -1.66280E+02 -3.01339E+01 -9.29949E+00  -86.11 -2.95016E+01 -1.66912E+02  1.54291E+02
+
+        2  CENTER      -1.000E+00  1.62361E+02  5.74480E+00  3.00918E+00    1.10  1.62419E+02  5.68700E+00  1.59652E+02  1.18803E-01 -7.14933E-02
+                        1.000E+00 -1.62361E+02 -5.74480E+00 -3.00918E+00  -88.90 -5.68700E+00 -1.62419E+02  1.59652E+02
+
+        3  CENTER      -1.000E+00  1.54433E+02  9.29054E-01 -5.98320E-01   -0.22  1.54436E+02  9.26722E-01  1.53974E+02  1.98326E-01 -3.80758E-02
+                        1.000E+00 -1.54433E+02 -9.29054E-01  5.98320E-01   89.78 -9.26722E-01 -1.54436E+02  1.53974E+02
+
+        4  CENTER      -1.000E+00  1.42653E+02  3.40967E-01 -1.17491E+00   -0.47  1.42663E+02  3.31268E-01  1.42498E+02  2.72869E-01 -6.79715E-03
+                        1.000E+00 -1.42653E+02 -3.40967E-01  1.17491E+00   89.53 -3.31268E-01 -1.42663E+02  1.42498E+02
+
+        5  CENTER      -1.000E+00  1.27316E+02  1.89267E-01 -1.55183E+00   -0.70  1.27335E+02  1.70327E-01  1.27250E+02  3.40627E-01 -6.68958E-03
+                        1.000E+00 -1.27316E+02 -1.89267E-01  1.55183E+00   89.30 -1.70327E-01 -1.27335E+02  1.27250E+02
+
+        6  CENTER      -1.000E+00  1.08803E+02  1.47575E-01 -1.83335E+00   -0.97  1.08834E+02  1.16649E-01  1.08776E+02  3.99897E-01 -4.99118E-03
+                        1.000E+00 -1.08803E+02 -1.47575E-01  1.83335E+00   89.03 -1.16649E-01 -1.08834E+02  1.08776E+02
+
+        7  CENTER      -1.000E+00  8.75757E+01  1.11544E-01 -2.05905E+00   -1.35  8.76242E+01  6.30974E-02  8.75926E+01  4.49193E-01 -3.92393E-03
+                        1.000E+00 -8.75757E+01 -1.11544E-01  2.05905E+00   88.65 -6.30974E-02 -8.76242E+01  8.75926E+01
+
+        8  CENTER      -1.000E+00  6.41638E+01  5.28935E-02 -2.21731E+00   -1.98  6.42404E+01 -2.37016E-02  6.42523E+01  4.87284E-01 -1.93664E-03
+                        1.000E+00 -6.41638E+01 -5.28935E-02  2.21731E+00   88.02  2.37016E-02 -6.42404E+01  6.42523E+01
+
+        9  CENTER      -1.000E+00  3.91511E+01 -1.67535E-01 -2.25393E+00   -3.27  3.92799E+01 -2.96319E-01  3.94289E+01  5.13225E-01 -6.95984E-05
+                        1.000E+00 -3.91511E+01  1.67535E-01  2.25393E+00   86.73  2.96319E-01 -3.92799E+01  3.94289E+01
+
+       10  CENTER      -1.000E+00  1.31602E+01 -1.12668E+00 -1.81577E+00   -7.13  1.33874E+01 -1.35384E+00  1.41131E+01  5.26409E-01  4.48316E-02
+                        1.000E+00 -1.31602E+01  1.12668E+00  1.81577E+00   82.87  1.35384E+00 -1.33874E+01  1.41131E+01
+
+       11  CENTER      -1.000E+00  1.66280E+02  3.01339E+01 -9.29949E+00   -3.89  1.66912E+02  2.95016E+01  1.54291E+02  3.79333E-02  5.69519E-01
+                        1.000E+00 -1.66280E+02 -3.01339E+01  9.29949E+00   86.11 -2.95016E+01 -1.66912E+02  1.54291E+02
+
+       12  CENTER      -1.000E+00  1.62361E+02  5.74480E+00 -3.00918E+00   -1.10  1.62419E+02  5.68700E+00  1.59652E+02  1.18803E-01  7.14933E-02
+                        1.000E+00 -1.62361E+02 -5.74480E+00  3.00918E+00   88.90 -5.68700E+00 -1.62419E+02  1.59652E+02
+
+       13  CENTER      -1.000E+00  1.54433E+02  9.29054E-01  5.98320E-01    0.22  1.54436E+02  9.26722E-01  1.53974E+02  1.98326E-01  3.80758E-02
+                        1.000E+00 -1.54433E+02 -9.29054E-01 -5.98320E-01  -89.78 -9.26722E-01 -1.54436E+02  1.53974E+02
+
+       14  CENTER      -1.000E+00  1.42653E+02  3.40967E-01  1.17491E+00    0.47  1.42663E+02  3.31268E-01  1.42498E+02  2.72869E-01  6.79715E-03
+                        1.000E+00 -1.42653E+02 -3.40967E-01 -1.17491E+00  -89.53 -3.31268E-01 -1.42663E+02  1.42498E+02
+
+       15  CENTER      -1.000E+00  1.27316E+02  1.89267E-01  1.55183E+00    0.70  1.27335E+02  1.70327E-01  1.27250E+02  3.40627E-01  6.68958E-03
+                        1.000E+00 -1.27316E+02 -1.89267E-01 -1.55183E+00  -89.30 -1.70327E-01 -1.27335E+02  1.27250E+02
+
+       16  CENTER      -1.000E+00  1.08803E+02  1.47575E-01  1.83335E+00    0.97  1.08834E+02  1.16649E-01  1.08776E+02  3.99897E-01  4.99118E-03
+                        1.000E+00 -1.08803E+02 -1.47575E-01 -1.83335E+00  -89.03 -1.16649E-01 -1.08834E+02  1.08776E+02
+
+       17  CENTER      -1.000E+00  8.75757E+01  1.11544E-01  2.05905E+00    1.35  8.76242E+01  6.30974E-02  8.75926E+01  4.49193E-01  3.92393E-03
+                        1.000E+00 -8.75757E+01 -1.11544E-01 -2.05905E+00  -88.65 -6.30974E-02 -8.76242E+01  8.75926E+01
+
+       18  CENTER      -1.000E+00  6.41638E+01  5.28935E-02  2.21731E+00    1.98  6.42404E+01 -2.37016E-02  6.42523E+01  4.87284E-01  1.93664E-03
+                        1.000E+00 -6.41638E+01 -5.28935E-02 -2.21731E+00  -88.02  2.37016E-02 -6.42404E+01  6.42523E+01
+
+       19  CENTER      -1.000E+00  3.91511E+01 -1.67535E-01  2.25393E+00    3.27  3.92799E+01 -2.96319E-01  3.94289E+01  5.13225E-01  6.95984E-05
+                        1.000E+00 -3.91511E+01  1.67535E-01 -2.25393E+00  -86.73  2.96319E-01 -3.92799E+01  3.94289E+01
+
+       20  CENTER      -1.000E+00  1.31602E+01 -1.12668E+00  1.81577E+00    7.13  1.33874E+01 -1.35384E+00  1.41131E+01  5.26409E-01 -4.48316E-02
+                        1.000E+00 -1.31602E+01  1.12668E+00 -1.81577E+00  -82.87  1.35384E+00 -1.33874E+01  1.41131E+01
+                                  ------------ ------------ ------------         ------------ ------------ ------------ ------------ ------------ --------
+ MAX* :                            1.66280E+02  3.01339E+01  9.29949E+00          1.66912E+02  2.95016E+01  1.59652E+02  5.26409E-01  5.69519E-01  0.0E+00
+ MIN* :                           -1.66280E+02 -3.01339E+01 -9.29949E+00         -2.95016E+01 -1.66912E+02  1.41131E+01  3.79333E-02 -5.69519E-01  0.0E+00
+
+ ABS* :                            1.66280E+02  3.01339E+01  9.29949E+00          1.66912E+02  1.66912E+02  1.59652E+02  5.26409E-01  5.69519E-01  0.0E+00
+ *for output set
+
+
+ OUTPUT FOR SUBCASE        2
+ OUTPUT FOR EIGENVECTOR        2
+ PLATE CANTILEVER BUCKLING                                                                                                                                                                                                                                       
+
+                                                         E I G E N V E C T O R
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+              1        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              2        0  1.259081E-15  1.026828E-15  3.853513E-01  1.003942E-02 -4.322402E-02  0.0         
+              3        0  6.392249E-16  3.145736E-15  1.655288E+00  8.287391E-03 -8.130215E-02  0.0         
+              4        0  1.325160E-15  3.149024E-15  3.518957E+00  2.438951E-03 -1.006681E-01  0.0         
+              5        0  3.057191E-15  3.999360E-15  5.553014E+00 -4.154302E-03 -9.782362E-02  0.0         
+              6        0  4.210332E-15  8.701812E-15  7.307734E+00 -9.887075E-03 -7.339637E-02  0.0         
+              7        0  6.894528E-15  1.307789E-14  8.395829E+00 -1.344595E-02 -3.277497E-02  0.0         
+              8        0  8.262555E-15  2.141596E-14  8.577225E+00 -1.404489E-02  1.507757E-02  0.0         
+              9        0  1.025218E-14  3.045424E-14  7.812096E+00 -1.157677E-02  5.959154E-02  0.0         
+             10        0  1.113638E-14  4.220221E-14  6.269888E+00 -6.788732E-03  9.098018E-02  0.0         
+             11        0  1.147652E-14  5.262084E-14  4.297092E+00 -1.519805E-03  1.020142E-01  0.0         
+             12        0  0.0           0.0           0.0           0.0           0.0           0.0         
+             13        0  2.358512E-16  9.068703E-16  4.740798E-01  6.260513E-15 -4.499311E-02  0.0         
+             14        0 -2.196130E-16  3.609530E-15  1.735395E+00  1.498718E-14 -7.987579E-02  0.0         
+             15        0 -3.160183E-16  2.410320E-15  3.542816E+00  1.491286E-14 -9.874519E-02  0.0         
+             16        0  5.376135E-18  4.165872E-15  5.512189E+00  1.516863E-14 -9.592655E-02  0.0         
+             17        0  3.483109E-16  8.103465E-15  7.210691E+00  2.119835E-14 -7.196759E-02  0.0         
+             18        0  5.615168E-18  1.298002E-14  8.263852E+00  3.193307E-14 -3.213597E-02  0.0         
+             19        0  5.612351E-17  2.091314E-14  8.439365E+00  3.953097E-14  1.478628E-02  0.0         
+             20        0  2.189957E-16  3.044256E-14  7.698258E+00  4.660587E-14  5.847121E-02  0.0         
+             21        0  4.847838E-16  4.147473E-14  6.203031E+00  5.918863E-14  8.932484E-02  0.0         
+             22        0 -1.179550E-16  5.371018E-14  4.274512E+00  7.253677E-14  1.012013E-01  0.0         
+             23        0  0.0           0.0           0.0           0.0           0.0           0.0         
+             24        0 -1.427443E-15  1.065580E-15  3.853513E-01 -1.003942E-02 -4.322402E-02  0.0         
+             25        0 -1.237633E-15  3.461312E-15  1.655288E+00 -8.287391E-03 -8.130215E-02  0.0         
+             26        0 -1.168669E-15  2.884532E-15  3.518957E+00 -2.438951E-03 -1.006681E-01  0.0         
+             27        0 -2.760643E-15  4.125725E-15  5.553014E+00  4.154302E-03 -9.782362E-02  0.0         
+             28        0 -4.170757E-15  8.255408E-15  7.307734E+00  9.887075E-03 -7.339637E-02  0.0         
+             29        0 -6.619713E-15  1.351127E-14  8.395829E+00  1.344595E-02 -3.277497E-02  0.0         
+             30        0 -8.246705E-15  2.120035E-14  8.577225E+00  1.404489E-02  1.507757E-02  0.0         
+             31        0 -9.634785E-15  3.019847E-14  7.812096E+00  1.157677E-02  5.959154E-02  0.0         
+             32        0 -1.121321E-14  4.187110E-14  6.269888E+00  6.788732E-03  9.098018E-02  0.0         
+             33        0 -1.138118E-14  5.392410E-14  4.297092E+00  1.519805E-03  1.020142E-01  0.0         
+                         ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    1.147652E-14  5.392410E-14  8.577225E+00  1.404489E-02  1.020142E-01  0.0         
+                MIN* :   -1.138118E-14  0.0           0.0          -1.404489E-02 -1.006681E-01  0.0         
+
+                ABS* :    1.147652E-14  5.392410E-14  8.577225E+00  1.404489E-02  1.020142E-01  0.0         
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        2
+ OUTPUT FOR EIGENVECTOR        2
+ PLATE CANTILEVER BUCKLING                                                                                                                                                                                                                                       
+
+                                                          S P C   F O R C E S
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+              1        0  1.132581E-17  1.304524E-17  5.608565E-03  0.0           0.0           0.0         
+             12        0  2.841400E-18  2.233176E-17  1.032897E-02  0.0           0.0           0.0         
+             23        0 -1.015786E-17  1.335513E-17  5.608565E-03  0.0           0.0           0.0         
+                         ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    1.132581E-17  2.233176E-17  1.032897E-02  0.0           0.0           0.0         
+                MIN* :   -1.015786E-17  0.0           0.0           0.0           0.0           0.0         
+
+                ABS* :    1.132581E-17  2.233176E-17  1.032897E-02  0.0           0.0           0.0         
+                *for output set
+                         ------------- ------------- ------------- ------------- ------------- -------------
+     SPC FORCE TOTALS:    4.009351E-18  4.873213E-17  2.154610E-02  0.0           0.0           0.0         
+     (for output set)
+
+                                                    SPC Force Summary on AUTOSPC'd DOF's
+                                                 (in global coordinate system at each grid)
+        For detailed information on the SPC forces for the AUTOSPC DOF's, set field 7 (AUTOSPC_SPCF) on the PARAM AUTOSPC entry to Y
+
+                              T1             T2             T3             R1             R2             R3
+
+ ABS AUTOSPC FORCES  :   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00
+ AUTOSPC FORCE TOTALS:   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00
+     (for output set)
+
+
+ OUTPUT FOR SUBCASE        2
+ OUTPUT FOR EIGENVECTOR        2
+ PLATE CANTILEVER BUCKLING                                                                                                                                                                                                                                       
+
+                                                       E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                           F O R   E L E M E N T   T Y P E   Q U A D 4  
+  Element Location               N o r m a l   F o r c e s                       M o m e n t s                   T r a n s v e r s e
+     ID                                                                                                        S h e a r   F o r c e s
+                              Nxx           Nyy           Nxy           Mxx           Myy           Mxy            Qx           Qy
+        1                 1.683398E-11  3.790638E-12  3.676891E-12  3.277127E+02  6.317586E+01  1.589607E+01  1.734828E+00 -2.840976E+00
+        2                -1.121735E-11  2.450706E-13  1.187105E-11  2.594722E+02  1.369784E+01 -1.897125E+00  5.089222E+00 -6.116664E-01
+        3                 5.850656E-12 -1.131367E-12 -1.492590E-11  1.346824E+02  2.862509E+00 -1.238148E+01  7.389764E+00 -2.657806E-01
+        4                 2.171271E-11  5.057891E-13 -8.428702E-12 -1.980186E+01  6.317052E-02 -1.401776E+01  8.058658E+00  1.633847E-02
+        5                 1.576760E-11  1.960091E-13  6.971233E-12 -1.698992E+02 -1.824949E+00 -1.219429E+01  6.951079E+00  1.593146E-01
+        6                 2.460733E-11  7.191875E-14 -6.050872E-12 -2.825120E+02 -3.088006E+00 -7.574328E+00  4.310195E+00  2.713250E-01
+        7                 1.428840E-11 -2.020722E-12  4.748660E-12 -3.327982E+02 -3.621523E+00 -1.274325E+00  7.184292E-01  3.186489E-01
+        8                 2.305552E-11  1.514415E-12  1.324978E-12 -3.096631E+02 -3.223119E+00  5.222724E+00 -3.031941E+00  2.838566E-01
+        9                 1.071049E-11 -4.548012E-12  8.462048E-12 -2.182024E+02 -1.181466E+00  1.018190E+01 -6.114129E+00  1.901728E-01
+       10                -1.777413E-12  3.266375E-12  1.647724E-12 -7.853056E+01  5.520714E+00  1.041549E+01 -7.853056E+00 -5.733379E-01
+       11                -1.319975E-11 -2.293475E-12  1.248516E-12  3.277127E+02  6.317586E+01 -1.589607E+01  1.734828E+00  2.840976E+00
+       12                -3.028923E-12 -7.985064E-13  9.761278E-12  2.594722E+02  1.369784E+01  1.897125E+00  5.089222E+00  6.116664E-01
+       13                 8.118127E-13  3.666491E-12 -1.472690E-11  1.346824E+02  2.862509E+00  1.238148E+01  7.389764E+00  2.657806E-01
+       14                -1.315800E-11  6.102888E-13 -2.511621E-12 -1.980186E+01  6.317052E-02  1.401776E+01  8.058658E+00 -1.633847E-02
+       15                -1.192662E-11 -2.404123E-12  3.158846E-12 -1.698992E+02 -1.824949E+00  1.219429E+01  6.951079E+00 -1.593146E-01
+       16                -2.984644E-11 -1.780314E-12 -4.086844E-12 -2.825120E+02 -3.088006E+00  7.574328E+00  4.310195E+00 -2.713250E-01
+       17                -1.535704E-11  3.986772E-12  2.802871E-12 -3.327982E+02 -3.621523E+00  1.274325E+00  7.184292E-01 -3.186489E-01
+       18                -1.398776E-11 -3.743588E-12  1.498020E-12 -3.096631E+02 -3.223119E+00 -5.222724E+00 -3.031941E+00 -2.838566E-01
+       19                -1.461872E-11 -2.786678E-12  4.656432E-12 -2.182024E+02 -1.181466E+00 -1.018190E+01 -6.114129E+00 -1.901728E-01
+       20                -6.780272E-12  4.373899E-12  5.359924E-12 -7.853056E+01  5.520714E+00 -1.041549E+01 -7.853056E+00  5.733379E-01
+                          ------------- ------------- ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    2.460733E-11  4.373899E-12  1.187105E-11  3.277127E+02  6.317586E+01  1.589607E+01  8.058658E+00  2.840976E+00
+                MIN* :   -2.984644E-11 -4.548012E-12 -1.492590E-11 -3.327982E+02 -3.621523E+00 -1.589607E+01 -7.853056E+00 -2.840976E+00
+
+                ABS* :    2.984644E-11  4.548012E-12  1.492590E-11  3.327982E+02  6.317586E+01  1.589607E+01  8.058658E+00  2.840976E+00
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        2
+ OUTPUT FOR EIGENVECTOR        2
+ PLATE CANTILEVER BUCKLING                                                                                                                                                                                                                                       
+
+                                          E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                                                       F O R   E L E M E N T   T Y P E   Q U A D 4  
+    Elem  Location        Fiber      Stresses In Element Coord System     Principal Stresses (Zero Shear)                Transverse   Transverse   % Poly
+     ID                  Distance   Normal-X     Normal-Y     Shear-XY     Angle     Major        Minor      von Mises    Shear-XZ     Shear-YZ    Fit Err
+                                                                                                                         (max through thickness)
+
+        1  CENTER      -1.000E+00  4.91569E+02  9.47638E+01  2.38441E+01    3.43  4.92997E+02  9.33361E+01  4.53589E+02  1.04090E+00 -1.70459E+00
+                        1.000E+00 -4.91569E+02 -9.47638E+01 -2.38441E+01  -86.57 -9.33361E+01 -4.92997E+02  4.53589E+02
+
+        2  CENTER      -1.000E+00  3.89208E+02  2.05468E+01 -2.84569E+00   -0.44  3.89230E+02  2.05248E+01  3.79385E+02  3.05353E+00 -3.67000E-01
+                        1.000E+00 -3.89208E+02 -2.05468E+01  2.84569E+00   89.56 -2.05248E+01 -3.89230E+02  3.79385E+02
+
+        3  CENTER      -1.000E+00  2.02024E+02  4.29376E+00 -1.85722E+01   -5.32  2.03753E+02  2.56445E+00  2.02483E+02  4.43386E+00 -1.59468E-01
+                        1.000E+00 -2.02024E+02 -4.29376E+00  1.85722E+01   84.68 -2.56445E+00 -2.03753E+02  2.02483E+02
+
+        4  CENTER      -1.000E+00 -2.97028E+01  9.47558E-02 -2.10266E+01  -62.66  1.09660E+01 -4.05740E+01  4.70259E+01  4.83519E+00  9.80308E-03
+                        1.000E+00  2.97028E+01 -9.47558E-02  2.10266E+01   27.34  4.05740E+01 -1.09660E+01  4.70259E+01
+
+        5  CENTER      -1.000E+00 -2.54849E+02 -2.73742E+00 -1.82914E+01  -85.87 -1.41724E+00 -2.56169E+02  2.55463E+02  4.17065E+00  9.55888E-02
+                        1.000E+00  2.54849E+02  2.73742E+00  1.82914E+01    4.13  2.56169E+02  1.41724E+00  2.55463E+02
+
+        6  CENTER      -1.000E+00 -4.23768E+02 -4.63201E+00 -1.13615E+01  -88.45 -4.32426E+00 -4.24076E+02  4.21930E+02  2.58612E+00  1.62795E-01
+                        1.000E+00  4.23768E+02  4.63201E+00  1.13615E+01    1.55  4.24076E+02  4.32426E+00  4.21930E+02
+
+        7  CENTER      -1.000E+00 -4.99197E+02 -5.43228E+00 -1.91149E+00  -89.78 -5.42488E+00 -4.99205E+02  4.96514E+02  4.31057E-01  1.91189E-01
+                        1.000E+00  4.99197E+02  5.43228E+00  1.91149E+00    0.22  4.99205E+02  5.42488E+00  4.96514E+02
+
+        8  CENTER      -1.000E+00 -4.64495E+02 -4.83468E+00  7.83409E+00   89.02 -4.70120E+00 -4.64628E+02  4.62295E+02 -1.81916E+00  1.70314E-01
+                        1.000E+00  4.64495E+02  4.83468E+00 -7.83409E+00   -0.98  4.64628E+02  4.70120E+00  4.62295E+02
+
+        9  CENTER      -1.000E+00 -3.27304E+02 -1.77220E+00  1.52728E+01   87.32 -1.05722E+00 -3.28019E+02  3.27491E+02 -3.66848E+00  1.14104E-01
+                        1.000E+00  3.27304E+02  1.77220E+00 -1.52728E+01   -2.68  3.28019E+02  1.05722E+00  3.27491E+02
+
+       10  CENTER      -1.000E+00 -1.17796E+02  8.28107E+00  1.56232E+01   83.04  1.01882E+01 -1.19703E+02  1.25109E+02 -4.71183E+00 -3.44003E-01
+                        1.000E+00  1.17796E+02 -8.28107E+00 -1.56232E+01   -6.96  1.19703E+02 -1.01882E+01  1.25109E+02
+
+       11  CENTER      -1.000E+00  4.91569E+02  9.47638E+01 -2.38441E+01   -3.43  4.92997E+02  9.33361E+01  4.53589E+02  1.04090E+00  1.70459E+00
+                        1.000E+00 -4.91569E+02 -9.47638E+01  2.38441E+01   86.57 -9.33361E+01 -4.92997E+02  4.53589E+02
+
+       12  CENTER      -1.000E+00  3.89208E+02  2.05468E+01  2.84569E+00    0.44  3.89230E+02  2.05248E+01  3.79385E+02  3.05353E+00  3.67000E-01
+                        1.000E+00 -3.89208E+02 -2.05468E+01 -2.84569E+00  -89.56 -2.05248E+01 -3.89230E+02  3.79385E+02
+
+       13  CENTER      -1.000E+00  2.02024E+02  4.29376E+00  1.85722E+01    5.32  2.03753E+02  2.56445E+00  2.02483E+02  4.43386E+00  1.59468E-01
+                        1.000E+00 -2.02024E+02 -4.29376E+00 -1.85722E+01  -84.68 -2.56445E+00 -2.03753E+02  2.02483E+02
+
+       14  CENTER      -1.000E+00 -2.97028E+01  9.47558E-02  2.10266E+01   62.66  1.09660E+01 -4.05740E+01  4.70259E+01  4.83519E+00 -9.80308E-03
+                        1.000E+00  2.97028E+01 -9.47558E-02 -2.10266E+01  -27.34  4.05740E+01 -1.09660E+01  4.70259E+01
+
+       15  CENTER      -1.000E+00 -2.54849E+02 -2.73742E+00  1.82914E+01   85.87 -1.41724E+00 -2.56169E+02  2.55463E+02  4.17065E+00 -9.55888E-02
+                        1.000E+00  2.54849E+02  2.73742E+00 -1.82914E+01   -4.13  2.56169E+02  1.41724E+00  2.55463E+02
+
+       16  CENTER      -1.000E+00 -4.23768E+02 -4.63201E+00  1.13615E+01   88.45 -4.32426E+00 -4.24076E+02  4.21930E+02  2.58612E+00 -1.62795E-01
+                        1.000E+00  4.23768E+02  4.63201E+00 -1.13615E+01   -1.55  4.24076E+02  4.32426E+00  4.21930E+02
+
+       17  CENTER      -1.000E+00 -4.99197E+02 -5.43228E+00  1.91149E+00   89.78 -5.42488E+00 -4.99205E+02  4.96514E+02  4.31057E-01 -1.91189E-01
+                        1.000E+00  4.99197E+02  5.43228E+00 -1.91149E+00   -0.22  4.99205E+02  5.42488E+00  4.96514E+02
+
+       18  CENTER      -1.000E+00 -4.64495E+02 -4.83468E+00 -7.83409E+00  -89.02 -4.70120E+00 -4.64628E+02  4.62295E+02 -1.81916E+00 -1.70314E-01
+                        1.000E+00  4.64495E+02  4.83468E+00  7.83409E+00    0.98  4.64628E+02  4.70120E+00  4.62295E+02
+
+       19  CENTER      -1.000E+00 -3.27304E+02 -1.77220E+00 -1.52728E+01  -87.32 -1.05722E+00 -3.28019E+02  3.27491E+02 -3.66848E+00 -1.14104E-01
+                        1.000E+00  3.27304E+02  1.77220E+00  1.52728E+01    2.68  3.28019E+02  1.05722E+00  3.27491E+02
+
+       20  CENTER      -1.000E+00 -1.17796E+02  8.28107E+00 -1.56232E+01  -83.04  1.01882E+01 -1.19703E+02  1.25109E+02 -4.71183E+00  3.44003E-01
+                        1.000E+00  1.17796E+02 -8.28107E+00  1.56232E+01    6.96  1.19703E+02 -1.01882E+01  1.25109E+02
+                                  ------------ ------------ ------------         ------------ ------------ ------------ ------------ ------------ --------
+ MAX* :                            4.99197E+02  9.47638E+01  2.38441E+01          4.99205E+02  9.33361E+01  4.96514E+02  4.83519E+00  1.70459E+00  0.0E+00
+ MIN* :                           -4.99197E+02 -9.47638E+01 -2.38441E+01         -9.33361E+01 -4.99205E+02  4.70259E+01 -4.71183E+00 -1.70459E+00  0.0E+00
+
+ ABS* :                            4.99197E+02  9.47638E+01  2.38441E+01          4.99205E+02  4.99205E+02  4.96514E+02  4.83519E+00  1.70459E+00  0.0E+00
+ *for output set
+
+
+ OUTPUT FOR SUBCASE        2
+ OUTPUT FOR EIGENVECTOR        3
+ PLATE CANTILEVER BUCKLING                                                                                                                                                                                                                                       
+
+                                                         E I G E N V E C T O R
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+              1        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              2        0  5.840043E-15  4.729118E-15 -6.581854E-01 -1.294949E-02  7.023041E-02  0.0         
+              3        0  3.215164E-15  1.452549E-14 -2.531775E+00 -3.675292E-04  1.055818E-01  0.0         
+              4        0  6.468541E-15  1.495947E-14 -4.486808E+00  1.632229E-02  7.705942E-02  0.0         
+              5        0  1.443363E-14  1.937913E-14 -5.343353E+00  2.371027E-02  2.915860E-03  0.0         
+              6        0  1.977662E-14  4.129761E-14 -4.592884E+00  1.715007E-02 -7.295874E-02  0.0         
+              7        0  3.200689E-14  6.190659E-14 -2.679280E+00  4.473459E-04 -1.056509E-01  0.0         
+              8        0  3.829202E-14  1.005125E-13 -7.351565E-01 -1.653028E-02 -7.580350E-02  0.0         
+              9        0  4.733607E-14  1.423047E-13  8.922003E-02 -2.379864E-02 -1.118942E-03  0.0         
+             10        0  5.138280E-14  1.963991E-13 -6.923350E-01 -1.758267E-02  7.426907E-02  0.0         
+             11        0  5.293347E-14  2.446539E-13 -2.599801E+00 -3.704766E-03  1.048988E-01  0.0         
+             12        0  0.0           0.0           0.0           0.0           0.0           0.0         
+             13        0  1.062473E-15  4.155764E-15 -7.620143E-01  4.303911E-15  7.099189E-02  0.0         
+             14        0 -9.901630E-16  1.659047E-14 -2.533532E+00  8.037933E-15  1.004265E-01  0.0         
+             15        0 -1.423290E-15  1.160303E-14 -4.331550E+00 -6.395153E-15  7.318540E-02  0.0         
+             16        0  2.413938E-17  2.009215E-14 -5.118066E+00 -1.091566E-14  2.778410E-03  0.0         
+             17        0  1.569535E-15  3.859081E-14 -4.429975E+00 -5.721186E-15 -6.923491E-02  0.0         
+             18        0  2.519922E-17  6.143989E-14 -2.675040E+00 -4.339397E-16 -1.002576E-01  0.0         
+             19        0  2.529283E-16  9.822908E-14 -8.921937E-01 -1.183143E-14 -7.193151E-02  0.0         
+             20        0  9.870135E-16  1.422917E-13 -1.373935E-01 -2.784995E-14 -9.655855E-04  0.0         
+             21        0  2.182723E-15  1.932372E-13 -8.599337E-01 -4.143788E-14  7.074747E-02  0.0         
+             22        0 -5.315298E-16  2.496543E-13 -2.655772E+00 -5.503034E-14  1.024799E-01  0.0         
+             23        0  0.0           0.0           0.0           0.0           0.0           0.0         
+             24        0 -6.598607E-15  4.901749E-15 -6.581854E-01  1.294949E-02  7.023041E-02  0.0         
+             25        0 -5.910309E-15  1.595190E-14 -2.531775E+00  3.675292E-04  1.055818E-01  0.0         
+             26        0 -5.762390E-15  1.376811E-14 -4.486808E+00 -1.632229E-02  7.705942E-02  0.0         
+             27        0 -1.309901E-14  1.993116E-14 -5.343353E+00 -2.371027E-02  2.915860E-03  0.0         
+             28        0 -1.960835E-14  3.928579E-14 -4.592884E+00 -1.715007E-02 -7.295874E-02  0.0         
+             29        0 -3.076740E-14  6.386651E-14 -2.679280E+00 -4.473459E-04 -1.056509E-01  0.0         
+             30        0 -3.821625E-14  9.955559E-14 -7.351565E-01  1.653028E-02 -7.580350E-02  0.0         
+             31        0 -4.456622E-14  1.412200E-13  8.922003E-02  2.379864E-02 -1.118942E-03  0.0         
+             32        0 -5.171560E-14  1.950673E-13 -6.923350E-01  1.758267E-02  7.426907E-02  0.0         
+             33        0 -5.250405E-14  2.505103E-13 -2.599801E+00  3.704766E-03  1.048988E-01  0.0         
+                         ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    5.293347E-14  2.505103E-13  8.922003E-02  2.379864E-02  1.055818E-01  0.0         
+                MIN* :   -5.250405E-14  0.0          -5.343353E+00 -2.379864E-02 -1.056509E-01  0.0         
+
+                ABS* :    5.293347E-14  2.505103E-13  5.343353E+00  2.379864E-02  1.056509E-01  0.0         
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        2
+ OUTPUT FOR EIGENVECTOR        3
+ PLATE CANTILEVER BUCKLING                                                                                                                                                                                                                                       
+
+                                                          S P C   F O R C E S
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+              1        0  5.236508E-17  5.996930E-17 -9.325142E-03  0.0           0.0           0.0         
+             12        0  1.279955E-17  1.025123E-16 -1.692530E-02  0.0           0.0           0.0         
+             23        0 -4.710463E-17  6.134981E-17 -9.325142E-03  0.0           0.0           0.0         
+                         ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    5.236508E-17  1.025123E-16  0.0           0.0           0.0           0.0         
+                MIN* :   -4.710463E-17  0.0          -1.692530E-02  0.0           0.0           0.0         
+
+                ABS* :    5.236508E-17  1.025123E-16  1.692530E-02  0.0           0.0           0.0         
+                *for output set
+                         ------------- ------------- ------------- ------------- ------------- -------------
+     SPC FORCE TOTALS:    1.806000E-17  2.238314E-16 -3.557558E-02  0.0           0.0           0.0         
+     (for output set)
+
+                                                    SPC Force Summary on AUTOSPC'd DOF's
+                                                 (in global coordinate system at each grid)
+        For detailed information on the SPC forces for the AUTOSPC DOF's, set field 7 (AUTOSPC_SPCF) on the PARAM AUTOSPC entry to Y
+
+                              T1             T2             T3             R1             R2             R3
+
+ ABS AUTOSPC FORCES  :   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00
+ AUTOSPC FORCE TOTALS:   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00
+     (for output set)
+
+
+ OUTPUT FOR SUBCASE        2
+ OUTPUT FOR EIGENVECTOR        3
+ PLATE CANTILEVER BUCKLING                                                                                                                                                                                                                                       
+
+                                                       E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                           F O R   E L E M E N T   T Y P E   Q U A D 4  
+  Element Location               N o r m a l   F o r c e s                       M o m e n t s                   T r a n s v e r s e
+     ID                                                                                                        S h e a r   F o r c e s
+                              Nxx           Nyy           Nxy           Mxx           Myy           Mxy            Qx           Qy
+        1                 7.765973E-11  1.727770E-11  1.658722E-11 -5.282210E+02 -1.131431E+02 -1.845708E+01 -8.272775E+00  4.562391E+00
+        2                -4.880800E-11  1.019692E-12  5.350230E-11 -2.338115E+02 -2.353388E+01  2.285200E+01 -2.116817E+01  1.271758E+00
+        3                 2.807094E-11 -5.138962E-12 -6.724291E-11  1.960659E+02  2.978127E+00  3.462190E+01 -2.181957E+01 -2.870674E-01
+        4                 9.945565E-11  2.080860E-12 -3.793142E-11  5.097722E+02  1.281773E+01  1.534540E+01 -9.551058E+00 -1.184896E+00
+        5                 7.257989E-11  8.392841E-13  3.150231E-11  5.216531E+02  1.348476E+01 -1.365886E+01  8.362970E+00 -1.219211E+00
+        6                 1.123141E-10  3.724850E-13 -2.718175E-11  2.247523E+02  5.834751E+00 -3.475741E+01  2.132711E+01 -5.273517E-01
+        7                 6.562853E-11 -9.188090E-12  2.170415E-11 -2.051869E+02 -5.265783E+00 -3.532691E+01  2.166681E+01  4.791440E-01
+        8                 1.048756E-10  7.350353E-12  5.923004E-12 -5.136608E+02 -1.294701E+01 -1.520305E+01  9.180576E+00  1.171655E+00
+        9                 4.949964E-11 -1.848670E-11  3.832820E-11 -5.180257E+02 -1.057313E+01  1.290184E+01 -8.744088E+00  1.189092E+00
+       10                -7.062197E-12  1.718479E-11  8.104165E-12 -2.152924E+02  9.918302E+00  2.667862E+01 -2.152924E+01 -1.135544E+00
+       11                -6.129621E-11 -1.055602E-11  5.639441E-12 -5.282210E+02 -1.131431E+02  1.845708E+01 -8.272775E+00 -4.562391E+00
+       12                -1.537055E-11 -3.483331E-12  4.403391E-11 -2.338115E+02 -2.353388E+01 -2.285200E+01 -2.116817E+01 -1.271758E+00
+       13                 1.993177E-12  1.662620E-11 -6.635388E-11  1.960659E+02  2.978127E+00 -3.462190E+01 -2.181957E+01  2.870674E-01
+       14                -6.101503E-11  2.738339E-12 -1.134843E-11  5.097722E+02  1.281773E+01 -1.534540E+01 -9.551058E+00  1.184896E+00
+       15                -5.542787E-11 -1.102149E-11  1.434564E-11  5.216531E+02  1.348476E+01  1.365886E+01  8.362970E+00  1.219211E+00
+       16                -1.357719E-10 -7.954743E-12 -1.833739E-11  2.247523E+02  5.834751E+00  3.475741E+01  2.132711E+01  5.273517E-01
+       17                -7.032896E-11  1.830919E-11  1.298967E-11 -2.051869E+02 -5.265783E+00  3.532691E+01  2.166681E+01 -4.791440E-01
+       18                -6.391669E-11 -1.649939E-11  6.884332E-12 -5.136608E+02 -1.294701E+01  1.520305E+01  9.180576E+00 -1.171655E+00
+       19                -6.607103E-11 -1.185831E-11  2.156988E-11 -5.180257E+02 -1.057313E+01 -1.290184E+01 -8.744088E+00 -1.189092E+00
+       20                -3.111794E-11  1.886818E-11  2.418730E-11 -2.152924E+02  9.918302E+00 -2.667862E+01 -2.152924E+01  1.135544E+00
+                          ------------- ------------- ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    1.123141E-10  1.886818E-11  5.350230E-11  5.216531E+02  1.348476E+01  3.532691E+01  2.166681E+01  4.562391E+00
+                MIN* :   -1.357719E-10 -1.848670E-11 -6.724291E-11 -5.282210E+02 -1.131431E+02 -3.532691E+01 -2.181957E+01 -4.562391E+00
+
+                ABS* :    1.357719E-10  1.886818E-11  6.724291E-11  5.282210E+02  1.131431E+02  3.532691E+01  2.181957E+01  4.562391E+00
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        2
+ OUTPUT FOR EIGENVECTOR        3
+ PLATE CANTILEVER BUCKLING                                                                                                                                                                                                                                       
+
+                                          E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                                                       F O R   E L E M E N T   T Y P E   Q U A D 4  
+    Elem  Location        Fiber      Stresses In Element Coord System     Principal Stresses (Zero Shear)                Transverse   Transverse   % Poly
+     ID                  Distance   Normal-X     Normal-Y     Shear-XY     Angle     Major        Minor      von Mises    Shear-XZ     Shear-YZ    Fit Err
+                                                                                                                         (max through thickness)
+
+        1  CENTER      -1.000E+00 -7.92331E+02 -1.69715E+02 -2.76856E+01  -87.46 -1.68486E+02 -7.93560E+02  7.24169E+02 -4.96367E+00  2.73743E+00
+                        1.000E+00  7.92331E+02  1.69715E+02  2.76856E+01    2.54  7.93560E+02  1.68486E+02  7.24169E+02
+
+        2  CENTER      -1.000E+00 -3.50717E+02 -3.53008E+01  3.42780E+01   83.87 -3.16186E+01 -3.54399E+02  3.39696E+02 -1.27009E+01  7.63055E-01
+                        1.000E+00  3.50717E+02  3.53008E+01 -3.42780E+01   -6.13  3.54399E+02  3.16186E+01  3.39696E+02
+
+        3  CENTER      -1.000E+00  2.94099E+02  4.46719E+00  5.19329E+01    9.86  3.03129E+02 -4.56315E+00  3.05436E+02 -1.30917E+01 -1.72240E-01
+                        1.000E+00 -2.94099E+02 -4.46719E+00 -5.19329E+01  -80.14  4.56315E+00 -3.03129E+02  3.05436E+02
+
+        4  CENTER      -1.000E+00  7.64658E+02  1.92266E+01  2.30181E+01    1.77  7.65368E+02  1.85165E+01  7.56280E+02 -5.73063E+00 -7.10938E-01
+                        1.000E+00 -7.64658E+02 -1.92266E+01 -2.30181E+01  -88.23 -1.85165E+01 -7.65368E+02  7.56280E+02
+
+        5  CENTER      -1.000E+00  7.82480E+02  2.02271E+01 -2.04883E+01   -1.54  7.83030E+02  1.96768E+01  7.73379E+02  5.01778E+00 -7.31527E-01
+                        1.000E+00 -7.82480E+02 -2.02271E+01  2.04883E+01   88.46 -1.96768E+01 -7.83030E+02  7.73379E+02
+
+        6  CENTER      -1.000E+00  3.37129E+02  8.75213E+00 -5.21361E+01   -8.81  3.45207E+02  6.73268E-01  3.44871E+02  1.27963E+01 -3.16411E-01
+                        1.000E+00 -3.37129E+02 -8.75213E+00  5.21361E+01   81.19 -6.73268E-01 -3.45207E+02  3.44871E+02
+
+        7  CENTER      -1.000E+00 -3.07780E+02 -7.89867E+00 -5.29904E+01  -80.27  1.18952E+00 -3.16869E+02  3.17465E+02  1.30001E+01  2.87486E-01
+                        1.000E+00  3.07780E+02  7.89867E+00  5.29904E+01    9.73  3.16869E+02 -1.18952E+00  3.17465E+02
+
+        8  CENTER      -1.000E+00 -7.70491E+02 -1.94205E+01 -2.28046E+01  -88.26 -1.87287E+01 -7.71183E+02  7.61991E+02  5.50835E+00  7.02993E-01
+                        1.000E+00  7.70491E+02  1.94205E+01  2.28046E+01    1.74  7.71183E+02  1.87287E+01  7.61991E+02
+
+        9  CENTER      -1.000E+00 -7.77039E+02 -1.58597E+01  1.93528E+01   88.54 -1.53680E+01 -7.77530E+02  7.69961E+02 -5.24645E+00  7.13455E-01
+                        1.000E+00  7.77039E+02  1.58597E+01 -1.93528E+01   -1.46  7.77530E+02  1.53680E+01  7.69961E+02
+
+       10  CENTER      -1.000E+00 -3.22939E+02  1.48775E+01  4.00179E+01   83.34  1.95533E+01 -3.27614E+02  3.37816E+02 -1.29175E+01 -6.81327E-01
+                        1.000E+00  3.22939E+02 -1.48775E+01 -4.00179E+01   -6.66  3.27614E+02 -1.95533E+01  3.37816E+02
+
+       11  CENTER      -1.000E+00 -7.92331E+02 -1.69715E+02  2.76856E+01   87.46 -1.68486E+02 -7.93560E+02  7.24169E+02 -4.96367E+00 -2.73743E+00
+                        1.000E+00  7.92331E+02  1.69715E+02 -2.76856E+01   -2.54  7.93560E+02  1.68486E+02  7.24169E+02
+
+       12  CENTER      -1.000E+00 -3.50717E+02 -3.53008E+01 -3.42780E+01  -83.87 -3.16186E+01 -3.54399E+02  3.39696E+02 -1.27009E+01 -7.63055E-01
+                        1.000E+00  3.50717E+02  3.53008E+01  3.42780E+01    6.13  3.54399E+02  3.16186E+01  3.39696E+02
+
+       13  CENTER      -1.000E+00  2.94099E+02  4.46719E+00 -5.19329E+01   -9.86  3.03129E+02 -4.56315E+00  3.05436E+02 -1.30917E+01  1.72240E-01
+                        1.000E+00 -2.94099E+02 -4.46719E+00  5.19329E+01   80.14  4.56315E+00 -3.03129E+02  3.05436E+02
+
+       14  CENTER      -1.000E+00  7.64658E+02  1.92266E+01 -2.30181E+01   -1.77  7.65368E+02  1.85165E+01  7.56280E+02 -5.73063E+00  7.10938E-01
+                        1.000E+00 -7.64658E+02 -1.92266E+01  2.30181E+01   88.23 -1.85165E+01 -7.65368E+02  7.56280E+02
+
+       15  CENTER      -1.000E+00  7.82480E+02  2.02271E+01  2.04883E+01    1.54  7.83030E+02  1.96768E+01  7.73379E+02  5.01778E+00  7.31527E-01
+                        1.000E+00 -7.82480E+02 -2.02271E+01 -2.04883E+01  -88.46 -1.96768E+01 -7.83030E+02  7.73379E+02
+
+       16  CENTER      -1.000E+00  3.37129E+02  8.75213E+00  5.21361E+01    8.81  3.45207E+02  6.73268E-01  3.44871E+02  1.27963E+01  3.16411E-01
+                        1.000E+00 -3.37129E+02 -8.75213E+00 -5.21361E+01  -81.19 -6.73268E-01 -3.45207E+02  3.44871E+02
+
+       17  CENTER      -1.000E+00 -3.07780E+02 -7.89867E+00  5.29904E+01   80.27  1.18952E+00 -3.16869E+02  3.17465E+02  1.30001E+01 -2.87486E-01
+                        1.000E+00  3.07780E+02  7.89867E+00 -5.29904E+01   -9.73  3.16869E+02 -1.18952E+00  3.17465E+02
+
+       18  CENTER      -1.000E+00 -7.70491E+02 -1.94205E+01  2.28046E+01   88.26 -1.87287E+01 -7.71183E+02  7.61991E+02  5.50835E+00 -7.02993E-01
+                        1.000E+00  7.70491E+02  1.94205E+01 -2.28046E+01   -1.74  7.71183E+02  1.87287E+01  7.61991E+02
+
+       19  CENTER      -1.000E+00 -7.77039E+02 -1.58597E+01 -1.93528E+01  -88.54 -1.53680E+01 -7.77530E+02  7.69961E+02 -5.24645E+00 -7.13455E-01
+                        1.000E+00  7.77039E+02  1.58597E+01  1.93528E+01    1.46  7.77530E+02  1.53680E+01  7.69961E+02
+
+       20  CENTER      -1.000E+00 -3.22939E+02  1.48775E+01 -4.00179E+01  -83.34  1.95533E+01 -3.27614E+02  3.37816E+02 -1.29175E+01  6.81327E-01
+                        1.000E+00  3.22939E+02 -1.48775E+01  4.00179E+01    6.66  3.27614E+02 -1.95533E+01  3.37816E+02
+                                  ------------ ------------ ------------         ------------ ------------ ------------ ------------ ------------ --------
+ MAX* :                            7.92331E+02  1.69715E+02  5.29904E+01          7.93560E+02  1.68486E+02  7.73379E+02  1.30001E+01  2.73743E+00  0.0E+00
+ MIN* :                           -7.92331E+02 -1.69715E+02 -5.29904E+01         -1.68486E+02 -7.93560E+02  3.05436E+02 -1.30917E+01 -2.73743E+00  0.0E+00
+
+ ABS* :                            7.92331E+02  1.69715E+02  5.29904E+01          7.93560E+02  7.93560E+02  7.73379E+02  1.30917E+01  2.73743E+00  0.0E+00
+ *for output set
+
+ >> LINK  9 END
+
+    Total CPU time =  2.34E-01 seconds
+
+ >> MYSTRAN END    : 12/22/2026 at 21:59:49.347
+
+                                          * * * END OF JOB * * *

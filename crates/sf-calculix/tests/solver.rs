@@ -98,7 +98,7 @@ fn shell_conventions_match_nastran() {
     let push = Load::Pressure { element: 1, pressure: 1.0, face: None, direction: None };
     m.load_sets.insert(1, LoadSet { id: 1, title: String::new(), loads: vec![push] });
     let sub = Subcase { id: 1, load_set: Some(1), constraint_set: Some(1), ..Subcase::default() };
-    let mut a = Analysis { id: 1, title: String::new(), solver: "calculix".into(), kind: AnalysisKind::Static, subcases: vec![sub], outputs: OutputRequests::default(), params: Default::default(), extra_lines: Vec::new() };
+    let mut a = Analysis { id: 1, title: String::new(), solver: "calculix".into(), kind: AnalysisKind::Static, subcases: vec![sub], outputs: OutputRequests::default(), params: Default::default(), extra_lines: Vec::new(), solution: Default::default() };
     let opts = Options { print_dat: true, ..Options::default() };
     let text = write_inp(&m, Some(&a), &opts).unwrap().text;
     assert!(displacement(&solve(&ccx, "pressure", &text), 101)[2] > 0.0, "{text}");
@@ -147,7 +147,7 @@ fn solid_face_pressure_acts_on_the_named_face() {
         let load = Load::Pressure { element: 1, pressure: 1.0, face: Some((n[a], n[b])), direction: None };
         m.load_sets.insert(1, LoadSet { id: 1, title: String::new(), loads: vec![load] });
         let sub = Subcase { id: 1, load_set: Some(1), constraint_set: Some(1), ..Subcase::default() };
-        let an = Analysis { id: 1, title: String::new(), solver: "calculix".into(), kind: AnalysisKind::Static, subcases: vec![sub], outputs: OutputRequests::default(), params: Default::default(), extra_lines: Vec::new() };
+        let an = Analysis { id: 1, title: String::new(), solver: "calculix".into(), kind: AnalysisKind::Static, subcases: vec![sub], outputs: OutputRequests::default(), params: Default::default(), extra_lines: Vec::new(), solution: Default::default() };
         let text = write_inp(&m, Some(&an), &Options { print_dat: true, ..Options::default() }).unwrap().text;
         let u = displacement(&solve(&ccx, &format!("face{i}"), &text), n[probe]);
         assert!((u[axis] - sign * 0.001).abs() < 1e-7, "face {i}: {u:?}\n{text}");

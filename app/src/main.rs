@@ -17,13 +17,16 @@ mod includes;
 mod interop;
 mod log;
 mod menus;
+mod meshing;
 mod model_ops;
 mod panes;
 mod post;
 mod recovery;
 mod safeio;
+mod script;
 mod settings;
 mod shot;
+mod solve;
 mod state;
 mod theme;
 mod toolbars;
@@ -37,7 +40,8 @@ use std::sync::{Arc, Mutex};
 use theme::ThemeChoice;
 
 const USAGE: &str = "stressfield [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo] [--theme dark|light] [--settings <file>] \
-[--show <spec>[,<spec>...]] [--shot <file.png>]";
+[--show <spec>[,<spec>...]] [--shot <file.png>] [--solvers <dir>]... [--analyze <id|all>]... \
+[--run <script> [--arg <name>=<value>]... [--allow <folder>]...]";
 
 #[derive(Default, Debug, PartialEq)]
 struct Args {
@@ -50,6 +54,15 @@ struct Args {
     shot: Option<PathBuf>,
     help: bool,
     crash_test: Option<crash::Test>,
+    /// Extra folders holding solvers.
+    solvers: Vec<PathBuf>,
+    /// Analyses to run before the picture, or before leaving.
+    analyze: Vec<solve::Which>,
+    /// A script to run: without a window, unless a picture is asked for.
+    run: Option<PathBuf>,
+    run_args: Vec<(String, String)>,
+    /// Further folders the script may use.
+    allow: Vec<PathBuf>,
 }
 
 fn parse_args(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args, String> {
@@ -66,6 +79,21 @@ fn parse_args(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args
                 out.crash_test = Some(crash::Test::from_key(&kind).ok_or_else(|| format!("unknown crash test '{kind}'"))?);
             }
             "--results" => out.results.push(value()?.into()),
+            "--solvers" => out.solvers.push(value()?.into()),
+            "--run" => out.run = Some(value()?.into()),
+            "--allow" => out.allow.push(value()?.into()),
+            "--arg" => {
+                let pair = value()?.to_string_lossy().into_owned();
+                let (name, v) = pair.split_once('=').ok_or_else(|| format!("--arg wants name=value, not '{pair}'"))?;
+                out.run_args.push((name.to_string(), v.to_string()));
+            }
+            "--analyze" => {
+                let which = value()?.to_string_lossy().into_owned();
+                out.analyze.push(match which.as_str() {
+                    "all" => solve::Which::All,
+                    id => solve::Which::One(id.parse().map_err(|_| format!("--analyze wants an analysis id or all, not '{id}'"))?),
+                });
+            }
             "--settings" => out.settings = Some(value()?.into()),
             "--shot" => out.shot = Some(value()?.into()),
             "--show" => out.show.extend(shot::parse_show(&value()?.to_string_lossy())?),
@@ -99,9 +127,13 @@ fn startup_state(args: &Args) -> state::AppState {
     let defaults = std::env::current_exe().ok().map(|p| p.with_file_name(settings::DEFAULTS_FILE));
     let defaults = defaults.filter(|_| !picture || read_from.is_some());
     let (settings, warning) = Settings::load_layered(defaults.as_deref(), read_from.as_deref());
-    let write_to = if picture { None } else { read_from };
+    // A scripted run changes nothing of the user's.
+    let scripted = !args.analyze.is_empty() || args.run.is_some();
+    let write_to = if picture || scripted { None } else { read_from };
     let mut s = state::AppState::new(settings, write_to);
     s.theme_override = args.theme;
+    s.script.allow = args.allow.iter().map(|d| std::path::absolute(d).unwrap_or_else(|_| d.clone())).collect();
+    s.solve.solver_dirs = args.solvers.iter().map(|d| std::path::absolute(d).unwrap_or_else(|_| d.clone())).collect();
     s.log.info(format!("Stressfield {} ready.", env!("CARGO_PKG_VERSION")));
     if let Some(w) = warning {
         s.log.warn(w);
@@ -110,7 +142,7 @@ fn startup_state(args: &Args) -> state::AppState {
         commands::dispatch(&mut s, commands::command_for(file.clone()));
     } else if args.demo {
         commands::dispatch(&mut s, Command::OpenExample);
-    } else if !picture {
+    } else if !picture && !scripted {
         match s.settings.startup {
             Startup::Empty => {}
             Startup::Example => commands::dispatch(&mut s, Command::OpenExample),
@@ -130,6 +162,9 @@ fn startup_state(args: &Args) -> state::AppState {
 /// Starts the log file, crash folder and recovery session. A picture run
 /// writes none of them; asked to show the recovery dialog it only looks.
 fn start_safety(s: &mut state::AppState, args: &Args) {
+    if args.shot.is_none() && (!args.analyze.is_empty() || args.run.is_some()) {
+        return;
+    }
     let folder = s.settings.safety.recovery_folder();
     if args.shot.is_some() {
         let asked = args.settings.is_some() && args.show.contains(&shot::Show::Recovery);
@@ -157,6 +192,10 @@ fn start_safety(s: &mut state::AppState, args: &Args) {
 }
 
 fn main() -> ExitCode {
+    // So that a windowed build can print to the console it was started from.
+    if std::env::args_os().any(|a| a == "--run" || a == "--help" || a == "-h") {
+        script::cli::attach_console();
+    }
     let args = match parse_args(std::env::args_os().skip(1)) {
         Ok(a) => a,
         Err(e) => {
@@ -181,6 +220,29 @@ fn main() -> ExitCode {
     }) else {
         crash::die(None)
     };
+    let mut analyzed = true;
+    if !args.analyze.is_empty() {
+        // On this thread, so the results are there for what follows.
+        let Some(ok) = crash::guard(|| solve::run_blocking(&mut state, &args.analyze)) else { crash::die(None) };
+        analyzed = ok;
+        print_log(&state);
+        if args.shot.is_none() && args.run.is_none() {
+            return if analyzed { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+        }
+    }
+    let mut scripted = true;
+    if let Some(path) = &args.run {
+        // A model that could not be read must not go unnoticed.
+        let unread = state.log.entries.iter().any(|e| e.level == log::Level::Error);
+        if unread {
+            print_log(&state);
+        }
+        let Some(ok) = crash::guard(|| !unread && script::cli::run(&mut state, path, &args.run_args)) else { crash::die(None) };
+        scripted = ok;
+        if args.shot.is_none() {
+            return if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+        }
+    }
     let force_menu = shot::apply(&mut state, &args.show);
     let failed: Arc<Mutex<Option<String>>> = Arc::default();
     let shot = args.shot.clone().map(|p| shot::Shot::new(p, failed.clone()));
@@ -219,7 +281,18 @@ fn main() -> ExitCode {
             eprintln!("stressfield: {e}");
             ExitCode::FAILURE
         }
-        None => ExitCode::SUCCESS,
+        None if analyzed && scripted => ExitCode::SUCCESS,
+        None => ExitCode::FAILURE,
+    }
+}
+
+/// The message log on the console, for `--analyze`.
+fn print_log(s: &state::AppState) {
+    use std::io::Write as _;
+    let mut out = std::io::stdout().lock();
+    for e in &s.log.entries {
+        // A windowed program may have no console; that is not a failure.
+        let _ = writeln!(out, "{}", e.line());
     }
 }
 

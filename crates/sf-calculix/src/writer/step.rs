@@ -421,11 +421,8 @@ impl<'a> Writer<'a> {
 
         self.not_written(initial.map(|s| s.id));
 
-        let extra: &[String] = analysis.map_or(&[], |a| &a.extra_lines);
-        for l in extra {
-            if let Some(rest) = l.strip_prefix("MODEL:") {
-                self.line(rest);
-            }
+        for l in std::mem::take(&mut self.model_lines) {
+            self.line(l);
         }
 
         if let Some(a) = analysis {
@@ -627,7 +624,7 @@ impl<'a> Writer<'a> {
             self.line(block);
         }
         if index + 1 == a.subcases.len() {
-            for l in a.extra_lines.iter().filter(|l| !l.starts_with("MODEL:")) {
+            for l in std::mem::take(&mut self.step_lines) {
                 self.line(l);
             }
         }

@@ -21,7 +21,6 @@ shot light --theme light
 shot menu-file --show menu:file
 shot menu-model --show menu:model
 shot prefs-appearance --show prefs:appearance
-shot prefs-solvers --show prefs:solvers
 shot select-material --show select:material:1
 shot select-laminate --show select:property:3
 shot about --show about
@@ -86,3 +85,32 @@ shot strength-edit-laminate $demo/plate_laminate.bdf --results $f06 \
 shot strength-calculators --show strength:calc:flexibility
 shot strength-light $plate --results $f06 --theme light \
     --show "checks:$demo/plate.checks.json,strength:run,strength:select:1,strength:report:$out/strength-report.html"
+# Analysis Manager and solver runs. The decks are copied, so that job folders
+# are made beside the copies and not among the fixtures.
+work="$out/work/test folder é"
+rm -rf "$out/work"
+mkdir -p "$work"
+cp fixtures/plate_cantilever/plate_cantilever_static.{bdf,inp} "$work/"
+shot analysis-manager "$work/plate_cantilever_static.inp" --solvers solvers --show analysis-manager:1
+shot analysis-preview "$work/plate_cantilever_static.inp" --solvers solvers --show preview:1
+shot analysis-log "$work/plate_cantilever_static.bdf" --solvers solvers --analyze 1 --show jobs
+shot solved-mystran "$work/plate_cantilever_static.bdf" --solvers solvers --analyze 1 \
+    --show "contour:1:Plate Top VonMises Stress,deform:auto"
+shot solved-calculix "$work/plate_cantilever_static.inp" --solvers solvers --analyze 1 \
+    --show "contour:1:Total Translation,deform:auto"
+shot prefs-solvers --solvers solvers --show prefs:solvers
+# Hand-built mesh.
+shot mesh-toolbox --show mesh:toolbox
+shot mesh-between --show "mesh:between,view:top"
+shot mesh-extrude --show "mesh:extrude,view:iso"
+shot mesh-merge-preview --show "mesh:merge-preview,view:top,on:nodes"
+shot mesh-quality --show "mesh:quality,view:top"
+shot mesh-check-free-edges --show "mesh:free-edges,view:top"
+shot mesh-light --theme light --show "mesh:extrude,view:dimetric"
+# Scripting: the Script pane after a run, and while recording.
+script=tools/script-demo/report.rhai
+shot script-pane $plate --results $f06 --show "script:width:520,script:load:$script,script:run,pane:script"
+shot script-recording --demo \
+    --show "script:width:520,script:record,script:command:orient_top,script:command:style_wire,script:command:new_group,script:command:select_all_element,script:command:autoscale,pane:script"
+shot script-light $plate --results $f06 --theme light \
+    --show "script:width:520,script:load:$script,script:run,pane:script"

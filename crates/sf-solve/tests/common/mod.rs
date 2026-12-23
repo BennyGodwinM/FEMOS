@@ -262,6 +262,7 @@ pub fn analysis(solver: &str, kind: AnalysisKind) -> Analysis {
         outputs: OutputRequests { element_forces: false, stress: false, constraint_forces: false, ..OutputRequests::default() },
         params: Default::default(),
         extra_lines: Vec::new(),
+        solution: Default::default(),
     }
 }
 

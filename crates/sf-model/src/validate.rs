@@ -624,6 +624,7 @@ mod tests {
                 outputs: OutputRequests::default(),
                 params: Default::default(),
                 extra_lines: Vec::new(),
+                solution: Default::default(),
             },
         );
         m

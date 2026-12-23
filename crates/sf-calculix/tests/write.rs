@@ -235,6 +235,7 @@ fn analysis(kind: AnalysisKind, subcases: Vec<Subcase>) -> Analysis {
         outputs: OutputRequests::default(),
         params: Default::default(),
         extra_lines: Vec::new(),
+        solution: Default::default(),
     }
 }
 

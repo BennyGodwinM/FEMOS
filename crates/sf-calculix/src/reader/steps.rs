@@ -50,8 +50,8 @@ impl Reader {
         if self.op_new(b, touched, "BOUNDARY") {
             state.bc.clear();
         }
-        for d in b.lines() {
-            let nodes = self.nodes_named(b, d, &d.fields[0])?;
+        for ref d in b.lines() {
+            let nodes = self.nodes_named(b, d, d.fields[0])?;
             let label = d.fields.get(1).map(|s| s.to_ascii_uppercase()).unwrap_or_default();
             let named: Option<&[u8]> = match label.as_str() {
                 "ENCASTRE" => Some(&[1, 2, 3, 4, 5, 6]),
@@ -103,13 +103,13 @@ impl Reader {
                 if self.op_new(b, touched, "CLOAD") {
                     state.cload.clear();
                 }
-                for d in b.lines() {
+                for ref d in b.lines() {
                     let dof = b.int(d, 1)?;
                     if !(1..=6).contains(&dof) {
                         return Err(b.error_at(d, format!("load degree of freedom {dof} is not 1 to 6")));
                     }
                     let value = b.real(d, 2)?;
-                    for node in self.nodes_named(b, d, &d.fields[0])? {
+                    for node in self.nodes_named(b, d, d.fields[0])? {
                         let dof = dof as u8;
                         let key = match self.rot_nodes.get(&node) {
                             Some(&r) if dof <= 3 => (r, dof + 3),
@@ -118,6 +118,9 @@ impl Reader {
                         // Repeats within a step add up; a later step replaces.
                         let slot = state.cload.entry(key).or_default();
                         *slot = if touched.cload.insert(key) { value } else { *slot + value };
+                        if !slot.is_finite() {
+                            return Err(b.error_at(d, "the loads on this node add up to more than a number can hold"));
+                        }
                     }
                 }
             }
@@ -128,7 +131,7 @@ impl Reader {
                     state.gravity.clear();
                     state.centrif.clear();
                 }
-                for d in b.lines() {
+                for ref d in b.lines() {
                     self.dload_line(b, d, state, touched)?;
                 }
             }
@@ -138,14 +141,14 @@ impl Reader {
                     state.temps.clear();
                     state.default_temp = None;
                 }
-                for d in b.lines() {
+                for ref d in b.lines() {
                     let t = b.real(d, 1)?;
                     if d.fields[0].eq_ignore_ascii_case("SF_NALL") {
                         state.default_temp = Some(t);
                         state.temps.clear();
                         continue;
                     }
-                    for n in self.nodes_named(b, d, &d.fields[0])? {
+                    for n in self.nodes_named(b, d, d.fields[0])? {
                         state.temps.insert(n, t);
                     }
                 }
@@ -166,17 +169,19 @@ impl Reader {
                 let n = order::unit(triple(3)?).ok_or_else(|| b.error_at(d, "the gravity direction is zero"))?;
                 let elset = d.fields[0].to_ascii_uppercase();
                 let accel = order::scale(n, value);
+                self.budget.charge(b, state.gravity.len())?;
                 state.gravity.retain(|g| g.0 != elset);
                 state.gravity.push((elset, accel));
             }
             "CENTRIF" => {
                 let point = triple(3)?;
                 let n = order::unit(triple(6)?).ok_or_else(|| b.error_at(d, "the rotation axis is zero"))?;
+                self.budget.charge(b, state.centrif.len())?;
                 state.centrif.retain(|c| !(c.1 == point && c.2 == n));
                 state.centrif.push((value, point, n));
             }
             _ => {
-                for id in self.elements_named(b, d, &d.fields[0])? {
+                for id in self.elements_named(b, d, d.fields[0])? {
                     let Some(kind) = self.model.elements.get(&id).map(|e| e.kind) else {
                         unmapped = true;
                         continue;
@@ -196,6 +201,9 @@ impl Reader {
                     let key = (id, face);
                     let slot = state.pressure.entry(key).or_default();
                     *slot = if touched.pressure.insert(key) { value } else { *slot + value };
+                    if !slot.is_finite() {
+                        return Err(b.error_at(d, "the pressures on this face add up to more than a number can hold"));
+                    }
                 }
             }
         }
@@ -208,7 +216,7 @@ impl Reader {
     fn outputs(&mut self, b: &Block, out: &mut OutputRequests) {
         self.check_params(b, &["NSET", "ELSET", "SECTION FORCES", "OUTPUT"]);
         let sections = b.has("SECTION FORCES");
-        for d in b.lines() {
+        for ref d in b.lines() {
             for v in d.fields.iter().filter(|v| !v.is_empty()) {
                 match v.to_ascii_uppercase().as_str() {
                     "U" | "NT" => out.displacement = true,
@@ -251,7 +259,7 @@ impl Reader {
             let first = b.lines().next();
             let field = |i: usize| -> Result<Option<f64>, Error> {
                 match first {
-                    Some(d) => b.opt_real(d, i),
+                    Some(ref d) => b.opt_real(d, i),
                     None => Ok(None),
                 }
             };
@@ -331,13 +339,17 @@ impl Reader {
         let mut steps = Vec::new();
         for (i, (head, blocks)) in step_blocks.iter().enumerate() {
             let kind = self.step(i + 1, head, blocks, &mut state, &mut outputs, &mut nlgeom)?;
+            // Each step carries everything set before it.
+            let carried = state.bc.len() + state.cload.len() + state.pressure.len() + state.temps.len()
+                + state.gravity.len() + state.centrif.len();
+            self.budget.charge(head, carried)?;
             steps.push(Step { kind, state: state.clone(), outputs });
         }
-        self.build(steps);
+        self.build(steps, step_blocks)?;
         Ok(())
     }
 
-    fn constraint_set(&mut self, bc: &BTreeMap<(Id, u8), f64>, title: &str) -> Option<Id> {
+    fn constraint_set(&mut self, bc: &BTreeMap<(Id, u8), f64>, title: &str, at: Option<&Block>) -> Result<Option<Id>, Error> {
         let mut spcs: Vec<Spc> = Vec::new();
         for (&(node, dof), &value) in bc {
             match spcs.iter_mut().rev().take_while(|s| s.node == node).find(|s| s.value == value) {
@@ -346,16 +358,20 @@ impl Reader {
             }
         }
         if spcs.is_empty() && self.equations.is_empty() {
-            return None;
+            return Ok(None);
         }
         let sets = &self.model.constraint_sets;
         if let Some(s) = sets.values().find(|s| s.spcs == spcs) {
-            return Some(s.id);
+            return Ok(Some(s.id));
         }
         let id = sets.len() as Id + 1;
+        // Every set holds its own copy of the equations; the first is free.
+        if let Some(b) = at.filter(|_| id > 1) {
+            self.budget.charge(b, self.equations.iter().map(|e| e.terms.len() + 1).sum())?;
+        }
         let set = ConstraintSet { id, title: title.into(), spcs, equations: self.equations.clone() };
         self.model.constraint_sets.insert(id, set);
-        Some(id)
+        Ok(Some(id))
     }
 
     fn load_set(&mut self, loads: Vec<Load>, title: String) -> Option<Id> {
@@ -379,16 +395,24 @@ impl Reader {
             let d = order::sub(p, point);
             order::dot(d, d).sqrt() <= 1e-9 * (1.0 + order::dot(point, point).sqrt())
         };
-        if let Some(n) = self.model.nodes.values().find(|n| near(n.xyz)) {
-            return n.id;
+        let key = point.map(f64::to_bits);
+        if let Some(&id) = self.axis_nodes.get(&key) {
+            return id;
         }
-        let id = self.model.nodes.keys().next_back().copied().unwrap_or(0).saturating_add(1);
-        self.model.nodes.insert(id, Node { id, xyz: point, ..Node::default() });
-        self.warn(format!("node {id} was added on the rotation axis of *DLOAD CENTRIF"));
+        let id = match self.model.nodes.values().find(|n| near(n.xyz)) {
+            Some(n) => n.id,
+            None => {
+                let id = self.model.nodes.keys().next_back().copied().unwrap_or(0).saturating_add(1);
+                self.model.nodes.insert(id, Node { id, xyz: point, ..Node::default() });
+                self.warn(format!("node {id} was added on the rotation axis of *DLOAD CENTRIF"));
+                id
+            }
+        };
+        self.axis_nodes.insert(key, id);
         id
     }
 
-    fn mechanical_loads(&mut self, state: &State) -> Vec<Load> {
+    fn mechanical_loads(&mut self, state: &State, at: Option<&Block>) -> Result<Vec<Load>, Error> {
         let mut loads = Vec::new();
         let mut nodal: BTreeMap<(Id, bool), V3> = BTreeMap::new();
         for (&(node, dof), &value) in &state.cload {
@@ -410,6 +434,9 @@ impl Reader {
         // sets are one load.
         let mut gravity: Vec<(V3, BTreeSet<Id>)> = Vec::new();
         for (elset, accel) in &state.gravity {
+            if let Some(b) = at {
+                self.budget.charge(b, self.sets.get(elset).map_or(1, |s| s.elements.len()) + gravity.len())?;
+            }
             let members: BTreeSet<Id> = match self.sets.get(elset) {
                 Some(s) => s.elements.clone(),
                 None => elset.parse().into_iter().collect(),
@@ -420,6 +447,9 @@ impl Reader {
             }
         }
         for (accel, members) in gravity {
+            if let Some(b) = at {
+                self.budget.charge(b, self.model.elements.len())?;
+            }
             let left_out = self
                 .model
                 .elements
@@ -437,7 +467,7 @@ impl Reader {
             let omega = value.max(0.0).sqrt() / (2.0 * PI);
             loads.push(Load::RotationalVelocity { node, cs: 0, omega, axis });
         }
-        loads
+        Ok(loads)
     }
 
     fn temperature_loads(state: &State) -> Vec<Load> {
@@ -480,13 +510,14 @@ impl Reader {
         self.model.load_sets.insert(id, LoadSet { id, title, loads });
     }
 
-    fn build(&mut self, steps: Vec<Step>) {
+    fn build(&mut self, steps: Vec<Step>, blocks: &[(&Block, Vec<&Block>)]) -> Result<(), Error> {
         let no_steps = steps.is_empty();
         for (i, step) in steps.into_iter().enumerate() {
             let number = i + 1;
             let title = format!("STEP {number}");
-            let constraint_set = self.constraint_set(&step.state.bc, &title);
-            let loads = self.mechanical_loads(&step.state);
+            let head = blocks.get(i).map(|s| s.0);
+            let constraint_set = self.constraint_set(&step.state.bc, &title, head)?;
+            let loads = self.mechanical_loads(&step.state, head)?;
             let load_set = self.load_set(loads, title.clone());
             let temperature_set = self.load_set(Self::temperature_loads(&step.state), format!("{title} TEMPERATURE"));
             let Some(kind) = step.kind else { continue };
@@ -516,6 +547,7 @@ impl Reader {
                         outputs: step.outputs,
                         params: BTreeMap::new(),
                         extra_lines: Vec::new(),
+                        solution: Default::default(),
                     };
                     self.model.analyses.insert(id, analysis);
                 }
@@ -524,13 +556,14 @@ impl Reader {
         // Model level conditions that no step uses must not disappear.
         let base = self.base.clone();
         if no_steps {
-            let loads = self.mechanical_loads(&base);
+            let loads = self.mechanical_loads(&base, None)?;
             self.load_set(loads, "MODEL".into());
             self.load_set(Self::temperature_loads(&base), "MODEL TEMPERATURE".into());
         }
         if no_steps || self.model.constraint_sets.is_empty() {
-            self.constraint_set(&base.bc, "MODEL");
+            self.constraint_set(&base.bc, "MODEL", None)?;
         }
         self.apply_initial_temperatures();
+        Ok(())
     }
 }

@@ -272,6 +272,7 @@ pub fn everything() -> Model {
         outputs,
         params: Default::default(),
         extra_lines: Vec::new(),
+        solution: Default::default(),
     };
     m.analyses.insert(1, analysis);
     m

@@ -1,0 +1,17 @@
+# Stands in for the `smartstring` crate (MPL-2.0), which `rhai` lists as a
+# dependency but does not use when its `compact_str` feature is on. Keeps the
+# shipped dependency tree permissively licensed. See docs/SCRIPTING.md.
+[package]
+name = "smartstring"
+description = "Empty stand-in: rhai is built with compact_str and uses no type from smartstring"
+version = "1.0.1"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[features]
+default = ["std"]
+std = []
+
+[lib]
+path = "lib.rs"

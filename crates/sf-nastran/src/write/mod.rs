@@ -3,6 +3,7 @@
 mod card;
 mod entities;
 mod flavor;
+mod foreign;
 
 use sf_model::{Analysis, AnalysisKind, Dialect, Id, Model, Subcase};
 
@@ -89,19 +90,21 @@ impl Writer<'_> {
             self.solution_data(a, method)?;
         }
         self.entities()?;
+        let mut left_out = foreign::LeftOut::default();
         for p in &model.passthrough {
             if p.dialect == Dialect::Nastran {
                 self.line(&p.text);
             } else {
-                self.warnings.add("text from another solver's deck was not written");
+                left_out.block(p);
             }
         }
         if let Some(a) = analysis {
-            for l in &a.extra_lines {
-                if !l.starts_with("EXEC:") && !l.starts_with("CASE:") {
-                    self.line(l);
-                }
+            for l in foreign::bulk_lines(a, &mut left_out) {
+                self.line(l);
             }
+        }
+        if let Some(message) = left_out.message() {
+            self.warnings.add(message);
         }
         self.groups();
         self.line("ENDDATA");
@@ -110,14 +113,16 @@ impl Writer<'_> {
 
     /// An EIGRL / EIGR set id no passthrough card is using.
     fn free_method_id(&self) -> Id {
-        let used: Vec<Id> = self
-            .model
-            .passthrough
-            .iter()
-            .flat_map(|p| deck::cards(&deck::from_text(&p.text)).unwrap_or_default())
-            .filter(|c| c.name.starts_with("EIG"))
-            .filter_map(|c| c.fields.first().and_then(|f| f.parse().ok()))
-            .collect();
+        let mut used: Vec<Id> = Vec::new();
+        let mut fields = deck::Fields::default();
+        for p in self.model.passthrough.iter().filter(|p| p.dialect == Dialect::Nastran) {
+            let lines = deck::from_text(&p.text);
+            let Ok(cards) = deck::cards(&lines) else { continue };
+            for k in (0..cards.len()).filter(|&k| cards.name(k).starts_with("EIG")) {
+                cards.fields(k, &mut fields);
+                used.extend(fields.get(0).parse::<Id>().ok());
+            }
+        }
         (1..).find(|id| !used.contains(id)).unwrap_or(1)
     }
 

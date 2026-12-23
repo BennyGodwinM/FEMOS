@@ -52,7 +52,10 @@ pub fn has_errors(issues: &[Issue]) -> bool {
 pub fn preflight(model: &Model, analysis: &Analysis, config: &SolverConfig) -> Vec<Issue> {
     let key = if config.key.is_empty() { &analysis.solver } else { &config.key };
     match Registry::builtin().get(key) {
-        Some(solver) => preflight_with(solver.as_ref(), model, analysis, config, &JobSettings::default()),
+        Some(solver) => {
+            let settings = JobSettings { solution: analysis.solution.clone(), ..JobSettings::default() };
+            preflight_with(solver.as_ref(), model, analysis, config, &settings)
+        }
         None => vec![Issue::error(format!("no solver is registered as \"{key}\""))],
     }
 }

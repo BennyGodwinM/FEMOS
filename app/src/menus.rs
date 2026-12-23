@@ -1,6 +1,7 @@
 //! The menu bar, laid out like FEMAP's. Menus are data, drawn in one place.
 
 use crate::commands::{Command, Stage};
+use crate::meshing::{form::Motion, Action as Mesh, CheckKind, Preset, Tool};
 use crate::panes::entity_editor::draft::DraftKind;
 use crate::post;
 use crate::entity::Kind;
@@ -42,6 +43,7 @@ fn per_entity(make: fn(Kind) -> Command) -> Vec<Item> {
 
 pub fn items(name: &str, s: &AppState) -> Vec<Item> {
     use Command as C;
+    use crate::solve::Action as Analyses;
     use Item::{Do, Sep, Sub};
     let plan = |n: &'static str, st: Stage| Do(C::Planned(n, st));
     match name {
@@ -59,6 +61,7 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
                     plan("Geometry...", Stage::Cad),
                 ]),
                 Sub("Export", vec![Do(C::Export(Format::Nastran)), Do(C::Export(Format::CalculiX))]),
+                Sep, Do(C::Analysis(Analyses::Analyze)), Do(C::Analysis(Analyses::Manager)),
                 Sep, Do(C::Preferences), Sub("Recent", recent), Sep, Do(C::Exit),
             ]
         }
@@ -70,7 +73,17 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
             toolbars.extend([Sep, Do(C::ResetToolbars)]);
             v.push(Sub("Toolbars", toolbars));
             v.extend([Do(C::ResetLayout), Do(C::SwitchTheme), Sep]);
-            v.extend(planned(Stage::Later, &["Measure...", "Mass Properties...", "Check Model..."]));
+            use crate::script::Action as Scripts;
+            v.push(Sub("Script", vec![
+                Item::As("Editor", C::Script(Scripts::OpenPane)),
+                Do(C::Script(Scripts::RunChosen)),
+                Do(C::Script(Scripts::Stop)),
+                Item::Check(C::Script(Scripts::ToggleRecord), s.script.recording()),
+            ]));
+            v.push(Sep);
+            v.extend(planned(Stage::Later, &["Measure..."]));
+            v.push(Item::As("Mass Properties...", C::Mesh(Mesh::Check(CheckKind::Mass))));
+            v.push(Item::As("Check Model...", C::Mesh(Mesh::Open(Tool::Check, Preset::Keep))));
             v
         }
         "Geometry" => planned(Stage::Geometry, &["Point...", "Curve - Line", "Curve - Arc", "Curve - Circle", "Curve - Spline", "Surface", "Volume", "Solid"]),
@@ -85,18 +98,37 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
             Sub("Load", vec![Item::As("New Load Set", C::Create(Kind::LoadSet)), Item::As("New Combination", C::Create(Kind::LoadCombination)), Item::As("Nodal...", C::NewDraft(DraftKind::NodalLoad)), Item::As("Elemental...", C::NewDraft(DraftKind::ElementLoad)), Item::As("Body...", C::NewDraft(DraftKind::BodyLoad))]),
             Sub("Constraint", vec![Item::As("New Constraint Set", C::Create(Kind::ConstraintSet)), Item::As("Nodal...", C::NewDraft(DraftKind::NodalConstraint)), Item::As("Equation...", C::NewDraft(DraftKind::Equation))]),
             Sep,
-            Sub("Analysis", vec![plan("Analysis Manager...", Stage::Solve), plan("New...", Stage::Solve), plan("Analyze", Stage::Solve)]),
+            Sub("Analysis", vec![Do(C::Analysis(Analyses::Manager)), Item::As("New...", C::Analysis(Analyses::New)), Do(C::Analysis(Analyses::Analyze))]),
             Sub("Output", vec![plan("Vector...", Stage::Results), plan("Set...", Stage::Results), plan("Calculate...", Stage::Later), Item::As("Summary", C::Post(post::Action::Summary))]),
         ],
         "Mesh" => {
-            let mut v = planned(Stage::Geometry, &["Mesh Control...", "Geometry...", "Between...", "Region..."]);
-            v.push(Sep);
-            v.extend(planned(Stage::Mesh, &["Extrude...", "Revolve...", "Copy...", "Radial Copy...", "Scale...", "Rotate...", "Reflect..."]));
+            let open = |label, tool, preset| Item::As(label, C::Mesh(Mesh::Open(tool, preset)));
+            let mut v = planned(Stage::Geometry, &["Mesh Control...", "Geometry...", "Region..."]);
+            v.extend([
+                Sep,
+                open("Between...", Tool::Between, Preset::Keep),
+                open("Extrude...", Tool::Sweep, Preset::Extrude),
+                open("Revolve...", Tool::Sweep, Preset::Revolve),
+                open("Copy...", Tool::Transform, Preset::Copy(Motion::Translate)),
+                open("Radial Copy...", Tool::Transform, Preset::Copy(Motion::Rotate)),
+                open("Scale...", Tool::Transform, Preset::Copy(Motion::Scale)),
+                open("Rotate...", Tool::Transform, Preset::Copy(Motion::Rotate)),
+                open("Reflect...", Tool::Transform, Preset::Copy(Motion::Reflect)),
+            ]);
             v
         }
         "Modify" => {
             let mut v = vec![Item::As("Edit Selected", C::EditSelected), Item::As("Copy Selected", C::CopySelected), Sep];
-            v.extend(planned(Stage::Mesh, &["Move To...", "Move By...", "Rotate To...", "Rotate By...", "Project...", "Update Elements...", "Renumber...", "Color..."]));
+            let open = |label, tool, preset| Item::As(label, C::Mesh(Mesh::Open(tool, preset)));
+            v.extend(planned(Stage::Mesh, &["Move To...", "Rotate To...", "Project...", "Color..."]));
+            v.extend([
+                open("Move By...", Tool::Transform, Preset::Move(Motion::Translate)),
+                open("Rotate By...", Tool::Transform, Preset::Move(Motion::Rotate)),
+                open("Merge Nodes...", Tool::Merge, Preset::Keep),
+                open("Split / Convert...", Tool::Edit, Preset::Keep),
+                open("Update Elements...", Tool::Update, Preset::Keep),
+                open("Renumber...", Tool::Renumber, Preset::Keep),
+            ]);
             v
         }
         "List" => {

@@ -1,3 +1,6 @@
 /target/
 /dist/
 /.claude/
+
+# Script example output
+/examples/scripts/output/

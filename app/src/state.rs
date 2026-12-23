@@ -40,6 +40,11 @@ pub struct AppState {
     /// Autosave and crash recovery; `None` when nothing is to be written.
     pub recovery: Option<Box<crate::recovery::Recovery>>,
     pub strength: crate::panes::strength::StrengthState,
+    pub meshing: crate::meshing::MeshingState,
+    /// Analysis jobs and the Analysis Manager.
+    pub solve: crate::solve::SolveState,
+    /// The script editor, its output, the running script and the recorder.
+    pub script: crate::script::ScriptState,
 }
 
 pub struct View {
@@ -74,6 +79,9 @@ impl AppState {
             background: false,
             recovery: None,
             strength: Default::default(),
+            meshing: Default::default(),
+            solve: Default::default(),
+            script: Default::default(),
         }
     }
 
@@ -123,6 +131,11 @@ impl AppState {
         doc.undo_levels = self.settings.undo_levels;
         self.doc = doc;
         self.strength.reset();
+        self.meshing = Default::default();
+        self.solve.generation += 1;
+        self.solve.pane.selected = None;
+        self.solve.pane.checked.clear();
+        self.solve.pane.issues = None;
         self.editor = Default::default();
         self.table = Default::default();
         self.tree.reset();

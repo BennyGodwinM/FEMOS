@@ -20,7 +20,6 @@ use std::path::{Path, PathBuf};
 pub enum Stage {
     Results,
     Viewport,
-    Solve,
     Editors,
     Mesh,
     Geometry,
@@ -34,7 +33,6 @@ impl Stage {
         match self {
             Stage::Results => "Stage 1: result readers (packages E and F)",
             Stage::Viewport => "Stage 1: 3D viewport and selection (package I)",
-            Stage::Solve => "Stage 1: solver runner and Analysis Manager (package J)",
             Stage::Editors => "Stage 1: entity editors and post-processing (package K)",
             Stage::Mesh => "Stage 2: hand-built mesh",
             Stage::Geometry => "Stage 3: geometry and auto-meshing with Gmsh",
@@ -118,6 +116,12 @@ pub enum Command {
     NewDraft(DraftKind),
     /// Post-processing.
     Post(post::Action),
+    /// Hand-built mesh.
+    Mesh(crate::meshing::Action),
+    /// Analysis Manager and running solvers.
+    Analysis(crate::solve::Action),
+    /// Scripts and command recording.
+    Script(crate::script::Action),
     /// Shown in its place in the menus, disabled, until its stage lands.
     Planned(&'static str, Stage),
 }
@@ -201,6 +205,9 @@ impl Command {
             UseTool(MouseTool::ZoomWindow) => "Zoom Window".into(),
             NewDraft(k) => format!("{}...", k.label()),
             Post(a) => a.label(),
+            Mesh(a) => a.label(),
+            Analysis(a) => a.label(),
+            Script(a) => a.label(),
             Planned(name, _) => (*name).into(),
         }
     }
@@ -233,6 +240,8 @@ impl Command {
             Planned(..) => false,
             NewDraft(_) => !s.doc.model.nodes.is_empty(),
             Post(a) => crate::panes::postprocessing::enabled(s, a),
+            Script(crate::script::Action::Stop) => s.script.running(),
+            Script(crate::script::Action::Run | crate::script::Action::RunFile(_) | crate::script::Action::RunChosen | crate::script::Action::ToggleRecord) => !s.script.running(),
             Undo => s.doc.can_undo(),
             Redo => s.doc.can_redo(),
             CopySelected | DeleteSelected => {
@@ -265,6 +274,8 @@ impl Command {
             Command::Export(_) => "The model is empty.".into(),
             Command::NewDraft(_) => "The model has no nodes.".into(),
             Command::Post(_) => "There are no results, or too few output sets.".into(),
+            Command::Script(crate::script::Action::Stop) => "No script is running.".into(),
+            Command::Script(_) => "A script is running.".into(),
             _ => "Nothing suitable is selected.".into(),
         }
     }
@@ -282,7 +293,8 @@ pub fn dispatch(s: &mut AppState, cmd: Command) {
         return;
     }
     // Nothing may change the document while a file is being read.
-    if s.job.is_some() && cmd != Command::Exit {
+    let stopping = cmd == Command::Script(crate::script::Action::Stop);
+    if (s.job.is_some() && cmd != Command::Exit) || (s.script.running() && cmd != Command::Exit && !stopping) {
         return;
     }
     if !cmd.enabled(s) {
@@ -297,6 +309,13 @@ pub fn dispatch(s: &mut AppState, cmd: Command) {
 
 /// Runs a command without the unsaved-changes question.
 pub fn run(s: &mut AppState, cmd: Command) {
+    crate::script::record::before(s, &cmd);
+    let done = cmd.clone();
+    execute(s, cmd);
+    crate::script::record::after(s, &done);
+}
+
+fn execute(s: &mut AppState, cmd: Command) {
     use Command::*;
     s.log.push(Level::Command, cmd.label());
     match cmd {
@@ -346,6 +365,7 @@ pub fn run(s: &mut AppState, cmd: Command) {
             s.settings.recent.clear();
             s.save_settings();
         }
+        Mesh(a) => crate::meshing::run(s, a),
         Preferences => s.prefs = Some(crate::dialogs::preferences::Preferences::new(&s.settings)),
         Exit => s.quit = true,
         RecoverWork => recover_work(s),
@@ -512,6 +532,8 @@ pub fn run(s: &mut AppState, cmd: Command) {
         UseTool(t) => with_view(s, |v| v.tool = (v.tool != Some(t)).then_some(t)),
         NewDraft(kind) => new_draft(s, kind),
         Post(a) => crate::panes::postprocessing::run(s, a),
+        Analysis(a) => crate::solve::command(s, a),
+        Script(a) => crate::script::command(s, a),
         Planned(..) => {}
     }
 }

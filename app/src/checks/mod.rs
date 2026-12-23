@@ -456,6 +456,9 @@ fn derived_prefix(id: u32) -> String {
 
 /// Whether a set was made by a check rather than read from a solver.
 pub fn is_derived(r: &ResultSet) -> bool {
+    if r.subcase == 0 && r.title == crate::meshing::QUALITY_TITLE {
+        return true;
+    }
     r.subcase == 0
         && r.title.strip_prefix("Check ").and_then(|t| t.split_once(':')).is_some_and(|(n, _)| n.parse::<u32>().is_ok())
 }

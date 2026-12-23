@@ -1,6 +1,6 @@
 //! Executive and case control.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use sf_model::{Id, OutputRequests, Subcase};
 
@@ -79,9 +79,49 @@ impl Scope {
     }
 }
 
-/// Parses `a b THRU c BY d, e` into ids, each flagged when it came from a range.
-pub(crate) fn thru_list(tokens: &[&str]) -> Option<Vec<(i64, bool)>> {
-    const LIMIT: i64 = 10_000_000;
+/// One entry of an id list: a single id, or a `THRU` range.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct IdRange {
+    pub first: i64,
+    pub last: i64,
+    pub step: i64,
+    /// Came from a `THRU`, so ids that do not exist may be skipped.
+    pub ranged: bool,
+}
+
+impl IdRange {
+    pub(crate) fn count(&self) -> usize {
+        usize::try_from((self.last.saturating_sub(self.first)) / self.step).map_or(usize::MAX, |n| n.saturating_add(1))
+    }
+}
+
+/// Entries that may still be generated; the message once they run out.
+pub(crate) struct Budget {
+    limit: usize,
+    left: usize,
+}
+
+impl Budget {
+    pub(crate) fn new(limit: usize) -> Budget {
+        Budget { limit, left: limit }
+    }
+
+    pub(crate) fn charge(&mut self, n: usize) -> Result<(), String> {
+        match self.left.checked_sub(n) {
+            Some(left) => {
+                self.left = left;
+                Ok(())
+            }
+            None => {
+                self.left = 0;
+                Err(format!("the deck generates more than {} entries (ReadOptions::max_generated)", self.limit))
+            }
+        }
+    }
+}
+
+/// Parses `a b THRU c BY d, e`.
+pub(crate) fn id_ranges(tokens: &[&str]) -> Option<Vec<IdRange>> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < tokens.len() {
@@ -103,19 +143,32 @@ pub(crate) fn thru_list(tokens: &[&str]) -> Option<Vec<(i64, bool)>> {
                     step = num::parse_int(tokens[s])?;
                     end = s;
                 }
-                if step <= 0 || b < a || b.checked_sub(a).is_none_or(|span| span / step >= LIMIT) {
+                if step <= 0 || b < a || b.checked_sub(a).is_none() {
                     return None;
                 }
-                out.extend((0..=(b - a) / step).map(|k| (a + k * step, true)));
+                out.push(IdRange { first: a, last: b, step, ranged: true });
                 i = end + 1;
             }
             _ => {
-                out.push((a, false));
+                out.push(IdRange { first: a, last: a, step: 1, ranged: false });
                 i += 1;
             }
         }
     }
     Some(out)
+}
+
+/// Every id of a list, each flagged when it came from a range. Ranged ids are
+/// charged to `budget`.
+pub(crate) fn expand(ranges: &[IdRange], budget: &mut Budget) -> Result<Vec<(i64, bool)>, String> {
+    let mut out = Vec::new();
+    for r in ranges {
+        if r.ranged {
+            budget.charge(r.count())?;
+        }
+        out.extend((0..r.count() as i64).map(|k| (r.first + k * r.step, r.ranged)));
+    }
+    Ok(out)
 }
 
 fn matches(word: &str, full: &str) -> bool {
@@ -138,7 +191,8 @@ fn statement(code: &str) -> (String, String, String) {
     (word, paren, value)
 }
 
-pub(crate) fn parse(lines: &[Line], warnings: &mut Warnings) -> Result<Control, Error> {
+pub(crate) fn parse(lines: &[Line], warnings: &mut Warnings, budget: &mut Budget) -> Result<Control, Error> {
+    let mut seen: HashSet<String> = HashSet::new();
     let mut control = Control {
         solution: Solution::Static,
         title: None,
@@ -214,7 +268,7 @@ pub(crate) fn parse(lines: &[Line], warnings: &mut Warnings) -> Result<Control, 
     while i < case_lines.len() {
         let line = case_lines[i];
         i += 1;
-        let (word, _, _) = statement(&line.text);
+        let (word, _, _) = statement(line.text);
         let title_like = ["TITLE", "SUBTITLE", "LABEL"].iter().any(|f| matches(&word, f));
         // Titles may contain `$`; other statements may not.
         let mut code = if title_like { line.text.trim().to_string() } else { line.code().trim().to_string() };
@@ -222,7 +276,7 @@ pub(crate) fn parse(lines: &[Line], warnings: &mut Warnings) -> Result<Control, 
             code.push_str(case_lines[i].code().trim());
             i += 1;
         }
-        if include_rest(&line.text).is_some() || output_section || word == "OUTPUT" || word == "OUTPUT4" {
+        if include_rest(line.text).is_some() || output_section || word == "OUTPUT" || word == "OUTPUT4" {
             output_section |= word == "OUTPUT" || word == "OUTPUT4";
             warnings.add("case control statements kept unchanged");
             control.extra.push(format!("CASE:{code}"));
@@ -275,7 +329,8 @@ pub(crate) fn parse(lines: &[Line], warnings: &mut Warnings) -> Result<Control, 
         } else if word == "SET" {
             if let Some((id, list)) = value_upper.split_once('=') {
                 let tokens: Vec<&str> = list.split([',', ' ', '\t']).collect();
-                if let (Ok(id), Some(ids)) = (id.trim().parse::<Id>(), thru_list(&tokens)) {
+                if let (Ok(id), Some(ranges)) = (id.trim().parse::<Id>(), id_ranges(&tokens)) {
+                    let ids = expand(&ranges, budget).map_err(|e| line.error(&word, e))?;
                     control.sets.insert(id, ids.into_iter().map(|(n, _)| n).collect());
                 }
             }
@@ -302,7 +357,7 @@ pub(crate) fn parse(lines: &[Line], warnings: &mut Warnings) -> Result<Control, 
                     warnings.add("a statement inside a subcase was moved above the first subcase");
                 }
                 let kept = format!("CASE:{code}");
-                if !control.extra.contains(&kept) {
+                if seen.insert(kept.clone()) {
                     control.extra.push(kept);
                 }
                 continue;

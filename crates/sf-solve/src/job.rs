@@ -142,8 +142,12 @@ impl Job {
         model: impl Into<Arc<Model>>,
         analysis: Analysis,
         config: SolverConfig,
-        settings: JobSettings,
+        mut settings: JobSettings,
     ) -> Result<Job, Error> {
+        // Choices given with the job win; otherwise those stored on the analysis.
+        if settings.solution == SolutionOptions::default() {
+            settings.solution = analysis.solution.clone();
+        }
         let key = if config.key.is_empty() { &analysis.solver } else { &config.key };
         let solver = registry.get(key).ok_or_else(|| Error::UnknownSolver(key.clone()))?;
         Ok(Job { solver, model: model.into(), analysis, config, settings, prepared: None })

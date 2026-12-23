@@ -1,0 +1,27 @@
+[package]
+name = "sf-script"
+description = "Stressfield scripting API: a sandboxed, versioned object model for embedded scripts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sf-model.workspace = true
+sf-nastran.workspace = true
+sf-calculix.workspace = true
+sf-f06.workspace = true
+sf-frd.workspace = true
+sf-laminate.workspace = true
+sf-joints.workspace = true
+sf-metallic.workspace = true
+sf-fatigue.workspace = true
+sf-panels.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# `no_module` removes `import`; `compact_str` keeps the MPL-licensed string type
+# unused (see smartstring-shim).
+rhai = { version = "1.27", features = ["compact_str", "no_module"] }
+
+[dev-dependencies]
+rhai = { version = "1.27", features = ["compact_str", "no_module", "metadata"] }

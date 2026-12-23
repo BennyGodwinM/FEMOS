@@ -153,12 +153,14 @@ pub fn model() -> Model {
         id: 1, title: "Linear static".into(), solver: "mystran".into(), kind: AnalysisKind::Static,
         subcases: vec![case("Tension and pressure", Some(1))], outputs: OutputRequests::default(),
         params: Default::default(), extra_lines: Vec::new(),
+        solution: Default::default(),
     });
     m.analyses.insert(2, Analysis {
         id: 2, title: "Normal modes".into(), solver: "calculix".into(),
         kind: AnalysisKind::Modes { count: 10, f_min: None, f_max: None, method: String::new() },
         subcases: vec![case("Modes", None)], outputs: OutputRequests::default(),
         params: Default::default(), extra_lines: Vec::new(),
+        solution: Default::default(),
     });
     m
 }

@@ -4,23 +4,62 @@ mod sections;
 mod steps;
 
 use crate::deck::{self, Block, DataLine, SourceLine};
+use crate::include::ReadOptions;
 use crate::{order, Error, Imported};
 use sf_model::*;
-use std::collections::{BTreeMap, BTreeSet};
+use std::cell::Cell;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
 /// Reads deck text. `*INCLUDE` cannot be resolved here (use [`read_inp_file`]);
 /// it is kept as passthrough.
 pub fn read_inp(text: &str) -> Result<Imported, Error> {
-    read_lines(&deck::source_lines(text, None))
+    read_inp_with(text, &ReadOptions::default())
 }
 
-/// Reads a deck file, following `*INCLUDE, INPUT=`.
+/// As [`read_inp`], with other limits.
+pub fn read_inp_with(text: &str, opts: &ReadOptions) -> Result<Imported, Error> {
+    read_lines(&deck::source_lines(text), opts)
+}
+
+/// Reads a deck file, following `*INCLUDE, INPUT=`. Only files in the deck's
+/// folder tree are opened; see [`ReadOptions`].
 pub fn read_inp_file(path: impl AsRef<Path>) -> Result<Imported, Error> {
-    read_lines(&deck::expand_file(path.as_ref())?)
+    read_inp_file_with(path, &ReadOptions::default())
 }
 
-fn read_lines(lines: &[SourceLine]) -> Result<Imported, Error> {
+/// As [`read_inp_file`], with other limits and include rules.
+pub fn read_inp_file_with(path: impl AsRef<Path>, opts: &ReadOptions) -> Result<Imported, Error> {
+    let sources = deck::Sources::load(path.as_ref(), opts)?;
+    read_lines(&sources.lines(), opts)
+}
+
+/// Entries that may still be generated from the deck.
+struct Budget {
+    limit: usize,
+    left: Cell<usize>,
+}
+
+impl Budget {
+    fn new(limit: usize) -> Budget {
+        Budget { limit, left: Cell::new(limit) }
+    }
+
+    fn charge(&self, b: &Block, n: usize) -> Result<(), Error> {
+        match self.left.get().checked_sub(n) {
+            Some(left) => {
+                self.left.set(left);
+                Ok(())
+            }
+            None => {
+                self.left.set(0);
+                Err(b.error(format!("the deck generates more than {} entries (ReadOptions::max_generated)", self.limit)))
+            }
+        }
+    }
+}
+
+fn read_lines(lines: &[SourceLine], opts: &ReadOptions) -> Result<Imported, Error> {
     let mut warnings = Vec::new();
     let blocks = deck::blocks(lines, &mut warnings);
 
@@ -50,7 +89,8 @@ fn read_lines(lines: &[SourceLine]) -> Result<Imported, Error> {
         step_blocks.push(s);
     }
 
-    let mut r = Reader { warnings, ..Reader::default() };
+    let budget = Budget::new(opts.max_generated.saturating_add(lines.len().saturating_mul(8)));
+    let mut r = Reader::new(warnings, budget);
     r.heat = step_blocks.iter().any(|s| s.1.iter().any(|b| b.keyword == "HEAT TRANSFER"));
     r.definitions(&model_blocks)?;
     r.run_steps(&step_blocks)?;
@@ -69,6 +109,8 @@ struct Set {
 struct MatBuild {
     id: Id,
     title: String,
+    /// Line of the constants, for messages.
+    line: usize,
     /// E, nu.
     iso: Option<(f64, f64)>,
     /// E1 E2 E3 nu12 nu13 nu23 G12 G13 G23.
@@ -109,8 +151,14 @@ struct Touched {
     cleared: BTreeSet<&'static str>,
 }
 
-#[derive(Default)]
 struct Reader {
+    budget: Budget,
+    /// Ids given to materials.
+    material_ids: BTreeMap<Id, ()>,
+    /// Coordinate systems by kind and points.
+    systems: HashMap<(u8, [u64; 9]), Vec<Id>>,
+    /// Rotation axis point to its node.
+    axis_nodes: HashMap<[u64; 3], Id>,
     model: Model,
     warnings: Vec<String>,
     unknown: BTreeMap<String, usize>,
@@ -128,7 +176,7 @@ struct Reader {
     foreign_elements: BTreeSet<Id>,
     /// Rotation node of a rigid body -> reference node.
     rot_nodes: BTreeMap<Id, Id>,
-    transforms: Vec<(String, Id)>,
+    transforms: Vec<(String, Id, usize)>,
     equations: Vec<Equation>,
     initial_temps: BTreeMap<Id, f64>,
     base: State,
@@ -166,11 +214,48 @@ fn id_in_name(name: &str, prefix: &str) -> Option<Id> {
 fn free_id<T>(map: &BTreeMap<Id, T>, preferred: Option<Id>) -> Id {
     match preferred {
         Some(p) if !map.contains_key(&p) => p,
-        _ => (1..=Id::MAX).find(|i| !map.contains_key(i)).unwrap_or(Id::MAX),
+        _ => match map.keys().next_back() {
+            // No gaps: do not walk over every id in use.
+            Some(&last) if last as usize == map.len() => last.saturating_add(1),
+            _ => (1..=Id::MAX).find(|i| !map.contains_key(i)).unwrap_or(Id::MAX),
+        },
     }
 }
 
+/// The bit patterns of `values`, with both zeros alike.
+fn bits<const N: usize>(values: [f64; N]) -> [u64; N] {
+    values.map(|v| (v + 0.0).to_bits())
+}
+
 impl Reader {
+    fn new(warnings: Vec<String>, budget: Budget) -> Reader {
+        Reader {
+            budget,
+            warnings,
+            material_ids: BTreeMap::new(),
+            systems: HashMap::new(),
+            axis_nodes: HashMap::new(),
+            model: Model::default(),
+            unknown: BTreeMap::new(),
+            ignored: BTreeMap::new(),
+            sets: BTreeMap::new(),
+            set_order: Vec::new(),
+            materials: BTreeMap::new(),
+            orientations: BTreeMap::new(),
+            surfaces: BTreeMap::new(),
+            spring_types: BTreeMap::new(),
+            dcoup: BTreeMap::new(),
+            foreign_elements: BTreeSet::new(),
+            rot_nodes: BTreeMap::new(),
+            transforms: Vec::new(),
+            equations: Vec::new(),
+            initial_temps: BTreeMap::new(),
+            base: State::default(),
+            heat: false,
+            current_step: None,
+        }
+    }
+
     fn warn(&mut self, message: impl Into<String>) {
         self.warnings.push(message.into());
     }
@@ -215,7 +300,10 @@ impl Reader {
             return Ok(vec![n]);
         }
         match self.sets.get(&field.to_ascii_uppercase()) {
-            Some(s) => Ok(s.nodes.iter().copied().collect()),
+            Some(s) => {
+                self.budget.charge(b, s.nodes.len())?;
+                Ok(s.nodes.iter().copied().collect())
+            }
             None => Err(b.error_at(d, format!("unknown node set \"{field}\""))),
         }
     }
@@ -225,7 +313,10 @@ impl Reader {
             return Ok(vec![n]);
         }
         match self.sets.get(&field.to_ascii_uppercase()) {
-            Some(s) => Ok(s.elements.iter().copied().collect()),
+            Some(s) => {
+                self.budget.charge(b, s.elements.len())?;
+                Ok(s.elements.iter().copied().collect())
+            }
             None => Err(b.error_at(d, format!("unknown element set \"{field}\""))),
         }
     }
@@ -257,7 +348,7 @@ impl Reader {
             }
             match b.keyword.as_str() {
                 "HEADING" => {
-                    let text: Vec<&str> = b.raw.iter().skip(1).map(|l| l.trim()).filter(|l| !l.is_empty()).collect();
+                    let text: Vec<&str> = b.raw().skip(1).map(|l| l.trim()).filter(|l| !l.is_empty()).collect();
                     self.model.title = text.join("\n");
                 }
                 "NODE" => self.nodes(b)?,
@@ -269,8 +360,8 @@ impl Reader {
                     material = Some(name.clone());
                     let key = name.to_ascii_uppercase();
                     if !self.materials.contains_key(&key) {
-                        let used: BTreeMap<Id, ()> = self.materials.values().map(|m| (m.id, ())).collect();
-                        let id = free_id(&used, id_in_name(&name, "M"));
+                        let id = free_id(&self.material_ids, id_in_name(&name, "M"));
+                        self.material_ids.insert(id, ());
                         self.materials.insert(key, MatBuild { id, title: name, ..MatBuild::default() });
                     }
                 }
@@ -308,8 +399,8 @@ impl Reader {
                 _ => self.keep(b),
             }
         }
-        self.finish_materials();
-        self.apply_transforms();
+        self.finish_materials()?;
+        self.apply_transforms()?;
         self.apply_sections(&deferred, blocks)?;
         // Surfaces used by couplings become part of the Rigid / Interp elements.
         let used: BTreeSet<String> = deferred
@@ -318,11 +409,10 @@ impl Reader {
             .filter_map(|b| b.param("SURFACE").map(str::to_ascii_uppercase))
             .collect();
         let surfaces: Vec<(String, usize)> = self.surfaces.iter().map(|(n, i)| (n.clone(), *i)).collect();
+        let kept: Vec<String> = self.model.passthrough.iter().map(|p| p.text.to_ascii_uppercase()).collect();
         for (name, index) in surfaces {
             let b = blocks[index];
-            let consumed = used.contains(&name)
-                && self.is_node_surface(b)
-                && !self.model.passthrough.iter().any(|p| p.text.to_ascii_uppercase().contains(&name));
+            let consumed = used.contains(&name) && self.is_node_surface(b) && !kept.iter().any(|t| t.contains(&name));
             if !consumed {
                 self.keep(b);
             }
@@ -337,7 +427,7 @@ impl Reader {
     fn nodes(&mut self, b: &Block) -> Result<(), Error> {
         self.check_params(b, &["NSET"]);
         let mut ids = Vec::new();
-        for d in b.lines() {
+        for ref d in b.lines() {
             let id = b.int(d, 0)?;
             if id == 0 {
                 return Err(b.error_at(d, "node number 0 is not allowed"));
@@ -380,7 +470,7 @@ impl Reader {
         self.check_params(b, &["TYPE", "ELSET"]);
         let mut ids = Vec::new();
         let mut lines = b.lines();
-        while let Some(first) = lines.next() {
+        while let Some(ref first) = lines.next() {
             let id = b.int(first, 0)?;
             if id == 0 {
                 return Err(b.error_at(first, "element number 0 is not allowed"));
@@ -391,7 +481,7 @@ impl Reader {
             }
             let mut continued = first.continued;
             while continued && (count == 0 || nodes.len() < count) {
-                let Some(d) = lines.next() else { break };
+                let Some(ref d) = lines.next() else { break };
                 for i in 0..d.fields.len() {
                     nodes.push(b.int(d, i)?);
                 }
@@ -443,13 +533,14 @@ impl Reader {
         let name = b.req_param(what)?.to_string();
         self.check_params(b, &[what, "GENERATE"]);
         let mut ids = Vec::new();
-        for d in b.lines() {
+        for ref d in b.lines() {
             if b.has("GENERATE") {
                 let (start, stop) = (b.int(d, 0)?, b.int(d, 1)?);
                 let step = if d.fields.get(2).is_some_and(|f| !f.is_empty()) { b.int(d, 2)? } else { 1 };
-                if step == 0 || stop < start || (stop - start) / step > 10_000_000 {
+                if step == 0 || stop < start {
                     return Err(b.error_at(d, "invalid GENERATE range"));
                 }
+                self.budget.charge(b, (((stop - start) / step) as usize).saturating_add(1))?;
                 ids.extend((start..=stop).step_by(step as usize));
                 continue;
             }
@@ -475,10 +566,10 @@ impl Reader {
         let tagged = format!("** SF-MATERIAL: {name}\n{}", b.text());
         let Some(mut m) = self.materials.remove(&key) else { return Ok(()) };
         let kind = b.param("TYPE").map(deck::normalize).unwrap_or_default();
-        let rows: Vec<&DataLine> = b.lines().collect();
+        let rows: Vec<DataLine> = b.lines().collect();
         let mut table_rows = rows.len();
         let mut unsupported = false;
-        if let Some(&first) = rows.first() {
+        if let Some(first) = rows.first() {
             match b.keyword.as_str() {
                 "ELASTIC" if matches!(kind.as_str(), "" | "ISO" | "ISOTROPIC") => {
                     self.check_params(b, &["TYPE"]);
@@ -487,11 +578,12 @@ impl Reader {
                 "ELASTIC" if kind == "ENGINEERING CONSTANTS" => {
                     self.check_params(b, &["TYPE"]);
                     let mut values = [0.0; 9];
-                    let fields = rows.iter().flat_map(|d| (0..d.fields.len()).map(move |i| (*d, i)));
+                    let fields = rows.iter().flat_map(|d| (0..d.fields.len()).map(move |i| (d, i)));
                     for (slot, (d, i)) in values.iter_mut().zip(fields) {
                         *slot = b.real(d, i)?;
                     }
                     m.ortho = Some(values);
+                    m.line = first.line;
                     table_rows = rows.len().div_ceil(2);
                 }
                 "DENSITY" => m.rho = b.real(first, 0)?,
@@ -520,8 +612,18 @@ impl Reader {
         Ok(())
     }
 
-    fn finish_materials(&mut self) {
+    fn finish_materials(&mut self) -> Result<(), Error> {
         for m in self.materials.values() {
+            if let Some([e1, _, e3, _, nu13, ..]) = m.ortho {
+                if e1 != 0.0 && !(nu13 * e3 / e1).is_finite() {
+                    return Err(Error::Parse {
+                        file: None,
+                        line: m.line,
+                        keyword: "ELASTIC".into(),
+                        message: format!("material {}: the constants are too large: nu31 overflows", m.title),
+                    });
+                }
+            }
             let data = match m.ortho {
                 Some([e1, e2, e3, nu12, nu13, nu23, g12, g13, g23]) => MaterialData::Orthotropic3d {
                     e: [e1, e2, e3],
@@ -549,6 +651,7 @@ impl Reader {
             });
             self.model.materials.insert(m.id, Material { id: m.id, title: m.title.clone(), data, thermal });
         }
+        Ok(())
     }
 
     /// Adds a coordinate system, reusing an identical one.
@@ -567,20 +670,31 @@ impl Reader {
                 (a, b, order::add(a, x))
             }
         };
-        let same = self.model.coord_systems.values().find(|c| {
-            c.kind == kind && c.origin == origin && c.z_point == z_point && c.xz_point == xz_point && preferred.is_none_or(|p| p == c.id)
-        });
-        if let Some(c) = same {
-            return Some(c.id);
+        let points = [origin, z_point, xz_point].concat();
+        if !points.iter().all(|v| v.is_finite()) {
+            return None;
+        }
+        let mut key = [0.0; 9];
+        key.copy_from_slice(&points);
+        let same = self.systems.entry((kind as u8, bits(key))).or_default();
+        let found = match preferred {
+            Some(p) => same.binary_search(&p).ok().map(|_| p),
+            None => same.first().copied(),
+        };
+        if found.is_some() {
+            return found;
         }
         let id = free_id(&self.model.coord_systems, preferred);
+        if let Err(at) = same.binary_search(&id) {
+            same.insert(at, id);
+        }
         let cs = CoordSys { id, title, kind, ref_cs: 0, origin, z_point, xz_point };
         self.model.coord_systems.insert(id, cs);
         Some(id)
     }
 
     fn triples(&self, b: &Block) -> Result<(V3, V3, Option<V3>), Error> {
-        let d = b.lines().next().ok_or_else(|| b.error("a data line with two points is required"))?;
+        let d = &b.lines().next().ok_or_else(|| b.error("a data line with two points is required"))?;
         let t = |i: usize| -> Result<V3, Error> { Ok([b.real(d, i)?, b.real(d, i + 1)?, b.real(d, i + 2)?]) };
         let c = if d.fields.len() > 6 { Some(t(6)?) } else { None };
         Ok((t(0)?, t(3)?, c))
@@ -622,32 +736,42 @@ impl Reader {
         let id = self
             .coord_system(preferred, format!("TRANSFORM {nset}"), kind, a, c, None)
             .ok_or_else(|| b.error("the transform points are degenerate"))?;
-        self.transforms.push((nset.to_ascii_uppercase(), id));
+        self.transforms.push((nset.to_ascii_uppercase(), id, b.line));
         Ok(())
     }
 
-    fn apply_transforms(&mut self) {
-        for (nset, cs) in std::mem::take(&mut self.transforms) {
+    fn apply_transforms(&mut self) -> Result<(), Error> {
+        for (nset, cs, line) in std::mem::take(&mut self.transforms) {
             let Some(set) = self.sets.get(&nset) else {
                 self.warn(format!("*TRANSFORM refers to the unknown node set {nset}"));
                 continue;
             };
+            if self.budget.left.get() < set.nodes.len() {
+                return Err(Error::Parse {
+                    file: None,
+                    line,
+                    keyword: "TRANSFORM".into(),
+                    message: format!("the deck generates more than {} entries (ReadOptions::max_generated)", self.budget.limit),
+                });
+            }
+            self.budget.left.set(self.budget.left.get() - set.nodes.len());
             for id in &set.nodes {
                 if let Some(n) = self.model.nodes.get_mut(id) {
                     n.out_cs = cs;
                 }
             }
         }
+        Ok(())
     }
 
     fn equation(&mut self, b: &Block) -> Result<(), Error> {
         self.check_params(b, &[]);
         let mut lines = b.lines();
-        while let Some(head) = lines.next() {
+        while let Some(ref head) = lines.next() {
             let count = b.int(head, 0)? as usize;
             let mut terms = Vec::new();
             while terms.len() < count {
-                let d = lines.next().ok_or_else(|| b.error_at(head, "the equation has fewer terms than announced"))?;
+                let d = &lines.next().ok_or_else(|| b.error_at(head, "the equation has fewer terms than announced"))?;
                 for t in (0..d.fields.len()).step_by(3) {
                     let dof = b.int(d, t + 1)?;
                     if !(1..=6).contains(&dof) {
@@ -667,9 +791,9 @@ impl Reader {
             return Ok(());
         }
         self.check_params(b, &["TYPE"]);
-        for d in b.lines() {
+        for ref d in b.lines() {
             let t = b.real(d, 1)?;
-            for n in self.nodes_named(b, d, &d.fields[0])? {
+            for n in self.nodes_named(b, d, d.fields[0])? {
                 self.initial_temps.insert(n, t);
             }
         }

@@ -9,8 +9,20 @@
 //! reader does not turn them into groups.
 //!
 //! Result readers (FRD, DAT) will live in a `results` module.
+//!
+//! Decks are treated as untrusted: `*INCLUDE` stays inside the deck's folder
+//! and the entries a deck can generate are capped (see [`ReadOptions`]). Text
+//! kept from another solver's deck is not written, and is named in the
+//! warnings.
+//!
+//! Writing a model that was read and reading it again gives the same entities,
+//! ids and numbers (within 1e-6 relative), except that each property's element
+//! set `P<pid>` comes back as a group and as the property's title, and that
+//! with beams an element force request beside a stress request is dropped. A
+//! second round trip changes nothing.
 
 mod deck;
+mod include;
 mod order;
 mod reader;
 mod section;
@@ -19,7 +31,8 @@ mod writer;
 use sf_model::Model;
 use std::fmt;
 
-pub use reader::{read_inp, read_inp_file};
+pub use include::{IncludePolicy, ReadOptions};
+pub use reader::{read_inp, read_inp_file, read_inp_file_with, read_inp_with};
 pub use writer::{write_inp, write_inp_solver};
 
 /// A model read from a deck, with everything the user should be told about.

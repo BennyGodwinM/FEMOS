@@ -379,6 +379,7 @@ pub(crate) fn every_variant_model() -> Model {
                 outputs: OutputRequests { strain: true, ..OutputRequests::default() },
                 params: [("AUTOSPC".to_string(), "YES".to_string())].into(),
                 extra_lines: vec!["$ kept  verbatim\t".into()],
+                solution: Default::default(),
             },
         );
     }

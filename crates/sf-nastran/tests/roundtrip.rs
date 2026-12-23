@@ -167,6 +167,7 @@ fn nastran95_eigen_cards_read_back() {
         outputs: OutputRequests::default(),
         params: Default::default(),
         extra_lines: vec![],
+        solution: Default::default(),
     };
     let opts = Options { flavor: Flavor::Nastran95, ..Default::default() };
     for (kind, card, sol) in [

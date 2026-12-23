@@ -470,4 +470,55 @@ pub struct Analysis {
     /// Text the user wants added to the deck verbatim. Never altered.
     #[serde(default)]
     pub extra_lines: Vec<String>,
+    /// Solution-method choices; the default leaves everything to the solver.
+    #[serde(default)]
+    pub solution: SolutionOptions,
+}
+
+/// A static analysis with no solver and no subcase, for `..Default::default()`.
+impl Default for Analysis {
+    fn default() -> Self {
+        Analysis {
+            id: 0,
+            title: String::new(),
+            solver: String::new(),
+            kind: AnalysisKind::Static,
+            subcases: Vec::new(),
+            outputs: OutputRequests::default(),
+            params: BTreeMap::new(),
+            extra_lines: Vec::new(),
+            solution: SolutionOptions::default(),
+        }
+    }
+}
+
+/// How element mass is formed.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum MassFormulation {
+    Lumped,
+    Coupled,
+}
+
+/// Solution-method choices. Every field is optional and `None` means "leave it
+/// to the solver"; with everything unset the deck and the process are the same
+/// as without this struct.
+///
+/// Which values a solver offers is listed in `sf_solve::SolverDef::methods`.
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SolutionOptions {
+    /// A `sf_solve::MethodOption::value` of the equation-solver field, such as
+    /// `"banded"` or `"iterative-scaling"`.
+    pub equation_solver: Option<String>,
+    /// Processor threads. 0 is treated as unset.
+    pub threads: Option<u32>,
+    /// Eigenvalue extraction method for modes and buckling (`"LANCZOS"`,
+    /// `"MGIV"`, ...). Wins over the method named in [`AnalysisKind::Modes`].
+    pub eigen_method: Option<String>,
+    /// Mass formulation, where the solver has a choice.
+    pub mass: Option<MassFormulation>,
+    /// Solver-specific settings, written as given. MYSTRAN: `PARAM` name and
+    /// value. CalculiX: environment variable name and value. A `PARAM` set on
+    /// the analysis itself wins over the same name here.
+    pub extra: BTreeMap<String, String>,
 }

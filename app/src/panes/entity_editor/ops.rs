@@ -697,6 +697,7 @@ mod tests {
             outputs: Default::default(),
             params: Default::default(),
             extra_lines: vec![],
+            solution: Default::default(),
         };
         d.edit("add", None, |m| {
             m.analyses.insert(5, analysis.clone());

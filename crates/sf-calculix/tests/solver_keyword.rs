@@ -16,6 +16,7 @@ fn solver_is_added_to_the_procedure_card() {
             outputs: Default::default(),
             params: Default::default(),
             extra_lines: Vec::new(),
+            solution: Default::default(),
         };
         let deck = write_inp_solver(&model, Some(&a), &options, Some("ITERATIVE SCALING")).unwrap().text;
         assert!(deck.lines().any(|l| l.starts_with(card) && l.ends_with("SOLVER=ITERATIVE SCALING")), "{deck}");

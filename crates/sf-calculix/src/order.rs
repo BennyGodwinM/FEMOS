@@ -98,7 +98,7 @@ pub(crate) fn cross(a: V3, b: V3) -> V3 {
 }
 pub(crate) fn unit(a: V3) -> Option<V3> {
     let n = dot(a, a).sqrt();
-    (n > 1e-12).then(|| scale(a, 1.0 / n))
+    (n > 1e-12 && n.is_finite()).then(|| scale(a, 1.0 / n))
 }
 
 /// Unit normal `n` and unit G1-G2 direction `e1` in the plane of a shell.
