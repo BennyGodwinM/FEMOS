@@ -50,7 +50,7 @@ a package lands.
 | G. App shell | `app` | wave 1 |
 | H. Scene logic | `crates/sf-scene` | done, tests re-run (18 pass); GPU side not yet seen on screen |
 | E. F06 result reader | `crates/sf-f06` | done, tests re-run (15 pass) against real MYSTRAN output |
-| F. FRD/DAT result reader | `crates/sf-calculix` | wave 2 (needs D) |
+| F. FRD/DAT result reader | `crates/sf-frd` | done, tests re-run (14 pass) against real CalculiX output |
 | I. GPU viewport and selection | `app` | wave 2 (needs G, H) |
 | J. Solver runner and Analysis Manager | `app` | wave 2 (needs B, C, D, G) |
 | K. Entity editors and post-processing | `app` | wave 2 (needs G, I) |
@@ -150,3 +150,8 @@ in `docs/theory/` for the user guide.
   element corner values are not parsed yet (warned). Solid stresses are in the
   material system, not rotated to basic. `Results` has no place for
   generalised mass/stiffness or the grid point weight table.
+- `sf-frd`: expanded-mesh results are mapped back to the user's nodes (2D FRD
+  directly, else the `.12d` log, else geometry). No fixtures yet for B32 or
+  S6-only meshes; beam section-force component order is partly unverified.
+  `names` lacks strain and nodal-force names (readers invented consistent
+  ones; fold them into `names` when the contract is next opened).
