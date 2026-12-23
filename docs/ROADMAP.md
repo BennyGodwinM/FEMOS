@@ -610,3 +610,45 @@ Open, in rough priority:
 6. Owner decisions: `tools/bigmodel/target` cleanup; licence points
    (smartstring stand-in, tiny-keccak CC0, Gmsh GPL position); upstream
    MYSTRAN report.
+
+### Addendum 5 to HAND-OVER 2 (2026-12-23)
+Pushed after the lead's full run (format, clippy, 792 tests, docs checker OK):
+- e1d4f68 stage 5 analysis types (capability matrix by real runs in
+  docs/SOLVERS.md), charting, `crates/sf-n95` NASTRAN-95 module (no
+  executable: owner must approve a Fortran compiler; recipe in
+  docs/NASTRAN95-BUILD.md; NASA source zip kept in `solvers/nastran95-src/`).
+- 4cb6c11 user guide published with GitHub Pages:
+  https://bennygodwinm.github.io/stressfield/
+- 018d6cd, 8f3250f (session 1, on the owner's direct "Yes"): build output
+  under `tools/bigmodel/target` untracked and ignored. Still in history.
+- 8308719 Connect menu and fasteners, remaining commands (placeholders 25 ->
+  2: Geometry > Volume, Mesh > Region), CalculiX element formulation option
+  (hexa default C3D8I; benchmarks use the app's defaults), laminate check on
+  solved composite models, equilibrium check, importer additions, packaging
+  (`tools/package/`, `.github/workflows/release.yml`: dispatch-only,
+  draft-only, never run), docs pass, `tools/docs-check/`.
+
+Rules learnt this stretch:
+- Run the WHOLE suite and the docs checker before every commit: parallel
+  workers each pass alone and fail where they meet (twice now).
+- A release must be built with `tools/package/build.ps1` (it remaps paths);
+  a plain release build embeds about 720 paths containing the user folder.
+- A peer session's relay of the owner's "yes" is not approval in this
+  session; the owner answers here or the peer acts on its own approval.
+
+Running now:
+| Worker | Writes to | Review focus |
+|---|---|---|
+| Scripting API 1.1 | `crates/sf-script`, `app/src/script/`, `examples/scripts/`, `docs/SCRIPTING.md` | coverage test over every Command; headless exit codes; solver approval in headless runs; 1.0 scripts unchanged |
+| Optional solvers research | `docs/OPTIONAL-SOLVERS.md` only | is the "OpenRadioss shut down" claim true; official Windows binaries; licences |
+
+Open, owner decisions: Fortran compiler for NASTRAN-95; computer access for
+the real-mouse click-through (nothing in docking, dialogs or menus has been
+driven by a real mouse); licence points (smartstring stand-in, tiny-keccak
+CC0, GPL position for Gmsh and CalculiX incl. source archives and hashes,
+NASA Open Source Agreement); code signing; the 66-item formula audit in
+`docs/guide/theory/audit.md`; upstream MYSTRAN report (draft).
+Open, technical: add the docs checker to CI; Gmsh gaps (CAD display not
+saved, pyramids); docking gaps; stage 5 gaps (structural damping, tables,
+radiation, shell heat loads, import of new procedures); hex/mid-surface
+only for simple shapes; release workflow and installer never run.
