@@ -293,7 +293,8 @@ pub fn copy(m: &mut Model, r: EntityRef) -> Option<EntityRef> {
             set.loads.push(l);
             Some(EntityRef::sub(Kind::Load, r.id, set.loads.len() as u32 - 1))
         }
-        Kind::OutputSet | Kind::OutputVector => None,
+        // Geometry is copied with a movement, by its own form.
+        Kind::OutputSet | Kind::OutputVector | Kind::Point | Kind::Curve | Kind::Surface => None,
     }
 }
 
@@ -339,9 +340,12 @@ pub fn delete(m: &mut Model, items: &[EntityRef]) -> Result<usize, Vec<String>> 
             Kind::Group => out.groups.remove(&r.id).is_some(),
             Kind::Analysis => out.analyses.remove(&r.id).is_some(),
             Kind::Load | Kind::OutputSet | Kind::OutputVector => false,
+            // Removed together below, surfaces first.
+            Kind::Point | Kind::Curve | Kind::Surface => false,
         };
         removed += usize::from(gone);
     }
+    removed += crate::geometry::delete(&mut out, items).map_err(|e| vec![e])?;
     let new: Vec<String> = dangling(&out)
         .into_iter()
         .filter(|p| !before.contains(p))

@@ -11,6 +11,7 @@ sf-nastran.workspace = true
 sf-calculix.workspace = true
 sf-f06.workspace = true
 sf-frd.workspace = true
+sf-mesh.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

@@ -35,7 +35,7 @@ impl Stage {
             Stage::Viewport => "Stage 1: 3D viewport and selection (package I)",
             Stage::Editors => "Stage 1: entity editors and post-processing (package K)",
             Stage::Mesh => "Stage 2: hand-built mesh",
-            Stage::Geometry => "Stage 3: geometry and auto-meshing with Gmsh",
+            Stage::Geometry => "Stage 3: solid geometry and solid meshing",
             Stage::Cad => "Stage 4: CAD import",
             Stage::Release => "Stage 7: user guide and release",
             Stage::Later => "Not yet scheduled on the roadmap",
@@ -116,6 +116,8 @@ pub enum Command {
     NewDraft(DraftKind),
     /// Post-processing.
     Post(post::Action),
+    /// Geometry, sizing and automatic meshing.
+    Geometry(crate::geometry::Action),
     /// Hand-built mesh.
     Mesh(crate::meshing::Action),
     /// Analysis Manager and running solvers.
@@ -215,6 +217,7 @@ impl Command {
             UseTool(MouseTool::ZoomWindow) => "Zoom Window".into(),
             NewDraft(k) => format!("{}...", k.label()),
             Post(a) => a.label(),
+            Geometry(a) => a.label(),
             Mesh(a) => a.label(),
             Analysis(a) => a.label(),
             Script(a) => a.label(),
@@ -342,7 +345,12 @@ pub fn dispatch(s: &mut AppState, cmd: Command) {
         return;
     }
     if cmd.discards_document() && s.needs_saving() {
-        s.pending = Some(cmd);
+        if !crate::solve::hold_for_jobs(s, &cmd) {
+            s.pending = Some(cmd);
+        }
+        return;
+    }
+    if cmd.discards_document() && crate::solve::hold_for_jobs(s, &cmd) {
         return;
     }
     run(s, cmd);
@@ -416,6 +424,7 @@ fn execute(s: &mut AppState, cmd: Command) {
             s.settings.recent.clear();
             s.save_settings();
         }
+        Geometry(a) => crate::geometry::run(s, a),
         Mesh(a) => crate::meshing::run(s, a),
         Preferences => s.prefs = Some(crate::dialogs::preferences::Preferences::new(&s.settings)),
         Exit => s.quit = true,

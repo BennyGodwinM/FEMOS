@@ -42,6 +42,8 @@ pub enum Show {
     /// The Analysis Manager, on an analysis, a tab of it, or the job log.
     Analyses(crate::panes::analysis_manager::Tab, Option<u32>),
     ViewSelect,
+    /// A geometry scenario.
+    Geom(String),
     /// A meshing tool scenario.
     Mesh(String),
     Script(crate::script::Show),
@@ -234,6 +236,8 @@ fn parse_one(spec: &str) -> Result<Show, String> {
         ["mesh", name] if crate::meshing::shot::SCENARIOS.contains(name) => {
             Ok(Show::Mesh((*name).to_string()))
         }
+        ["geom", "form", key] => Ok(Show::Geom(format!("form:{key}"))),
+        ["geom", name] if crate::geometry::shot::known(name) => Ok(Show::Geom((*name).to_string())),
         ["recovery"] => Ok(Show::Recovery),
         // Held open like a menu: the toolbar show/hide list, and the icon sheet.
         ["toolbars"] => Ok(Show::Menu("toolbars".into())),
@@ -324,6 +328,7 @@ pub fn apply(s: &mut AppState, shows: &[Show]) -> Option<String> {
                 }
             }
             Show::Mesh(name) => crate::meshing::shot::scenario(s, name),
+            Show::Geom(name) => crate::geometry::shot::scenario(s, name),
             Show::Recovery => match &mut s.recovery {
                 Some(r) => r.dialog = true,
                 None => s.log.error("--show: no recovery folder to list."),

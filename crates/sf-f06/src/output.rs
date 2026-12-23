@@ -56,6 +56,7 @@ impl Set {
             subcase,
             kind,
             vectors,
+            provenance: None,
         }
     }
 }

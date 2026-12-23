@@ -165,6 +165,7 @@ mod tests {
                 v("a,b", vec![1, 2, 3], vec![3.0, -1.0, 4.0]),
                 v("c", vec![2], vec![f64::NAN]),
             ],
+            provenance: None,
         }
     }
 

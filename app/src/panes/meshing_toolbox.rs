@@ -2,6 +2,7 @@
 //! that need geometry are shown disabled until their stage lands.
 
 use crate::commands::{Command, Stage};
+use crate::geometry::{Action as Geo, FormKind as Form};
 use crate::icons::{self, Icon};
 use crate::meshing::{form, Action, Preset, Tool};
 use crate::panes::entity_editor::{category, fields};
@@ -102,25 +103,22 @@ const SECTIONS: [(&str, &[Tool]); 3] = [
 
 type Later = (&'static str, Stage, &'static [(&'static str, Icon)]);
 
-const LATER: [Later; 2] = [
-    (
-        "Surface and Mesh Sizing",
-        Stage::Geometry,
-        &[
-            ("Size on Curve", Icon::MeshControl),
-            ("Size on Surface", Icon::GeoSurface),
-            ("Mesh Surface", Icon::MeshRegion),
-        ],
-    ),
-    (
-        "Solid Meshing",
-        Stage::Geometry,
-        &[
-            ("Tet Mesh", Icon::ElementTet),
-            ("Hex Mesh", Icon::ElementSolid),
-            ("Mid-surface", Icon::GeoSurface),
-        ],
-    ),
+const LATER: [Later; 1] = [(
+    "Solid Meshing",
+    Stage::Geometry,
+    &[
+        ("Tet Mesh", Icon::ElementTet),
+        ("Hex Mesh", Icon::ElementSolid),
+        ("Mid-surface", Icon::GeoSurface),
+    ],
+)];
+
+/// Sizing and meshing of geometry, drawn like the hand-meshing tools.
+const SIZING: [(Form, Icon); 4] = [
+    (Form::SizeCurve, Icon::MeshControl),
+    (Form::SizeSurface, Icon::GeoSurface),
+    (Form::MeshCurve, Icon::GeoCurve),
+    (Form::MeshSurface, Icon::MeshRegion),
 ];
 
 pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Vec<Command> {
@@ -154,6 +152,24 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Vec<Command> {
                         }
                         out.extend(form::show(ui, s, tool));
                     }
+                }
+            }
+            category(ui, "Surface and Mesh Sizing");
+            for (kind, icon) in SIZING {
+                let open = s.geometry.docked && s.geometry.open == Some(kind);
+                let r = header(ui, icon, kind.label(), Some(open));
+                if r.clicked() {
+                    out.push(Command::Geometry(if open {
+                        Geo::Close
+                    } else {
+                        Geo::Open(kind, true)
+                    }));
+                }
+                if open {
+                    if scroll {
+                        r.scroll_to_me(Some(egui::Align::TOP));
+                    }
+                    out.extend(crate::geometry::form::show(ui, s, kind));
                 }
             }
             for (title, stage, tools) in LATER {

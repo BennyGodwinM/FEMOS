@@ -192,6 +192,10 @@ pub fn run(s: &mut AppState, action: Action) {
     s.meshing.message = None;
     match action {
         Action::Open(tool, preset) => {
+            // One open form in the toolbox at a time.
+            if s.geometry.docked {
+                s.geometry.open = None;
+            }
             s.meshing.form.preset(preset);
             s.meshing.tool = Some(tool);
             s.meshing.scroll = true;
@@ -448,6 +452,7 @@ fn run_quality(s: &mut AppState, elements: Option<&[Id]>, metric: Metric) {
         subcase: 0,
         kind: ResultKind::Static,
         vectors,
+        provenance: None,
     };
     let sets = &mut s.doc.results.sets;
     let at = match sets

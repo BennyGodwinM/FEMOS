@@ -123,7 +123,7 @@ The source (`IOUNT1.f90`) also names `.BUG`, `.SEQ`, `.SPC`, `.F21`, `.F25`, `.O
 |---|---|---|
 | `CBAR`/`PBAR` | `B31` + `*BEAM SECTION, SECTION=RECT` (thickness 1, thickness 2, direction of axis 1) | section given by dimensions, not A/I/J |
 | `CROD` | `T3D2` + `*SOLID SECTION` (area) | expansion adds local lateral modes that `CROD` does not have |
-| `CQUAD4` / `CTRIA3` | `S4` / `S3` | very stiff in plate bending and twist on coarse meshes; `S8R` / `S6` match closed form |
+| `CQUAD4` / `CTRIA3` | `S4` / `S3`, solved as `S8R` / `S6` by default (see "Quadratic shells") | as modelled: very stiff in plate bending and twist on coarse meshes |
 | `CHEXA` / `CTETRA` 10 | `C3D8` (locks in bending; `C3D8I` better) / `C3D10` | |
 | `RBE2` | `*RIGID BODY, NSET=, REF NODE=, ROT NODE=` | ties all dependent DOFs; no per-component choice |
 | `RBE3` | `DCOUP3D` element + `*DISTRIBUTING COUPLING` | translational, weighted nodes |
@@ -141,6 +141,21 @@ Every card in the `mixed` case had an equivalent that ran.
 0.05-0.2 s per case.
 
 ---
+
+## Finding the executables
+
+`sf-solve` looks at `SolverConfig::executable`, then `search_dirs`, then (`search_standard`, on)
+`STRESSFIELD_SOLVERS` and `solvers` beside the running executable. `solvers` folders in parent folders
+(`search_parents`) and `PATH` (`search_path`) are off unless asked for.
+
+## Quadratic shells (CalculiX)
+
+With `SolutionOptions::quadratic_shells` (unset means on; evidence in `BENCHMARKS.md`) the job solves a copy of
+the model in which every 3- and 4-node shell has midside nodes (`sf_mesh::refine::to_quadratic`), written as
+`S6` / `S8R`. Pressures stay per element, nodal loads on the corner nodes, and a degree of freedom held at both
+ends of an edge is held at its midside too. Results come back on the original nodes: corner values, except that
+midside reaction forces and moments go half to each end of their edge so that totals still balance. Lines
+(`CBAR`, `CBEAM`, `CROD`) along a promoted edge join its corner nodes only; the job warns about them.
 
 ## Solution methods
 
@@ -180,14 +195,19 @@ as before, except that CalculiX is given `CCX_NPROC_EQUATION_SOLVER=1` (see "thr
 | more than one SPOOLES thread | `CCX_NPROC_EQUATION_SOLVER` | **do not use with this build**, see below |
 | eigenvalue method | none | Lanczos (ARPACK) only |
 | `mass = Lumped` | none | not available in frequency steps |
-| `extra` | environment variables | set as given, over everything else |
+| `extra` | environment variables | set as given, except that `CCX_NPROC_EQUATION_SOLVER` stays 1 (below) |
+| `quadratic_shells` | a converted copy of the model | runs; default on |
+| `allow_multithreaded_spooles` | `CCX_NPROC_EQUATION_SOLVER` | off by default; known to give wrong results |
 
 **Multithreaded SPOOLES returns wrong results in this build.** With `CCX_NPROC_EQUATION_SOLVER=4` (which
 `OMP_NUM_THREADS` alone also implies) a 208-node static block gave wrong displacements, some of the wrong sign, in several
 of 251 runs, each of them ending with exit code 0 and `Job finished`. With `CCX_NPROC_EQUATION_SOLVER=1` and 8 threads elsewhere,
 600 of 600 runs agreed; `CCX_NPROC_STIFFNESS=4` or `CCX_NPROC_RESULTS=4` alone gave 250 of 250 runs that agreed. The
-runner therefore always sets `CCX_NPROC_EQUATION_SOLVER=1` unless the user's configuration or `extra` sets it, and
-pre-flight warns when it is raised. It is the only multithreaded part that shortens the solve (measured before this was
+runner therefore sets `CCX_NPROC_EQUATION_SOLVER=1` after the user's configuration and `extra`, so that it wins.
+Only the named option "Allow multithreaded SPOOLES (known to give wrong results on the bundled build)"
+(`SolutionOptions::allow_multithreaded_spooles`) lifts it: then the value the user gave is used, else the chosen
+thread count. Without the option, pre-flight reports an **error** when `extra` or the solver configuration sets
+another value. `job.json` records the environment the run was given. It is the only multithreaded part that shortens the solve (measured before this was
 found, 45 600-node block: statics 36 s at 1 thread, 20 s at 4, 29 s at 8, 36 s at 16; six modes 49, 33, 24, 57 s).
 
 Also seen once or twice and not reproduced: a run with `SOLVER=ITERATIVE SCALING` and several threads that stopped

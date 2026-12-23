@@ -1,0 +1,16 @@
+[package]
+name = "sf-automesh"
+description = "Stressfield automatic meshing of geometry into the finite element model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+sf-geom.workspace = true
+sf-model.workspace = true
+sf-mesh.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+sf-nastran.workspace = true

@@ -149,6 +149,7 @@ fn set_with(vectors: Vec<OutputVector>) -> ResultSet {
         subcase: 1,
         kind: ResultKind::Static,
         vectors,
+        provenance: None,
     }
 }
 

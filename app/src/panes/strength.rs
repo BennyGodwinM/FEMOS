@@ -331,7 +331,13 @@ pub fn export_report(s: &AppState, path: &Path) -> Result<(), String> {
         .as_ref()
         .or(s.doc.source.as_ref())
         .map_or_else(|| "not saved".to_string(), |p| p.display().to_string());
-    let page = report::html(&s.doc.file_name(), &source, &s.doc.model, &entries);
+    let page = report::html(
+        &s.doc.file_name(),
+        &source,
+        &s.doc.model,
+        &s.doc.results,
+        &entries,
+    );
     // As a model is saved: the report being replaced is kept, then renamed over.
     let write = |path: &Path, text: &str| -> Result<(), String> {
         crate::safeio::check_writable(path)?;

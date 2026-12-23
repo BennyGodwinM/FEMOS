@@ -22,7 +22,6 @@ pub fn config(key: &str) -> Option<SolverConfig> {
         key: key.to_string(),
         search_dirs: vec![dir.clone()],
         search_standard: false,
-        search_path: false,
         timeout_seconds: Some(600.0),
         ..SolverConfig::default()
     };
@@ -137,9 +136,8 @@ pub enum Check {
     Closed(f64),
     /// Between two closed-form bounds.
     Between(f64, f64),
-    /// MYSTRAN within `tol` of the closed form; CalculiX known to be at least
-    /// this far from it (the documented gap, see the case's note).
-    Gap(f64, f64),
+    /// MYSTRAN within the first, CalculiX within the second.
+    Each(f64, f64),
 }
 
 pub struct Case {
@@ -156,7 +154,7 @@ pub struct Case {
 }
 
 const HEX_NOTE: &str = "MYSTRAN CHEXA8 (IN=2) on two elements through the depth is 5.9% stiff: limit 6% instead of 5%. CalculiX uses C3D8I.";
-const GAP_NOTE: &str = "Documented gap: CalculiX linear S4/S3 shells are far too stiff here (docs/ROADMAP.md). This row fails when quadratic promotion lands, as it should.";
+const PRESSURE_NOTE: &str = "CalculiX solves the S4/S3 deck as S8R/S6 (the default). As modelled it is 64% off: see the comparison below.";
 
 /// Closed-form values and tolerances are those of `fixtures/README.md`.
 pub fn cases() -> Vec<Case> {
@@ -236,9 +234,9 @@ pub fn cases() -> Vec<Case> {
             "plate_pressure",
             Deflection(41),
             0.4225,
-            Gap(0.05, 0.5),
-            None,
-            GAP_NOTE,
+            Each(0.05, 0.005),
+            Some(0.05),
+            PRESSURE_NOTE,
         ),
         case(
             "plate_pressure",
@@ -247,9 +245,9 @@ pub fn cases() -> Vec<Case> {
             "plate_pressure_modes",
             Frequency,
             245.9,
-            Gap(0.02, 0.4),
-            None,
-            GAP_NOTE,
+            Each(0.02, 0.005),
+            Some(0.05),
+            PRESSURE_NOTE,
         ),
         case(
             "solid_block",
@@ -336,7 +334,9 @@ pub fn run_case(
     let mut pass = match case.check {
         Check::Closed(tol) => m.into_iter().chain(c).all(|v| near(v, tol)),
         Check::Between(low, high) => m.into_iter().chain(c).all(|v| v >= low && v <= high),
-        Check::Gap(tol, gap) => m.is_none_or(|v| near(v, tol)) && c.is_none_or(|v| !near(v, gap)),
+        Check::Each(mystran, calculix) => {
+            m.is_none_or(|v| near(v, mystran)) && c.is_none_or(|v| near(v, calculix))
+        }
     };
     if let (Some(limit), Some(m), Some(c)) = (case.cross, m, c) {
         pass &= ((c - m) / m).abs() <= limit;
@@ -505,4 +505,96 @@ pub fn modes(count: u32) -> AnalysisKind {
         f_max: None,
         method: String::new(),
     }
+}
+
+// ---------------------------------------------- linear against quadratic shells
+
+/// One quantity solved by CalculiX with shells as modelled and as quadratic.
+pub struct ShellRow {
+    pub name: &'static str,
+    pub quantity: String,
+    /// Closed form, or the refined mesh where there is none.
+    pub reference: f64,
+    pub linear: f64,
+    pub quadratic: f64,
+}
+
+impl ShellRow {
+    /// Whether the quadratic solve is at least as near the reference.
+    pub fn not_worse(&self) -> bool {
+        let off = |v: f64| (v - self.reference).abs();
+        off(self.quadratic) <= off(self.linear) * (1.0 + 1e-6)
+    }
+}
+
+/// CalculiX on a model both ways: `[linear, quadratic]`.
+pub fn both_ways(config: &SolverConfig, model: &Model, analysis: &Analysis) -> [Results; 2] {
+    [false, true].map(|quadratic| {
+        let mut a = analysis.clone();
+        a.solution.quadratic_shells = Some(quadratic);
+        solve(config, model, &a, cross_settings()).results
+    })
+}
+
+/// How often the shells and bars of `mixed` are halved for its reference.
+const REFINEMENTS: u32 = 4;
+
+/// `mixed` with every shell and bar split into `4^4` and `2^4` pieces. Rods are
+/// left alone: a chain of them would be a mechanism.
+fn refined_mixed(deck: &str) -> (Model, Analysis) {
+    let (mut model, analysis) = fixture("mixed", deck);
+    for _ in 0..REFINEMENTS {
+        let ids: Vec<Id> = model
+            .elements
+            .values()
+            .filter(|e| matches!(e.kind, ElementKind::Quad4 | ElementKind::Bar))
+            .map(|e| e.id)
+            .collect();
+        sf_mesh::refine::refine(&mut model, Some(&ids), &Default::default()).unwrap();
+    }
+    (model, analysis)
+}
+
+/// The comparison behind `QUADRATIC_SHELLS_DEFAULT`: the two plates against
+/// closed form, and the mixed frame against a refined mesh of itself (it has
+/// no closed form; the reference is the mean of CalculiX linear and quadratic
+/// shells on that mesh, which approach each other from both formulations).
+pub fn shell_rows(calculix: &SolverConfig) -> Vec<ShellRow> {
+    let mut out = Vec::new();
+    for case in cases().iter().filter(|c| c.name.starts_with("plate_")) {
+        let (model, analysis) = fixture(case.folder, case.deck);
+        let [linear, quadratic] = both_ways(calculix, &model, &analysis);
+        out.push(ShellRow {
+            name: case.name,
+            quantity: case.quantity.to_string(),
+            reference: case.closed,
+            linear: value(case.read, &linear),
+            quadratic: value(case.read, &quadratic),
+        });
+    }
+    for deck in ["mixed_static", "mixed_modes"] {
+        let (model, analysis) = fixture("mixed", deck);
+        let coarse = both_ways(calculix, &model, &analysis);
+        let (model, analysis) = refined_mixed(deck);
+        let fine = both_ways(calculix, &model, &analysis);
+        let mut push = |quantity: String, read: &dyn Fn(&Results) -> f64| {
+            out.push(ShellRow {
+                name: "mixed",
+                quantity,
+                reference: 0.5 * (read(&fine[0]) + read(&fine[1])),
+                linear: read(&coarse[0]),
+                quadratic: read(&coarse[1]),
+            });
+        };
+        if deck == "mixed_static" {
+            for node in [15, 16, 20, 30] {
+                push(format!("uz of node {node}"), &|r| displacement(r, node, 2));
+            }
+        } else {
+            for mode in 1..=6 {
+                push(format!("frequency {mode} (Hz)"), &|r| frequency(r, mode));
+            }
+        }
+    }
+    out
 }

@@ -560,6 +560,7 @@ pub(crate) fn result_sets(builder: &mut Builder) -> Vec<Built> {
                 subcase: step,
                 kind,
                 vectors,
+                provenance: None,
             },
             value: first.value,
         });

@@ -42,6 +42,9 @@ pub(crate) fn write_solution(
     opts: &Options,
     buckling_method: Option<&str>,
 ) -> Result<Written, Error> {
+    // Loads and constraints on geometry become ones on nodes and elements.
+    let (expanded, notes) = model.expand_geometry();
+    let model = &*expanded;
     let traits = flavor::traits(opts.flavor);
     let layout = Layout {
         format: opts.field,
@@ -58,6 +61,7 @@ pub(crate) fn write_solution(
         out: String::new(),
         warnings: Warnings::default(),
     };
+    notes.into_iter().for_each(|n| w.warnings.add(n));
     w.deck(analysis)?;
     Ok(Written {
         text: w.out,

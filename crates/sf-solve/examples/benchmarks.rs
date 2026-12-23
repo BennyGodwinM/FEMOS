@@ -18,7 +18,9 @@ fn cell(value: Option<f64>, closed: f64) -> (String, String) {
 }
 
 fn number(v: f64) -> String {
-    if v != 0.0 && v.abs() < 0.1 {
+    if v != 0.0 && v.abs() < 0.01 {
+        format!("{v:.3e}")
+    } else if v != 0.0 && v.abs() < 0.1 {
         format!("{v:.6}")
     } else if v.abs() < 10.0 {
         format!("{v:.4}")
@@ -47,7 +49,7 @@ fn main() -> std::io::Result<()> {
          Each value went through the whole chain: fixture deck read into the model, deck written for the solver,\n\
          solver run, results read back. Percentages are (value - closed form) / closed form. Units: N, mm, s.\n\
          Closed forms and tolerances: `fixtures/README.md` and `crates/sf-solve/tests/common/mod.rs`.\n\
-         CalculiX runs use S4/S3 shells, B31 beams and C3D8I hexahedra.\n\n\
+         CalculiX runs solve linear shells as S8R/S6 (the default), bars as B31 and hexahedra as C3D8I.\n\n\
          | Case | Quantity | Closed form | MYSTRAN | % | CalculiX | % | CalculiX vs MYSTRAN % | Result |\n\
          |---|---|---|---|---|---|---|---|---|\n",
     );
@@ -58,11 +60,7 @@ fn main() -> std::io::Result<()> {
             (Some(m), Some(c)) => format!("{:+.2}", percent(c, m)),
             _ => "-".into(),
         };
-        let verdict = match (r.pass, r.note.starts_with("Documented gap")) {
-            (true, true) => "pass (gap present)",
-            (true, false) => "pass",
-            _ => "FAIL",
-        };
+        let verdict = if r.pass { "pass" } else { "FAIL" };
         let _ = writeln!(
             text,
             "| {} | {} | {} | {m} | {mp} | {c} | {cp} | {cross} | {verdict} |",
@@ -84,6 +82,54 @@ fn main() -> std::io::Result<()> {
          * `solid_block*` frequencies are against Euler-Bernoulli theory, which is slightly high for so stubby a block.\n\
          * The `mixed` case has no closed form and is not a cross-solver benchmark; its weight check is in the tests.\n",
     );
+    if let Some(calculix) = &calculix {
+        text.push_str(
+            "\n## CalculiX shells as modelled and solved as quadratic\n\n\
+             The analysis option \"Shell elements for CalculiX\". Reference: closed form for the plates. `mixed`\n\
+             has none: its reference is the same model with shells and bars halved four times, the mean of\n\
+             CalculiX linear and quadratic shells on that mesh (they approach each other there). The coarse\n\
+             MYSTRAN mesh is not a reference: refined four times MYSTRAN moves from -0.0185 to -0.036 at node\n\
+             16. CalculiX modes 2 to 6 near 114 Hz come from its truss expansion (fixtures README).\n\n\
+             | Case | Quantity | Reference | As modelled | % | Quadratic (S8R, S6) | % | Quadratic is |\n\
+             |---|---|---|---|---|---|---|---|\n",
+        );
+        for r in shell_rows(calculix) {
+            let against = |v: f64| format!("{:+.2}", percent(v, r.reference));
+            let verdict = if r.not_worse() {
+                "nearer or equal"
+            } else {
+                "further"
+            };
+            let _ = writeln!(
+                text,
+                "| {} | {} | {} | {} | {} | {} | {} | {verdict} |",
+                r.name,
+                r.quantity,
+                number(r.reference),
+                number(r.linear),
+                against(r.linear),
+                number(r.quadratic),
+                against(r.quadratic),
+            );
+        }
+    }
+    // Sections written by hand stay.
+    if let Ok(old) = std::fs::read_to_string(&out) {
+        const OWN: [&str; 2] = ["## Notes", "## CalculiX shells as modelled"];
+        let mut keep = false;
+        for line in old.lines() {
+            if line.starts_with("## ") {
+                keep = !OWN.iter().any(|h| line.starts_with(h));
+                if keep {
+                    text.push('\n');
+                }
+            }
+            if keep {
+                text.push_str(line);
+                text.push('\n');
+            }
+        }
+    }
     std::fs::write(&out, &text)?;
     print!("{text}");
     if rows.iter().any(|r| !r.pass) {

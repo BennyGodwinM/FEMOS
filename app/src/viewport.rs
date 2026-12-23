@@ -816,6 +816,18 @@ impl Viewport {
         let built = self.built.as_ref()?;
         let v = &graphics.view;
         let picker = Picker::new(&built.scene, &self.camera, gv(self.size));
+        use crate::geometry::view::pick;
+        let geo = |kind| {
+            pick(
+                &built.geo,
+                &self.camera,
+                gv(self.size),
+                at,
+                v.pick_tolerance,
+                kind,
+            )
+            .map(|id| EntityRef::new(kind, id))
+        };
         let found = match v.select_mode {
             SelectMode::Node => self
                 .pick
@@ -825,6 +837,9 @@ impl Viewport {
                 .pick
                 .pick_element(&picker, at, v.pick_tolerance)
                 .map(|id| EntityRef::new(Kind::Element, id)),
+            SelectMode::Point => geo(Kind::Point),
+            SelectMode::Curve => geo(Kind::Curve),
+            SelectMode::Surface => geo(Kind::Surface),
         };
         self.query = None;
         self.clicked = found.map(|r| (at, r));
@@ -851,8 +866,11 @@ impl Viewport {
         let v = &graphics.view;
         let picker = Picker::new(&built.scene, &self.camera, gv(self.size));
         let (what, kind) = match v.select_mode {
-            SelectMode::Node => (PickWhat::Nodes, Kind::Node),
-            SelectMode::Element => (PickWhat::Elements, Kind::Element),
+            SelectMode::Node => (Some(PickWhat::Nodes), Kind::Node),
+            SelectMode::Element => (Some(PickWhat::Elements), Kind::Element),
+            SelectMode::Point => (None, Kind::Point),
+            SelectMode::Curve => (None, Kind::Curve),
+            SelectMode::Surface => (None, Kind::Surface),
         };
         let mode = if v.box_touching {
             PickMode::Touching
@@ -860,9 +878,19 @@ impl Viewport {
             PickMode::Inside
         };
         let rect = sf_scene::Rect::from_corners(a, b);
-        let ids: Vec<Id> = self
-            .pick
-            .pick_box(&picker, rect, mode, what, v.box_visible_only);
+        let ids: Vec<Id> = match what {
+            Some(what) => self
+                .pick
+                .pick_box(&picker, rect, mode, what, v.box_visible_only),
+            None => crate::geometry::view::pick_box(
+                &built.geo,
+                &self.camera,
+                gv(self.size),
+                [a, b],
+                v.box_touching,
+                kind,
+            ),
+        };
         let found: Vec<EntityRef> = ids.into_iter().map(|id| EntityRef::new(kind, id)).collect();
         if !toggle {
             doc.selection.set_many(found.iter().copied());
@@ -902,6 +930,7 @@ impl Viewport {
             ambient: v.ambient,
             diffuse: v.diffuse,
             hidden_opacity: v.hidden_opacity,
+            surface_opacity: v.geometry.surface_opacity,
             highlight_fill: v.highlight_fill,
             widths: renderer::Widths {
                 edge: v.edge_width,
@@ -912,6 +941,8 @@ impl Viewport {
                 node: v.node_size,
                 selected_node: v.selected_node_size,
                 mass: v.mass_size,
+                geo_curve: v.geometry.curve_width,
+                geo_point: v.geometry.point_size,
             },
         }
     }

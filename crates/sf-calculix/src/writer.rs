@@ -41,6 +41,9 @@ pub fn write_inp_solver(
             _ => {}
         }
     }
+    // Loads and constraints on geometry become ones on nodes and elements.
+    let (expanded, notes) = model.expand_geometry();
+    let model = &*expanded;
     let (frames, errors) = Frames::new(model);
     let mut w = Writer {
         model,
@@ -71,6 +74,7 @@ pub fn write_inp_solver(
             errors.len()
         ));
     }
+    w.warnings.extend(notes);
     w.name_materials();
     w.sort_passthrough();
     if let Some(a) = analysis {

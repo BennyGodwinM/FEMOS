@@ -99,6 +99,13 @@ shot solved-mystran "$work/plate_cantilever_static.bdf" --solvers solvers --anal
 shot solved-calculix "$work/plate_cantilever_static.inp" --solvers solvers --analyze 1 \
     --show "contour:1:Total Translation,deform:auto"
 shot prefs-solvers --solvers solvers --show prefs:solvers
+# Linear shells promoted for CalculiX, and where results came from.
+cp fixtures/plate_pressure/plate_pressure.inp "$work/"
+shot analysis-shell-option "$work/plate_pressure.inp" --solvers solvers --show analysis-manager:1
+shot solved-calculix-quadratic "$work/plate_pressure.inp" --solvers solvers --analyze 1 \
+    --show "contour:1:Total Translation,deform:auto,view:dimetric,pane:post"
+shot post-provenance "$work/plate_pressure.inp" --solvers solvers --analyze 1 \
+    --show "contour:1:T3 Translation,pane:post,table:results,bottom:260"
 # Hand-built mesh.
 shot mesh-toolbox --show mesh:toolbox
 shot mesh-between --show "mesh:between,view:top"
@@ -107,6 +114,14 @@ shot mesh-merge-preview --show "mesh:merge-preview,view:top,on:nodes"
 shot mesh-quality --show "mesh:quality,view:top"
 shot mesh-check-free-edges --show "mesh:free-edges,view:top"
 shot mesh-light --theme light --show "mesh:extrude,view:dimetric"
+# Geometry and automatic meshing.
+shot geom-curves --show geom:curves
+shot geom-surface-hole --show geom:surface-hole
+shot geom-mesh-free --show geom:mesh-free
+shot geom-mesh-mapped --show geom:mesh-mapped
+shot geom-size-on-curve --show geom:size-on-curve
+shot geom-solved-hole --solvers solvers --show geom:solved-hole
+shot geom-light --theme light --show geom:mesh-free,geom:form:mesh-surface
 # Scripting: the Script pane after a run, and while recording.
 script=tools/script-demo/report.rhai
 shot script-pane $plate --results $f06 --show "script:width:520,script:load:$script,script:run,pane:script"

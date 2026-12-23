@@ -47,15 +47,6 @@ pub struct Done {
     pub notes: Vec<String>,
 }
 
-/// The version in a line of the solver's banner.
-pub fn version_of(line: &str) -> Option<String> {
-    let rest = ["MYSTRAN Version ", "CalculiX Version ", "This is Version "]
-        .iter()
-        .find_map(|tag| line.split_once(tag).map(|(_, rest)| rest))?;
-    let word = rest.split_whitespace().next()?.trim_end_matches([',', '.']);
-    (!word.is_empty() && word.starts_with(|c: char| c.is_ascii_digit())).then(|| word.to_string())
-}
-
 fn status_word(outcome: &JobOutcome) -> &'static str {
     match outcome.end {
         JobEnd::Cancelled => "cancelled",
@@ -99,7 +90,7 @@ fn record(spec: &Spec, deck: &Path, started: log::Stamp) -> Value {
         "command": Value::Null,
         "extra_arguments": spec.config.extra_args,
         "options": {
-            "solution": a.solution,
+            "solution": spec.settings.solution,
             "params": a.params,
             "outputs": a.outputs,
             "extra_lines": a.extra_lines,
@@ -148,7 +139,7 @@ pub fn run(spec: Spec, cancel: &AtomicBool, send: &mut dyn FnMut(Msg)) {
     }
     let mut version = None;
     let mut command = None;
-    let outcome = job.run(
+    let mut outcome = job.run(
         &mut |event| match event {
             JobEvent::Started { pid, command: line } => {
                 command = Some(line.clone());
@@ -156,16 +147,23 @@ pub fn run(spec: Spec, cancel: &AtomicBool, send: &mut dyn FnMut(Msg)) {
             }
             JobEvent::Output { stream, line } => {
                 if version.is_none() {
-                    version = version_of(&line);
+                    version = sf_solve::version_in(&line);
                 }
                 send(Msg::Line(stream, line));
             }
         },
         cancel,
     );
+    let ended = log::now();
+    for set in &mut outcome.results.sets {
+        if let Some(p) = &mut set.provenance {
+            p.started = started.long();
+            p.ended = ended.long();
+        }
+    }
     kept["solver"]["version"] = json!(version);
     kept["command"] = json!(command);
-    kept["ended"] = json!(log::now().long());
+    kept["ended"] = json!(ended.long());
     kept["seconds"] = json!(outcome.duration.as_secs_f64());
     kept["exit_code"] = json!(outcome.exit_code);
     kept["status"] = json!(status_word(&outcome));
@@ -268,8 +266,17 @@ pub fn traced_title(set: &ResultSet, solver: &str, done: &Done) -> String {
     let when = done.started.long();
     let when = when.get(..16).unwrap_or(&when);
     let version = done.version.as_deref().unwrap_or("(version not reported)");
+    let quadratic = if set
+        .provenance
+        .as_ref()
+        .is_some_and(|p| p.solved_as_quadratic)
+    {
+        ", solved as quadratic"
+    } else {
+        ""
+    };
     let trace = format!(
-        "[{solver} {version}, {when}, {:.1} s]",
+        "[{solver} {version}, {when}, {:.1} s{quadratic}]",
         done.outcome.duration.as_secs_f64()
     );
     let title = set.title.trim();

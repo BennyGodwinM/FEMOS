@@ -3,6 +3,7 @@
 
 use crate::commands::{Command, Stage};
 use crate::entity::Kind;
+use crate::geometry::FormKind as Form;
 use crate::gfx::config::{DisplayMode, MouseTool, SelectMode, View, ViewItem};
 use crate::icons::{self, Icon};
 use crate::interop::Format;
@@ -132,6 +133,12 @@ pub fn bars() -> Vec<Bar> {
     let planned = |i: Icon, n: &'static str, s: Stage| entry(i, C::Planned(n, s));
     let tool = |i: Icon, t: MeshTool, p: Preset| {
         Tool::Button(entry(i, C::Mesh(crate::meshing::Action::Open(t, p))))
+    };
+    let geo = |i: Icon, k: Form| {
+        Tool::Button(entry(
+            i,
+            C::Geometry(crate::geometry::Action::Open(k, false)),
+        ))
     };
     let drop = |i: Icon, c: Command, more: Vec<Entry>| Tool::Drop(entry(i, c), more);
     let pane = |i: Icon, p: Pane| Tool::Button(entry(i, C::TogglePane(p)));
@@ -325,9 +332,9 @@ pub fn bars() -> Vec<Bar> {
             "Geometry",
             2,
             vec![
-                plan(I::GeoPoint, "Point...", S::Geometry),
-                plan(I::GeoCurve, "Curve - Line", S::Geometry),
-                plan(I::GeoSurface, "Surface", S::Geometry),
+                geo(I::GeoPoint, Form::Point),
+                geo(I::GeoCurve, Form::Line),
+                geo(I::GeoSurface, Form::Surface),
                 plan(I::GeoSolid, "Solid", S::Geometry),
             ],
         ),
@@ -336,8 +343,8 @@ pub fn bars() -> Vec<Bar> {
             "Solids / Mesh",
             2,
             vec![
-                plan(I::MeshControl, "Mesh Control...", S::Geometry),
-                plan(I::MeshRegion, "Mesh Geometry...", S::Geometry),
+                geo(I::MeshControl, Form::SizeCurve),
+                geo(I::MeshRegion, Form::MeshSurface),
                 tool(I::Mesh, MeshTool::Between, Preset::Keep),
                 Tool::Sep,
                 tool(I::Extrude, MeshTool::Sweep, Preset::Extrude),

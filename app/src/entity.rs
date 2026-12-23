@@ -25,10 +25,14 @@ pub enum Kind {
     OutputSet,
     /// `id` is the result set index + 1, `sub` the vector index.
     OutputVector,
+    /// Geometry.
+    Point,
+    Curve,
+    Surface,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 13] = [
+    pub const ALL: [Kind; 16] = [
         Kind::CoordSys,
         Kind::Node,
         Kind::Element,
@@ -42,6 +46,9 @@ impl Kind {
         Kind::Analysis,
         Kind::OutputSet,
         Kind::OutputVector,
+        Kind::Point,
+        Kind::Curve,
+        Kind::Surface,
     ];
 
     pub fn label(self) -> &'static str {
@@ -59,6 +66,9 @@ impl Kind {
             Kind::Analysis => "Analysis",
             Kind::OutputSet => "Output Set",
             Kind::OutputVector => "Output Vector",
+            Kind::Point => "Point",
+            Kind::Curve => "Curve",
+            Kind::Surface => "Surface",
         }
     }
 
@@ -78,6 +88,9 @@ impl Kind {
             Kind::Analysis => "analysis",
             Kind::OutputSet => "outputset",
             Kind::OutputVector => "outputvector",
+            Kind::Point => "point",
+            Kind::Curve => "curve",
+            Kind::Surface => "surface",
         }
     }
 
@@ -278,6 +291,21 @@ pub fn title(doc: &Document, r: EntityRef) -> String {
         Kind::ConstraintSet => m.constraint_sets.get(&r.id).map(|e| e.title.clone()),
         Kind::Group => m.groups.get(&r.id).map(|e| e.title.clone()),
         Kind::Analysis => m.analyses.get(&r.id).map(|e| e.title.clone()),
+        Kind::Point => m
+            .geometry
+            .point(r.id)
+            .ok()
+            .map(|p| format!("{}, {}, {}", num(p[0]), num(p[1]), num(p[2]))),
+        Kind::Curve => m
+            .geometry
+            .curve(r.id)
+            .ok()
+            .map(|c| c.type_name().to_string()),
+        Kind::Surface => m
+            .geometry
+            .surface(r.id)
+            .ok()
+            .map(|s| s.type_name().to_string()),
         Kind::OutputSet => result_set(doc, r.id).map(|s| s.title.clone()),
         Kind::OutputVector => result_set(doc, r.id)
             .and_then(|s| s.vectors.get(r.sub as usize))
@@ -314,6 +342,9 @@ pub fn all_of(doc: &Document, kind: Kind) -> Vec<EntityRef> {
         Kind::ConstraintSet => of(m.constraint_sets.keys().copied().collect()),
         Kind::Group => of(m.groups.keys().copied().collect()),
         Kind::Analysis => of(m.analyses.keys().copied().collect()),
+        Kind::Point => of(m.geometry.points.keys().copied().collect()),
+        Kind::Curve => of(m.geometry.curves.keys().copied().collect()),
+        Kind::Surface => of(m.geometry.surfaces.keys().copied().collect()),
         Kind::OutputSet => of((1..=doc.results.sets.len() as u32).collect()),
         Kind::OutputVector => doc
             .results
@@ -344,6 +375,9 @@ pub fn exists(doc: &Document, r: EntityRef) -> bool {
         Kind::ConstraintSet => m.constraint_sets.contains_key(&r.id),
         Kind::Group => m.groups.contains_key(&r.id),
         Kind::Analysis => m.analyses.contains_key(&r.id),
+        Kind::Point => m.geometry.points.contains_key(&r.id),
+        Kind::Curve => m.geometry.curves.contains_key(&r.id),
+        Kind::Surface => m.geometry.surfaces.contains_key(&r.id),
         Kind::OutputSet => result_set(doc, r.id).is_some(),
         Kind::OutputVector => {
             result_set(doc, r.id).is_some_and(|s| (r.sub as usize) < s.vectors.len())
@@ -366,6 +400,7 @@ mod title_tests {
             kind,
             subcase: 1,
             vectors: Vec::new(),
+            provenance: None,
         };
         let mode = ResultKind::Mode {
             index: 1,

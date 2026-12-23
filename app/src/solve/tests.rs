@@ -155,7 +155,7 @@ fn normal_modes_through_the_queue() {
     }
     for (deck, expected) in [
         ("plate_cantilever/plate_cantilever_modes.bdf", 42.109),
-        ("plate_cantilever/plate_cantilever_modes.inp", 43.030),
+        ("plate_cantilever/plate_cantilever_modes.inp", 42.717),
     ] {
         let dir = TestDir::new("solve-modes");
         let mut s = open(&dir, deck);
@@ -459,7 +459,7 @@ fn the_answer_holds_only_for_the_very_same_file() {
 fn by_default_parent_folders_and_path_are_not_searched() {
     let mut settings = Settings::default();
     let config = setup::solver_config(&settings, &[], "calculix");
-    assert!(!config.search_standard && !config.search_path);
+    assert!(!config.search_standard && !config.search_parents && !config.search_path);
     let here = std::env::current_dir().unwrap_or_default();
     let program = std::env::current_exe().unwrap_or_default();
     for dir in &config.search_dirs {
@@ -480,7 +480,7 @@ fn by_default_parent_folders_and_path_are_not_searched() {
     }
     settings.analysis.search_elsewhere = true;
     let config = setup::solver_config(&settings, &[], "calculix");
-    assert!(config.search_standard && config.search_path);
+    assert!(config.search_parents && config.search_path);
 
     settings.solvers[1].path = "\"C:\\my tools\\ccx.exe\"".into();
     settings.solvers[1].extra_args = "-a \"b c\"  d".into();
@@ -530,10 +530,7 @@ fn every_method_is_listed_with_its_reason() {
         [("spooles", true), ("pardiso", false), ("pastix", false)]
     );
     assert_eq!(listed("calculix", &modes, Mass), [("lumped", false)]);
-    assert_eq!(
-        listed("calculix", &stat, Extra),
-        [("CCX_NPROC_EQUATION_SOLVER=4", false)]
-    );
+    assert_eq!(listed("calculix", &stat, Extra), []);
     assert_eq!(
         listed("mystran", &stat, EquationSolver),
         [("sparse", true), ("banded", true)]
@@ -567,6 +564,9 @@ fn every_method_is_listed_with_its_reason() {
     a.solution
         .extra
         .insert("CCX_NPROC_EQUATION_SOLVER".into(), "4".into());
+    // Asked for but not allowed: still one thread.
+    assert!(!forced_threads(&a).1);
+    a.solution.allow_multithreaded_spooles = true;
     assert!(forced_threads(&a).1);
 }
 
@@ -626,18 +626,18 @@ fn old_job_folders_go_and_nothing_else() {
 #[test]
 fn version_lines_and_job_folders() {
     assert_eq!(
-        run::version_of(" MYSTRAN Version 19.0.0   JUN 28 2026 by").as_deref(),
+        sf_solve::version_in(" MYSTRAN Version 19.0.0   JUN 28 2026 by").as_deref(),
         Some("19.0.0")
     );
     assert_eq!(
-        run::version_of("CalculiX Version 2.24, Copyright(C)").as_deref(),
+        sf_solve::version_in("CalculiX Version 2.24, Copyright(C)").as_deref(),
         Some("2.24")
     );
     assert_eq!(
-        run::version_of("This is Version 2.24").as_deref(),
+        sf_solve::version_in("This is Version 2.24").as_deref(),
         Some("2.24")
     );
-    assert_eq!(run::version_of("no version"), None);
+    assert_eq!(sf_solve::version_in("no version"), None);
     let model = Path::new("C:\\a b\\wing.bdf");
     assert_eq!(
         setup::jobs_root("", Some(model)),
@@ -652,4 +652,200 @@ fn version_lines_and_job_folders() {
         Path::new("C:\\a b\\s\\wing.jobs")
     );
     assert!(setup::jobs_root("", None).ends_with("untitled.jobs"));
+}
+
+/// Analysis 2 of `s`: a copy of analysis 1 with `change` applied.
+fn second_analysis(s: &mut AppState, change: impl FnOnce(&mut Analysis)) {
+    let mut a = s.doc.model.analyses[&1].clone();
+    a.id = 2;
+    a.title = "second".into();
+    change(&mut a);
+    s.doc.model.analyses.insert(2, a);
+}
+
+#[test]
+fn a_promoted_solve_leaves_the_model_as_it_was_and_reports_on_its_own_ids() {
+    if !installed(&["calculix"]) {
+        return;
+    }
+    let dir = TestDir::new("solve-promote");
+    let mut s = open(&dir, "plate_pressure/plate_pressure.bdf");
+    for a in s.doc.model.analyses.values_mut() {
+        a.solver = "calculix".into();
+        a.params.clear();
+        a.solution.quadratic_shells = Some(true);
+    }
+    let before = serde_json::to_vec(&s.doc.model).unwrap_or_else(|e| panic!("{e}"));
+    let shown = setup::deck(
+        &s.solve.registry,
+        &s.doc.model,
+        &s.doc.model.analyses[&1],
+        &s.settings,
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    assert!(shown.text.contains("TYPE=S8R") && shown.text.contains("TYPE=S6"));
+    // Export writes the same deck as the preview.
+    let exported = dir.path("exported.inp");
+    interop::export(
+        &exported,
+        &s.doc.model,
+        Some(1),
+        Format::CalculiX,
+        &s.settings.export,
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(
+        std::fs::read_to_string(&exported).ok().as_deref(),
+        Some(shown.text.as_str())
+    );
+
+    assert!(run_blocking(&mut s, &[Which::All]), "{:?}", errors(&s));
+    let after = serde_json::to_vec(&s.doc.model).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(before, after, "the model changed");
+    let set = &s.doc.results.sets[0];
+    for v in &set.vectors {
+        let known = |id: &Id| match v.location {
+            sf_model::Location::Node => s.doc.model.nodes.contains_key(id),
+            sf_model::Location::Element => s.doc.model.elements.contains_key(id),
+        };
+        assert!(v.ids.iter().all(known), "{} has foreign ids", v.name);
+    }
+    assert!(s
+        .doc
+        .model
+        .nodes
+        .keys()
+        .all(|&n| set.translation(n).is_some()));
+    let centre = set.translation(41).map_or(f64::NAN, |v| v[2]);
+    assert!((centre.abs() - 0.4225).abs() < 0.005 * 0.4225, "{centre}");
+    // The reactions still carry the load: 0.01 MPa on 200 x 200.
+    let total: f64 = set
+        .vector(sf_model::names::CF3)
+        .map_or(0.0, |v| v.values.iter().sum());
+    assert!(total.abs() > 0.5 * 400.0, "reactions {total}");
+    assert!(set.title.contains("solved as quadratic"), "{}", set.title);
+    let p = set.provenance.as_ref().unwrap_or_else(|| panic!("none"));
+    assert!(p.solved_as_quadratic && p.solver == "CalculiX" && p.version == "2.24");
+    assert!(!p.started.is_empty() && !p.ended.is_empty() && p.executable_size > 1_000_000);
+    assert!(Path::new(&p.deck).is_file() && Path::new(&p.job_folder).is_dir());
+    assert_eq!(
+        record(&s, 0)["options"]["solution"]["quadratic_shells"],
+        true
+    );
+}
+
+#[test]
+fn a_new_analysis_takes_the_preferred_shell_elements() {
+    let mut s = AppState::new(Settings::default(), None);
+    assert!(s.settings.analysis.quadratic_shells == sf_solve::QUADRATIC_SHELLS_DEFAULT);
+    for preferred in [false, true] {
+        s.settings.analysis.quadratic_shells = preferred;
+        let id = new_analysis(&mut s);
+        let a = &s.doc.model.analyses[&id];
+        assert_eq!(a.solution.quadratic_shells, Some(preferred));
+    }
+}
+
+#[test]
+fn multithreaded_spooles_needs_the_named_option() {
+    let mut s = AppState::new(Settings::default(), None);
+    new_analysis(&mut s);
+    let registry = Registry::builtin();
+    let mut a = s.doc.model.analyses[&1].clone();
+    a.solver = "calculix".into();
+    a.solution
+        .extra
+        .insert("ccx_nproc_equation_solver".into(), "4".into());
+    let environment = |a: &Analysis| {
+        let config = setup::solver_config(&s.settings, &[], "calculix");
+        setup::environment(&registry, &config, &setup::job_settings(&s.settings, a))
+    };
+    let env = environment(&a);
+    assert_eq!(
+        env.get("CCX_NPROC_EQUATION_SOLVER").map(String::as_str),
+        Some("1")
+    );
+    assert_eq!(env.len(), 1, "{env:?}");
+    let refused = |a: &Analysis| {
+        setup::check(&registry, &s.doc.model, a, &s.settings, &[])
+            .iter()
+            .any(|i| i.severity == Severity::Error && i.message.contains("SPOOLES"))
+    };
+    assert!(refused(&a));
+    a.solution.allow_multithreaded_spooles = true;
+    assert!(!refused(&a));
+    assert!(environment(&a).values().any(|v| v == "4"));
+    assert!(forced_threads(&a).1);
+}
+
+#[test]
+fn analyze_all_goes_on_past_a_failed_job_and_names_it() {
+    if !installed(&["calculix"]) {
+        return;
+    }
+    let dir = TestDir::new("solve-multiple");
+    let mut s = open(&dir, "beam_cantilever/beam_cantilever.inp");
+    second_analysis(&mut s, |_| {});
+    if let Some(a) = s.doc.model.analyses.get_mut(&1) {
+        a.title = "broken one".into();
+        a.extra_lines
+            .extend(["*CLOAD".to_string(), "999999, 1, 1.0".to_string()]);
+    }
+    // `--analyze all`: the exit code follows this value.
+    assert!(!run_blocking(&mut s, &[Which::All]));
+    let states: Vec<State> = s.solve.jobs.iter().map(|j| j.state).collect();
+    assert_eq!(states, [State::Failed, State::Done], "{:?}", errors(&s));
+    assert!(!s.doc.results.sets.is_empty());
+    let said = errors(&s);
+    assert!(
+        said.iter()
+            .any(|e| e.contains("1..broken one") && e.contains("failed")),
+        "{said:?}"
+    );
+    assert!(!said.iter().any(|e| e.contains("2..second")), "{said:?}");
+}
+
+#[test]
+fn closing_with_jobs_running_asks_first() {
+    if !installed(&["calculix"]) {
+        return;
+    }
+    let dir = TestDir::new("solve-closing");
+    let mut s = AppState::new(Settings::default(), None);
+    let mut doc = crate::document::Document::new(block(100, 14, 14), 50);
+    doc.path = Some(dir.path("model.sfm"));
+    s.set_document(doc);
+    s.solve.solver_dirs = vec![solvers()];
+    s.settings.analysis.ask_on_warnings = false;
+    let found = setup::locate(
+        &s.settings,
+        &s.solve.solver_dirs,
+        Registry::builtin()
+            .get("calculix")
+            .unwrap_or_else(|| panic!("no calculix"))
+            .def(),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    setup::trust(&mut s.settings.analysis.trusted, &found);
+    assert!(analyze(&mut s, 1) && analyze(&mut s, 1));
+    wait(&mut s, |s| s.solve.jobs[0].pid.is_some());
+    let pid = s.solve.jobs[0].pid.unwrap_or(0);
+
+    use crate::commands::{dispatch, Command};
+    dispatch(&mut s, Command::New);
+    assert_eq!(s.solve.closing, Some(Command::New));
+    assert!(s.solve.asking() && !s.doc.model.nodes.is_empty());
+    answer_closing(&mut s, false);
+    assert!(s.solve.closing.is_none() && s.solve.active() == 2 && !s.quit);
+
+    dispatch(&mut s, Command::Exit);
+    assert!(s.solve.closing.is_some() && !s.quit);
+    answer_closing(&mut s, true);
+    assert_eq!(s.solve.active(), 0);
+    assert!(!alive(pid), "process {pid} is still running");
+    assert!(s.quit || s.pending == Some(Command::Exit));
+
+    // With the question turned off nothing is held back.
+    s.settings.analysis.ask_before_closing_with_jobs = false;
+    assert!(!hold_for_jobs(&mut s, &Command::New));
 }

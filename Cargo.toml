@@ -23,6 +23,8 @@ sf-panels = { path = "crates/sf-panels" }
 sf-solve = { path = "crates/sf-solve" }
 sf-mesh = { path = "crates/sf-mesh" }
 sf-script = { path = "crates/sf-script" }
+sf-geom = { path = "crates/sf-geom" }
+sf-automesh = { path = "crates/sf-automesh" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 glam = "0.34"

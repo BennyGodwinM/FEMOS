@@ -274,6 +274,8 @@ fn entity_fields(ui: &mut egui::Ui, cx: &mut Cx<'_>, r: EntityRef) {
         Kind::Group => sets::group(ui, cx, id),
         Kind::Analysis => analysis::show(ui, cx, id),
         Kind::LoadCombination => sets::combination(ui, cx, id),
-        Kind::OutputSet | Kind::OutputVector => readonly::show(ui, cx.doc, r),
+        Kind::OutputSet | Kind::OutputVector | Kind::Point | Kind::Curve | Kind::Surface => {
+            readonly::show(ui, cx.doc, r)
+        }
     }
 }

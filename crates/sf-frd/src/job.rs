@@ -182,6 +182,7 @@ fn sets_from_dat(dat: &Dat) -> Vec<Built> {
                 subcase: step,
                 kind,
                 vectors: Vec::new(),
+                provenance: None,
             },
             value,
         });

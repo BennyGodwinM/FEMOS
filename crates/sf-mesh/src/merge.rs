@@ -449,6 +449,11 @@ pub fn apply(model: &mut Model, plan: &MergePlan) -> Result<Report> {
         }
         set.equations.retain(|e| !e.terms.is_empty());
     }
+    // Geometry remembers which nodes came from it.
+    model
+        .geometry
+        .mesh
+        .remap_nodes(|n| map.get(&n).copied().unwrap_or(n));
     for g in model.groups.values_mut() {
         if g.nodes.iter().any(|n| map.contains_key(n)) {
             g.nodes = std::mem::take(&mut g.nodes)

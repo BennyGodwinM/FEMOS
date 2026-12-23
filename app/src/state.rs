@@ -41,6 +41,7 @@ pub struct AppState {
     pub recovery: Option<Box<crate::recovery::Recovery>>,
     pub strength: crate::panes::strength::StrengthState,
     pub meshing: crate::meshing::MeshingState,
+    pub geometry: crate::geometry::GeometryState,
     /// Analysis jobs and the Analysis Manager.
     pub solve: crate::solve::SolveState,
     /// The script editor, its output, the running script and the recorder.
@@ -83,6 +84,7 @@ impl AppState {
             recovery: None,
             strength: Default::default(),
             meshing: Default::default(),
+            geometry: Default::default(),
             solve: Default::default(),
             script: Default::default(),
         }
@@ -139,6 +141,7 @@ impl AppState {
         self.doc = doc;
         self.strength.reset();
         self.meshing = Default::default();
+        self.geometry = Default::default();
         self.solve.generation += 1;
         self.solve.pane.selected = None;
         self.solve.pane.checked.clear();

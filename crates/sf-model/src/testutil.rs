@@ -767,6 +767,7 @@ pub(crate) fn every_variant_results() -> Results {
             subcase: 1,
             kind,
             vectors: vec![vector(Location::Node), vector(Location::Element)],
+            provenance: None,
         })
         .collect();
     Results { sets }

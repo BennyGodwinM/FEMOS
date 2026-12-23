@@ -600,6 +600,23 @@ pub fn renumber(
         N::ConstraintSets => rekey(&mut model.constraint_sets, &map, |e, i| e.id = i),
         N::Groups => rekey(&mut model.groups, &map, |e, i| e.id = i),
     }
+    // Geometry links and loads on geometry follow the new numbers.
+    let new = |i: Id| map.get(&i).copied().unwrap_or(i);
+    match what {
+        N::Nodes => model.geometry.mesh.remap_nodes(new),
+        N::Elements => model.geometry.mesh.remap_elements(new),
+        N::LoadSets => model
+            .geometry
+            .loads
+            .iter_mut()
+            .for_each(|l| l.set = new(l.set)),
+        N::ConstraintSets => model
+            .geometry
+            .constraints
+            .iter_mut()
+            .for_each(|c| c.set = new(c.set)),
+        _ => {}
+    }
     let mut report = Report::default();
     match what {
         N::Nodes => report.changed_nodes = changed,

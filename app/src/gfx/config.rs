@@ -49,6 +49,9 @@ choice!(ColorBy {
 choice!(SelectMode {
     Element = "element", "Elements";
     Node = "node", "Nodes";
+    Point = "point", "Points";
+    Curve = "curve", "Curves";
+    Surface = "surface", "Surfaces";
 });
 
 choice!(
@@ -164,6 +167,9 @@ choice!(
         ViewAxes = "view-axes", "View axes";
         Legend = "legend", "Contour legend";
         Perspective = "perspective", "Perspective";
+        Points = "points", "Geometry points";
+        Curves = "curves", "Geometry curves";
+        Surfaces = "surfaces", "Geometry surfaces";
     }
 );
 
@@ -180,6 +186,9 @@ impl ViewItem {
             ViewItem::ViewAxes => &mut v.show_view_axes,
             ViewItem::Legend => &mut v.show_legend,
             ViewItem::Perspective => &mut v.perspective,
+            ViewItem::Points => &mut v.show_points,
+            ViewItem::Curves => &mut v.show_curves,
+            ViewItem::Surfaces => &mut v.show_surfaces,
         }
     }
 
@@ -195,6 +204,9 @@ impl ViewItem {
             ViewItem::ViewAxes => v.show_view_axes,
             ViewItem::Legend => v.show_legend,
             ViewItem::Perspective => v.perspective,
+            ViewItem::Points => v.show_points,
+            ViewItem::Curves => v.show_curves,
+            ViewItem::Surfaces => v.show_surfaces,
         }
     }
 }
@@ -485,6 +497,12 @@ pub struct ViewConfig {
     pub gravity_color: [u8; 3],
     pub interp_color: [u8; 3],
 
+    pub show_points: bool,
+    pub show_curves: bool,
+    pub show_surfaces: bool,
+    /// Colours and sizes of geometry.
+    pub geometry: crate::geometry::settings::Look,
+
     pub select_mode: SelectMode,
     pub pick_tolerance: f32,
     /// Box selection takes elements it only touches.
@@ -575,6 +593,10 @@ impl Default for ViewConfig {
             pressure_color: [205, 90, 240],
             gravity_color: [90, 190, 235],
             interp_color: [60, 200, 100],
+            show_points: true,
+            show_curves: true,
+            show_surfaces: true,
+            geometry: Default::default(),
             select_mode: SelectMode::Element,
             pick_tolerance: 8.0,
             box_touching: false,
@@ -597,6 +619,7 @@ impl Default for ViewConfig {
 impl ViewConfig {
     /// Keeps a hand-edited file from breaking the view.
     pub fn sanitise(&mut self) {
+        self.geometry.sanitise();
         let d = ViewConfig::default();
         let fix = |v: &mut f32, lo: f32, hi: f32, d: f32| {
             *v = if v.is_finite() { v.clamp(lo, hi) } else { d }

@@ -320,6 +320,7 @@ pub struct Settings {
     pub post: crate::post::settings::PostSettings,
     /// Meshing tolerances, id rules and quality limits.
     pub meshing: crate::meshing::settings::MeshSettings,
+    pub geometry: crate::geometry::settings::GeometrySettings,
     /// Script folders, limits and the script toolbar.
     pub script: crate::script::ScriptSettings,
 }
@@ -355,6 +356,7 @@ impl Default for Settings {
             export: Default::default(),
             post: Default::default(),
             meshing: Default::default(),
+            geometry: Default::default(),
             script: Default::default(),
             safety: Default::default(),
         }
@@ -455,6 +457,7 @@ impl Settings {
         let clamp =
             |v: f32, lo: f32, hi: f32, d: f32| if v.is_finite() { v.clamp(lo, hi) } else { d };
         self.meshing.sanitise();
+        self.geometry.sanitise();
         self.ui_scale = clamp(self.ui_scale, 0.6, 2.5, 1.0);
         self.font_size = clamp(self.font_size, 9.0, 22.0, 12.5);
         let l = &mut self.layout;

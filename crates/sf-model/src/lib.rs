@@ -6,6 +6,7 @@
 
 pub mod coords;
 pub mod edit;
+mod geometry;
 pub mod io;
 pub mod mass;
 pub mod material;
@@ -21,4 +22,6 @@ mod vec3;
 mod testutil;
 
 pub use results::*;
+/// Geometry types held in [`Model::geometry`].
+pub use sf_geom;
 pub use types::*;

@@ -51,6 +51,10 @@ pub struct AnalysisSettings {
     pub log_lines: u32,
     /// Solver of a new analysis.
     pub default_solver: String,
+    /// New CalculiX analyses solve linear shells as quadratic ones.
+    pub quadratic_shells: bool,
+    /// Ask before closing the program or the model while jobs are running.
+    pub ask_before_closing_with_jobs: bool,
     pub trusted: Vec<Trusted>,
 }
 
@@ -66,6 +70,8 @@ impl Default for AnalysisSettings {
             ask_on_warnings: true,
             log_lines: 100_000,
             default_solver: "mystran".into(),
+            quadratic_shells: sf_solve::QUADRATIC_SHELLS_DEFAULT,
+            ask_before_closing_with_jobs: true,
             trusted: Vec::new(),
         }
     }
@@ -154,6 +160,8 @@ pub struct SolveState {
     next: u64,
     /// Versions learned from the programs' own output, by path, size and time.
     pub versions: BTreeMap<(PathBuf, u64, u64), String>,
+    /// A command that would end the jobs, waiting for the user's answer.
+    pub closing: Option<crate::commands::Command>,
     /// Set for `--analyze`: nobody is there to answer a question.
     pub unattended: bool,
     pub pane: crate::panes::analysis_manager::PaneState,
@@ -168,6 +176,7 @@ impl Default for SolveState {
             jobs: Vec::new(),
             next: 1,
             versions: BTreeMap::new(),
+            closing: None,
             unattended: false,
             pane: Default::default(),
         }
@@ -203,9 +212,11 @@ impl SolveState {
 
     /// Whether a question is waiting for the user.
     pub fn asking(&self) -> bool {
-        self.jobs
+        let jobs_ask = self
+            .jobs
             .iter()
-            .any(|j| matches!(j.state, State::AskWarnings | State::AskProgram))
+            .any(|j| matches!(j.state, State::AskWarnings | State::AskProgram));
+        jobs_ask || self.closing.is_some()
     }
 }
 
@@ -300,6 +311,10 @@ pub fn new_analysis(s: &mut AppState) -> Id {
         id,
         title: format!("Analysis {id}"),
         solver: s.settings.analysis.default_solver.clone(),
+        solution: sf_model::SolutionOptions {
+            quadratic_shells: Some(s.settings.analysis.quadratic_shells),
+            ..Default::default()
+        },
         subcases: vec![Subcase {
             id: 1,
             load_set,
@@ -504,6 +519,42 @@ pub fn cancel(s: &mut AppState, job: u64) {
         }
         _ => {}
     }
+}
+
+/// Whether `command` must wait for the user because jobs would be left behind.
+/// Remembers it so that the question is asked.
+pub fn hold_for_jobs(s: &mut AppState, command: &crate::commands::Command) -> bool {
+    let ask = s.settings.analysis.ask_before_closing_with_jobs
+        && !s.solve.unattended
+        && s.solve.active() > 0;
+    if ask {
+        s.solve.closing = Some(command.clone());
+    }
+    ask
+}
+
+/// The answer to that question: cancel the jobs and carry on, or keep waiting.
+pub fn answer_closing(s: &mut AppState, cancel_jobs: bool) {
+    let Some(command) = s.solve.closing.take() else {
+        return;
+    };
+    if !cancel_jobs {
+        return;
+    }
+    let ids: Vec<u64> = s
+        .solve
+        .jobs
+        .iter()
+        .filter(|j| !j.state.finished())
+        .map(|j| j.id)
+        .collect();
+    for id in ids {
+        cancel(s, id);
+    }
+    // Running jobs end on their own threads; wait so that nothing is left.
+    shutdown(s);
+    collect(s);
+    crate::commands::dispatch(s, command);
 }
 
 /// Stops every job and waits for the solvers to be gone. Closing the job
@@ -899,7 +950,7 @@ fn ask_version(program: &std::path::Path) -> Option<String> {
     }
     let mut text = String::new();
     std::io::Read::read_to_string(&mut child.stdout.take()?, &mut text).ok()?;
-    text.lines().find_map(run::version_of)
+    text.lines().find_map(sf_solve::version_in)
 }
 
 /// Which analyses `--analyze` asks for.

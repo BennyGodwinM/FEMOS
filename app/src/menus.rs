@@ -2,6 +2,7 @@
 
 use crate::commands::{Command, Stage};
 use crate::entity::Kind;
+use crate::geometry::{Action as Geo, FormKind as Form};
 use crate::icons::Icon;
 use crate::interop::Format;
 use crate::meshing::{form::Motion, Action as Mesh, CheckKind, Preset, Tool};
@@ -143,19 +144,39 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
             ));
             v
         }
-        "Geometry" => planned(
-            Stage::Geometry,
-            &[
-                "Point...",
-                "Curve - Line",
-                "Curve - Arc",
-                "Curve - Circle",
-                "Curve - Spline",
-                "Surface",
-                "Volume",
-                "Solid",
-            ],
-        ),
+        "Geometry" => {
+            let open = |label, kind| Item::As(label, C::Geometry(Geo::Open(kind, false)));
+            let mut v = vec![
+                open("Point...", Form::Point),
+                open("Curve - Line...", Form::Line),
+                Sub(
+                    "Curve - Arc",
+                    vec![
+                        open("3 Points...", Form::Arc),
+                        open("Center...", Form::ArcCenter),
+                    ],
+                ),
+                open("Curve - Circle...", Form::Circle),
+                open("Curve - Spline...", Form::Spline),
+                open("Rectangle...", Form::Rectangle),
+                Sep,
+                open("Fillet...", Form::Fillet),
+                open("Split Curve...", Form::Split),
+                open("Intersect Curves...", Form::Intersect),
+                Sep,
+                open("Surface - Boundary...", Form::Surface),
+                open("Surface - Ruled...", Form::Ruled),
+                open("Surface - Extrude...", Form::Extrude),
+                open("Surface - Revolve...", Form::Revolve),
+                Sep,
+                open("Copy / Move...", Form::Transform),
+                open("Delete...", Form::Delete),
+                open("Options...", Form::Options),
+                Sep,
+            ];
+            v.extend(planned(Stage::Geometry, &["Volume", "Solid"]));
+            v
+        }
         "Connect" => planned(
             Stage::Editors,
             &[
@@ -210,6 +231,7 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
                     Item::As("Nodal...", C::NewDraft(DraftKind::NodalLoad)),
                     Item::As("Elemental...", C::NewDraft(DraftKind::ElementLoad)),
                     Item::As("Body...", C::NewDraft(DraftKind::BodyLoad)),
+                    Item::As("On Geometry...", C::Geometry(Geo::Open(Form::Load, false))),
                 ],
             ),
             Sub(
@@ -218,6 +240,10 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
                     Item::As("New Constraint Set", C::Create(Kind::ConstraintSet)),
                     Item::As("Nodal...", C::NewDraft(DraftKind::NodalConstraint)),
                     Item::As("Equation...", C::NewDraft(DraftKind::Equation)),
+                    Item::As(
+                        "On Geometry...",
+                        C::Geometry(Geo::Open(Form::Constraint, false)),
+                    ),
                 ],
             ),
             Sep,
@@ -241,10 +267,14 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
         ],
         "Mesh" => {
             let open = |label, tool, preset| Item::As(label, C::Mesh(Mesh::Open(tool, preset)));
-            let mut v = planned(
-                Stage::Geometry,
-                &["Mesh Control...", "Geometry...", "Region..."],
-            );
+            let form = |label, kind| Item::As(label, C::Geometry(Geo::Open(kind, false)));
+            let mut v = vec![
+                form("Mesh Control...", Form::SizeCurve),
+                form("Size on Surface...", Form::SizeSurface),
+                form("Geometry - Curve...", Form::MeshCurve),
+                form("Geometry - Surface...", Form::MeshSurface),
+            ];
+            v.extend(planned(Stage::Geometry, &["Region..."]));
             v.extend([
                 Sep,
                 open("Between...", Tool::Between, Preset::Keep),

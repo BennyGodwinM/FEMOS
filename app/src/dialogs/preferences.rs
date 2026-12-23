@@ -338,6 +338,18 @@ fn solvers(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, forget: &mut V
                 "Also search parent folders and PATH",
             );
             ui.end_row();
+            ui.label("New CalculiX analyses");
+            ui.checkbox(
+                &mut a.quadratic_shells,
+                "Solve linear shells as quadratic (S8R, S6)",
+            );
+            ui.end_row();
+            ui.label("Closing with jobs running");
+            ui.checkbox(
+                &mut a.ask_before_closing_with_jobs,
+                "Ask before cancelling them",
+            );
+            ui.end_row();
         });
     ui.weak("Off: only the paths above and the solvers folder beside Stressfield. On: a program planted in another folder could be found.");
     ui.add_space(4.0);

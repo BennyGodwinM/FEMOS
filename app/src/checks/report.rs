@@ -1,7 +1,7 @@
 //! The strength report: one self-contained HTML page and a CSV summary.
 
 use super::{fields, format_number, CheckDef, CheckResult, CheckType, FieldKind, Step, Value};
-use sf_model::Model;
+use sf_model::{Model, Provenance, Results};
 use std::fmt::Write as _;
 
 /// One check as it goes into the report; `result` is `Err` when it did not run.
@@ -92,9 +92,68 @@ fn steps(out: &mut String, steps: &[Step]) {
     out.push_str("</table>");
 }
 
-/// The HTML report. `title` is the model's, `solver_note` says where the
-/// results came from.
-pub fn html(title: &str, source: &str, model: &Model, entries: &[Entry]) -> String {
+/// How the output sets the checks used were computed, each way once.
+fn computed_by(o: &mut String, results: &Results, entries: &[Entry]) {
+    let used = entries
+        .iter()
+        .filter_map(|e| e.result.ok())
+        .flat_map(|r| r.sets.iter().map(|(n, _)| *n));
+    let mut seen: Vec<(&Provenance, Vec<u32>)> = Vec::new();
+    let mut unknown = Vec::new();
+    for n in used.collect::<std::collections::BTreeSet<u32>>() {
+        let set = (n as usize)
+            .checked_sub(1)
+            .and_then(|i| results.sets.get(i));
+        match set.and_then(|s| s.provenance.as_ref()) {
+            Some(p) => match seen.iter_mut().find(|(have, _)| *have == p) {
+                Some((_, sets)) => sets.push(n),
+                None => seen.push((p, vec![n])),
+            },
+            None => unknown.push(n),
+        }
+    }
+    if seen.is_empty() && unknown.is_empty() {
+        return;
+    }
+    let list = |sets: &[u32]| {
+        let text: Vec<String> = sets.iter().map(u32::to_string).collect();
+        text.join(", ")
+    };
+    o.push_str("<h2>Results used</h2><table>");
+    for (p, sets) in seen {
+        let _ = write!(
+            o,
+            "<tr><th colspan=\"2\">Output set(s) {}</th></tr>",
+            list(&sets)
+        );
+        for (label, value) in p.rows() {
+            let _ = write!(
+                o,
+                "<tr><td>{}</td><td>{}</td></tr>",
+                escape(label),
+                escape(&value)
+            );
+        }
+    }
+    if !unknown.is_empty() {
+        let _ = write!(
+            o,
+            "<tr><td>Output set(s) {}</td><td>No record of the run (imported or derived results)</td></tr>",
+            list(&unknown)
+        );
+    }
+    o.push_str("</table>");
+}
+
+/// The HTML report. `title` is the model's, `source` its file; `results` are
+/// those the checks ran on.
+pub fn html(
+    title: &str,
+    source: &str,
+    model: &Model,
+    results: &Results,
+    entries: &[Entry],
+) -> String {
     let mut o = String::new();
     let _ = write!(
         o,
@@ -104,6 +163,7 @@ pub fn html(title: &str, source: &str, model: &Model, entries: &[Entry]) -> Stri
         ver = env!("CARGO_PKG_VERSION"),
         src = escape(source),
     );
+    computed_by(&mut o, results, entries);
     o.push_str("<h2>Summary</h2><table><tr><th>Check</th><th>Type</th><th>Critical entity</th><th>Minimum margin</th><th>Governing mode</th><th>Output set</th><th>Not checked</th></tr>");
     for e in entries {
         let _ = write!(

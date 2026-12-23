@@ -387,6 +387,7 @@ pub fn sample_results(m: &Model) -> Results {
             subcase: 1,
             kind: ResultKind::Static,
             vectors: vec![vector(names::T3), vector(names::T_TOTAL)],
+            provenance: None,
         }],
     }
 }

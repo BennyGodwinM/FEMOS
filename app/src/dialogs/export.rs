@@ -253,7 +253,20 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
             .save_file();
         // Cancelling the file dialog leaves this one open.
         if let Some(path) = chosen {
-            match interop::export(&path, &s.doc.model, dialog.analysis, format, &dialog.draft) {
+            // An analysis that leaves the shell elements open follows the preference.
+            let mut model = std::borrow::Cow::Borrowed(&s.doc.model);
+            if let Some(id) = dialog.analysis {
+                let open = model
+                    .analyses
+                    .get(&id)
+                    .is_some_and(|a| a.solution.quadratic_shells.is_none());
+                if open {
+                    if let Some(a) = model.to_mut().analyses.get_mut(&id) {
+                        a.solution.quadratic_shells = Some(s.settings.analysis.quadratic_shells);
+                    }
+                }
+            }
+            match interop::export(&path, &model, dialog.analysis, format, &dialog.draft) {
                 Ok(log) => {
                     interop::log_all(s, log);
                     close = true;

@@ -1,5 +1,6 @@
 //! CalculiX CrunchiX 2.x.
 
+use crate::Converted;
 use sf_model::validate::EntityKind;
 use sf_model::{
     Analysis, Dialect, ElementKind, JobStatus, MaterialData, Model, PropertyData, Results,
@@ -7,7 +8,7 @@ use sf_model::{
 
 use crate::{
     AnalysisFamily, Availability, DeckText, Error, Issue, JobSettings, MassFormulation,
-    MethodField, MethodOption, RunFiles, Solver, SolverDef,
+    MethodField, MethodOption, RunFiles, Solver, SolverConfig, SolverDef,
 };
 
 /// The CalculiX solver.
@@ -72,7 +73,6 @@ static DEF: SolverDef = SolverDef {
         option(MethodField::EquationSolver, "pardiso", "PARDISO", ALL, Availability::NeedsOtherBuild("the bundled ccx stops with \"the PARDISO library is not linked\""), "Intel PARDISO direct solver."),
         option(MethodField::EquationSolver, "pastix", "PaStiX", ALL, Availability::NeedsOtherBuild("the bundled ccx stops with \"the PASTIX library is not linked\""), "PaStiX direct solver."),
         option(MethodField::Threads, "", "Parallel threads", ALL, YES, "OMP_NUM_THREADS, CCX_NPROC_STIFFNESS and _RESULTS: matrix assembly and stress recovery. The SPOOLES factorisation stays on one thread."),
-        option(MethodField::Extra, "CCX_NPROC_EQUATION_SOLVER=4", "Multithreaded SPOOLES", ALL, Availability::NeedsOtherBuild("the bundled ccx sometimes returns wrong displacements, reporting success, with more than one SPOOLES thread"), "Parallel factorisation."),
         option(MethodField::EigenMethod, "LANCZOS", "Lanczos (ARPACK)", &[Modes, Buckling], YES, "The only method CalculiX has."),
         option(MethodField::Mass, "lumped", "Lumped mass", &[Modes], Availability::NotOffered("CalculiX forms consistent mass in frequency steps"), "Diagonal element mass."),
     ],
@@ -89,6 +89,31 @@ const THREAD_VARIABLES: [&str; 3] = [
 /// (docs/SOLVERS.md), so it is held at 1 unless the user sets it.
 const EQUATION_THREADS: &str = "CCX_NPROC_EQUATION_SOLVER";
 
+/// Label of the choice that lifts the one-thread factorisation.
+pub const ALLOW_SPOOLES_LABEL: &str =
+    "Allow multithreaded SPOOLES (known to give wrong results on the bundled build)";
+
+fn wants_quadratic(settings: &JobSettings) -> bool {
+    settings
+        .solution
+        .quadratic_shells
+        .unwrap_or(crate::QUADRATIC_SHELLS_DEFAULT)
+}
+
+/// The SPOOLES thread count the user's environment asks for, if any.
+fn requested_equation_threads<'a>(
+    config: &'a SolverConfig,
+    settings: &'a JobSettings,
+) -> Option<&'a str> {
+    settings
+        .solution
+        .extra
+        .iter()
+        .chain(&config.env)
+        .find(|(name, _)| name.eq_ignore_ascii_case(EQUATION_THREADS))
+        .map(|(_, value)| value.as_str())
+}
+
 fn keyword(value: &str) -> Option<&'static str> {
     SOLVERS.iter().find(|(v, _)| *v == value).map(|(_, k)| *k)
 }
@@ -103,7 +128,9 @@ impl Solver for CalculiX {
         for p in model.properties.values() {
             if matches!(p.data, PropertyData::Laminate { .. }) {
                 let flat = model.elements.values().find(|e| {
-                    e.pid == p.id && matches!(e.kind, ElementKind::Tria3 | ElementKind::Quad4)
+                    !wants_quadratic(settings)
+                        && e.pid == p.id
+                        && matches!(e.kind, ElementKind::Tria3 | ElementKind::Quad4)
                 });
                 if let Some(e) = flat {
                     out.push(Issue::error("CalculiX takes composite layups only on 8-node quadrilaterals and 6-node triangles").on(EntityKind::Element, e.id));
@@ -151,13 +178,8 @@ impl Solver for CalculiX {
                 )));
             }
         }
-        if solution
-            .extra
-            .get(EQUATION_THREADS)
-            .and_then(|v| v.trim().parse::<u32>().ok())
-            .is_some_and(|n| n > 1)
-        {
-            out.push(Issue::warning("more than one SPOOLES thread: the bundled ccx can return wrong results without saying so"));
+        if solution.allow_multithreaded_spooles {
+            out.push(Issue::warning("multithreaded SPOOLES is allowed: the bundled ccx can return wrong results without saying so"));
         }
         if solution.mass == Some(MassFormulation::Lumped) {
             out.push(Issue::warning(
@@ -195,8 +217,39 @@ impl Solver for CalculiX {
         })
     }
 
-    fn default_environment(&self) -> Vec<(String, String)> {
-        vec![(EQUATION_THREADS.to_string(), "1".to_string())]
+    fn forced_environment(
+        &self,
+        config: &SolverConfig,
+        settings: &JobSettings,
+    ) -> Vec<(String, String)> {
+        let solution = &settings.solution;
+        if !solution.allow_multithreaded_spooles {
+            return vec![(EQUATION_THREADS.to_string(), "1".to_string())];
+        }
+        if requested_equation_threads(config, settings).is_some() {
+            return Vec::new();
+        }
+        let n = solution.threads.filter(|&n| n > 0).unwrap_or(1);
+        vec![(EQUATION_THREADS.to_string(), n.to_string())]
+    }
+
+    fn check_environment(&self, config: &SolverConfig, settings: &JobSettings) -> Vec<Issue> {
+        match requested_equation_threads(config, settings) {
+            Some(v) if v.trim() != "1" && !settings.solution.allow_multithreaded_spooles => {
+                vec![Issue::error(format!(
+                    "the environment sets {EQUATION_THREADS}={v}: the bundled ccx returns wrong results with more than one SPOOLES thread. Remove it, or turn on \"{ALLOW_SPOOLES_LABEL}\""
+                ))]
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    fn convert(&self, model: &Model, settings: &JobSettings) -> Result<Option<Converted>, Error> {
+        if wants_quadratic(settings) {
+            crate::promote::promote(model)
+        } else {
+            Ok(None)
+        }
     }
 
     fn environment(&self, settings: &JobSettings) -> Vec<(String, String)> {

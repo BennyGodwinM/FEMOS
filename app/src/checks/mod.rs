@@ -564,6 +564,7 @@ impl CheckResult {
             subcase: 0,
             kind: ResultKind::Static,
             vectors,
+            provenance: None,
         }
     }
 }

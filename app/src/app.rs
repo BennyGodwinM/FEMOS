@@ -189,7 +189,9 @@ impl App {
             return;
         }
         if ctx.input(|i| i.viewport().close_requested()) && !self.closing {
-            if self.state.needs_saving() && self.shot.is_none() {
+            if self.shot.is_none() && crate::solve::hold_for_jobs(&mut self.state, &Command::Exit) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            } else if self.state.needs_saving() && self.shot.is_none() {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                 self.state.pending = Some(Command::Exit);
             } else {
@@ -525,6 +527,7 @@ impl App {
             commands::dispatch(&mut self.state, c);
         }
 
+        crate::geometry::form::window(&ctx, &mut self.state);
         panes::analysis_manager::show(&ctx, &mut self.state);
         dialogs::preferences::show(&ctx, &mut self.state);
         dialogs::about::show(&ctx, &mut self.state);

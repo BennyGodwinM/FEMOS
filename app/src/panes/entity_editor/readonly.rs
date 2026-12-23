@@ -2,7 +2,7 @@
 
 use super::fields::*;
 use crate::document::Document;
-use crate::entity::EntityRef;
+use crate::entity::{EntityRef, Kind};
 use eframe::egui;
 
 pub fn show(ui: &mut egui::Ui, doc: &Document, r: EntityRef) {
@@ -18,6 +18,9 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, r: EntityRef) {
     ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {
         ui.add_space(4.0);
-        ui.weak("Results are read-only.");
+        ui.weak(match r.kind {
+            Kind::Point | Kind::Curve | Kind::Surface => "Change geometry with the Geometry menu.",
+            _ => "Results are read-only.",
+        });
     });
 }

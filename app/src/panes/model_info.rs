@@ -34,6 +34,7 @@ impl Default for TreeState {
             "properties",
             "loads",
             "constraints",
+            "geometry",
             "mesh",
             "elements",
             "groups",
@@ -76,6 +77,9 @@ impl TreeState {
             Kind::Analysis => vec!["analyses".into()],
             Kind::OutputSet => vec!["results".into()],
             Kind::OutputVector => vec!["results".into(), format!("output:{}", r.id)],
+            Kind::Point => vec!["geometry".into(), "points".into()],
+            Kind::Curve => vec!["geometry".into(), "curves".into()],
+            Kind::Surface => vec!["geometry".into(), "surfaces".into()],
         };
         self.open.extend(parents);
         self.scroll_to = Some(r);
@@ -119,12 +123,19 @@ fn can_hide(k: Kind) -> bool {
             | Kind::Load
             | Kind::ConstraintSet
             | Kind::Group
+            | Kind::Point
+            | Kind::Curve
+            | Kind::Surface
     )
 }
 
 fn heading_icon(key: &str) -> Icon {
     match key {
         "coord" => Icon::Coord,
+        "points" => Icon::GeoPoint,
+        "curves" => Icon::GeoCurve,
+        "surfaces" => Icon::GeoSurface,
+        "geoloads" => Icon::LoadSet,
         "geometry" => Icon::GeoSolid,
         "conn" => Icon::Connection,
         "model" => Icon::Model,
@@ -261,13 +272,29 @@ impl Builder<'_> {
     fn build(mut self) -> Vec<Row> {
         let m = &self.doc.model;
         self.simple(0, "coord", "Coordinate Systems", Kind::CoordSys);
-        self.branch(
+        let parts: Vec<EntityRef> = [Kind::Point, Kind::Curve, Kind::Surface]
+            .iter()
+            .flat_map(|&k| entity::all_of(self.doc, k))
+            .collect();
+        if self.branch(
             0,
             "geometry",
-            "Geometry  (stage 3)".into(),
+            format!("Geometry  ({})", parts.len()),
             None,
-            Vec::new(),
-        );
+            parts,
+        ) {
+            self.simple(1, "points", "Points", Kind::Point);
+            self.simple(1, "curves", "Curves", Kind::Curve);
+            self.simple(1, "surfaces", "Surfaces", Kind::Surface);
+            let lines = crate::geometry::attachment_lines(m);
+            let label = format!("Loads and Constraints  ({})", lines.len());
+            if self.branch(1, "geoloads", label, None, Vec::new()) {
+                for line in lines {
+                    self.push(2, None, line, None, Vec::new());
+                    self.set_icon(Icon::Load);
+                }
+            }
+        }
 
         let of_kind = |k: ElementKind| -> Vec<EntityRef> {
             m.elements

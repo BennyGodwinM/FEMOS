@@ -66,6 +66,9 @@ pub fn for_kind(kind: Kind) -> Icon {
         Kind::Analysis => Icon::Analysis,
         Kind::OutputSet => Icon::OutputSet,
         Kind::OutputVector => Icon::OutputVector,
+        Kind::Point => Icon::GeoPoint,
+        Kind::Curve => Icon::GeoCurve,
+        Kind::Surface => Icon::GeoSurface,
     }
 }
 

@@ -1,5 +1,6 @@
 //! One run of one solver.
 
+use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::PathBuf;
@@ -8,12 +9,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use sf_model::{Analysis, JobStatus, Model, Results};
+use sf_model::{Analysis, JobStatus, Model, Provenance, Results};
 
 use crate::process::{self, Ended, Stream};
 use crate::{
-    find_executable, has_errors, preflight_with, Error, Issue, Registry, RunFiles, SolutionOptions,
-    Solver, SolverConfig,
+    find_executable, has_errors, preflight_with, Converted, DeckText, Error, Issue, Registry,
+    RunFiles, SolutionOptions, Solver, SolverConfig,
 };
 
 /// Everything about a job that is not the model, the analysis or the solver.
@@ -100,6 +101,85 @@ pub struct JobOutcome {
     pub exit_code: Option<i32>,
 }
 
+/// The deck of a job, and the converted copy of the model it was written from
+/// when the choices ask for one. Jobs, previews and exports all come here.
+pub fn deck_for(
+    solver: &dyn Solver,
+    model: &Model,
+    analysis: &Analysis,
+    settings: &JobSettings,
+) -> Result<(DeckText, Option<Converted>), Error> {
+    let Some(converted) = solver.convert(model, settings)? else {
+        return Ok((solver.write_deck(model, analysis, settings)?, None));
+    };
+    let mut settings = settings.clone();
+    // Reduced integration is what matches the closed forms.
+    settings.calculix.quad8 = sf_calculix::Quad8Type::S8R;
+    let mut deck = solver.write_deck(&converted.model, analysis, &settings)?;
+    deck.warnings.extend(converted.warnings.iter().cloned());
+    Ok((deck, Some(converted)))
+}
+
+/// The variables a run sets, in the order they win: the solver's defaults, the
+/// configuration, the method choices, then what the solver insists on. Names
+/// are matched without regard to case, as Windows does.
+pub fn run_environment(
+    solver: &dyn Solver,
+    config: &SolverConfig,
+    settings: &JobSettings,
+) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    let all = solver
+        .default_environment()
+        .into_iter()
+        .chain(config.env.clone())
+        .chain(solver.environment(settings))
+        .chain(solver.forced_environment(config, settings));
+    for (name, value) in all {
+        out.retain(|have: &String, _| !have.eq_ignore_ascii_case(&name));
+        out.insert(name, value);
+    }
+    out
+}
+
+/// The solution choices and analysis parameters in words.
+pub fn options_text(analysis: &Analysis, solution: &SolutionOptions) -> String {
+    let s = solution;
+    let mut parts = Vec::new();
+    parts.extend(
+        s.equation_solver
+            .as_ref()
+            .map(|v| format!("equation solver {v}")),
+    );
+    parts.extend(
+        s.eigen_method
+            .as_ref()
+            .map(|v| format!("eigenvalue method {v}")),
+    );
+    parts.extend(s.threads.map(|n| format!("{n} threads")));
+    parts.extend(s.mass.map(|m| format!("{m:?} mass")));
+    if s.allow_multithreaded_spooles {
+        parts.push("multithreaded SPOOLES allowed".into());
+    }
+    parts.extend(s.extra.iter().map(|(k, v)| format!("{k}={v}")));
+    let params = analysis.params.iter();
+    parts.extend(params.map(|(k, v)| format!("PARAM {k}={v}")));
+    if parts.is_empty() {
+        "solver default".into()
+    } else {
+        parts.join(", ")
+    }
+}
+
+/// The version in a line of a solver's banner.
+pub fn version_in(line: &str) -> Option<String> {
+    let rest = ["MYSTRAN Version ", "CalculiX Version ", "This is Version "]
+        .iter()
+        .find_map(|tag| line.split_once(tag).map(|(_, rest)| rest))?;
+    let word = rest.split_whitespace().next()?.trim_end_matches([',', '.']);
+    (!word.is_empty() && word.starts_with(|c: char| c.is_ascii_digit())).then(|| word.to_string())
+}
+
 /// A job name usable by every solver: letters, digits, `-` and `_`, at most 60
 /// characters.
 pub fn job_name(text: &str) -> String {
@@ -141,6 +221,7 @@ struct Prepared {
     files: RunFiles,
     deck: PathBuf,
     warnings: Vec<String>,
+    converted: Option<Arc<Converted>>,
 }
 
 fn io(path: &std::path::Path) -> impl FnOnce(std::io::Error) -> Error + '_ {
@@ -211,9 +292,12 @@ impl Job {
             .as_deref()
             .unwrap_or(&self.analysis.title);
         let name = job_name(text);
-        let deck = self
-            .solver
-            .write_deck(&self.model, &self.analysis, &self.settings)?;
+        let (deck, converted) = deck_for(
+            self.solver.as_ref(),
+            &self.model,
+            &self.analysis,
+            &self.settings,
+        )?;
         let root = std::path::absolute(&self.settings.folder).map_err(io(&self.settings.folder))?;
         std::fs::create_dir_all(&root).map_err(io(&root))?;
         let folder = if self.settings.overwrite {
@@ -256,6 +340,7 @@ impl Job {
             files,
             deck: path,
             warnings: deck.warnings.clone(),
+            converted: converted.map(Arc::new),
         });
         Ok(deck.warnings)
     }
@@ -290,7 +375,8 @@ impl Job {
         outcome.deck_warnings = prepared.warnings;
         outcome.deck_path = prepared.deck;
         let files = prepared.files;
-        if let Err(message) = self.execute(&files, &mut outcome, on_event, cancel) {
+        let converted = prepared.converted.as_deref();
+        if let Err(message) = self.execute(&files, converted, &mut outcome, on_event, cancel) {
             outcome.status.ok = false;
             outcome.status.errors.push(message);
         }
@@ -302,6 +388,7 @@ impl Job {
     fn execute(
         &self,
         files: &RunFiles,
+        converted: Option<&Converted>,
         outcome: &mut JobOutcome,
         on_event: &mut dyn FnMut(JobEvent),
         cancel: &AtomicBool,
@@ -327,9 +414,8 @@ impl Job {
             .join(" ");
         let mut command = Command::new(&program);
         command.args(&arguments).current_dir(&files.folder);
-        command.envs(self.solver.default_environment());
-        command.envs(&self.config.env);
-        command.envs(self.solver.environment(&self.settings));
+        let solver = self.solver.as_ref();
+        command.envs(run_environment(solver, &self.config, &self.settings));
 
         outcome.log_path = files.file("log");
         let log = File::create(&outcome.log_path)
@@ -386,10 +472,33 @@ impl Job {
         if !outcome.status.ok {
             return Ok(());
         }
-        let (results, warnings) = self
+        let solved = converted.map_or(self.model.as_ref(), |c| &c.model);
+        let (mut results, warnings) = self
             .solver
-            .read_results(files, &self.model)
+            .read_results(files, solved)
             .map_err(|e| format!("the run succeeded but its results cannot be read: {e}"))?;
+        if let Some(c) = converted {
+            c.restore(&mut results);
+        }
+        let stamp = std::fs::metadata(&program).ok();
+        let provenance = Provenance {
+            solver: def.name.to_string(),
+            version: stdout.lines().find_map(version_in).unwrap_or_default(),
+            deck: outcome.deck_path.display().to_string(),
+            job_folder: files.folder.display().to_string(),
+            executable: program.display().to_string(),
+            executable_size: stamp.as_ref().map_or(0, |m| m.len()),
+            executable_modified: stamp
+                .and_then(|m| m.modified().ok())
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_secs()),
+            options: options_text(&self.analysis, &self.settings.solution),
+            solved_as_quadratic: converted.is_some(),
+            ..Provenance::default()
+        };
+        for set in &mut results.sets {
+            set.provenance = Some(provenance.clone());
+        }
         outcome.results = results;
         outcome.reader_warnings = warnings;
         if !self.settings.keep_scratch {

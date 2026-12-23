@@ -28,6 +28,8 @@ pub struct Frame {
     pub ambient: f32,
     pub diffuse: f32,
     pub hidden_opacity: f32,
+    /// How solid geometry surfaces are drawn.
+    pub surface_opacity: f32,
     pub highlight_fill: f32,
     pub widths: Widths,
     /// Added to every vertex: its deflection times this. Zero draws the
@@ -48,6 +50,8 @@ pub struct Widths {
     pub node: f32,
     pub selected_node: f32,
     pub mass: f32,
+    pub geo_curve: f32,
+    pub geo_point: f32,
 }
 
 const FACE_VS: &str = r"
@@ -190,11 +194,14 @@ enum Slot {
     Symbols,
     Nodes,
     Masses,
+    GeoFaces,
+    GeoLines,
+    GeoPoints,
     PickFaces,
     PickLines,
     PickPoints,
 }
-const SLOTS: usize = 11;
+const SLOTS: usize = 14;
 
 struct Mesh {
     vao: glow::VertexArray,
@@ -348,7 +355,8 @@ impl SceneBuffers {
     unsafe fn new(gl: &glow::Context, b: &Built) -> Result<SceneBuffers, String> {
         let mut meshes = Vec::with_capacity(SCENE_SLOTS);
         for slot in 0..SCENE_SLOTS {
-            meshes.push(new_mesh(gl, slot == Slot::Faces as usize)?);
+            let face = slot == Slot::Faces as usize || slot == Slot::GeoFaces as usize;
+            meshes.push(new_mesh(gl, face)?);
         }
         let map = gl.create_texture()?;
         let mut s = SceneBuffers { meshes, map };
@@ -358,6 +366,7 @@ impl SceneBuffers {
 
     unsafe fn upload(&mut self, gl: &glow::Context, b: &Built) {
         fill(gl, &mut self.meshes[Slot::Faces as usize], &b.faces);
+        fill(gl, &mut self.meshes[Slot::GeoFaces as usize], &b.geo_faces);
         let quads = [
             (Slot::Edges, &b.edges),
             (Slot::Lines, &b.lines),
@@ -366,6 +375,8 @@ impl SceneBuffers {
             (Slot::Symbols, &b.symbols),
             (Slot::Nodes, &b.nodes),
             (Slot::Masses, &b.masses),
+            (Slot::GeoLines, &b.geo_lines),
+            (Slot::GeoPoints, &b.geo_points),
         ];
         for (slot, data) in quads {
             fill(gl, &mut self.meshes[slot as usize], data);
@@ -552,6 +563,16 @@ impl Resources {
         }
         gl.disable(glow::POLYGON_OFFSET_FILL);
 
+        // Geometry surfaces let what is behind them show, and hide nothing.
+        if f.surface_opacity > 0.0 {
+            set_up(&self.face);
+            face.int(gl, "u_contour", 0);
+            face.float(gl, "u_alpha", f.surface_opacity);
+            gl.depth_mask(false);
+            draw(gl, mesh(Slot::GeoFaces));
+            gl.depth_mask(true);
+        }
+
         set_up(&self.quad);
         let q = &self.quad;
         q.vec2(gl, "u_viewport", size.0, size.1);
@@ -567,6 +588,8 @@ impl Resources {
         self.quads(gl, f, mesh(Slot::Lines), w.line, false, false);
         q.int(gl, "u_contour", 0);
         self.quads(gl, f, mesh(Slot::Symbols), w.symbol, false, true);
+        self.quads(gl, f, mesh(Slot::GeoLines), w.geo_curve, false, false);
+        self.quads(gl, f, mesh(Slot::GeoPoints), w.geo_point, true, false);
         self.quads(gl, f, mesh(Slot::Nodes), w.node, true, false);
         q.int(gl, "u_contour", i32::from(f.contour));
         self.quads(gl, f, mesh(Slot::Masses), w.mass, true, true);

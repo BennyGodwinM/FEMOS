@@ -522,6 +522,43 @@ pub fn passthrough_split(m: &Model, format: Format) -> (usize, usize) {
     (same, m.passthrough.len() - same)
 }
 
+/// The deck of an analysis written for its own solver: the same text as the
+/// Analysis Manager previews and a job runs, solution choices included.
+/// `None` when the format is not that solver's.
+fn solver_deck(
+    model: &Model,
+    analysis: Id,
+    format: Format,
+    settings: &ExportSettings,
+) -> Result<Option<(String, Vec<String>)>, String> {
+    let Some(a) = model.analyses.get(&analysis) else {
+        return Ok(None);
+    };
+    let Some(solver) = sf_solve::Registry::builtin().get(&a.solver) else {
+        return Ok(None);
+    };
+    let other_flavor =
+        format == Format::Nastran && settings.nastran.flavor != sf_nastran::Flavor::Mystran;
+    if solver.def().dialect != format.dialect() || other_flavor {
+        return Ok(None);
+    }
+    let mut calculix = settings.calculix.options();
+    calculix.print_dat = true;
+    // The dialog fills an open choice with the user's preference; without one
+    // the mesh is exported as it is.
+    let mut solution = a.solution.clone();
+    solution.quadratic_shells.get_or_insert(false);
+    let job = sf_solve::JobSettings {
+        solution,
+        nastran: settings.nastran.options(),
+        calculix,
+        ..sf_solve::JobSettings::default()
+    };
+    sf_solve::deck_for(solver.as_ref(), model, a, &job)
+        .map(|(deck, _)| Some((deck.text, deck.warnings)))
+        .map_err(|e| e.to_string())
+}
+
 /// The deck text and what the writer could not express.
 pub fn deck_text(
     model: &Model,
@@ -529,6 +566,11 @@ pub fn deck_text(
     format: Format,
     settings: &ExportSettings,
 ) -> Result<(String, Vec<String>), String> {
+    if let Some(id) = analysis {
+        if let Some(deck) = solver_deck(model, id, format, settings)? {
+            return Ok(deck);
+        }
+    }
     let analysis = match analysis {
         Some(id) => Some(
             model

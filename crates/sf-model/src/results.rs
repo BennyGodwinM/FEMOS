@@ -37,6 +37,77 @@ pub struct ResultSet {
     pub subcase: Id,
     pub kind: ResultKind,
     pub vectors: Vec<OutputVector>,
+    /// How the set was computed; `None` for imported or derived results.
+    #[serde(default)]
+    pub provenance: Option<Provenance>,
+}
+
+/// Where an output set came from. Empty fields were not known.
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Provenance {
+    /// Solver name.
+    pub solver: String,
+    /// As the solver printed it.
+    pub version: String,
+    /// The deck that was run.
+    pub deck: String,
+    pub job_folder: String,
+    pub executable: String,
+    pub executable_size: u64,
+    /// Seconds since 1970 of the executable's last change.
+    pub executable_modified: u64,
+    /// Solution-method choices in words.
+    pub options: String,
+    /// Local date and time.
+    pub started: String,
+    pub ended: String,
+    /// Linear shells were solved as quadratic ones.
+    pub solved_as_quadratic: bool,
+}
+
+impl Provenance {
+    /// Label and value of everything known, for tables and reports.
+    pub fn rows(&self) -> Vec<(&'static str, String)> {
+        let size = (self.executable_size > 0).then(|| {
+            format!(
+                "{} bytes, modified {} (seconds since 1970)",
+                self.executable_size, self.executable_modified
+            )
+        });
+        let mut out = vec![
+            ("Solver", format!("{} {}", self.solver, self.version)),
+            ("Started", self.started.clone()),
+            ("Ended", self.ended.clone()),
+            ("Options", self.options.clone()),
+            (
+                "Shells",
+                if self.solved_as_quadratic {
+                    "solved as quadratic".to_string()
+                } else {
+                    String::new()
+                },
+            ),
+            ("Deck", self.deck.clone()),
+            ("Job folder", self.job_folder.clone()),
+            ("Executable", self.executable.clone()),
+            ("Executable file", size.unwrap_or_default()),
+        ];
+        out.retain(|(_, v)| !v.trim().is_empty());
+        out
+    }
+
+    /// One line: solver, version, start and whether shells were promoted.
+    pub fn summary(&self) -> String {
+        let mut parts = vec![format!("{} {}", self.solver, self.version)];
+        if !self.started.is_empty() {
+            parts.push(self.started.clone());
+        }
+        if self.solved_as_quadratic {
+            parts.push("solved as quadratic".into());
+        }
+        parts.join(", ")
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]

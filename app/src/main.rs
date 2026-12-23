@@ -11,6 +11,7 @@ mod diagnostics;
 mod dialogs;
 mod document;
 mod entity;
+mod geometry;
 mod gfx;
 mod icons;
 mod includes;

@@ -218,6 +218,11 @@ pub struct Built {
     pub point_delta: Vec<[f32; 3]>,
     /// Minimum then maximum of the contour.
     pub markers: Vec<Marker>,
+    /// Geometry: translucent surfaces, curves, points and what they are.
+    pub geo_faces: Vec<FaceVertex>,
+    pub geo_lines: Vec<QuadVertex>,
+    pub geo_points: Vec<QuadVertex>,
+    pub geo: crate::geometry::view::Drawn,
 }
 
 pub struct Inputs<'a> {
@@ -537,15 +542,18 @@ fn add_symbols(built: &mut Built, i: &Inputs<'_>, gone: &Hidden, c: &Colors) {
     if !(v.show_loads || v.show_constraints || v.show_coord_systems || v.show_basic_triad) {
         return;
     }
+    // Loads and constraints on geometry are drawn where they act.
+    let expanded = i.model.expand_geometry().0;
+    let source: &Model = &expanded;
     let owned;
     let model = if built.deformed.is_some() || !i.hidden.is_empty() {
-        owned = symbol_model(i.model, built, i.hidden, gone);
+        owned = symbol_model(source, built, i.hidden, gone);
         &owned
     } else {
-        i.model
+        source
     };
     let undeformed = (i.display.animate && built.deformed.is_some())
-        .then(|| symbol_model(i.model, &Built::default(), i.hidden, gone));
+        .then(|| symbol_model(source, &Built::default(), i.hidden, gone));
     let rest = undeformed.as_ref();
     let pick = |active: Option<Id>, all: Vec<Id>| match v.symbol_sets {
         SymbolSets::All => all,
@@ -931,6 +939,7 @@ pub fn build(i: &Inputs<'_>) -> Built {
 
     built.scene = scene;
     add_symbols(&mut built, i, &gone, &c);
+    crate::geometry::view::add(&mut built, i);
     built.bounds = built.fit_points.iter().fold(None, |acc, &p| match acc {
         None => Some((p, p)),
         Some((lo, hi)) => Some((lo.min(p), hi.max(p))),
@@ -1050,6 +1059,7 @@ pub fn highlight(i: &Inputs<'_>, built: &Built, selected: &BTreeSet<EntityRef>) 
     if !i.display.animate {
         highlight_symbols(i, built, selected, color, v, &c, &mut out);
     }
+    crate::geometry::view::highlight(&mut out, built, selected, color);
     out
 }
 

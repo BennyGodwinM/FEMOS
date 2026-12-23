@@ -117,6 +117,7 @@ pub fn deform_set(set: &ResultSet, chosen: &[String; 3]) -> Option<ResultSet> {
         subcase: set.subcase,
         kind: set.kind.clone(),
         vectors,
+        provenance: set.provenance.clone(),
     })
 }
 
@@ -151,6 +152,7 @@ mod tests {
                 v("Solid VonMises Stress", Q::Stress, E),
                 v("Plate Bot VonMises Stress", Q::Stress, E),
             ],
+            provenance: None,
         }
     }
 

@@ -603,6 +603,17 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) {
             if picked != id && picked != 0 {
                 action = Some(Action::ShowSet(picked));
             }
+            if let Some(p) = &set.provenance {
+                grid(ui, "post-computed", |ui| {
+                    category(ui, "Computed by");
+                    for (label, value) in p.rows() {
+                        row(ui, label, |ui| {
+                            ui.add(egui::Label::new(&value).truncate())
+                                .on_hover_text(&value);
+                        });
+                    }
+                });
+            }
             let view = &mut s.settings.graphics.view;
             let post = &mut s.settings.post;
             grid(ui, "post-deform", |ui| {

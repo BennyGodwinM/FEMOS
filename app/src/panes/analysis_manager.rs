@@ -25,7 +25,7 @@ pub enum Tab {
 }
 
 struct Preview {
-    key: (u64, Id, crate::interop::ExportSettings),
+    key: (u64, Id, crate::interop::ExportSettings, bool),
     lines: Vec<String>,
     warnings: Vec<String>,
     error: Option<String>,
@@ -110,17 +110,35 @@ pub fn unavailable(a: Availability) -> Option<String> {
 
 /// The row that shows the thread count held for the SPOOLES factorisation.
 pub fn forced_threads(a: &Analysis) -> (String, bool) {
-    match a.solution.extra.get(EQUATION_THREADS).map(|v| v.trim()) {
-        None => (
+    if !a.solution.allow_multithreaded_spooles {
+        return (
             "SPOOLES factorisation threads: 1 (forced: the bundled CalculiX can return wrong displacements with more)".into(),
             false,
-        ),
-        Some(v) => {
-            let risky = v.parse::<u32>().map_or(true, |n| n > 1);
-            let note = if risky { " (the bundled CalculiX can return wrong displacements)" } else { "" };
-            (format!("SPOOLES factorisation threads: {v}, set by you under {EQUATION_THREADS}{note}"), risky)
-        }
+        );
     }
+    let set = a
+        .solution
+        .extra
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case(EQUATION_THREADS))
+        .map(|(_, v)| v.trim().to_string());
+    let n = set.unwrap_or_else(|| {
+        a.solution
+            .threads
+            .filter(|&n| n > 0)
+            .unwrap_or(1)
+            .to_string()
+    });
+    let risky = n.parse::<u32>().map_or(true, |x| x > 1);
+    let note = if risky {
+        " (the bundled CalculiX can return wrong displacements)"
+    } else {
+        ""
+    };
+    (
+        format!("SPOOLES factorisation threads: {n}, allowed by you{note}"),
+        risky,
+    )
 }
 
 fn app_kind(k: EntityKind) -> Kind {
@@ -570,6 +588,27 @@ fn choices(ui: &mut egui::Ui, title: &str, options: &[&MethodOption], value: &mu
     }
 }
 
+/// "Shell elements for CalculiX".
+fn shell_choice(ui: &mut egui::Ui, solution: &mut sf_model::SolutionOptions, preferred: bool) {
+    ui.strong("Shell elements for CalculiX");
+    let mut quadratic = solution.quadratic_shells.unwrap_or(preferred);
+    let before = quadratic;
+    ui.radio_value(&mut quadratic, false, "As modelled");
+    ui.radio_value(
+        &mut quadratic,
+        true,
+        "Promote linear shells to quadratic (S8R, S6) for the solve",
+    );
+    if quadratic != before {
+        solution.quadratic_shells = Some(quadratic);
+    }
+    note(
+        ui,
+        "Linear S4 and S3 shells are far too stiff in CalculiX. Promotion solves a copy with midside nodes and brings the results back to your nodes; the model is not changed.",
+    );
+    ui.add_space(3.0);
+}
+
 /// Name and value pairs, edited in place and passed through as written.
 fn pairs(
     ui: &mut egui::Ui,
@@ -639,6 +678,9 @@ fn solution(ui: &mut egui::Ui, p: &Palette, s: &mut AppState, a: &mut Analysis) 
         };
         ui.add(egui::Label::new(RichText::new(text).color(colour).strong()).wrap());
         ui.add_space(3.0);
+    }
+    if def.key == "calculix" {
+        shell_choice(ui, &mut a.solution, s.settings.analysis.quadratic_shells);
     }
     choices(
         ui,
@@ -726,6 +768,13 @@ fn solution(ui: &mut egui::Ui, p: &Palette, s: &mut AppState, a: &mut Analysis) 
                 }
             });
         }
+    }
+
+    if def.key == "calculix" {
+        ui.checkbox(
+            &mut a.solution.allow_multithreaded_spooles,
+            sf_solve::ALLOW_SPOOLES_LABEL,
+        );
     }
 
     ui.add_space(4.0);
@@ -829,7 +878,12 @@ fn monospace_lines(
 }
 
 fn preview(ui: &mut egui::Ui, s: &mut AppState, id: Id) {
-    let key = (s.doc.revision(), id, s.settings.export.clone());
+    let key = (
+        s.doc.revision(),
+        id,
+        s.settings.export.clone(),
+        s.settings.analysis.quadratic_shells,
+    );
     if s.solve.pane.preview.as_ref().is_none_or(|c| c.key != key) {
         let made = s
             .doc
@@ -1344,6 +1398,50 @@ fn questions(ctx: &egui::Context, s: &mut AppState) {
     }
 }
 
+/// Asked before jobs would be left behind.
+fn closing_question(ctx: &egui::Context, s: &mut AppState) {
+    if s.solve.closing.is_none() {
+        return;
+    }
+    if s.solve.active() == 0 {
+        // They finished while the question was up: go on as asked.
+        solve::answer_closing(s, true);
+        return;
+    }
+    let running: Vec<String> = s
+        .solve
+        .jobs
+        .iter()
+        .filter(|j| !j.state.finished())
+        .map(|j| format!("{}: {}", j.title, j.state.label()))
+        .collect();
+    let mut answer = None;
+    let modal = egui::Modal::new(egui::Id::unique("closing-with-jobs")).show(ctx, |ui| {
+        ui.set_width(440.0);
+        ui.heading("Jobs are still running");
+        for line in running.iter().take(8) {
+            ui.label(line);
+        }
+        ui.add_space(6.0);
+        ui.label("Closing now cancels them. Their job folders are kept.");
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            if ui.button("Cancel jobs and close").clicked() {
+                answer = Some(true);
+            }
+            if ui.button("Keep waiting").clicked() {
+                answer = Some(false);
+            }
+        });
+    });
+    if modal.should_close() {
+        answer = Some(false);
+    }
+    if let Some(cancel_jobs) = answer {
+        solve::answer_closing(s, cancel_jobs);
+    }
+}
+
 /// `YYYY-MM-DD` (UTC) of seconds since 1970.
 pub fn date(seconds: u64) -> String {
     let days = i64::try_from(seconds / 86_400).unwrap_or(0) + 719_468;
@@ -1379,4 +1477,5 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
         s.solve.pane.open = open;
     }
     questions(ctx, s);
+    closing_question(ctx, s);
 }

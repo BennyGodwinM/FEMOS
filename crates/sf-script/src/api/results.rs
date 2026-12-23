@@ -263,6 +263,7 @@ pub(crate) fn register<H: Host>(r: &mut Reg, ctx: &Ctx<H>) {
                     subcase: 0,
                     kind: ResultKind::Static,
                     vectors: Vec::new(),
+                    provenance: None,
                 });
                 Ok(h.results().sets.len() as i64)
             })

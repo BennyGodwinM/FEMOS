@@ -93,6 +93,10 @@ pub struct Model {
     pub groups: BTreeMap<Id, Group>,
     pub analyses: BTreeMap<Id, Analysis>,
     pub passthrough: Vec<Passthrough>,
+    /// Points, curves and surfaces, their mesh links, and loads and
+    /// constraints applied to them. Left out of files that have none.
+    #[serde(default, skip_serializing_if = "sf_geom::Geometry::is_empty")]
+    pub geometry: sf_geom::Geometry,
 }
 
 // ---------------------------------------------------------------- geometry
@@ -662,4 +666,13 @@ pub struct SolutionOptions {
     /// value. CalculiX: environment variable name and value. A `PARAM` set on
     /// the analysis itself wins over the same name here.
     pub extra: BTreeMap<String, String>,
+    /// CalculiX: solve linear shells (3 and 4 nodes) as quadratic ones (S6,
+    /// S8R) on a temporary copy of the model, the results being brought back to
+    /// the original nodes. `None` follows `sf_solve::QUADRATIC_SHELLS_DEFAULT`.
+    #[serde(default)]
+    pub quadratic_shells: Option<bool>,
+    /// CalculiX: let the SPOOLES factorisation run on more than one thread.
+    /// The bundled build then gives wrong results now and then.
+    #[serde(default)]
+    pub allow_multithreaded_spooles: bool,
 }

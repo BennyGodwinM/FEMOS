@@ -44,6 +44,7 @@ fn set_of(vectors: &[(&str, &[(u32, f64)])]) -> Results {
             subcase: 1,
             kind: ResultKind::Static,
             vectors,
+            provenance: None,
         }],
     }
 }
@@ -380,6 +381,7 @@ fn unconservative_methods_carry_their_warnings() {
         "t",
         "s",
         &model,
+        &Default::default(),
         &[report::Entry {
             def: &d,
             result: Ok(&r),
@@ -387,6 +389,38 @@ fn unconservative_methods_carry_their_warnings() {
     );
     assert!(html.contains("UNCONSERVATIVE"));
     assert!(html.contains("## 5."));
+
+    // Where the results came from is in the header of the report.
+    let results = sf_model::Results {
+        sets: vec![sf_model::ResultSet {
+            title: "run".into(),
+            subcase: 1,
+            kind: sf_model::ResultKind::Static,
+            vectors: Vec::new(),
+            provenance: Some(sf_model::Provenance {
+                solver: "CalculiX".into(),
+                deck: "C:/jobs/a.inp".into(),
+                solved_as_quadratic: true,
+                ..Default::default()
+            }),
+        }],
+    };
+    let mut used = r.clone();
+    used.sets = vec![(1, "run".into()), (2, "imported".into())];
+    let entry = report::Entry {
+        def: &d,
+        result: Ok(&used),
+    };
+    let html = report::html("t", "s", &model, &results, &[entry]);
+    for text in [
+        "Results used",
+        "CalculiX",
+        "C:/jobs/a.inp",
+        "solved as quadratic",
+        "No record of the run",
+    ] {
+        assert!(html.contains(text), "{text}");
+    }
 }
 
 fn bushes() -> Model {

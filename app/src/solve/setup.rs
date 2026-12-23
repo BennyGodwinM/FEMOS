@@ -101,7 +101,9 @@ pub fn solver_config(settings: &Settings, command_line: &[PathBuf], key: &str) -
         key: key.to_string(),
         executable: path.map(PathBuf::from),
         search_dirs,
-        search_standard: elsewhere,
+        // The named folders above are all the standard places.
+        search_standard: false,
+        search_parents: elsewhere,
         search_path: elsewhere,
         extra_args: entry
             .map(|e| split_arguments(&e.extra_args))
@@ -201,9 +203,13 @@ pub fn job_settings(settings: &Settings, analysis: &Analysis) -> JobSettings {
     let mut calculix = settings.export.calculix.options();
     // Reference and mass-only nodes get their results from the DAT file.
     calculix.print_dat = true;
+    let mut solution = analysis.solution.clone();
+    solution
+        .quadratic_shells
+        .get_or_insert(settings.analysis.quadratic_shells);
     JobSettings {
         keep_scratch: settings.analysis.keep_solver_files,
-        solution: analysis.solution.clone(),
+        solution,
         nastran: settings.export.nastran.options(),
         calculix,
         ..JobSettings::default()
@@ -220,8 +226,9 @@ pub fn deck(
     let solver = registry
         .get(&analysis.solver)
         .ok_or_else(|| format!("no solver is registered as \"{}\"", analysis.solver))?;
-    solver
-        .write_deck(model, analysis, &job_settings(settings, analysis))
+    let job = job_settings(settings, analysis);
+    sf_solve::deck_for(solver.as_ref(), model, analysis, &job)
+        .map(|(deck, _)| deck)
         .map_err(|e| e.to_string())
 }
 
@@ -259,19 +266,16 @@ pub fn check(
     out
 }
 
-/// The environment variables a run sets, later ones winning as in the runner.
+/// The environment variables a run sets, as the runner sets them.
 pub fn environment(
     registry: &Registry,
     config: &SolverConfig,
     job: &JobSettings,
 ) -> BTreeMap<String, String> {
-    let Some(solver) = registry.get(&config.key) else {
-        return config.env.clone();
-    };
-    let mut out: BTreeMap<String, String> = solver.default_environment().into_iter().collect();
-    out.extend(config.env.clone());
-    out.extend(solver.environment(job));
-    out
+    match registry.get(&config.key) {
+        Some(solver) => sf_solve::run_environment(solver.as_ref(), config, job),
+        None => config.env.clone(),
+    }
 }
 
 /// The name of a model file without extension.

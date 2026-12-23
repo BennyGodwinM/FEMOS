@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use sf_model::{Analysis, AnalysisKind, Dialect, ElementKind, JobStatus, Model, Results};
 
-use crate::{CalculiX, Error, Issue, JobSettings, Mystran};
+use crate::{CalculiX, Converted, Error, Issue, JobSettings, Mystran, SolverConfig};
 
 /// An [`AnalysisKind`] without its numbers.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -150,6 +150,27 @@ pub trait Solver: Send + Sync {
 
     /// Environment variables the method choices need.
     fn environment(&self, settings: &JobSettings) -> Vec<(String, String)>;
+
+    /// Variables that are set whatever the configuration and the choices say.
+    fn forced_environment(
+        &self,
+        _config: &SolverConfig,
+        _settings: &JobSettings,
+    ) -> Vec<(String, String)> {
+        Vec::new()
+    }
+
+    /// Problems with the environment the run would be given.
+    fn check_environment(&self, _config: &SolverConfig, _settings: &JobSettings) -> Vec<Issue> {
+        Vec::new()
+    }
+
+    /// The copy of the model that is solved in place of it, if the choices ask
+    /// for one. [`Solver::write_deck`] and [`Solver::read_results`] are then
+    /// given that copy. See [`crate::deck_for`].
+    fn convert(&self, _model: &Model, _settings: &JobSettings) -> Result<Option<Converted>, Error> {
+        Ok(None)
+    }
 
     /// The solver's own verdict, from its console text and files.
     fn status(&self, files: &RunFiles, stdout: &str, exit_code: Option<i32>) -> JobStatus;

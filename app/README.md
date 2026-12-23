@@ -96,6 +96,8 @@ window's client area (without the Windows title bar) in physical pixels.
 | `strength:calc:<key>` | A calculator with its worked example: `flexibility`, `bonded`, `crippling`, `column`, `ramberg`, `sandwich`, `notched`, `fatigue`, `growth` |
 | `strength:report:<file.html>` | Write the strength report (and the summary CSV beside it) |
 | `mesh:<scenario>` | A meshing tool on a new model built by the tools themselves: `toolbox`, `between`, `extrude`, `merge-preview`, `quality`, `free-edges` |
+| `geom:<scenario>` | Geometry built with the Geometry commands: `curves`, `surface-hole`, `mesh-free`, `mesh-mapped`, `size-on-curve`, `solved-hole` (needs `--solvers`) |
+| `geom:form:<name>` | A geometry form, floating: `point`, `line`, `mesh-surface`, `load-on-geometry`, `geometry-options` and so on (the title in lower case with dashes) |
 | `pane:script` | Front the Script pane |
 | `script:load:<file>`, `script:run`, `script:start` | Put a script in the editor; run it to the end, or run it while frames are drawn |
 | `script:record`, `script:stop-recording`, `script:command:<name>` | Recording, and a command by its script name |
@@ -119,6 +121,17 @@ executables, job record) and `panes/analysis_manager.rs`.
 * Job folders: `<model>.jobs/<analysis>-<time>`, or under the scratch folder.
   Each holds the deck, the solver's files and `job.json`.
 * Cancelling a job, or closing Stressfield, ends the solver's process tree.
+  Closing the window or replacing the model with jobs running asks first
+  ("Cancel jobs and close" / "Keep waiting"; Preferences > Solvers).
+* "Shell elements for CalculiX" (per analysis; the default for new ones is in
+  Preferences > Solvers, on): linear shells are solved as S8R / S6 on a copy of
+  the model and the results brought back to its own nodes. The output set says
+  "solved as quadratic".
+* Each output set records how it was computed (solver, version, deck, job
+  folder, executable, options, times), shown in the PostProcessing pane, the
+  Data Table header and the strength-check report.
+* Preview deck, Export deck and File > Export (in the format of the analysis's
+  own solver) write the text a job would run.
 
 ```powershell
 stressfield wing.bdf --solvers solvers --analyze 1 --show "contour:1:T3 Translation,deform:auto" --shot out.png
@@ -160,6 +173,13 @@ renumbers, deletes, and checks the model and element quality
   contoured; checks list their findings, which can be selected or grouped.
 * Tolerances, first ids, the creation limit and quality limits are under
   Meshing Options, saved in the settings, with Restore Defaults.
+
+## Geometry and automatic meshing
+
+The Geometry menu makes points, curves and surfaces; the Meshing Toolbox (and
+the Mesh menu) sizes and meshes them; Model > Load / Constraint > On Geometry
+applies loads and constraints that follow the mesh. Each operation is one undo
+step. Representation, mesher and limits: [`docs/GEOMETRY.md`](../docs/GEOMETRY.md).
 
 ## Strength checks
 
@@ -261,6 +281,7 @@ that, or a file that is not JSON, is reported and the file is copied to
 | `commands.rs` | The `Command` enum and the one dispatcher; roadmap stage of unbuilt commands |
 | `menus.rs`, `toolbars.rs` | Menu bar and FEMAP-style toolbars, both as data; rows, order and visibility are settings |
 | `meshing/` | Hand-built mesh: tool forms, operations as undo steps, checks, meshing settings |
+| `geometry/` | Geometry forms, operations, drawing and picking, settings |
 | `script/`, `panes/script.rs` | Scripting: the object model of `crates/sf-script` on the open document, recording, `--run`, settings, script toolbar (`docs/SCRIPTING.md`) |
 | `document.rs` | Model, results, path, selection, snapshot undo, `.sfm` read/write |
 | `interop.rs` | Deck import and export, result loading, background reading |

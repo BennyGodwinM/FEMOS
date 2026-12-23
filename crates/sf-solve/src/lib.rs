@@ -32,16 +32,21 @@ mod mystran;
 mod options;
 mod preflight;
 mod process;
+mod promote;
 mod registry;
 
-pub use calculix::CalculiX;
+pub use calculix::{CalculiX, ALLOW_SPOOLES_LABEL};
 pub use config::{find_executable, SolverConfig, SOLVERS_ENV};
 pub use error::Error;
-pub use job::{job_name, Job, JobEnd, JobEvent, JobOutcome, JobSettings};
+pub use job::{
+    deck_for, job_name, options_text, run_environment, version_in, Job, JobEnd, JobEvent,
+    JobOutcome, JobSettings,
+};
 pub use mystran::Mystran;
 pub use options::{MassFormulation, SolutionOptions};
 pub use preflight::{has_errors, preflight, preflight_with, Issue};
 pub use process::Stream;
+pub use promote::{Converted, QUADRATIC_SHELLS_DEFAULT};
 pub use registry::{
     AnalysisFamily, Availability, DeckText, MethodField, MethodOption, Registry, RunFiles, Solver,
     SolverDef,

@@ -192,10 +192,67 @@ pub fn table(
         Kind::Analysis => vec!["ID", "Title", "Type", "Solver", "Subcases"],
         Kind::OutputSet => vec!["ID", "Title", "Subcase", "Vectors"],
         Kind::OutputVector => vec!["Set", "Vector", "Values", "Min", "Max"],
+        Kind::Point => vec!["ID", "X", "Y", "Z"],
+        Kind::Curve => vec![
+            "ID",
+            "Type",
+            "Start",
+            "End",
+            "Length",
+            "Sizing",
+            "Mesh nodes",
+        ],
+        Kind::Surface => vec!["ID", "Type", "Curves", "Area", "Element size", "Elements"],
     };
     let row = |r: &EntityRef| -> Option<Vec<Cell>> {
         let id = Cell::Int(r.id);
         Some(match kind {
+            Kind::Point => {
+                let p = m.geometry.point(r.id).ok()?;
+                vec![id, Cell::Num(p[0]), Cell::Num(p[1]), Cell::Num(p[2])]
+            }
+            Kind::Curve => {
+                let c = m.geometry.curve(r.id).ok()?;
+                let said = crate::geometry::describe(m, *r);
+                let get = |name: &str| {
+                    text(
+                        said.iter()
+                            .find(|x| x.0 == name)
+                            .map_or_else(Default::default, |x| x.1.clone()),
+                    )
+                };
+                vec![
+                    id,
+                    get("Type"),
+                    Cell::Int(c.start),
+                    Cell::Int(c.end),
+                    m.geometry
+                        .curve_length(r.id)
+                        .map_or_else(|_| text(String::new()), Cell::Num),
+                    get("Sizing"),
+                    get("Mesh nodes"),
+                ]
+            }
+            Kind::Surface => {
+                let said = crate::geometry::describe(m, *r);
+                let get = |name: &str| {
+                    text(
+                        said.iter()
+                            .find(|x| x.0 == name)
+                            .map_or_else(Default::default, |x| x.1.clone()),
+                    )
+                };
+                vec![
+                    id,
+                    get("Type"),
+                    get("Curves"),
+                    m.geometry
+                        .surface_area(r.id)
+                        .map_or_else(|_| text(String::new()), Cell::Num),
+                    get("Element size"),
+                    get("Mesh elements"),
+                ]
+            }
             Kind::CoordSys => {
                 let c = m.coord_systems.get(&r.id)?;
                 let [x, y, z] = c.origin;
@@ -527,7 +584,12 @@ fn show_results(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
                             }
                         });
                 });
-            ui.weak(&set.title);
+            // The run's trace has its own line below.
+            let title = match &set.provenance {
+                Some(_) => set.title.split(" [").next().unwrap_or(&set.title),
+                None => &set.title,
+            };
+            ui.weak(title);
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add_space(4.0);
@@ -542,6 +604,14 @@ fn show_results(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
             }
         });
     });
+    let computed = set_id
+        .and_then(|i| s.doc.results.sets.get((i as usize).checked_sub(1)?))
+        .and_then(|set| set.provenance.as_ref());
+    if let Some(p) = computed {
+        let rows: Vec<String> = p.rows().iter().map(|(l, v)| format!("{l}: {v}")).collect();
+        ui.weak(format!("Computed by {}. Deck: {}", p.summary(), p.deck))
+            .on_hover_text(rows.join("\n"));
+    }
     ui.separator();
     let message = |ui: &mut egui::Ui, text: &str| {
         ui.vertical_centered(|ui| ui.weak(text));
@@ -782,6 +852,11 @@ mod tests {
             crate::model_ops::PropKind::Shell,
             0,
         );
+        // The example has no geometry of its own.
+        model
+            .geometry
+            .add_rectangle([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], true, 1e-9)
+            .unwrap_or_else(|e| panic!("{e}"));
         let mut doc = Document::new(model, 1);
         doc.results = crate::demo::sample_results(&doc.model);
         for kind in Kind::ALL {
