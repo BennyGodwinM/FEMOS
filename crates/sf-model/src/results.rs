@@ -1,0 +1,150 @@
+//! Results as every solver reader delivers them: a list of result sets (one
+//! per subcase, mode, buckling factor or time step), each a list of scalar
+//! output vectors over nodes or elements.
+//!
+//! FROZEN CONTRACT, same rules as `types.rs`.
+
+use crate::types::{Id, V3};
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct Results {
+    pub sets: Vec<ResultSet>,
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub enum ResultKind {
+    Static,
+    /// `index` starts at 1.
+    Mode { index: u32, frequency_hz: f64, eigenvalue: f64 },
+    Buckling { index: u32, factor: f64 },
+    Step { time: f64 },
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct ResultSet {
+    pub title: String,
+    /// Subcase (Nastran) or step (CalculiX) number as the solver reported it.
+    pub subcase: Id,
+    pub kind: ResultKind,
+    pub vectors: Vec<OutputVector>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum Location {
+    Node,
+    /// One value per element (centroid, or the governing value).
+    Element,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum Quantity {
+    Displacement,
+    Rotation,
+    ConstraintForce,
+    ConstraintMoment,
+    AppliedForce,
+    AppliedMoment,
+    Stress,
+    Strain,
+    Force,
+    Moment,
+    Temperature,
+    Energy,
+    Other,
+}
+
+/// One scalar per entity. `ids` is sorted ascending and `values[i]` belongs to `ids[i]`.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct OutputVector {
+    /// One of the names in [`names`] where one applies, so the same quantity
+    /// is called the same thing whichever solver produced it.
+    pub name: String,
+    pub quantity: Quantity,
+    pub location: Location,
+    pub ids: Vec<Id>,
+    pub values: Vec<f64>,
+}
+
+impl OutputVector {
+    pub fn get(&self, id: Id) -> Option<f64> {
+        self.ids.binary_search(&id).ok().map(|i| self.values[i])
+    }
+    /// Smallest and largest finite value.
+    pub fn range(&self) -> Option<(f64, f64)> {
+        let mut it = self.values.iter().copied().filter(|v| v.is_finite());
+        let first = it.next()?;
+        Some(it.fold((first, first), |(lo, hi), v| (lo.min(v), hi.max(v))))
+    }
+}
+
+impl ResultSet {
+    pub fn vector(&self, name: &str) -> Option<&OutputVector> {
+        self.vectors.iter().find(|v| v.name == name)
+    }
+    /// Translation of a node in the basic system, from the T1/T2/T3 vectors.
+    pub fn translation(&self, node: Id) -> Option<V3> {
+        Some([self.vector(names::T1)?.get(node)?, self.vector(names::T2)?.get(node)?, self.vector(names::T3)?.get(node)?])
+    }
+}
+
+/// Standard output vector names. Readers must use these, and must deliver
+/// nodal vectors in the basic coordinate system.
+pub mod names {
+    pub const T1: &str = "T1 Translation";
+    pub const T2: &str = "T2 Translation";
+    pub const T3: &str = "T3 Translation";
+    pub const T_TOTAL: &str = "Total Translation";
+    pub const R1: &str = "R1 Rotation";
+    pub const R2: &str = "R2 Rotation";
+    pub const R3: &str = "R3 Rotation";
+    pub const R_TOTAL: &str = "Total Rotation";
+    pub const CF1: &str = "T1 Constraint Force";
+    pub const CF2: &str = "T2 Constraint Force";
+    pub const CF3: &str = "T3 Constraint Force";
+    pub const CF_TOTAL: &str = "Total Constraint Force";
+    pub const CM1: &str = "R1 Constraint Moment";
+    pub const CM2: &str = "R2 Constraint Moment";
+    pub const CM3: &str = "R3 Constraint Moment";
+    pub const CM_TOTAL: &str = "Total Constraint Moment";
+    pub const TEMPERATURE: &str = "Temperature";
+
+    // Shells: `{face}` is "Top" (z2, +normal side) or "Bot" (z1).
+    // Stress components are in the element coordinate system.
+    pub fn plate(face: &str, what: &str) -> String {
+        format!("Plate {face} {what}")
+    }
+    pub const X_NORMAL_STRESS: &str = "X Normal Stress";
+    pub const Y_NORMAL_STRESS: &str = "Y Normal Stress";
+    pub const Z_NORMAL_STRESS: &str = "Z Normal Stress";
+    pub const XY_SHEAR_STRESS: &str = "XY Shear Stress";
+    pub const YZ_SHEAR_STRESS: &str = "YZ Shear Stress";
+    pub const ZX_SHEAR_STRESS: &str = "ZX Shear Stress";
+    pub const MAJOR_PRINCIPAL_STRESS: &str = "MajorPrn Stress";
+    pub const MINOR_PRINCIPAL_STRESS: &str = "MinorPrn Stress";
+    pub const VON_MISES_STRESS: &str = "VonMises Stress";
+
+    // Solids: components in the basic system unless the solver says otherwise.
+    pub fn solid(what: &str) -> String {
+        format!("Solid {what}")
+    }
+
+    // Line elements.
+    pub const ROD_AXIAL_STRESS: &str = "Rod Axial Stress";
+    pub const ROD_AXIAL_FORCE: &str = "Rod Axial Force";
+    pub const ROD_TORQUE: &str = "Rod Torque";
+    pub const BAR_A_MAX_STRESS: &str = "Bar EndA Max Comb Stress";
+    pub const BAR_A_MIN_STRESS: &str = "Bar EndA Min Comb Stress";
+    pub const BAR_B_MAX_STRESS: &str = "Bar EndB Max Comb Stress";
+    pub const BAR_B_MIN_STRESS: &str = "Bar EndB Min Comb Stress";
+    pub const BAR_AXIAL_STRESS: &str = "Bar Axial Stress";
+    pub const BAR_AXIAL_FORCE: &str = "Bar Axial Force";
+    pub const BAR_A_MOMENT_1: &str = "Bar EndA Plane1 Moment";
+    pub const BAR_A_MOMENT_2: &str = "Bar EndA Plane2 Moment";
+    pub const BAR_B_MOMENT_1: &str = "Bar EndB Plane1 Moment";
+    pub const BAR_B_MOMENT_2: &str = "Bar EndB Plane2 Moment";
+    pub const BAR_SHEAR_1: &str = "Bar Plane1 Shear Force";
+    pub const BAR_SHEAR_2: &str = "Bar Plane2 Shear Force";
+    pub const BAR_TORQUE: &str = "Bar Torque";
+    pub const SPRING_FORCE: &str = "Spring Force";
+}

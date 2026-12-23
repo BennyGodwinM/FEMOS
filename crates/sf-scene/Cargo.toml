@@ -1,0 +1,10 @@
+[package]
+name = "sf-scene"
+description = "Drawable buffers, camera and picking for a Stressfield model (no GPU code)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sf-model.workspace = true
+glam.workspace = true

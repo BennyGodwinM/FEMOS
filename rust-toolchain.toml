@@ -1,0 +1,5 @@
+# The gnullvm toolchain carries its own linker (LLD) and C runtime, so the
+# project builds on a PC with no Visual Studio and no MinGW.
+[toolchain]
+channel = "stable-x86_64-pc-windows-gnullvm"
+profile = "minimal"
