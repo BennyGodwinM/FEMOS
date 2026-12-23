@@ -49,7 +49,7 @@ a package lands.
 | D. Solvers and fixtures | `solvers/`, `fixtures/`, `docs/SOLVERS.md` | done, checked |
 | G. App shell | `app` | wave 1 |
 | H. Scene logic | `crates/sf-scene` | done, tests re-run (18 pass); GPU side not yet seen on screen |
-| E. F06 result reader | `crates/sf-nastran` | wave 2 (needs D) |
+| E. F06 result reader | `crates/sf-f06` | done, tests re-run (15 pass) against real MYSTRAN output |
 | F. FRD/DAT result reader | `crates/sf-calculix` | wave 2 (needs D) |
 | I. GPU viewport and selection | `app` | wave 2 (needs G, H) |
 | J. Solver runner and Analysis Manager | `app` | wave 2 (needs B, C, D, G) |
@@ -146,3 +146,7 @@ in `docs/theory/` for the user guide.
 - `sf-scene`: bar/shell offsets not drawn; no glyphs for temperature, enforced
   displacement and rotation loads; beam cross-section display draws as a line;
   annotations ignore deformation and hidden elements.
+- `sf-f06`: strain tables, grid point force balance, composite ply tables and
+  element corner values are not parsed yet (warned). Solid stresses are in the
+  material system, not rotated to basic. `Results` has no place for
+  generalised mass/stiffness or the grid point weight table.
