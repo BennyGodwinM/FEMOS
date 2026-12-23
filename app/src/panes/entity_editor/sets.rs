@@ -41,6 +41,40 @@ fn list(
     clicked
 }
 
+pub fn combination(ui: &mut egui::Ui, cx: &mut Cx<'_>, id: Id) {
+    let Some(before) = cx.doc.model.load_combinations.get(&id).cloned() else { return };
+    let mut c = before.clone();
+    let sets: Vec<(u32, String)> = cx.doc.model.load_sets.values().map(|s| (s.id, s.title.clone())).collect();
+    let mut remove = None;
+    grid(ui, "combination", |ui| {
+        category(ui, "General");
+        fixed(ui, "ID", c.id.to_string());
+        text(ui, "Title", &mut c.title);
+        number(ui, "Overall scale", &mut c.scale);
+        for (i, (factor, set)) in c.terms.iter_mut().enumerate() {
+            ui.push_id(i, |ui| {
+                category(ui, &format!("Term {}", i + 1));
+                row(ui, "Load set", |ui| id_picker(ui, "Load set", set, &sets, "0..None"));
+                number(ui, "Scale factor", factor);
+                if button(ui, "", "Remove term") {
+                    remove = Some(i);
+                }
+            });
+        }
+    });
+    if let Some(i) = remove {
+        c.terms.remove(i);
+    }
+    // The first load set that is not yet a term.
+    let next = sets.iter().map(|s| s.0).find(|s| !c.terms.iter().any(|t| t.1 == *s));
+    if ui.add_enabled(next.is_some(), egui::Button::new("Add term")).clicked() {
+        c.terms.extend(next.map(|s| (1.0, s)));
+    }
+    if c != before {
+        cx.submit(ui, &format!("Edit Load Combination {id}"), EditOp::Combination(c));
+    }
+}
+
 fn title(ui: &mut egui::Ui, value: &str) -> Option<String> {
     let mut t = value.to_string();
     text(ui, "Title", &mut t);

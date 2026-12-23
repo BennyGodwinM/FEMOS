@@ -27,6 +27,9 @@ pub enum EditOp {
     AddMembers { group: Id, elements: bool, ids: Vec<Id> },
     RemoveMembers { group: Id, elements: bool, ids: Vec<Id> },
     Analysis(Analysis),
+    Material(Material),
+    Property(Property),
+    Combination(LoadCombination),
 }
 
 fn finite(values: &[f64], what: &str, out: &mut Vec<String>) {
@@ -288,6 +291,95 @@ fn analysis_problems(m: &Model, a: &Analysis) -> Vec<String> {
     out
 }
 
+fn material_problems(x: &Material) -> Vec<String> {
+    let mut out = Vec::new();
+    let values: Vec<f64> = match &x.data {
+        MaterialData::Isotropic { e, g, nu, rho, alpha, tref, ge, allowables } => {
+            [&[*e, *g, *nu].map(|v| v.unwrap_or(0.0))[..], &[*rho, *alpha, *tref, *ge], allowables].concat()
+        }
+        MaterialData::Orthotropic2d { e1, e2, nu12, g12, g1z, g2z, rho, alpha, tref, allowables, ge } => {
+            [&[*e1, *e2, *nu12, *g12, *g1z, *g2z, *rho, *tref, *ge][..], alpha, allowables].concat()
+        }
+        MaterialData::Anisotropic2d { g, rho, alpha, tref, ge, allowables } => {
+            [&g[..], &[*rho, *tref, *ge], alpha, allowables].concat()
+        }
+        MaterialData::Orthotropic3d { e, nu, g, rho, alpha, tref, ge } => {
+            [&e[..], nu, g, &[*rho, *tref, *ge], alpha].concat()
+        }
+    };
+    finite(&values, "a material value", &mut out);
+    if let Some(t) = &x.thermal {
+        finite(&[t.conductivity, t.specific_heat], "a thermal value", &mut out);
+    }
+    out
+}
+
+fn property_problems(m: &Model, p: &Property) -> Vec<String> {
+    use PropertyData as P;
+    let mut out = Vec::new();
+    let section = |s: &BarSection| {
+        [&[s.area, s.i1, s.i2, s.i12, s.j, s.nsm][..], s.stress_points.as_flattened()].concat()
+    };
+    let factors = |a: &Option<f64>, b: &Option<f64>| [a.unwrap_or(0.0), b.unwrap_or(0.0)];
+    let dims = |s: &Option<SectionShape>| s.as_ref().map_or(Vec::new(), |s| s.dims.clone());
+    // Material 0 stands for "none".
+    let mut materials = Vec::new();
+    let values: Vec<f64> = match &p.data {
+        P::Rod { mid, area, j, c, nsm } => {
+            materials.push(*mid);
+            vec![*area, *j, *c, *nsm]
+        }
+        P::Bar { mid, section: s, k1, k2, shape } => {
+            materials.push(*mid);
+            [&section(s)[..], &factors(k1, k2), &dims(shape)].concat()
+        }
+        P::Beam { mid, a, b, k1, k2, shape } => {
+            materials.push(*mid);
+            [&section(a)[..], &b.as_ref().map_or(Vec::new(), section), &factors(k1, k2), &dims(shape)].concat()
+        }
+        P::Shell { mid, thickness, mid_bend, bend_ratio, mid_shear, shear_ratio, nsm, z1, z2, mid_coupling } => {
+            materials.push(*mid);
+            materials.extend([*mid_bend, *mid_shear, *mid_coupling].into_iter().flatten());
+            vec![*thickness, *bend_ratio, *shear_ratio, *nsm, z1.unwrap_or(0.0), z2.unwrap_or(0.0)]
+        }
+        P::Laminate { plies, z0, nsm, allowable_shear, tref, ge, .. } => {
+            materials.extend(plies.iter().map(|p| p.mid));
+            let mut v = vec![z0.unwrap_or(0.0), *nsm, *allowable_shear, *tref, *ge];
+            v.extend(plies.iter().flat_map(|p| [p.thickness, p.angle]));
+            v
+        }
+        P::Solid { mid, material_cs } => {
+            materials.push(*mid);
+            // -1 is Nastran's element coordinate system.
+            if let Some(c) = material_cs.filter(|c| *c != Id::MAX) {
+                need_cs(m, c, &mut out);
+            }
+            Vec::new()
+        }
+        P::Shear { mid, thickness, nsm } => {
+            materials.push(*mid);
+            vec![*thickness, *nsm]
+        }
+        P::Spring { k, ge, s } => vec![*k, *ge, *s],
+        P::Bush { k, b, ge } => [&k[..], b, &[*ge]].concat(),
+    };
+    for id in materials {
+        need(id == 0 || m.materials.contains_key(&id), "material", id, &mut out);
+    }
+    finite(&values, "a property value", &mut out);
+    out
+}
+
+fn combination_problems(m: &Model, c: &LoadCombination) -> Vec<String> {
+    let mut out = Vec::new();
+    finite(&[c.scale], "the overall scale", &mut out);
+    for &(factor, set) in &c.terms {
+        finite(&[factor], "a scale factor", &mut out);
+        need(m.load_sets.contains_key(&set), "load set", set, &mut out);
+    }
+    out
+}
+
 /// Problems of the new value that the old one did not already have, so that an
 /// imported fault never blocks an unrelated edit.
 fn newly(before: Vec<String>, after: Vec<String>) -> Result<(), String> {
@@ -399,6 +491,18 @@ pub fn check(m: &Model, op: &EditOp) -> Result<(), String> {
             let old = m.analyses.get(&a.id).ok_or_else(|| gone("Analysis", a.id))?;
             newly(analysis_problems(m, old), analysis_problems(m, a))
         }
+        O::Material(x) => {
+            let old = m.materials.get(&x.id).ok_or_else(|| gone("Material", x.id))?;
+            newly(material_problems(old), material_problems(x))
+        }
+        O::Property(x) => {
+            let old = m.properties.get(&x.id).ok_or_else(|| gone("Property", x.id))?;
+            newly(property_problems(m, old), property_problems(m, x))
+        }
+        O::Combination(c) => {
+            let old = m.load_combinations.get(&c.id).ok_or_else(|| gone("Load combination", c.id))?;
+            newly(combination_problems(m, old), combination_problems(m, c))
+        }
     }
 }
 
@@ -481,6 +585,15 @@ fn mutate(m: &mut Model, op: EditOp) {
         }
         O::Analysis(a) => {
             m.analyses.insert(a.id, a);
+        }
+        O::Material(x) => {
+            m.materials.insert(x.id, x);
+        }
+        O::Property(x) => {
+            m.properties.insert(x.id, x);
+        }
+        O::Combination(c) => {
+            m.load_combinations.insert(c.id, c);
         }
     }
 }
@@ -627,6 +740,41 @@ mod tests {
         refused(&mut d, EditOp::AddEquation(9, Equation { terms: vec![(a, 7, 1.0)] }), "1 to 6");
         refused(&mut d, EditOp::AddMembers { group: 9, elements: true, ids: vec![424242] }, "element 424242");
         refused(&mut d, EditOp::SetLoad(9, 3, Load::DefaultTemperature { temperature: 1.0 }), "no longer");
+    }
+
+    #[test]
+    fn material_property_and_combination_edits_are_checked_and_undone() {
+        let mut d = doc();
+        let mut x = d.model.materials.values().next().cloned().expect("demo materials");
+        x.title = "renamed".into();
+        round_trip(&mut d, EditOp::Material(x.clone()));
+        x.thermal = Some(Thermal { conductivity: f64::INFINITY, specific_heat: 1.0 });
+        refused(&mut d, EditOp::Material(x), "thermal value must be a number");
+
+        let p = d.model.properties.values().next().cloned().expect("demo properties");
+        let id = p.id;
+        let shell = |mid, thickness| Property {
+            data: crate::model_ops::PropKind::Rod.blank(mid),
+            title: format!("{thickness}"),
+            id,
+        };
+        round_trip(&mut d, EditOp::Property(shell(1, 2.0)));
+        refused(&mut d, EditOp::Property(shell(4040, 2.0)), "material 4040 does not exist");
+        let mut bad = shell(1, 2.0);
+        bad.data = PropertyData::Shear { mid: 1, thickness: f64::NAN, nsm: 0.0 };
+        refused(&mut d, EditOp::Property(bad), "number");
+
+        d.edit("add", None, |m| {
+            m.load_combinations.insert(20, LoadCombination { id: 20, title: "c".into(), scale: 1.0, terms: vec![] });
+        });
+        let mut c = d.model.load_combinations[&20].clone();
+        c.terms = vec![(1.5, 1), (-1.0, 9)];
+        round_trip(&mut d, EditOp::Combination(c.clone()));
+        c.terms.push((1.0, 555));
+        refused(&mut d, EditOp::Combination(c.clone()), "load set 555 does not exist");
+        c.terms.pop();
+        c.scale = f64::NAN;
+        refused(&mut d, EditOp::Combination(c), "scale must be a number");
     }
 
     #[test]

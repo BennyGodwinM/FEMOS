@@ -1,6 +1,7 @@
 //! A uniform way to name anything in the document: kind + id (+ sub-index).
 
 use crate::document::Document;
+use crate::post::format::NumberFormat;
 use sf_model::{AnalysisKind, ElementKind, Load, MaterialData, PropertyData};
 
 /// The kinds of entity the tree, editor, table and commands understand.
@@ -13,6 +14,8 @@ pub enum Kind {
     Material,
     Property,
     LoadSet,
+    /// Scale factors of load sets; shares their id space.
+    LoadCombination,
     /// `id` is the load set, `sub` the index of the load in it.
     Load,
     ConstraintSet,
@@ -25,8 +28,8 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Kind; 12] = [
-        Kind::CoordSys, Kind::Node, Kind::Element, Kind::Material, Kind::Property, Kind::LoadSet,
+    pub const ALL: [Kind; 13] = [
+        Kind::CoordSys, Kind::Node, Kind::Element, Kind::Material, Kind::Property, Kind::LoadSet, Kind::LoadCombination,
         Kind::Load, Kind::ConstraintSet, Kind::Group, Kind::Analysis, Kind::OutputSet, Kind::OutputVector,
     ];
 
@@ -38,6 +41,7 @@ impl Kind {
             Kind::Material => "Material",
             Kind::Property => "Property",
             Kind::LoadSet => "Load Set",
+            Kind::LoadCombination => "Load Combination",
             Kind::Load => "Load",
             Kind::ConstraintSet => "Constraint Set",
             Kind::Group => "Group",
@@ -56,6 +60,7 @@ impl Kind {
             Kind::Material => "material",
             Kind::Property => "property",
             Kind::LoadSet => "loadset",
+            Kind::LoadCombination => "loadcombination",
             Kind::Load => "load",
             Kind::ConstraintSet => "constraintset",
             Kind::Group => "group",
@@ -196,6 +201,59 @@ pub fn num(v: f64) -> String {
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
+/// An output set's title as shown: a frequency or buckling factor appears
+/// once, in the number format of the settings, however the solver's reader
+/// wrote it into the title.
+pub fn set_title(set: &sf_model::ResultSet, format: NumberFormat) -> String {
+    use sf_model::ResultKind;
+    // The title without a trailing ", <number> Hz", ", factor <number>" or
+    // "= <number>" that repeats what is added below.
+    let number = |s: &str| s.trim().parse::<f64>().is_ok();
+    let title = set.title.trim();
+    let without = |at: &str, unit: &str| {
+        let (head, tail) = title.rsplit_once(at)?;
+        number(tail.strip_suffix(unit)?).then_some(head)
+    };
+    let (base, value) = match set.kind {
+        ResultKind::Mode { frequency_hz, .. } => (without(", ", " Hz"), format!("{} Hz", format.value(frequency_hz))),
+        ResultKind::Buckling { factor, .. } => {
+            (without(", factor ", "").or_else(|| without(" = ", "")), format!("factor {}", format.value(factor)))
+        }
+        ResultKind::Static | ResultKind::Step { .. } => return set.title.clone(),
+    };
+    let base = base.unwrap_or(title);
+    if base.is_empty() {
+        value
+    } else {
+        format!("{base}, {value}")
+    }
+}
+
+#[cfg(test)]
+mod title_tests {
+    use super::*;
+    use sf_model::{ResultKind, ResultSet};
+
+    #[test]
+    fn a_mode_title_shows_its_frequency_once() {
+        let format = NumberFormat::default();
+        let hz = 42.108_67;
+        let shown = format!("{} Hz", format.value(hz));
+        let set = |title: &str, kind| ResultSet { title: title.into(), kind, subcase: 1, vectors: Vec::new() };
+        let mode = ResultKind::Mode { index: 1, frequency_hz: hz, eigenvalue: 0.0 };
+        for title in ["Mode 1, 42.11 Hz", "Mode 1, 42.108670 Hz", "Mode 1"] {
+            assert_eq!(set_title(&set(title, mode.clone()), format), format!("Mode 1, {shown}"), "{title}");
+        }
+        assert_eq!(set_title(&set("", mode), format), shown);
+        let buckling = ResultKind::Buckling { index: 1, factor: 2.5 };
+        let shown = format!("factor {}", format.value(2.5));
+        for title in ["Buckling 1, factor 2.5", "Buckling 1 = 2.500000", "Buckling 1"] {
+            assert_eq!(set_title(&set(title, buckling.clone()), format), format!("Buckling 1, {shown}"), "{title}");
+        }
+        assert_eq!(set_title(&set("Gravity, 1 g", ResultKind::Static), format), "Gravity, 1 g");
+    }
+}
+
 /// The entity's own title, or "" when it has none or does not exist.
 pub fn title(doc: &Document, r: EntityRef) -> String {
     let m = &doc.model;
@@ -206,6 +264,7 @@ pub fn title(doc: &Document, r: EntityRef) -> String {
         Kind::Material => m.materials.get(&r.id).map(|e| e.title.clone()),
         Kind::Property => m.properties.get(&r.id).map(|e| e.title.clone()),
         Kind::LoadSet => m.load_sets.get(&r.id).map(|e| e.title.clone()),
+        Kind::LoadCombination => m.load_combinations.get(&r.id).map(|e| e.title.clone()),
         Kind::Load => m.load_sets.get(&r.id).and_then(|s| s.loads.get(r.sub as usize)).map(load_description),
         Kind::ConstraintSet => m.constraint_sets.get(&r.id).map(|e| e.title.clone()),
         Kind::Group => m.groups.get(&r.id).map(|e| e.title.clone()),
@@ -231,6 +290,7 @@ pub fn all_of(doc: &Document, kind: Kind) -> Vec<EntityRef> {
         Kind::Material => of(m.materials.keys().copied().collect()),
         Kind::Property => of(m.properties.keys().copied().collect()),
         Kind::LoadSet => of(m.load_sets.keys().copied().collect()),
+        Kind::LoadCombination => of(m.load_combinations.keys().copied().collect()),
         Kind::Load => m
             .load_sets
             .values()
@@ -259,6 +319,7 @@ pub fn exists(doc: &Document, r: EntityRef) -> bool {
         Kind::Material => m.materials.contains_key(&r.id),
         Kind::Property => m.properties.contains_key(&r.id),
         Kind::LoadSet => m.load_sets.contains_key(&r.id),
+        Kind::LoadCombination => m.load_combinations.contains_key(&r.id),
         Kind::Load => m.load_sets.get(&r.id).is_some_and(|s| (r.sub as usize) < s.loads.len()),
         Kind::ConstraintSet => m.constraint_sets.contains_key(&r.id),
         Kind::Group => m.groups.contains_key(&r.id),

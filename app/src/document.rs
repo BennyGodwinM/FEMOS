@@ -1,5 +1,6 @@
 //! The open document: model, results, file path, selection and undo history.
 
+use crate::checks::{store, CheckDef};
 use crate::entity::{self, EntityRef};
 use crate::safeio;
 use sf_model::{Model, Results};
@@ -25,15 +26,24 @@ pub fn results_path(model_path: &Path) -> PathBuf {
     PathBuf::from(p)
 }
 
-/// Writes the model and its results, keeping `backups` previous versions.
-/// Both go to temporary files first, so a failure before the final renames
-/// leaves the old files as they were. With no results, a results file left by
-/// an earlier save is removed (only if it really is one).
-pub fn write_document(model: &Model, results: &Results, path: &Path, backups: u32) -> Result<(), String> {
+/// Writes the model, its results and its strength check definitions, keeping
+/// `backups` previous versions. All go to temporary files first, so a failure
+/// before the final renames leaves the old files as they were. With no results
+/// or no checks, a file left by an earlier save is removed (only if it really
+/// is one).
+pub fn write_document(
+    model: &Model,
+    results: &Results,
+    checks: &[CheckDef],
+    path: &Path,
+    backups: u32,
+) -> Result<(), String> {
     safeio::check_writable(path)?;
     let beside = results_path(path);
+    let checks_file = store::path_for(path);
     let staged = safeio::temp_beside(path);
     let staged_results = safeio::temp_beside(&beside);
+    let staged_checks = safeio::temp_beside(&checks_file);
     let written = (|| {
         let real_name = |e: sf_model::io::IoError| e.to_string().replace(&*staged.to_string_lossy(), &path.to_string_lossy());
         sf_model::io::save(model, &staged).map_err(real_name)?;
@@ -41,7 +51,12 @@ pub fn write_document(model: &Model, results: &Results, path: &Path, backups: u3
             safeio::check_writable(&beside)?;
             sf_model::io::save_results(results, &staged_results).map_err(|e| format!("cannot write the results: {e}"))?;
         }
-        safeio::rotate_backups(path, ".results", backups)
+        if !checks.is_empty() {
+            safeio::check_writable(&checks_file)?;
+            safeio::write_atomic(&staged_checks, store::text(checks)?.as_bytes())
+                .map_err(|e| format!("cannot write the strength checks: {e}"))?;
+        }
+        safeio::rotate_backups(path, &[".results", ".checks"], backups)
             .map_err(|e| format!("the previous version could not be backed up, so nothing was saved: {e}"))?;
         safeio::commit(&staged, path)?;
         if !results.sets.is_empty() {
@@ -49,14 +64,44 @@ pub fn write_document(model: &Model, results: &Results, path: &Path, backups: u3
         } else if beside.exists() && sf_model::io::load_results(&beside).is_ok() {
             std::fs::remove_file(&beside).map_err(|e| format!("cannot remove the old results file {}: {e}", beside.display()))?;
         }
+        if !checks.is_empty() {
+            safeio::commit(&staged_checks, &checks_file)
+                .map_err(|e| format!("the model was saved but its strength checks were not: {e}"))?;
+        } else if store::load(&checks_file).is_ok_and(|_| checks_file.exists()) {
+            std::fs::remove_file(&checks_file)
+                .map_err(|e| format!("cannot remove the old checks file {}: {e}", checks_file.display()))?;
+        }
         Ok(())
     })();
     if written.is_err() {
         // Best effort: the failure above is what matters.
         let _ = std::fs::remove_file(&staged);
         let _ = std::fs::remove_file(&staged_results);
+        let _ = std::fs::remove_file(&staged_checks);
     }
     written
+}
+
+/// An unreadable file beside a model is copied aside, so that a later save
+/// cannot destroy it. Says what became of it.
+fn keep_bad(file: &Path) -> String {
+    let bad = safeio::with_suffix(file, ".bad");
+    match safeio::copy_atomic(file, &bad) {
+        Ok(_) => format!("a copy was kept as {}", bad.display()),
+        Err(c) => format!("it could not be copied aside ({c})"),
+    }
+}
+
+/// Reads the strength checks saved beside a model, as [`read_results`].
+pub fn read_checks(model_path: &Path) -> (Vec<CheckDef>, Option<String>) {
+    let file = store::path_for(model_path);
+    match store::load(&file) {
+        Ok(list) => (list, None),
+        Err(e) => {
+            let kept = keep_bad(&file);
+            (Vec::new(), Some(format!("Strength checks were not loaded: {e}; {kept}")))
+        }
+    }
 }
 
 /// Reads the results saved beside a model. A missing file means no results. An
@@ -69,13 +114,7 @@ pub fn read_results(model_path: &Path) -> (Results, Option<String>) {
     match sf_model::io::load_results(&beside) {
         Ok(r) => (r, None),
         Err(e) => {
-            let mut bad = beside.as_os_str().to_owned();
-            bad.push(".bad");
-            let bad = PathBuf::from(bad);
-            let kept = match safeio::copy_atomic(&beside, &bad) {
-                Ok(_) => format!("a copy was kept as {}", bad.display()),
-                Err(c) => format!("it could not be copied aside ({c})"),
-            };
+            let kept = keep_bad(&beside);
             (Results::default(), Some(format!("Saved results were not loaded: {e}; {kept}")))
         }
     }
@@ -213,6 +252,12 @@ impl Document {
 
     pub fn dirty(&self) -> bool {
         self.revision != self.saved_revision || self.results_unsaved
+    }
+
+    /// Whether closing this document would lose something. An imported deck has
+    /// no file of its own yet, so with `ask_imported` it counts even unedited.
+    pub fn needs_saving(&self, ask_imported: bool) -> bool {
+        self.dirty() || (ask_imported && self.path.is_none() && self.source.is_some())
     }
 
     /// A number that goes up whenever the model or results change. It never
@@ -428,14 +473,14 @@ mod tests {
         let path = dir.path("m.sfm");
         let mut model = crate::demo::model();
         let none = Results::default();
-        assert_eq!(write_document(&Model::default(), &none, &path, 1), Ok(()));
-        assert_eq!(write_document(&model, &none, &path, 1), Ok(()));
+        assert_eq!(write_document(&Model::default(), &none, &[], &path, 1), Ok(()));
+        assert_eq!(write_document(&model, &none, &[], &path, 1), Ok(()));
         assert_eq!(read_model(&crate::safeio::backup_path(&path, 1)), Ok(Model::default()));
         // A number the format cannot hold stops the save before anything moves.
         if let Some(n) = model.nodes.values_mut().next() {
             n.xyz[0] = f64::NAN;
         }
-        assert!(write_document(&model, &none, &path, 1).is_err_and(|e| e.contains("m.sfm:")));
+        assert!(write_document(&model, &none, &[], &path, 1).is_err_and(|e| e.contains("m.sfm:")));
         assert_eq!(read_model(&path), Ok(crate::demo::model()));
         assert_eq!(dir.names(), ["m.sfm", "m.sfm.bak"]);
         if let Ok(meta) = std::fs::metadata(&path) {
@@ -443,8 +488,57 @@ mod tests {
             p.set_readonly(true);
             let _ = std::fs::set_permissions(&path, p);
         }
-        assert!(write_document(&Model::default(), &none, &path, 1).is_err_and(|e| e.contains("read-only")));
+        assert!(write_document(&Model::default(), &none, &[], &path, 1).is_err_and(|e| e.contains("read-only")));
         assert_eq!(read_model(&path), Ok(crate::demo::model()));
+    }
+
+    #[test]
+    fn checks_are_saved_backed_up_and_recovered_with_the_model() {
+        use crate::checks::{CheckDef, CheckType};
+        let dir = crate::safeio::test_dir::TestDir::new("save-checks");
+        let path = dir.path("m.sfm");
+        let (model, none) = (crate::demo::model(), Results::default());
+        let first = vec![CheckDef::new(1, CheckType::Isotropic)];
+        let second = vec![CheckDef::new(2, CheckType::Buckling)];
+        assert_eq!(write_document(&model, &none, &first, &path, 1), Ok(()));
+        assert_eq!(write_document(&model, &none, &second, &path, 1), Ok(()));
+        assert_eq!(read_checks(&path), (second.clone(), None));
+        assert_eq!(read_checks(&crate::safeio::backup_path(&path, 1)), (first, None));
+        assert_eq!(write_document(&model, &none, &[], &path, 1), Ok(()));
+        assert!(!dir.path("m.sfm.checks").exists());
+
+        std::fs::write(dir.path("m.sfm.checks"), "{ torn").unwrap();
+        let (list, warning) = read_checks(&path);
+        assert!(list.is_empty() && warning.is_some_and(|w| w.contains("m.sfm.checks.bad")));
+        assert_eq!(write_document(&model, &none, &[], &path, 0), Ok(()));
+        assert!(dir.path("m.sfm.checks").exists(), "a file that is not a checks file is left alone");
+
+        // The recovery copy of an edit that only touched the checks.
+        let recovery_dir = dir.path("recovery");
+        let mut r = crate::recovery::Recovery::start(recovery_dir.clone()).unwrap();
+        let mut doc = Document::new(model, 5);
+        assert!(doc.edit_checks("add", None, |c| c.extend(second.clone())));
+        assert!(doc.dirty());
+        r.write_now(&doc).unwrap();
+        r.close(false);
+        let mut next = crate::recovery::Recovery::start(recovery_dir).unwrap();
+        next.scan();
+        let id = next.orphans[0].id.clone();
+        let (back, warning) = next.read(&id, 5).unwrap();
+        assert_eq!((back.checks, warning), (second, None));
+        next.close(true);
+    }
+
+    #[test]
+    fn an_unedited_import_needs_saving_unless_told_otherwise() {
+        let mut d = Document::new(crate::demo::model(), 5);
+        assert!(!d.needs_saving(true), "a new document");
+        d.source = Some(PathBuf::from("wing.bdf"));
+        assert!(!d.dirty() && d.needs_saving(true) && !d.needs_saving(false));
+        d.add_results(crate::demo::sample_results(&d.model));
+        assert!(d.needs_saving(false), "results are a change");
+        d.mark_saved(PathBuf::from("wing.sfm"));
+        assert!(!d.needs_saving(true));
     }
 
     #[test]

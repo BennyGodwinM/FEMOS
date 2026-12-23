@@ -135,14 +135,14 @@ impl App {
     }
 
     fn window_events(&mut self, ctx: &egui::Context) {
-        let mark = if self.state.doc.dirty() { " *" } else { "" };
+        let mark = if self.state.needs_saving() { " *" } else { "" };
         let title = format!("{}{mark} - Stressfield", self.state.doc.file_name());
         if title != self.title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.title = title;
         }
         if ctx.input(|i| i.viewport().close_requested()) && !self.closing {
-            if self.state.doc.dirty() && self.shot.is_none() {
+            if self.state.needs_saving() && self.shot.is_none() {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                 self.state.pending = Some(Command::Exit);
             } else {

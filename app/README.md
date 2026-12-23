@@ -94,7 +94,9 @@ window's client area (without the Windows title bar) in physical pixels.
 * **Import** (File > Import): a Nastran or CalculiX deck replaces the document,
   after the unsaved-changes question. Messages lists the counts, every importer
   warning, the text kept unread (by card or keyword) and the model checks. The
-  imported document is unsaved and untitled until it is saved as `.sfm`.
+  imported document is unsaved and untitled until it is saved as `.sfm`, and
+  closing it asks to save even when nothing was edited (Preferences > General,
+  "Ask to save imported models that were not edited", on by default).
 * **Results** (File > Import > Results): output sets are added to the document.
   A file with no node or element id in common with the model is refused.
 * **Export** (File > Export): every writer option is in the dialog; the choices
@@ -127,7 +129,12 @@ sandwich, notched laminate, S-N fatigue with rainflow, crack growth.
 * A run adds (or replaces) an output set `Check <id>: <name>` with Margin of
   Safety, Strength Ratio, Failure Index, Governing Ply and Governing Output Set.
 * Definitions are part of the document (undo covers them) and are saved beside
-  the model as `<name>.sfm.checks` (versioned JSON).
+  the model as `<name>.sfm.checks` (versioned JSON): written with the same
+  atomic replace and backups, and held in recovery copies. An exported report
+  keeps the one it replaces as `.bak`.
+* Prefilled constants (interaction exponents, coefficients, F12*, Huth a and b
+  for the chosen joint type) are those of the calculation crates and can be
+  edited.
 * CalculiX results hold no shell resultants, so the laminate and buckling
   checks cannot use them and say so.
 * MYSTRAN prints shell moments with the +z face in compression for a positive
@@ -141,7 +148,8 @@ sandwich, notched laminate, S-N fatigue with rainflow, crack growth.
   the same folder, is flushed, and is renamed over the target. A failure leaves
   the old file as it was and says why. A read-only target is refused. Saving a
   model keeps the previous version as `name.sfm.bak` (results:
-  `name.sfm.bak.results`), then `.bak2` ... as set by the backup count.
+  `name.sfm.bak.results`; strength checks: `name.sfm.bak.checks`), then `.bak2`
+  ... as set by the backup count.
 * **Autosave.** Unsaved work is copied to the recovery folder
   (`%LOCALAPPDATA%\Stressfield\recovery`) after the set interval, when the
   window loses the focus, and before a file is imported or results are read.
@@ -150,8 +158,10 @@ sandwich, notched laminate, S-N fatigue with rainflow, crack growth.
   copies: open, keep for later or discard. An opened copy is unsaved and has no
   file name, so Save asks for one. File > Recover Unsaved Work shows the list
   again. Windows that are running are never offered each other's work. Windows
-  log-off and shutdown are not announced to the program by the window library;
-  the last copy made is offered afterwards.
+  limitation: at Windows log-off or shutdown the window library (winit) passes on
+  neither the question nor the notice, so there is no save prompt and no final
+  copy. Only the last autosave copy is offered afterwards (at most the autosave
+  interval old, or newer if the window lost the focus since).
 * **Crashes.** An internal error writes a report (versions, system, message,
   backtrace, last log lines, path of the open file, never model contents) to
   `%LOCALAPPDATA%\Stressfield\crashes`, saves a recovery copy and names both in
@@ -165,7 +175,8 @@ sandwich, notched laminate, S-N fatigue with rainflow, crack growth.
   recent files and solver arguments), solver paths, logs and crash reports.
 * **Deck includes.** Before import, `INCLUDE` / `*INCLUDE` targets are checked.
   Network shares and anything outside the deck's folder tree are refused unless
-  Preferences > Safety allows them.
+  Preferences > Safety allows them. `..` is allowed when the path still ends
+  inside that tree; this is worked out from the text of the path.
 
 ## Settings
 
@@ -237,7 +248,8 @@ The PostProcessing pane drives the active graphics window: output set, deformed
 shape (translation or any component triple; percent of model size or a factor),
 contour (vector, conversion of elemental values, bands, range, colour map,
 legend, markers) and animation. Animation uploads each shape once and moves the
-vertices in the shader; load and constraint symbols are not drawn while it runs.
+vertices in the shader. Load and constraint symbols move with the shape (their
+value labels are left out while it runs).
 A click on a contoured node or element reports its value. The Data Table's
 "Results" mode lists values with minimum, maximum, sum and average, and copies
 or saves them. List > Output > Summary writes extremes and load and reaction

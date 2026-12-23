@@ -88,6 +88,11 @@ impl AppState {
         }
     }
 
+    /// Whether replacing or closing the document must ask first.
+    pub fn needs_saving(&self) -> bool {
+        self.doc.needs_saving(self.settings.ask_save_imported)
+    }
+
     pub fn save_settings(&mut self) {
         if let Some(path) = &self.settings_path {
             if let Err(e) = self.settings.save(path) {

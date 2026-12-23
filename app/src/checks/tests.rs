@@ -315,12 +315,32 @@ fn text(o: &Output, label_starts: &str) -> String {
         .unwrap_or_else(|| panic!("no '{label_starts}' in {:?}", o.steps))
 }
 
+/// The prefilled constants are the crate's, per joint type, and can be edited.
+#[test]
+fn huth_constants_follow_the_joint_type() {
+    let c = Calculator::Flexibility;
+    let mut values: BTreeMap<String, String> = c.example().iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+    let shown = |values: &BTreeMap<String, String>, key: &str| {
+        let f = c.fields(values).into_iter().find(|f| f.key == key).unwrap();
+        values.get(key).cloned().unwrap_or_else(|| f.default.into_owned()).parse::<f64>().unwrap()
+    };
+    assert_eq!((shown(&values, "huth_a"), shown(&values, "huth_b")), (2.0 / 3.0, 3.0));
+    c.set(&mut values, "huth_a".into(), "0.5".into());
+    assert_eq!(shown(&values, "huth_a"), 0.5);
+    c.set(&mut values, "huth_joint".into(), "Riveted metallic".into());
+    assert_eq!((shown(&values, "huth_a"), shown(&values, "huth_b")), (0.4, 2.2));
+    close(c.run(&values).unwrap().steps.get("Shear compliance").unwrap(), 2.857e-5, 2e-3);
+    c.set(&mut values, "huth_joint".into(), "Bolted graphite/epoxy".into());
+    assert_eq!((shown(&values, "huth_a"), shown(&values, "huth_b")), (2.0 / 3.0, 4.2));
+    close(c.run(&values).unwrap().steps.get("Shear compliance").unwrap(), 4.319e-5, 2e-3);
+}
+
 /// One value from each crate's own tests.
 #[test]
 fn every_calculator_reproduces_its_crate() {
     let o = calculate(Calculator::Flexibility, &[]);
-    close(o.steps.get("Shear compliance").unwrap(), 3.897e-5, 2e-3);
-    assert!(o.warnings.iter().any(|w| w == super::calc::HUTH_WARNING));
+    close(o.steps.get("Shear compliance").unwrap(), 3.085e-5, 2e-3);
+    assert_eq!(o.warnings, [super::calc::FLEXIBILITY_NOTE]);
     for (method, value) in [("Swift (Douglas)", 2.058e-5), ("Tate-Rosenfeld", 2.616e-5), ("Boeing", 2.404e-5), ("Grumman", 5.298e-5)] {
         close(calculate(Calculator::Flexibility, &[("method", method)]).steps.get("Shear compliance").unwrap(), value, 2e-3);
     }
@@ -439,6 +459,8 @@ fn checks_are_saved_with_the_model_and_undone() {
     crate::panes::strength::export_report(&s, &report).unwrap();
     let page = std::fs::read_to_string(&report).unwrap();
     assert!(page.contains("Working for the critical entity") && page.contains("von Mises"), "report");
+    crate::panes::strength::export_report(&s, &report).unwrap();
+    assert_eq!(std::fs::read_to_string(dir.join("report.html.bak")).unwrap(), page, "the replaced report is kept");
     assert!(std::fs::read_to_string(dir.join("report.csv")).unwrap().lines().count() == 2);
 
     dispatch(&mut s, Command::SaveAsPath(file.clone()));

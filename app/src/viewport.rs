@@ -8,6 +8,7 @@ use crate::gfx::geometry::{self, Built, Inputs};
 use crate::gfx::{overlay, panels, renderer};
 use crate::log::MessageLog;
 use crate::post::anim::{self, Mode, Player, Swing};
+use crate::post::format::NumberFormat;
 use crate::post::query;
 use crate::post::settings::PostSettings;
 use crate::settings::Graphics;
@@ -15,7 +16,7 @@ use crate::theme::{rgb, Palette, ThemeChoice};
 use eframe::egui::{self, Align2, FontId, Mesh, PointerButton, Pos2, Rect, Sense, Shape, Vec2};
 use glam::{Quat, Vec3};
 use sf_model::{Id, ResultKind, Results};
-use sf_scene::{auto_deform_scale, extremes, Camera, ContourValues, PickMode, PickWhat, Picker, Projection};
+use sf_scene::{auto_deform_scale, extremes, Camera, ContourValues, PickIndex, PickMode, PickWhat, Picker, Projection};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -47,6 +48,8 @@ struct Key {
     display: ResultDisplay,
     sets: [Option<u32>; 3],
     animation: AnimationKey,
+    /// The legend's set title carries numbers in this format.
+    value_format: NumberFormat,
 }
 
 /// What of the animation the buffers depend on.
@@ -122,6 +125,8 @@ pub struct Viewport {
     pub tool: Option<MouseTool>,
     renderer: renderer::Renderer,
     built: Option<Arc<Built>>,
+    /// Spatial index of `built.scene`, cleared whenever that is replaced.
+    pick: PickIndex,
     key: Option<Box<Key>>,
     /// Counts rebuilds, so cached labels know when they are stale.
     version: u64,
@@ -156,6 +161,7 @@ impl Viewport {
         self.query = None;
         self.key = None;
         self.built = None;
+        self.pick.clear();
         self.moved = false;
         self.fit_wanted = true;
     }
@@ -196,6 +202,11 @@ impl Viewport {
             Mode::Single => post.animation_frames.max(2) as usize,
             Mode::Sets => results.sets.len().min(post.animation_sets),
         }
+    }
+
+    /// The output set a multi-set animation is showing, numbered from 1.
+    pub fn animated_set(&self) -> Option<u32> {
+        (self.player.mode == Mode::Sets).then(|| u32::try_from(self.scene_index + 1).ok()).flatten()
     }
 
     /// The vertex shift of the frame showing: deflection times this.
@@ -390,7 +401,9 @@ impl Viewport {
         let fresh = !self
             .key
             .as_ref()
-            .is_some_and(|k| k.animation == animation && k.matches(doc, graphics, theme, &self.display));
+            .is_some_and(|k| {
+                k.animation == animation && k.value_format == post.value_format && k.matches(doc, graphics, theme, &self.display)
+            });
         let sets = if self.player.mode == Mode::Sets { self.frame_count(&doc.results, post) } else { 0 };
         let index = if sets > 0 { self.player.frame % sets } else { 0 };
         if !fresh && index == self.scene_index {
@@ -406,6 +419,7 @@ impl Viewport {
         // A set already built and uploaded only needs showing.
         if let Some(Some(built)) = self.frames_built.get(index) {
             self.built = Some(built.clone());
+            self.reindex();
             self.version += 1;
             return true;
         }
@@ -420,7 +434,7 @@ impl Viewport {
                 display.range = Range::Manual(lo, hi);
             }
         }
-        let built = geometry::build(&Inputs {
+        let mut built = geometry::build(&Inputs {
             model: &doc.model,
             results: &doc.results,
             hidden: &doc.hidden,
@@ -429,6 +443,10 @@ impl Viewport {
             theme,
             display: &display,
         });
+        let shown = geometry::shown_set(&doc.results, &display, doc.active);
+        if let (Some(info), Some(set)) = (built.contour.as_mut(), shown) {
+            info.set_title = crate::entity::set_title(set, post.value_format);
+        }
         // The first geometry to appear in an empty view is brought into sight.
         if self.built.as_ref().is_none_or(|b| b.bounds.is_none()) && built.bounds.is_some() {
             self.fit_wanted = true;
@@ -444,6 +462,7 @@ impl Viewport {
             *slot = Some(built.clone());
         }
         self.built = Some(built);
+        self.reindex();
         self.version += 1;
         if fresh {
             self.key = Some(Box::new(Key {
@@ -455,9 +474,20 @@ impl Viewport {
                 display: self.display.clone(),
                 sets: active_sets(doc.active),
                 animation,
+                value_format: post.value_format,
             }));
         }
         true
+    }
+
+    /// Forgets the index of the scene just replaced. A still picture gets the
+    /// new one at once, so the first click does not pay for it; an animation,
+    /// which changes scene many times a second, builds it only if picked in.
+    fn reindex(&mut self) {
+        self.pick.clear();
+        if let Some(built) = self.built.as_ref().filter(|_| !self.player.active()) {
+            self.pick.prepare(&built.scene);
+        }
     }
 
     /// One scale, one colour range and one vector for every set animated.
@@ -677,9 +707,11 @@ impl Viewport {
         let v = &graphics.view;
         let picker = Picker::new(&built.scene, &self.camera, gv(self.size));
         let found = match v.select_mode {
-            SelectMode::Node => picker.pick_node(at, v.pick_tolerance).map(|id| EntityRef::new(Kind::Node, id)),
+            SelectMode::Node => {
+                self.pick.pick_node(&picker, at, v.pick_tolerance).map(|id| EntityRef::new(Kind::Node, id))
+            }
             SelectMode::Element => {
-                picker.pick_element(at, v.pick_tolerance).map(|id| EntityRef::new(Kind::Element, id))
+                self.pick.pick_element(&picker, at, v.pick_tolerance).map(|id| EntityRef::new(Kind::Element, id))
             }
         };
         self.query = None;
@@ -711,7 +743,8 @@ impl Viewport {
             SelectMode::Element => (PickWhat::Elements, Kind::Element),
         };
         let mode = if v.box_touching { PickMode::Touching } else { PickMode::Inside };
-        let ids: Vec<Id> = picker.pick_box(sf_scene::Rect::from_corners(a, b), mode, what, v.box_visible_only);
+        let rect = sf_scene::Rect::from_corners(a, b);
+        let ids: Vec<Id> = self.pick.pick_box(&picker, rect, mode, what, v.box_visible_only);
         let found: Vec<EntityRef> = ids.into_iter().map(|id| EntityRef::new(kind, id)).collect();
         if !toggle {
             doc.selection.set_many(found.iter().copied());
@@ -802,7 +835,7 @@ impl Viewport {
                     None => geometry::shown_set(&doc.results, &self.display, doc.active),
                 };
                 if let Some(set) = set {
-                    text.push_str(&format!("\nOutput set: {}", set.title));
+                    text.push_str(&format!("\nOutput set: {}", crate::entity::set_title(set, post.value_format)));
                 }
             }
             if self.player.active() {
@@ -944,8 +977,11 @@ mod tests {
         assert_eq!(v.frame_count(&doc.results, &post), 2);
         assert!(v.rebuild(&doc, &graphics, ThemeChoice::Dark, &post));
         let first = v.built.clone().and_then(|b| b.contour.clone()).map(|c| c.max);
+        assert_eq!(v.animated_set(), Some(1));
         v.player.step(1, 2);
         assert!(v.rebuild(&doc, &graphics, ThemeChoice::Dark, &post));
+        // What the set picker and the status bar name follows the frame.
+        assert_eq!(v.animated_set(), Some(2));
         let second = v.built.clone().and_then(|b| b.contour.clone()).map(|c| c.max);
         assert_eq!(first, second);
         let kept = v.built.clone();
@@ -976,6 +1012,69 @@ mod tests {
         assert!(doc.selection.items.is_empty());
         v.box_select(glam::Vec2::ZERO, gv(v.size), false, &mut doc, &graphics);
         assert_eq!(doc.selection.items.len(), doc.model.elements.len());
+    }
+
+    #[test]
+    fn indexed_picks_match_the_linear_ones() {
+        let doc = Document::new(crate::demo::model(), 1);
+        let graphics = Graphics::default();
+        let mut v = Viewport { size: Vec2::new(800.0, 600.0), ..Viewport::default() };
+        v.apply_camera_settings(&graphics);
+        v.rebuild(&doc, &graphics, ThemeChoice::Dark, &PostSettings::default());
+        v.place_camera(&graphics, true);
+        let built = v.built.clone().expect("built");
+        let picker = Picker::new(&built.scene, &v.camera, gv(v.size));
+        let points: Vec<glam::Vec2> =
+            (0..1000).map(|i| glam::Vec2::new((i % 40) as f32 * 20.0 + 3.0, (i / 40) as f32 * 24.0 + 5.0)).collect();
+        let t = graphics.view.pick_tolerance;
+        let start = std::time::Instant::now();
+        let linear: Vec<_> = points.iter().map(|&p| (picker.pick_node(p, t), picker.pick_element(p, t))).collect();
+        let before = start.elapsed();
+        let start = std::time::Instant::now();
+        let indexed: Vec<_> =
+            points.iter().map(|&p| (v.pick.pick_node(&picker, p, t), v.pick.pick_element(&picker, p, t))).collect();
+        let after = start.elapsed();
+        println!("1000 node + 1000 element picks: linear {before:?}, indexed {after:?}");
+        assert_eq!(linear, indexed);
+        assert!(linear.iter().any(|x| x.0.is_some()) && linear.iter().any(|x| x.1.is_some()));
+
+        // The same on a plate large enough for the index to matter.
+        let doc = Document::new(grid(200), 1);
+        v.rebuild(&doc, &graphics, ThemeChoice::Dark, &PostSettings::default());
+        v.place_camera(&graphics, true);
+        let built = v.built.clone().expect("built");
+        let picker = Picker::new(&built.scene, &v.camera, gv(v.size));
+        let few: Vec<_> = points.iter().copied().step_by(9).take(100).collect();
+        let start = std::time::Instant::now();
+        let linear: Vec<_> = few.iter().map(|&p| picker.pick_element(p, t)).collect();
+        let before = start.elapsed();
+        let start = std::time::Instant::now();
+        let indexed: Vec<_> = few.iter().map(|&p| v.pick.pick_element(&picker, p, t)).collect();
+        let after = start.elapsed();
+        println!("100 element picks, 40,000 quads: linear {before:?}, indexed {after:?}");
+        assert_eq!(linear, indexed);
+        assert!(linear.iter().any(Option::is_some));
+    }
+
+    /// A flat square plate of `n` by `n` quads.
+    fn grid(n: u32) -> sf_model::Model {
+        use sf_model::{Element, ElementExtra, ElementKind, Node};
+        let mut m = sf_model::Model::default();
+        for j in 0..=n {
+            for i in 0..=n {
+                let id = j * (n + 1) + i + 1;
+                m.nodes.insert(id, Node { id, xyz: [f64::from(i), f64::from(j), 0.0], ..Node::default() });
+            }
+        }
+        for j in 0..n {
+            for i in 0..n {
+                let (id, a) = (j * n + i + 1, j * (n + 1) + i + 1);
+                let nodes = vec![a, a + 1, a + n + 2, a + n + 1];
+                let kind = ElementKind::Quad4;
+                m.elements.insert(id, Element { id, kind, pid: 0, nodes, extra: ElementExtra::None });
+            }
+        }
+        m
     }
 
     #[test]

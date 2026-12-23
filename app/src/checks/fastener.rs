@@ -16,6 +16,12 @@ pub const AXES: &[&str] = &["X", "Y", "Z"];
 const LOADS: &[&str] = &["Element forces", "Group total redistributed (rigid plate)"];
 const BUSH: [&str; 3] = ["Bush X Force", "Bush Y Force", "Bush Z Force"];
 
+/// The crate's default interaction exponents, as text.
+fn exponents() -> (String, String) {
+    let a = sf_joints::fastener::FastenerAllowables::new(1.0, 1.0);
+    (a.shear_exponent.to_string(), a.tension_exponent.to_string())
+}
+
 pub fn fields(def: &CheckDef) -> Vec<Field> {
     let on = |key: &str| def.values.get(key).map(String::as_str) == Some("yes");
     let mut f = vec![
@@ -24,8 +30,8 @@ pub fn fields(def: &CheckDef) -> Vec<Field> {
         Field::number("Allowables", "shear_allow", "Shear allowable of one fastener", ""),
         Field::number("Allowables", "tension_allow", "Tension allowable of one fastener", ""),
         Field::number("Allowables", "pull_through", "Pull-through allowable (blank: not checked)", ""),
-        Field::number("Interaction", "m", "Exponent on shear ratio", "2"),
-        Field::number("Interaction", "n", "Exponent on tension ratio", "2"),
+        Field::number("Interaction", "m", "Exponent on shear ratio", exponents().0),
+        Field::number("Interaction", "n", "Exponent on tension ratio", exponents().1),
         Field::number("Factors", "fs", "Factor of safety", ""),
         Field::number("Factors", "fitting", "Fitting factor", ""),
         Field::flag("Bearing", "bearing", "Check bearing in the sheet", false),

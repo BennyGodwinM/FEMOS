@@ -60,13 +60,15 @@ pub fn fields(def: &CheckDef, model: &Model) -> Vec<Field> {
         }
         f.push(Field::number("In-plane bending", "bending_stress", "In-plane bending stress (blank: none)", ""));
         if !text("bending_stress").is_empty() {
-            f.push(Field::number("In-plane bending", "bending_k", "Bending buckling coefficient on b", "23.9"));
-            f.push(Field::number("In-plane bending", "q", "Interaction exponent on bending", "1.75"));
+            let k = mp::BENDING_K_SIMPLY_SUPPORTED.to_string();
+            f.push(Field::number("In-plane bending", "bending_k", "Bending buckling coefficient on b", k));
+            let q = mp::PlateInteraction::default().bending.to_string();
+            f.push(Field::number("In-plane bending", "q", "Interaction exponent on bending", q));
         }
     }
     f.extend([
-        Field::number("Interaction", "p", "Exponent on compression", "1"),
-        Field::number("Interaction", "r", "Exponent on shear", "2"),
+        Field::number("Interaction", "p", "Exponent on compression", mp::PlateInteraction::default().compression.to_string()),
+        Field::number("Interaction", "r", "Exponent on shear", mp::PlateInteraction::default().shear.to_string()),
         Field::number("Factors", "fs", "Factor of safety", ""),
         Field::number("Factors", "fitting", "Fitting factor", ""),
     ]);

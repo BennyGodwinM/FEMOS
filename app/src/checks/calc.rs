@@ -40,7 +40,18 @@ const NOTCH: &[&str] = &["Point stress", "Average stress"];
 const MEAN: &[&str] = &["None", "Goodman", "Gerber", "Soderberg", "Morrow", "Smith-Watson-Topper"];
 const COUNTING: &[&str] = &["Repeating history", "Three-point", "Four-point"];
 
-pub const HUTH_WARNING: &str = "Huth a = 0.4 with b = 3.0 (bolted metallic) differs from the sources that were read, which give a = 2/3 (docs/theory/SOURCES.md). Confirm the constants before using the stiffness.";
+pub const FLEXIBILITY_NOTE: &str = "The flexibility formulas and constants are verified against secondary sources only (docs/theory/SOURCES.md); only Huth covers double shear.";
+/// Huth's joint types; the constants of each are the crate's own.
+const HUTH_JOINTS: &[&str] = &["Bolted metallic", "Riveted metallic", "Bolted graphite/epoxy"];
+
+fn huth_constants(joint: &str) -> sf_joints::flexibility::HuthConstants {
+    use sf_joints::flexibility::HuthConstants;
+    match joint {
+        j if j == HUTH_JOINTS[1] => HuthConstants::riveted_metallic(),
+        j if j == HUTH_JOINTS[2] => HuthConstants::bolted_composite(),
+        _ => HuthConstants::bolted_metallic(),
+    }
+}
 
 impl Calculator {
     pub const ALL: [Calculator; 9] = [
@@ -87,14 +98,35 @@ impl Calculator {
         }
     }
 
+    /// Takes a change made in the form. Choosing another Huth joint type puts
+    /// its constants back, so that typed ones never carry over to it.
+    pub fn set(self, values: &mut BTreeMap<String, String>, key: String, value: String) {
+        if key == "huth_joint" {
+            values.remove("huth_a");
+            values.remove("huth_b");
+        }
+        values.insert(key, value);
+    }
+
     pub fn fields(self, values: &BTreeMap<String, String>) -> Vec<Field> {
         let text = |k: &str| values.get(k).map_or("", String::as_str);
         let n = |g: &'static str, k: &str, l: &str| Field::number(g, k, l, "");
         let d = |g: &'static str, k: &str, l: &str, v: &'static str| Field::number(g, k, l, v);
+        let c = |g: &'static str, k: &str, l: &str, v: f64| Field::number(g, k, l, v.to_string());
         let mut f = Vec::new();
         match self {
             Calculator::Flexibility => {
                 f.push(Field::choice("Method", "method", "Method", METHODS));
+                // First, so the constants behind the result are on screen.
+                if matches!(text("method"), "" | HUTH) {
+                    let constants = huth_constants(text("huth_joint"));
+                    f.extend([
+                        Field::choice("Huth constants", "huth_joint", "Joint type", HUTH_JOINTS),
+                        Field::choice("Huth constants", "planes", "Shear planes", PLANES),
+                        c("Huth constants", "huth_a", "Exponent a", constants.a),
+                        c("Huth constants", "huth_b", "Constant b", constants.b),
+                    ]);
+                }
                 f.extend([
                     n("Joint", "t1", "Sheet 1 thickness"),
                     n("Joint", "e1", "Sheet 1 modulus"),
@@ -104,13 +136,6 @@ impl Calculator {
                     n("Joint", "ef", "Fastener modulus"),
                     n("Joint", "nu_f", "Fastener Poisson's ratio"),
                 ]);
-                if matches!(text("method"), "" | HUTH) {
-                    f.extend([
-                        Field::choice("Huth constants", "planes", "Shear planes", PLANES),
-                        d("Huth constants", "huth_a", "Exponent a", "0.4"),
-                        d("Huth constants", "huth_b", "Constant b", "3"),
-                    ]);
-                }
             }
             Calculator::Bonded => {
                 f.push(Field::choice("Method", "method", "Method", BONDED));
@@ -207,7 +232,13 @@ impl Calculator {
             Calculator::RambergOsgood => f.extend([
                 n("Curve", "e", "Young's modulus"),
                 n("Curve", "fy", "Yield strength (offset)"),
-                d("Curve", "offset", "Offset strain", "0.002"),
+                // The crate's own offset, as its constructor sets it.
+                Field::number(
+                    "Curve",
+                    "offset",
+                    "Offset strain",
+                    sf_metallic::material::RambergOsgood::new(1.0, 1.0, 2.0).map_or_else(|_| String::new(), |r| r.offset.to_string()),
+                ),
                 n("Exponent", "n", "Exponent n (blank: from ultimate)"),
                 n("Exponent", "fu", "Ultimate strength"),
                 n("Exponent", "eu", "Total strain at ultimate"),
@@ -361,9 +392,7 @@ fn flexibility(i: &Inputs, out: &mut Output) -> Result<(), String> {
         m if m == METHODS[4] => FlexibilityMethod::Grumman(GrummanConstants::default()),
         _ => {
             let constants = HuthConstants { a: i.positive("huth_a")?, b: i.positive("huth_b")? };
-            if (constants.a - 0.4).abs() < 1e-9 && (constants.b - 3.0).abs() < 1e-9 {
-                out.warnings.push(HUTH_WARNING.into());
-            }
+
             let planes = if i.text("planes") == PLANES[1] { ShearPlanes::Double } else { ShearPlanes::Single };
             FlexibilityMethod::Huth { constants, planes }
         }
@@ -378,7 +407,7 @@ fn flexibility(i: &Inputs, out: &mut Output) -> Result<(), String> {
     out.steps.num("Shear stiffness", f.stiffness);
     out.stiffness = Some(f.stiffness);
     out.warnings.push(
-        "The flexibility formulas and constants were quoted from memory (docs/theory/joints.md); only Huth covers double shear.".into(),
+        FLEXIBILITY_NOTE.into(),
     );
     Ok(())
 }

@@ -249,12 +249,12 @@ pub fn export_report(s: &AppState, path: &Path) -> Result<(), String> {
         .collect();
     let source = s.doc.path.as_ref().or(s.doc.source.as_ref()).map_or_else(|| "not saved".to_string(), |p| p.display().to_string());
     let page = report::html(&s.doc.file_name(), &source, &s.doc.model, &entries);
+    // As a model is saved: the report being replaced is kept, then renamed over.
     let write = |path: &Path, text: &str| -> Result<(), String> {
-        let mut temp = path.as_os_str().to_os_string();
-        temp.push(".tmp");
-        std::fs::write(&temp, text)
-            .and_then(|()| std::fs::rename(&temp, path))
-            .map_err(|e| format!("{}: {e}", path.display()))
+        crate::safeio::check_writable(path)?;
+        crate::safeio::rotate_backups(path, &[], s.settings.safety.backups)
+            .map_err(|e| format!("the previous report could not be backed up, so nothing was written: {e}"))?;
+        crate::safeio::write_atomic(path, text.as_bytes())
     };
     write(path, &page)?;
     write(&path.with_extension("csv"), &report::csv(&entries))
@@ -589,7 +589,7 @@ fn field_rows(
             group = f.group;
             band(ui, p, group);
         }
-        let current = values.get(&f.key).cloned().unwrap_or_else(|| f.default.to_string());
+        let current = values.get(&f.key).cloned().unwrap_or_else(|| f.default.clone().into_owned());
         row(ui, p, width, &f.label, |ui| match &f.kind {
             FieldKind::Choice(options) => {
                 let mut chosen = current.clone();
@@ -870,7 +870,9 @@ fn calculators_tab(ui: &mut egui::Ui, s: &mut AppState, p: &Palette) {
         let values = s.strength.calc_values.entry(c.key()).or_default();
         let changes = field_rows(ui, p, width, &fields, values);
         if !changes.is_empty() {
-            values.extend(changes);
+            for (key, value) in changes {
+                c.set(values, key, value);
+            }
             s.strength.calc_output = None;
         }
     });

@@ -66,6 +66,7 @@ shot post-mode1 fixtures/plate_cantilever/plate_cantilever_modes.bdf \
 post edit-node --show select:node:21
 post edit-element --show select:element:12
 post edit-loadset --show select:loadset:2
+shot edit-combination tools/combination-demo/combination.bdf --show select:loadcombination:10
 post edit-constraintset --show select:constraintset:1
 post edit-analysis --show select:analysis:1
 post edit-new-element --show "add:node:1,add:node:2,draft:element"

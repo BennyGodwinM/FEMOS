@@ -102,7 +102,18 @@ fn general(ui: &mut egui::Ui, d: &mut Settings) {
             }
         });
         ui.end_row();
+        ui.label("Unsaved imports");
+        ui.checkbox(&mut d.ask_save_imported, "Ask to save imported models that were not edited");
+        ui.end_row();
     });
+    ui.add_space(6.0);
+    if ui.button("Restore defaults").clicked() {
+        let company = Settings::company();
+        d.undo_levels = company.undo_levels;
+        d.recent_count = company.recent_count;
+        d.startup = company.startup;
+        d.ask_save_imported = company.ask_save_imported;
+    }
 }
 
 /// A text box of a set width, which a grid cell would otherwise shrink.

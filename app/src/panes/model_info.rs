@@ -5,6 +5,8 @@ use crate::commands::Command;
 use crate::document::Document;
 use crate::entity::{self, EntityRef, Kind};
 use crate::icons::{self, Icon};
+use crate::post::format::NumberFormat;
+
 use crate::theme::rgb;
 use crate::state::AppState;
 use eframe::egui::text::{LayoutJob, TextWrapping};
@@ -49,6 +51,7 @@ impl TreeState {
             Kind::Material => vec!["model".into(), "materials".into()],
             Kind::Property => vec!["model".into(), "properties".into()],
             Kind::LoadSet => vec!["model".into(), "loads".into()],
+            Kind::LoadCombination => vec!["model".into(), "combinations".into()],
             Kind::Load => vec!["model".into(), "loads".into(), format!("loadset:{}", r.id)],
             Kind::ConstraintSet => vec!["model".into(), "constraints".into()],
             Kind::Group => vec!["groups".into()],
@@ -83,6 +86,8 @@ struct Builder<'a> {
     rows: Vec<Row>,
     /// Treat every branch as open (Expand All).
     everything: bool,
+    /// How mode frequencies and buckling factors are written.
+    value_format: NumberFormat,
 }
 
 /// Kinds the Model Info tree offers a visibility box for.
@@ -98,7 +103,7 @@ fn heading_icon(key: &str) -> Icon {
         "model" => Icon::Model,
         "materials" => Icon::Material,
         "properties" => Icon::Property,
-        "loads" => Icon::LoadSet,
+        "loads" | "combinations" => Icon::LoadSet,
         "constraints" => Icon::ConstraintSet,
         "mesh" => Icon::Mesh,
         "nodes" => Icon::Node,
@@ -220,6 +225,7 @@ impl Builder<'_> {
                     }
                 }
             }
+            self.simple(1, "combinations", "Load Combinations", Kind::LoadCombination);
             self.simple(1, "constraints", "Constraints", Kind::ConstraintSet);
         }
 
@@ -254,15 +260,14 @@ impl Builder<'_> {
             for (i, set) in self.doc.results.sets.iter().enumerate() {
                 let id = i as u32 + 1;
                 let kind = match set.kind {
-                    ResultKind::Static => String::new(),
-                    ResultKind::Mode { frequency_hz, .. } => format!("  {} Hz", entity::num(frequency_hz)),
-                    ResultKind::Buckling { factor, .. } => format!("  factor {}", entity::num(factor)),
                     ResultKind::Step { time } => format!("  t = {}", entity::num(time)),
+                    _ => String::new(),
                 };
+                let title = entity::set_title(set, self.value_format);
                 let vectors: Vec<EntityRef> =
                     (0..set.vectors.len() as u32).map(|v| EntityRef::sub(Kind::OutputVector, id, v)).collect();
                 let r = EntityRef::new(Kind::OutputSet, id);
-                if self.branch(1, &format!("output:{id}"), format!("{id}..{}{kind}", set.title), Some(r), Vec::new()) {
+                if self.branch(1, &format!("output:{id}"), format!("{id}..{title}{kind}"), Some(r), Vec::new()) {
                     self.leaves(2, &vectors);
                 }
             }
@@ -278,6 +283,7 @@ fn new_kind(row: &Row) -> Option<Kind> {
         Some("materials") => Some(Kind::Material),
         Some("properties") => Some(Kind::Property),
         Some("loads") => Some(Kind::LoadSet),
+        Some("combinations") => Some(Kind::LoadCombination),
         Some("constraints") => Some(Kind::ConstraintSet),
         Some("nodes") => Some(Kind::Node),
         Some("groups") => Some(Kind::Group),
@@ -285,7 +291,14 @@ fn new_kind(row: &Row) -> Option<Kind> {
     })?;
     matches!(
         kind,
-        Kind::CoordSys | Kind::Material | Kind::Property | Kind::LoadSet | Kind::ConstraintSet | Kind::Node | Kind::Group
+        Kind::CoordSys
+            | Kind::Material
+            | Kind::Property
+            | Kind::LoadSet
+            | Kind::LoadCombination
+            | Kind::ConstraintSet
+            | Kind::Node
+            | Kind::Group
     )
     .then_some(kind)
 }
@@ -395,7 +408,8 @@ fn pane_toolbar(ui: &mut egui::Ui, s: &mut AppState, command: &mut Option<Comman
     });
     match expand {
         Some(true) => {
-            let b = Builder { doc: &s.doc, open: &s.tree.open, rows: Vec::new(), everything: true };
+            let value_format = s.settings.post.value_format;
+            let b = Builder { doc: &s.doc, open: &s.tree.open, rows: Vec::new(), everything: true, value_format };
             let keys: Vec<String> = b.build().into_iter().filter_map(|r| r.branch).collect();
             s.tree.open.extend(keys);
         }
@@ -419,7 +433,8 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
     ui.spacing_mut().item_spacing.y = 0.0;
     pane_toolbar(ui, s, &mut command);
 
-    let rows = Builder { doc: &s.doc, open: &s.tree.open, rows: Vec::new(), everything: false }.build();
+    let value_format = s.settings.post.value_format;
+    let rows = Builder { doc: &s.doc, open: &s.tree.open, rows: Vec::new(), everything: false, value_format }.build();
     let palette = s.palette();
     let chrome = s.settings.chrome.clone();
     let size = egui::TextStyle::Body.resolve(ui.style()).size;
@@ -567,7 +582,11 @@ mod tests {
         let doc = Document::new(crate::demo::model(), 1);
         let state = TreeState::default();
         let labels: Vec<String> =
-            Builder { doc: &doc, open: &state.open, rows: Vec::new(), everything: false }.build().into_iter().map(|r| r.label).collect();
+            Builder { doc: &doc, open: &state.open, rows: Vec::new(), everything: false, value_format: NumberFormat::default() }
+                .build()
+                .into_iter()
+                .map(|r| r.label)
+                .collect();
         for want in ["Coordinate Systems  (1)", "Rigid  (1)", "Materials  (2)", "Quad4  (48)", "Bar  (24)", "Groups  (2)", "Analyses  (2)"] {
             assert!(labels.iter().any(|l| l == want), "{want} missing from {labels:?}");
         }
@@ -579,7 +598,8 @@ mod tests {
         let mut state = TreeState::default();
         let r = EntityRef::new(Kind::Element, 1);
         state.reveal(&doc, r);
-        let rows = Builder { doc: &doc, open: &state.open, rows: Vec::new(), everything: false }.build();
+        let value_format = NumberFormat::default();
+        let rows = Builder { doc: &doc, open: &state.open, rows: Vec::new(), everything: false, value_format }.build();
         assert!(rows.iter().any(|row| row.entity == Some(r)));
     }
 }

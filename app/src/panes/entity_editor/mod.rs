@@ -132,23 +132,6 @@ fn coord_sys(ui: &mut egui::Ui, c: &mut CoordSys, ids: &Ids) {
     });
 }
 
-/// Writes an edited copy back as one undo step, merging the changes made by one
-/// drag or one visit to a field.
-fn commit<T: PartialEq>(
-    ui: &egui::Ui,
-    doc: &mut Document,
-    label: String,
-    before: &T,
-    after: T,
-    store: impl FnOnce(&mut Model, T),
-) {
-    if *before == after {
-        return;
-    }
-    let widget = ui.ctx().dragged_id().or_else(|| ui.ctx().memory(|m| m.focused()));
-    let key = widget.map(|id| egui::Id::unique((&label, id)).value());
-    doc.edit(&label, key, |m| store(m, after));
-}
 
 fn heading(ui: &mut egui::Ui, icon: crate::icons::Icon, title: &str, note: &str) {
     ui.add_space(2.0);
@@ -227,18 +210,18 @@ fn entity_fields(ui: &mut egui::Ui, cx: &mut Cx<'_>, r: EntityRef) {
             if let Some(before) = cx.doc.model.materials.get(&id).cloned() {
                 let mut x = before.clone();
                 material::show(ui, &mut x);
-                commit(ui, cx.doc, label, &before, x, |m, v| {
-                    m.materials.insert(id, v);
-                });
+                if x != before {
+                    cx.submit(ui, &label, EditOp::Material(x));
+                }
             }
         }
         Kind::Property => {
             if let Some(before) = cx.doc.model.properties.get(&id).cloned() {
                 let mut x = before.clone();
                 property::show(ui, &mut x, &ids);
-                commit(ui, cx.doc, label, &before, x, |m, v| {
-                    m.properties.insert(id, v);
-                });
+                if x != before {
+                    cx.submit(ui, &label, EditOp::Property(x));
+                }
             }
         }
         Kind::Element => element::show(ui, cx, id),
@@ -247,6 +230,7 @@ fn entity_fields(ui: &mut egui::Ui, cx: &mut Cx<'_>, r: EntityRef) {
         Kind::ConstraintSet => sets::constraint_set(ui, cx, id),
         Kind::Group => sets::group(ui, cx, id),
         Kind::Analysis => analysis::show(ui, cx, id),
+        Kind::LoadCombination => sets::combination(ui, cx, id),
         Kind::OutputSet | Kind::OutputVector => readonly::show(ui, cx.doc, r),
     }
 }

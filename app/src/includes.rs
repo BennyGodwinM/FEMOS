@@ -7,6 +7,7 @@
 //! repeats their rules (`sf-nastran/src/deck.rs`, `sf-calculix/src/deck.rs`).
 //! Targets are judged by their text before anything touches the file system,
 //! because even asking whether a network file exists contacts the server.
+//! `..` is worked out from the text too: what matters is where it ends up.
 
 use crate::interop::Format;
 use std::collections::BTreeSet;
@@ -56,12 +57,15 @@ fn same_name(a: &OsString, b: &OsString) -> bool {
     a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
 }
 
-/// Whether `target` (already joined to its including file's folder) stays in `root`.
+/// `p` made absolute by its text alone (no file or server is looked at).
+fn absolute(p: &Path) -> PathBuf {
+    std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf())
+}
+
+/// Whether `target` (already joined to its including file's folder) stays in
+/// `root`. Both absolute; anything that cannot be worked out is outside.
 fn inside(root: &Path, target: &Path) -> bool {
-    let (Some(r), Some(t)) = (plain(root), plain(target)) else {
-        // A relative root that itself starts with `..` cannot be judged by text.
-        return target.starts_with(root) && !target.strip_prefix(root).is_ok_and(|p| p.components().any(|c| c == Component::ParentDir));
-    };
+    let (Some(r), Some(t)) = (plain(root), plain(&absolute(target))) else { return false };
     r.drive == t.drive
         && r.rooted == t.rooted
         && t.names.len() > r.names.len()
@@ -129,10 +133,12 @@ pub fn check(deck: &Path, format: Format, allow: bool) -> Result<(), String> {
     if allow {
         return Ok(());
     }
+    // A deck named relatively ("..\decks\main.bdf") still has one real folder.
+    let deck = absolute(deck);
     let root = deck.parent().map(Path::to_path_buf).unwrap_or_default();
     let mut blocked = BTreeSet::new();
     let mut seen = BTreeSet::new();
-    let mut queue = vec![(deck.to_path_buf(), 0)];
+    let mut queue = vec![(deck, 0)];
     while let Some((file, depth)) = queue.pop() {
         if depth > DEEPEST || seen.len() > MOST_FILES || !seen.insert(file.clone()) {
             continue;
@@ -202,6 +208,27 @@ mod tests {
         }
         let deck = d.path("main.bdf");
         assert_eq!(check(&deck, Format::CalculiX, true), Ok(()));
+    }
+
+    #[test]
+    fn dot_dot_is_allowed_while_it_stays_in_the_decks_tree() {
+        let d = TestDir::new("includes-dots");
+        for folder in ["model/parts/wing", "model/common"] {
+            std::fs::create_dir_all(d.path(folder)).unwrap_or_else(|e| panic!("{e}"));
+        }
+        let write = |name: &str, text: &str| std::fs::write(d.path(name), text).unwrap_or_else(|e| panic!("{e}"));
+        write("model/common/mat.bdf", "$ materials\n");
+        write("model/parts/wing/w.bdf", "INCLUDE '..\\..\\common\\mat.bdf'\n");
+        write("model/main.bdf", "INCLUDE 'parts/../parts/wing/w.bdf'\n");
+        let deck = d.path("model").join("main.bdf");
+        assert_eq!(check(&deck, Format::Nastran, false), Ok(()));
+        // The same deck named through `..`, as on a command line.
+        let around = d.path("model").join("common").join("..").join("main.bdf");
+        assert_eq!(check(&around, Format::Nastran, false), Ok(()));
+        // One step too far, from a file two folders down.
+        write("model/parts/wing/w.bdf", "INCLUDE '..\\..\\..\\x.bdf'\n");
+        assert!(check(&deck, Format::Nastran, false).is_err());
+        assert_eq!(check(&deck, Format::Nastran, true), Ok(()));
     }
 
     #[test]

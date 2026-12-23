@@ -38,7 +38,7 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
             s.pending = None;
             commands::dispatch(s, Command::Save);
             // Still dirty means the save was cancelled or failed: keep the document.
-            if !s.doc.dirty() {
+            if !s.needs_saving() {
                 commands::run(s, pending);
             }
         }

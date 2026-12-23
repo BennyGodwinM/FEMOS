@@ -343,9 +343,16 @@ pub fn status_bar(ui: &mut egui::Ui, s: &AppState) -> Option<Command> {
             ("Out", "Active output set", Kind::OutputSet, a.output_set),
         ];
         for (name, hint, kind, active) in trays {
+            // The "Out" cell names what the window shows, animation included.
+            let animated = s.views.get(s.active_view).and_then(|v| v.viewport.animated_set());
+            let active = if kind == Kind::OutputSet { animated.or(active) } else { active };
+            let title_of = |r: entity::EntityRef| match entity::result_set(&s.doc, r.id) {
+                Some(set) if r.kind == Kind::OutputSet => entity::set_title(set, s.settings.post.value_format),
+                _ => entity::title(&s.doc, r),
+            };
             let shown = match active {
                 Some(id) => {
-                    let title = entity::title(&s.doc, entity::EntityRef::new(kind, id));
+                    let title = title_of(entity::EntityRef::new(kind, id));
                     let short: String = title.chars().take(20).collect();
                     let cut = if short.len() < title.len() { "..." } else { "" };
                     format!("{name}: {id}..{short}{cut}")
@@ -363,7 +370,7 @@ pub fn status_bar(ui: &mut egui::Ui, s: &AppState) -> Option<Command> {
                 }
                 egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
                     for r in all {
-                        let text = format!("{}..{}", r.id, entity::title(&s.doc, r));
+                        let text = format!("{}..{}", r.id, title_of(r));
                         let item = crate::toolbars::menu_item(ui, None, &text, true, Some(active == Some(r.id)));
                         if item.clicked() {
                             command = Some(Command::Activate(r));

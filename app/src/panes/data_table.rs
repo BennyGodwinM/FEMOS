@@ -146,6 +146,7 @@ pub fn table(doc: &Document, kind: Kind, items: &[EntityRef]) -> (Vec<&'static s
         Kind::Material => vec!["ID", "Title", "Type", "E / E1", "Poisson", "Density"],
         Kind::Property => vec!["ID", "Title", "Type", "Summary"],
         Kind::LoadSet => vec!["ID", "Title", "Loads"],
+        Kind::LoadCombination => vec!["ID", "Title", "Overall scale", "Terms"],
         Kind::Load => vec!["Set", "#", "Type", "Description"],
         Kind::ConstraintSet => vec!["ID", "Title", "Constraints", "Equations"],
         Kind::Group => vec!["ID", "Title", "Nodes", "Elements"],
@@ -205,6 +206,11 @@ pub fn table(doc: &Document, kind: Kind, items: &[EntityRef]) -> (Vec<&'static s
             Kind::LoadSet => {
                 let l = m.load_sets.get(&r.id)?;
                 vec![id, text(l.title.clone()), Cell::Int(l.loads.len() as u32)]
+            }
+            Kind::LoadCombination => {
+                let c = m.load_combinations.get(&r.id)?;
+                let terms: Vec<String> = c.terms.iter().map(|(f, set)| format!("{} x set {set}", num(*f))).collect();
+                vec![id, text(c.title.clone()), text(num(c.scale)), text(terms.join(", "))]
             }
             Kind::Load => {
                 let l = m.load_sets.get(&r.id)?.loads.get(r.sub as usize)?;
@@ -570,7 +576,9 @@ mod tests {
 
     #[test]
     fn every_kind_in_the_example_has_matching_columns() {
-        let mut doc = Document::new(crate::demo::model(), 1);
+        let mut model = crate::demo::model();
+        crate::model_ops::create(&mut model, Kind::LoadCombination, crate::model_ops::PropKind::Shell, 0);
+        let mut doc = Document::new(model, 1);
         doc.results = crate::demo::sample_results(&doc.model);
         for kind in Kind::ALL {
             let items = entity::all_of(&doc, kind);

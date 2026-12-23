@@ -73,9 +73,16 @@ fn meta_of(doc: &Document) -> Meta {
     }
 }
 
-fn write_copy(dir: &Path, id: &str, model: &sf_model::Model, results: &sf_model::Results, meta: &Meta) -> Result<(), String> {
+fn write_copy(
+    dir: &Path,
+    id: &str,
+    model: &sf_model::Model,
+    results: &sf_model::Results,
+    checks: &[crate::checks::CheckDef],
+    meta: &Meta,
+) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    document::write_document(model, results, &dir.join(format!("{id}.sfm")), 0)?;
+    document::write_document(model, results, checks, &dir.join(format!("{id}.sfm")), 0)?;
     let text = serde_json::to_string_pretty(meta).map_err(|e| e.to_string())?;
     safeio::write_atomic(&dir.join(format!("{id}.json")), text.as_bytes())
 }
@@ -208,9 +215,11 @@ impl Recovery {
         let mut doc = Document::new(document::read_model(&path)?, undo_levels);
         let (results, warning) = document::read_results(&path);
         doc.results = results;
+        let (checks, checks_warning) = document::read_checks(&path);
+        doc.checks = checks;
         doc.activate_defaults();
         doc.recovered(orphan.meta.original.clone());
-        Ok((doc, warning))
+        Ok((doc, warning.or(checks_warning)))
     }
 
     /// The recovered document is now open: writes this session's own copy of it,
@@ -231,7 +240,7 @@ impl Recovery {
         self.wait();
         let session = self.session.as_ref().ok_or("this run keeps no recovery copies")?;
         self.has_files = true;
-        write_copy(&self.dir, &session.id, &doc.model, &doc.results, &meta_of(doc))?;
+        write_copy(&self.dir, &session.id, &doc.model, &doc.results, &doc.checks, &meta_of(doc))?;
         self.written = Some(doc.revision());
         self.pending_since = None;
         Ok(self.dir.join(format!("{}.sfm", session.id)))
@@ -246,7 +255,7 @@ impl Recovery {
         Some(self.write_now(doc).or_else(|first| {
             let dir = std::env::temp_dir().join("stressfield-emergency");
             let id = log::session_id();
-            write_copy(&dir, id, &doc.model, &doc.results, &meta_of(doc))
+            write_copy(&dir, id, &doc.model, &doc.results, &doc.checks, &meta_of(doc))
                 .map(|()| dir.join(format!("{id}.sfm")))
                 .map_err(|second| format!("{first}; {second}"))
         }))
@@ -259,10 +268,10 @@ impl Recovery {
             return;
         }
         let (dir, id, meta) = (self.dir.clone(), session.id.clone(), meta_of(doc));
-        let (model, results) = (doc.model.clone(), doc.results.clone());
+        let (model, results, checks) = (doc.model.clone(), doc.results.clone(), doc.checks.clone());
         let spawned = std::thread::Builder::new()
             .name("autosave".into())
-            .spawn(move || write_copy(&dir, &id, &model, &results, &meta));
+            .spawn(move || write_copy(&dir, &id, &model, &results, &checks, &meta));
         match spawned {
             Ok(handle) => {
                 self.writer = Some((doc.revision(), handle));

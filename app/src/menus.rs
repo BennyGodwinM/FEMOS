@@ -33,7 +33,7 @@ fn per_entity(make: fn(Kind) -> Command) -> Vec<Item> {
     use Kind::*;
     [
         ("Coord Sys", CoordSys), ("Node", Node), ("Element", Element), ("Material", Material), ("Property", Property),
-        ("Load Set", LoadSet), ("Load", Load), ("Constraint Set", ConstraintSet), ("Group", Group), ("Analysis", Analysis),
+        ("Load Set", LoadSet), ("Load Combination", LoadCombination), ("Load", Load), ("Constraint Set", ConstraintSet), ("Group", Group), ("Analysis", Analysis),
     ]
     .into_iter()
     .map(|(label, k)| Item::As(label, make(k)))
@@ -82,7 +82,7 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
             Sub("Material", vec![Item::As("New...", C::Create(Kind::Material)), Item::As("Edit Selected", C::EditSelected)]),
             Sub("Property", PropKind::ALL.map(|p| Do(C::NewProperty(p))).into_iter().collect()),
             Sep,
-            Sub("Load", vec![Item::As("New Load Set", C::Create(Kind::LoadSet)), Item::As("Nodal...", C::NewDraft(DraftKind::NodalLoad)), Item::As("Elemental...", C::NewDraft(DraftKind::ElementLoad)), Item::As("Body...", C::NewDraft(DraftKind::BodyLoad))]),
+            Sub("Load", vec![Item::As("New Load Set", C::Create(Kind::LoadSet)), Item::As("New Combination", C::Create(Kind::LoadCombination)), Item::As("Nodal...", C::NewDraft(DraftKind::NodalLoad)), Item::As("Elemental...", C::NewDraft(DraftKind::ElementLoad)), Item::As("Body...", C::NewDraft(DraftKind::BodyLoad))]),
             Sub("Constraint", vec![Item::As("New Constraint Set", C::Create(Kind::ConstraintSet)), Item::As("Nodal...", C::NewDraft(DraftKind::NodalConstraint)), Item::As("Equation...", C::NewDraft(DraftKind::Equation))]),
             Sep,
             Sub("Analysis", vec![plan("Analysis Manager...", Stage::Solve), plan("New...", Stage::Solve), plan("Analyze", Stage::Solve)]),

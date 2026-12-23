@@ -117,6 +117,22 @@ pub fn guard<T>(work: impl FnOnce() -> T) -> Option<T> {
     done
 }
 
+/// Runs drawing work that the program can do without. A panic in it is reported
+/// as any other but comes back as its message, and nothing ends. For work, like
+/// the 3D paint callback, that runs where [`guard`] is not on the stack and a
+/// panic would take the process down with the unsaved work in it.
+pub fn contain<T>(work: impl FnOnce() -> T) -> Result<T, String> {
+    let outer = GUARDED.replace(true);
+    let done = catch_unwind(AssertUnwindSafe(work));
+    GUARDED.set(outer);
+    done.map_err(|p| {
+        p.downcast_ref::<&str>()
+            .map(|s| (*s).to_string())
+            .or_else(|| p.downcast_ref::<String>().cloned())
+            .unwrap_or_else(|| "no message".into())
+    })
+}
+
 /// Tells the user and ends the process, after a panic caught by [`guard`].
 pub fn die(recovery: Option<Result<PathBuf, String>>) -> ! {
     let mut text = lock(&LAST).clone();
@@ -290,6 +306,21 @@ fn os_version() -> String {
 mod tests {
     use super::*;
     use crate::safeio::test_dir::TestDir;
+
+    #[test]
+    #[allow(clippy::panic)]
+    fn a_contained_panic_comes_back_as_its_message() {
+        assert_eq!(contain(|| 4), Ok(4));
+        let state = Mutex::new(0);
+        let mut held = lock(&state);
+        let done = contain(|| {
+            *held += 1;
+            panic!("bad vertex buffer");
+        });
+        assert_eq!(done, Err::<(), _>("bad vertex buffer".to_string()));
+        drop(held);
+        assert!(state.lock().is_ok(), "a lock taken outside is not poisoned");
+    }
 
     #[test]
     fn a_report_is_written_with_what_is_needed() {

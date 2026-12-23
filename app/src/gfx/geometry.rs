@@ -412,6 +412,33 @@ fn add_annotations(built: &mut Built, a: Annotations, keep_labels: bool) {
     }
 }
 
+/// One group of symbols. With `rest` (the undeformed model, while animating)
+/// each vertex also learns how far it is from where it would be without the
+/// deflection, so the symbols move with the shape. Value labels are drawn by
+/// egui, which cannot follow, and are left out then.
+fn add_group(built: &mut Built, model: &Model, rest: Option<&Model>, o: &AnnotationOptions, keep_labels: bool) {
+    let first = built.symbols.len();
+    add_annotations(built, build_annotations(model, o), keep_labels && rest.is_none());
+    let Some(rest) = rest else { return };
+    let mut still = Vec::new();
+    quads(&build_annotations(rest, o).lines, &mut still);
+    let moving = &mut built.symbols[first..];
+    if moving.len() != still.len() {
+        return;
+    }
+    let delta = |a: [f32; 3], b: [f32; 3]| {
+        let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+        if d.iter().all(|x| x.is_finite()) {
+            d
+        } else {
+            [0.0; 3]
+        }
+    };
+    for (v, s) in moving.iter_mut().zip(still) {
+        (v.delta, v.other_delta) = (delta(v.pos, s.pos), delta(v.other, s.other));
+    }
+}
+
 fn add_symbols(built: &mut Built, i: &Inputs<'_>, gone: &Hidden, c: &Colors) {
     let v = &i.graphics.view;
     if !(v.show_loads || v.show_constraints || v.show_coord_systems || v.show_basic_triad) {
@@ -424,6 +451,9 @@ fn add_symbols(built: &mut Built, i: &Inputs<'_>, gone: &Hidden, c: &Colors) {
     } else {
         i.model
     };
+    let undeformed = (i.display.animate && built.deformed.is_some())
+        .then(|| symbol_model(i.model, &Built::default(), i.hidden, gone));
+    let rest = undeformed.as_ref();
     let pick = |active: Option<Id>, all: Vec<Id>| match v.symbol_sets {
         SymbolSets::All => all,
         SymbolSets::Active => active.into_iter().collect(),
@@ -431,13 +461,13 @@ fn add_symbols(built: &mut Built, i: &Inputs<'_>, gone: &Hidden, c: &Colors) {
     if v.show_loads {
         let mut o = annotation_options(v, c);
         o.load_sets = pick(i.active.load_set, model.load_sets.keys().copied().collect());
-        add_annotations(built, build_annotations(model, &o), v.load_values);
+        add_group(built, model, rest, &o, v.load_values);
     }
     if v.show_constraints {
         let mut o = annotation_options(v, c);
         o.constraint_sets = pick(i.active.constraint_set, model.constraint_sets.keys().copied().collect());
         o.permanent_constraints = true;
-        add_annotations(built, build_annotations(model, &o), v.constraint_labels);
+        add_group(built, model, rest, &o, v.constraint_labels);
     }
     if v.show_coord_systems || v.show_basic_triad {
         let mut o = annotation_options(v, c);
@@ -451,7 +481,7 @@ fn add_symbols(built: &mut Built, i: &Inputs<'_>, gone: &Hidden, c: &Colors) {
             drop_triads(&mut a, &origins);
             add_annotations(built, a, true);
         } else {
-            add_annotations(built, build_annotations(model, &o), true);
+            add_group(built, model, rest, &o, true);
         }
     }
 }
@@ -666,10 +696,7 @@ pub fn build(i: &Inputs<'_>) -> Built {
     }
 
     built.scene = scene;
-    // Load and constraint symbols do not follow an animation, so it goes without.
-    if !i.display.animate {
-        add_symbols(&mut built, i, &gone, &c);
-    }
+    add_symbols(&mut built, i, &gone, &c);
     built.bounds = built.fit_points.iter().fold(None, |acc, &p| match acc {
         None => Some((p, p)),
         Some((lo, hi)) => Some((lo.min(p), hi.max(p))),
@@ -865,7 +892,11 @@ mod tests {
         assert!(b.faces.iter().any(|v| v.delta[2] > 1.0));
         // Taking the deflection away gives the flat panel back.
         assert!(b.faces.iter().all(|v| (v.pos[2] - v.delta[2]).abs() < 1e-3));
-        assert!(b.symbols.is_empty() && !a.symbols.is_empty());
+        // Load and constraint symbols stay, and follow their nodes.
+        assert_eq!(b.symbols.len(), a.symbols.len());
+        assert!(a.symbols.iter().all(|v| v.delta == [0.0; 3]));
+        assert!(b.symbols.iter().any(|v| v.delta[2] > 1.0), "a load on the moving edge");
+        assert!(b.symbols.iter().all(|v| (v.pos[2] - v.delta[2]).abs() < 60.0));
         assert_eq!(b.markers.len(), 2);
         assert!(b.markers[1].is_max && b.markers[1].value > b.markers[0].value && b.markers[1].delta.z > 1.0);
     }

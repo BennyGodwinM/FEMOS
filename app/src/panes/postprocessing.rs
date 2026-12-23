@@ -24,7 +24,8 @@ fn view(s: &mut AppState) -> Option<&mut Viewport> {
 /// The output set the active window shows, as (1-based id, set).
 pub fn current_set(s: &AppState) -> Option<(u32, &ResultSet)> {
     let v = s.views.get(s.active_view.min(s.views.len().saturating_sub(1)))?;
-    let id = v.viewport.display.output_set.or(s.doc.active.output_set).unwrap_or(1);
+    // A multi-set animation shows its own set, whatever is chosen.
+    let id = v.viewport.animated_set().or(v.viewport.display.output_set).or(s.doc.active.output_set).unwrap_or(1);
     s.doc.results.sets.get((id as usize).checked_sub(1)?).map(|set| (id, set))
 }
 
@@ -33,6 +34,10 @@ fn show_set(s: &mut AppState, id: u32) {
         s.doc.active.output_set = Some(id);
         if let Some(v) = view(s) {
             v.display.output_set = None;
+            // Picking a set during a multi-set animation goes to its frame.
+            if v.player.mode == Mode::Sets {
+                v.player.frame = id as usize - 1;
+            }
         }
     }
 }
@@ -446,7 +451,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) {
     let chrome = s.settings.chrome.clone();
     configure(ui, chrome.property_label_width, chrome.row_tint);
     let sets: Vec<(u32, String)> =
-        (1..).zip(&s.doc.results.sets).map(|(i, x)| (i, x.title.clone())).collect();
+        (1..).zip(&s.doc.results.sets).map(|(i, x)| (i, crate::entity::set_title(x, s.settings.post.value_format))).collect();
     let Some((id, _)) = current_set(s) else {
         ui.weak("The chosen output set no longer exists.");
         if ui.button("Show the first set").clicked() {

@@ -288,7 +288,7 @@ pub fn dispatch(s: &mut AppState, cmd: Command) {
     if !cmd.enabled(s) {
         return;
     }
-    if cmd.discards_document() && s.doc.dirty() {
+    if cmd.discards_document() && s.needs_saving() {
         s.pending = Some(cmd);
         return;
     }
@@ -657,9 +657,10 @@ fn open(s: &mut AppState, path: &Path) {
             doc.path = Some(path.to_path_buf());
             let (results, warning) = document::read_results(path);
             doc.results = results;
-            match crate::checks::store::load(&crate::checks::store::path_for(path)) {
-                Ok(list) => doc.checks = list,
-                Err(e) => s.log.warn(format!("Strength checks were not loaded: {e}")),
+            let (checks, checks_warning) = document::read_checks(path);
+            doc.checks = checks;
+            if let Some(w) = checks_warning {
+                s.log.warn(w);
             }
             doc.activate_defaults();
             if let Some(w) = warning {
@@ -680,12 +681,10 @@ fn save(s: &mut AppState, path: &Path) {
     if path.extension().is_none() {
         path.set_extension("sfm");
     }
-    match document::write_document(&s.doc.model, &s.doc.results, &path, s.settings.safety.backups) {
+    let backups = s.settings.safety.backups;
+    match document::write_document(&s.doc.model, &s.doc.results, &s.doc.checks, &path, backups) {
         Ok(()) => {
             s.log.info(format!("Saved {}", path.display()));
-            if let Err(e) = crate::checks::store::save(&crate::checks::store::path_for(&path), &s.doc.checks) {
-                s.log.error(format!("The strength checks were not saved: {e}"));
-            }
             s.settings.add_recent(&path);
             s.doc.mark_saved(path);
             s.save_settings();

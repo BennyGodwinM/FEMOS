@@ -288,6 +288,8 @@ pub struct Settings {
     pub recent_count: usize,
     pub recent: Vec<PathBuf>,
     pub startup: Startup,
+    /// Ask to save an imported deck before dropping it, even if not edited.
+    pub ask_save_imported: bool,
     pub solvers: Vec<SolverEntry>,
     pub graphics: Graphics,
     pub layout: Layout,
@@ -314,6 +316,7 @@ impl Default for Settings {
             recent_count: 8,
             recent: Vec::new(),
             startup: Startup::Empty,
+            ask_save_imported: true,
             solvers: vec![solver("mystran", "MYSTRAN"), solver("calculix", "CalculiX"), solver("nastran95", "NASA NASTRAN-95")],
             graphics: Graphics::default(),
             layout: Layout::default(),

@@ -244,6 +244,14 @@ pub fn draw(c: &Canvas, p: &Palette, icon: Icon) {
             }
             c.boxed(1.5, 11.5, 14.5, 14.5, k.face, k.ink);
         }
+        // Two sets of arrows of different strength over one bar.
+        I::LoadCombination => {
+            c.arrow((3.0, 1.5), (3.0, 11.0), k.load, 1.5, 3.8);
+            c.arrow((6.5, 5.0), (6.5, 11.0), k.load, 1.5, 3.2);
+            c.arrow((10.0, 1.5), (10.0, 11.0), k.ink, 1.5, 3.8);
+            c.arrow((13.5, 5.0), (13.5, 11.0), k.ink, 1.5, 3.2);
+            c.boxed(1.5, 11.5, 14.5, 14.5, k.face, k.ink);
+        }
         I::Load => {
             c.arrow((3.0, 2.0), (11.5, 11.0), k.load, 2.2, 5.5);
             knot(c, (12.5, 12.5), k.node);

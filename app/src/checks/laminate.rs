@@ -4,7 +4,7 @@
 use super::geometry::Geometry;
 use super::{element, format_number as num, margin_of, value, CheckDef, Eval, Evaluator, Field, Inputs, Picked, Trail};
 use sf_laminate::{
-    analyze_element, check_corner, BridgeOptions, Criterion, CurvedBeam, FailureMode, GoverningCheck, InterlaminarAllowables,
+    analyze_element, check_corner, BridgeOptions, Criterion, CurvedBeam, FailureMode, FailureSettings, GoverningCheck, InterlaminarAllowables,
     MomentPlane, MomentSign, PlyLocation, ShellResultants, Strengths,
 };
 use sf_model::{Id, Location, MaterialData, Model, PropertyData, ResultSet};
@@ -92,10 +92,12 @@ pub fn fields(def: &CheckDef, model: &Model) -> Vec<Field> {
     }
     if matches!(chosen.as_str(), "Tsai-Wu" | "any") {
         f.push(Field::number("Criterion", "f12", "Tsai-Wu F12 (blank: F12* rule)", ""));
-        f.push(Field::number("Criterion", "f12_star", "Tsai-Wu F12* (normalised)", "-0.5"));
+        let f12_star = FailureSettings::new(criterion("Tsai-Wu")).f12_star.to_string();
+        f.push(Field::number("Criterion", "f12_star", "Tsai-Wu F12* (normalised)", f12_star));
     }
     if matches!(chosen.as_str(), "Hashin" | "any") {
-        f.push(Field::number("Criterion", "hashin_alpha", "Hashin shear weight alpha", "1"));
+        let alpha = FailureSettings::new(criterion("Hashin")).hashin_alpha.to_string();
+        f.push(Field::number("Criterion", "hashin_alpha", "Hashin shear weight alpha", alpha));
     }
     f.extend([
         Field::number("Factors", "fs", "Factor of safety", ""),
@@ -133,8 +135,8 @@ pub fn fields(def: &CheckDef, model: &Model) -> Vec<Field> {
             Field::number("Interlaminar tension", "ilt_g", "Interlaminar shear modulus of the corner", ""),
             Field::number("Interlaminar tension", "ilt_allow", "Interlaminar tension allowable", ""),
             Field::number("Interlaminar tension", "ilt_ils", "Interlaminar shear allowable (corner)", ""),
-            Field::number("Interlaminar tension", "ilt_m", "Interaction exponent on tension", "2"),
-            Field::number("Interlaminar tension", "ilt_n", "Interaction exponent on shear", "2"),
+            Field::number("Interlaminar tension", "ilt_m", "Interaction exponent on tension", ilt_defaults().m.to_string()),
+            Field::number("Interlaminar tension", "ilt_n", "Interaction exponent on shear", ilt_defaults().n.to_string()),
         ]);
     }
     for mid in ply_materials(def, model) {
@@ -146,6 +148,11 @@ pub fn fields(def: &CheckDef, model: &Model) -> Vec<Field> {
         }
     }
     f
+}
+
+/// The crate's default interlaminar exponents (the strengths given here are not used).
+fn ilt_defaults() -> InterlaminarAllowables {
+    InterlaminarAllowables::new(1.0, 1.0)
 }
 
 struct Ilt {

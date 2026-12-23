@@ -26,7 +26,7 @@ macro_rules! icons {
 icons! {
     // Entities.
     Coord, Node, Element, ElementBar, ElementTri, ElementQuad, ElementSolid, ElementTet, ElementWedge,
-    Mass, Rigid, Interp, Spring, Material, Property, LoadSet, Load, Moment, Pressure, Gravity, Temperature,
+    Mass, Rigid, Interp, Spring, Material, Property, LoadSet, LoadCombination, Load, Moment, Pressure, Gravity, Temperature,
     ConstraintSet, Constraint, Group, Analysis, OutputSet, OutputVector, GeoPoint, GeoCurve, GeoSurface,
     GeoSolid, Connection, Model, Mesh,
     // Files and editing.
@@ -57,6 +57,7 @@ pub fn for_kind(kind: Kind) -> Icon {
         Kind::Material => Icon::Material,
         Kind::Property => Icon::Property,
         Kind::LoadSet => Icon::LoadSet,
+        Kind::LoadCombination => Icon::LoadCombination,
         Kind::Load => Icon::Load,
         Kind::ConstraintSet => Icon::ConstraintSet,
         Kind::Group => Icon::Group,

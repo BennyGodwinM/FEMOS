@@ -612,6 +612,10 @@ impl Renderer {
             if s.failed.is_some() {
                 return;
             }
+            // A panic here is outside the window's guard: caught, so that it
+            // costs the 3D view and not the program. The lock is held outside
+            // the catch, so it is not poisoned and the message can be read.
+            let drawn = crate::crash::contain(|| {
             // SAFETY: called by egui with its GL context current; only objects
             // made here are used, and the state egui relies on is put back.
             unsafe {
@@ -663,6 +667,11 @@ impl Renderer {
                     *failed = Some(format!("OpenGL error 0x{code:04X} while drawing"));
                     ctx.request_repaint();
                 }
+            }
+            });
+            if let Err(why) = drawn {
+                s.failed = Some(format!("internal error while drawing: {why}"));
+                ctx.request_repaint();
             }
         };
         eframe::egui::PaintCallback { rect, callback: Arc::new(eframe::egui_glow::CallbackFn::new(paint)) }

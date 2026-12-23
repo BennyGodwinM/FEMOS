@@ -1,5 +1,6 @@
 //! Check definitions on disk: `<model>.checks` beside the model, versioned
-//! JSON, written to a temporary file first and then renamed.
+//! JSON. [`crate::document::write_document`] writes it with the model, through
+//! the same atomic replace and backups.
 
 use super::CheckDef;
 use serde::{Deserialize, Serialize};
@@ -22,21 +23,10 @@ pub fn path_for(model: &Path) -> PathBuf {
     model.with_file_name(name)
 }
 
-/// Writes the checks; with none, removes an earlier file.
-pub fn save(path: &Path, checks: &[CheckDef]) -> Result<(), String> {
-    let fail = |e: std::io::Error| format!("{}: {e}", path.display());
-    if checks.is_empty() {
-        return match std::fs::remove_file(path) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(fail(e)),
-            _ => Ok(()),
-        };
-    }
+/// The text of a checks file.
+pub fn text(checks: &[CheckDef]) -> Result<String, String> {
     let file = File { format: FORMAT.into(), version: VERSION, checks: checks.to_vec() };
-    let text = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
-    let mut temp = path.as_os_str().to_os_string();
-    temp.push(".tmp");
-    std::fs::write(&temp, text).map_err(fail)?;
-    std::fs::rename(&temp, path).map_err(fail)
+    serde_json::to_string_pretty(&file).map_err(|e| e.to_string())
 }
 
 /// Reads a checks file. A model without one has no checks.

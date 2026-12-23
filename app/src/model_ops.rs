@@ -100,8 +100,16 @@ pub fn create(m: &mut Model, kind: Kind, prop: PropKind, material: Id) -> Option
             id
         }
         Kind::LoadSet => {
-            let id = next_id(&m.load_sets);
+            let id = sf_model::edit::next_load_set_id(m);
             m.load_sets.insert(id, LoadSet { id, title: format!("Load set {id}"), loads: Vec::new() });
+            id
+        }
+        Kind::LoadCombination => {
+            let id = sf_model::edit::next_load_set_id(m);
+            // Starts with the first load set; the editor adds the others.
+            let terms = m.load_sets.keys().take(1).map(|s| (1.0, *s)).collect();
+            let c = LoadCombination { id, title: format!("Combination {id}"), scale: 1.0, terms };
+            m.load_combinations.insert(id, c);
             id
         }
         Kind::ConstraintSet => {
@@ -136,7 +144,21 @@ pub fn copy(m: &mut Model, r: EntityRef) -> Option<EntityRef> {
         Kind::Element => dup!(elements),
         Kind::Material => dup!(materials),
         Kind::Property => dup!(properties),
-        Kind::LoadSet => dup!(load_sets),
+        // Load sets and combinations share their ids.
+        Kind::LoadSet => {
+            let mut e = m.load_sets.get(&r.id)?.clone();
+            e.id = sf_model::edit::next_load_set_id(m);
+            let id = e.id;
+            m.load_sets.insert(id, e);
+            Some(EntityRef::new(r.kind, id))
+        }
+        Kind::LoadCombination => {
+            let mut e = m.load_combinations.get(&r.id)?.clone();
+            e.id = sf_model::edit::next_load_set_id(m);
+            let id = e.id;
+            m.load_combinations.insert(id, e);
+            Some(EntityRef::new(r.kind, id))
+        }
         Kind::ConstraintSet => dup!(constraint_sets),
         Kind::Group => dup!(groups),
         Kind::Analysis => dup!(analyses),
@@ -187,6 +209,7 @@ pub fn delete(m: &mut Model, items: &[EntityRef]) -> Result<usize, Vec<String>> 
             Kind::Material => out.materials.remove(&r.id).is_some(),
             Kind::Property => out.properties.remove(&r.id).is_some(),
             Kind::LoadSet => out.load_sets.remove(&r.id).is_some(),
+            Kind::LoadCombination => out.load_combinations.remove(&r.id).is_some(),
             Kind::ConstraintSet => out.constraint_sets.remove(&r.id).is_some(),
             Kind::Group => out.groups.remove(&r.id).is_some(),
             Kind::Analysis => out.analyses.remove(&r.id).is_some(),
@@ -328,6 +351,23 @@ mod tests {
         let loads = crate::entity::all_of(&crate::document::Document::new(m.clone(), 1), Kind::Load);
         assert_eq!(delete(&mut m, &loads), Ok(loads.len()));
         assert!(dangling(&m).is_empty());
+    }
+
+    #[test]
+    fn combinations_share_ids_with_load_sets_and_are_guarded() {
+        let mut m = crate::demo::model();
+        let c = create(&mut m, Kind::LoadCombination, PropKind::Shell, 0).unwrap();
+        assert_eq!((c.id, &m.load_combinations[&c.id].terms), (2, &vec![(1.0, 1)]));
+        assert_eq!(copy(&mut m, EntityRef::new(Kind::LoadSet, 1)).map(|r| r.id), Some(3));
+        assert_eq!(copy(&mut m, c).map(|r| r.id), Some(4));
+        // A load set a combination refers to stays until the combinations go.
+        for id in [c.id, 4] {
+            m.load_combinations.get_mut(&id).unwrap().terms = vec![(1.0, 3)];
+        }
+        let set = EntityRef::new(Kind::LoadSet, 3);
+        assert!(delete(&mut m, &[set]).is_err_and(|e| e[0].contains("combination")));
+        let all = [set, c, EntityRef::new(Kind::LoadCombination, 4)];
+        assert_eq!(delete(&mut m, &all), Ok(3));
     }
 
     #[test]

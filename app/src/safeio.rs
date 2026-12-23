@@ -152,9 +152,9 @@ pub fn backup_path(path: &Path, n: u32) -> PathBuf {
     with_suffix(path, &if n <= 1 { ".bak".into() } else { format!(".bak{n}") })
 }
 
-/// Copies the file at `path` (and its companion, named by adding `companion`)
-/// to `.bak`, moving older backups up and keeping `count` of them.
-pub fn rotate_backups(path: &Path, companion: &str, count: u32) -> Result<(), String> {
+/// Copies the file at `path` (and its companions, each named by adding one of
+/// `companions`) to `.bak`, moving older backups up and keeping `count` of them.
+pub fn rotate_backups(path: &Path, companions: &[&str], count: u32) -> Result<(), String> {
     if count == 0 || !path.is_file() {
         return Ok(());
     }
@@ -172,20 +172,23 @@ pub fn rotate_backups(path: &Path, companion: &str, count: u32) -> Result<(), St
         let (from, to) = (backup_path(path, n - 1), backup_path(path, n));
         if from.is_file() {
             move_over(&from, &to)?;
-            move_over(&with_suffix(&from, companion), &with_suffix(&to, companion))?;
+            for companion in companions {
+                move_over(&with_suffix(&from, companion), &with_suffix(&to, companion))?;
+            }
         }
     }
     let first = backup_path(path, 1);
     copy_atomic(path, &first)?;
-    let beside = with_suffix(path, companion);
-    let beside_backup = with_suffix(&first, companion);
-    if beside.is_file() {
-        copy_atomic(&beside, &beside_backup)
-    } else if beside_backup.is_file() {
-        fs::remove_file(&beside_backup).map_err(|e| describe(&beside_backup, &e))
-    } else {
-        Ok(())
+    for companion in companions {
+        let beside = with_suffix(path, companion);
+        let beside_backup = with_suffix(&first, companion);
+        if beside.is_file() {
+            copy_atomic(&beside, &beside_backup)?;
+        } else if beside_backup.is_file() {
+            fs::remove_file(&beside_backup).map_err(|e| describe(&beside_backup, &e))?;
+        }
     }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -274,7 +277,7 @@ mod tests {
         let d = TestDir::new("backups");
         let p = d.path("m.sfm");
         for i in 0..5 {
-            assert_eq!(rotate_backups(&p, ".results", 3), Ok(()));
+            assert_eq!(rotate_backups(&p, &[".results"], 3), Ok(()));
             assert_eq!(write_atomic(&p, format!("v{i}").as_bytes()), Ok(()));
             assert_eq!(write_atomic(&with_suffix(&p, ".results"), format!("r{i}").as_bytes()), Ok(()));
         }
@@ -284,6 +287,6 @@ mod tests {
         assert_eq!(read(backup_path(&p, 3)), "v1");
         assert_eq!(read(with_suffix(&backup_path(&p, 2), ".results")), "r2");
         assert!(!backup_path(&p, 4).exists());
-        assert_eq!(rotate_backups(&d.path("none.sfm"), ".results", 3), Ok(()));
+        assert_eq!(rotate_backups(&d.path("none.sfm"), &[".results"], 3), Ok(()));
     }
 }

@@ -20,6 +20,7 @@ mod tests;
 
 use serde::{Deserialize, Serialize};
 use sf_model::{Element, Id, Location, Model, OutputVector, Quantity, ResultKind, ResultSet, Results};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
@@ -191,21 +192,27 @@ pub struct Field {
     pub key: String,
     pub label: String,
     pub kind: FieldKind,
-    pub default: &'static str,
+    pub default: Cow<'static, str>,
     /// A value from the model that is used when the field is left blank.
     pub from_model: Option<String>,
 }
 
 impl Field {
-    pub fn number(group: &'static str, key: impl Into<String>, label: impl Into<String>, default: &'static str) -> Field {
+    pub fn number(
+        group: &'static str,
+        key: impl Into<String>,
+        label: impl Into<String>,
+        default: impl Into<Cow<'static, str>>,
+    ) -> Field {
+        let default = default.into();
         Field { group, key: key.into(), label: label.into(), kind: FieldKind::Number, default, from_model: None }
     }
     pub fn choice(group: &'static str, key: &str, label: &str, options: &'static [&'static str]) -> Field {
-        let default = options.first().copied().unwrap_or("");
+        let default = options.first().copied().unwrap_or("").into();
         Field { group, key: key.into(), label: label.into(), kind: FieldKind::Choice(options), default, from_model: None }
     }
     pub fn flag(group: &'static str, key: &str, label: &str, on: bool) -> Field {
-        let default = if on { "yes" } else { "no" };
+        let default = if on { "yes" } else { "no" }.into();
         Field { group, key: key.into(), label: label.into(), kind: FieldKind::Flag, default, from_model: None }
     }
 }
@@ -239,7 +246,7 @@ impl<'a> Inputs<'a> {
     pub fn text(&self, key: &str) -> &str {
         match self.values.get(key) {
             Some(v) => v.trim(),
-            None => self.fields.get(key).map_or("", |f| f.default),
+            None => self.fields.get(key).map_or("", |f| &f.default),
         }
     }
 
