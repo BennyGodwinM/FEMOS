@@ -32,6 +32,7 @@ NASTRAN-95, and more later). Written from scratch in Rust with egui.
 | `crates/sf-metallic` | Material curves, static margins, plastic bending, column/plate/shell stability, crippling | serde |
 | `crates/sf-fatigue` | Cycle counting, S-N and strain-life fatigue, stress intensity, crack growth, residual strength | serde |
 | `crates/sf-panels` | Orthotropic plate buckling, sandwich failure modes, notched laminate strength | serde |
+| `crates/sf-solve` | Solver registry, solution-method options, job runner (deck out, process, results in), benchmark suite | model, nastran, calculix, f06, frd |
 | `app` (binary `stressfield`) | Window, panes, GPU viewport, solver runner, settings | all of the above |
 
 Shared dependency versions live in the root `Cargo.toml` under

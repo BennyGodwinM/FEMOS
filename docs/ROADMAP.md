@@ -44,7 +44,7 @@ a package lands.
 |---|---|---|
 | 0. Contract and skeleton | workspace, `sf-model` types | done |
 | A. Model logic | `crates/sf-model` | done, tests re-run (34 pass), coordinate code read |
-| B. Nastran deck I/O | `crates/sf-nastran` | wave 1 |
+| B. Nastran deck I/O | `crates/sf-nastran` | done, tests re-run (34 pass); rewritten fixtures re-solved in MYSTRAN by the worker |
 | C. CalculiX deck I/O | `crates/sf-calculix` | done, tests re-run (17 pass, 4 of them run real ccx) |
 | D. Solvers and fixtures | `solvers/`, `fixtures/`, `docs/SOLVERS.md` | done, checked |
 | G. App shell | `app` | wave 1 |
@@ -52,7 +52,8 @@ a package lands.
 | E. F06 result reader | `crates/sf-f06` | done, tests re-run (15 pass) against real MYSTRAN output |
 | F. FRD/DAT result reader | `crates/sf-frd` | done, tests re-run (14 pass) against real CalculiX output |
 | I. GPU viewport and selection | `app` | wave 2 (needs G, H) |
-| J. Solver runner and Analysis Manager | `app` | wave 2 (needs B, C, D, G) |
+| J1. Solver runner, solution methods, benchmark suite | `crates/sf-solve` | wave 2 |
+| J2. Analysis Manager pane | `app` | wave 2 (needs G, J1) |
 | K. Entity editors and post-processing | `app` | wave 2 (needs G, I) |
 | L. Benchmark test suite | `tests/` | wave 3 |
 
@@ -201,3 +202,9 @@ Limits to keep honest:
   elasticity. `Beam` reads back as `Bar`.
 - App logo (owner: "Don't forget app logo"): window icon, About box, title
   bar, installer, repo readme.
+- `sf-nastran`: kept as passthrough: CBUSH with CID/location, RBE3 UM/ALPHA,
+  general MAT9, tapered unknown-shape PBEAML. Contract has no place for CBUSH
+  CID, PSOLID IN/ISOP, or a second SectionShape for tapered beams.
+- MYSTRAN 19 cannot run CBEAM or CTRIA6 and rejects grounded springs (writer
+  warns). NASTRAN-95 flavour is untested; its solids and rigid elements are
+  not translated yet.

@@ -1,0 +1,15 @@
+[package]
+name = "sf-solve"
+description = "Solver registry and job runner: writes the deck, runs the solver, reads the results"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sf-model.workspace = true
+sf-nastran.workspace = true
+sf-calculix.workspace = true
+sf-f06.workspace = true
+sf-frd.workspace = true
+serde.workspace = true
+serde_json.workspace = true
