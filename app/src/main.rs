@@ -48,7 +48,7 @@ use theme::ThemeChoice;
 
 const USAGE: &str = "stressfield [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo] [--theme dark|light] [--settings <file>] [--data <dir>] \
 [--show <spec>[,<spec>...]] [--shot <file.png>] [--solvers <dir>]... [--analyze <id|all>]... \
-[--run <script> [--arg <name>=<value>]... [--allow <folder>]...]";
+[--run <script> [--arg <name>=<value>]... [--allow <folder>]... [--json]] [--trust <program>=<sha256>]...";
 
 #[derive(Default, Debug, PartialEq)]
 struct Args {
@@ -70,6 +70,10 @@ struct Args {
     /// A script to run: without a window, unless a picture is asked for.
     run: Option<PathBuf>,
     run_args: Vec<(String, String)>,
+    /// Print one JSON document instead of lines.
+    json: bool,
+    /// Programs approved by path and SHA-256.
+    trust: Vec<solve::approve::Approved>,
     /// Further folders the script may use.
     allow: Vec<PathBuf>,
 }
@@ -94,6 +98,10 @@ fn parse_args(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args
             "--solvers" => out.solvers.push(value()?.into()),
             "--run" => out.run = Some(value()?.into()),
             "--allow" => out.allow.push(value()?.into()),
+            "--json" => out.json = true,
+            "--trust" => out.trust.push(solve::approve::Approved::parse(
+                &value()?.to_string_lossy(),
+            )?),
             "--arg" => {
                 let pair = value()?.to_string_lossy().into_owned();
                 let (name, v) = pair
@@ -181,6 +189,10 @@ fn startup_state(args: &Args) -> state::AppState {
     let write_to = if picture || scripted { None } else { read_from };
     let mut s = state::AppState::new(settings, write_to);
     s.theme_override = args.theme;
+    s.settings
+        .analysis
+        .approved
+        .extend(args.trust.iter().cloned());
     s.script.allow = args
         .allow
         .iter()
@@ -297,7 +309,9 @@ fn main() -> ExitCode {
             crash::die(None)
         };
         analyzed = ok;
-        print_log(&state);
+        if !args.json {
+            print_log(&state);
+        }
         if args.shot.is_none() && args.run.is_none() {
             return if analyzed {
                 ExitCode::SUCCESS
@@ -314,21 +328,20 @@ fn main() -> ExitCode {
             .entries
             .iter()
             .any(|e| e.level == log::Level::Error);
-        if unread {
+        if unread && !args.json {
             print_log(&state);
         }
-        let Some(ok) =
-            crash::guard(|| !unread && script::cli::run(&mut state, path, &args.run_args))
+        let how = script::cli::How {
+            json: args.json,
+            unread,
+        };
+        let Some(code) = crash::guard(|| script::cli::run(&mut state, path, &args.run_args, how))
         else {
             crash::die(None)
         };
-        scripted = ok;
+        scripted = code == 0;
         if args.shot.is_none() {
-            return if ok {
-                ExitCode::SUCCESS
-            } else {
-                ExitCode::FAILURE
-            };
+            return ExitCode::from(code);
         }
     }
     let force_menu = shot::apply(&mut state, &args.show);

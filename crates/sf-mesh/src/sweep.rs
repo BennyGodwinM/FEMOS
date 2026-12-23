@@ -10,7 +10,7 @@ use sf_model::*;
 use std::collections::{BTreeMap, HashMap};
 
 /// What is swept.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Source {
     /// Each node becomes a chain of line elements.
     Nodes(Vec<Id>),
@@ -18,7 +18,7 @@ pub enum Source {
     Elements(Vec<Id>),
 }
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Path {
     /// The whole sweep length, along or (in a curved system) added to coordinates.
     Vector { cs: Id, vector: V3 },
@@ -34,7 +34,7 @@ pub enum Path {
     Curve { nodes: Vec<Id>, follow: bool },
 }
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SweepOptions {
     /// Layers, ignored along a curve.
     pub divisions: u32,

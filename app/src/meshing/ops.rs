@@ -15,7 +15,7 @@ use sf_mesh::{Report, Result};
 use sf_model::{Id, Model, V3};
 
 /// `elements: None` means every element.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Op {
     Node {
         cs: Id,

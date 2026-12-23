@@ -66,6 +66,25 @@ fn delete(m: &mut Model, k: Kind, i: u32) -> Result<(), String> {
     }
 }
 
+fn set_section(m: &mut Model, name: &str, value: Value) -> Result<(), String> {
+    if !crate::record::SECTIONS.contains(&name) {
+        return Err(format!(
+            "there is no part '{name}'; the parts are {}",
+            crate::record::SECTIONS.join(", ")
+        ));
+    }
+    let mut whole = serde_json::to_value(&*m).map_err(|e| e.to_string())?;
+    if let Some(o) = whole.as_object_mut() {
+        if value.is_null() {
+            o.remove(name);
+        } else {
+            o.insert(name.to_string(), value);
+        }
+    }
+    *m = serde_json::from_value(whole).map_err(|e| format!("{name}: {e}"))?;
+    Ok(())
+}
+
 /// What refers to a set or a coordinate system.
 fn users_of(m: &Model, k: Kind, i: u32) -> Vec<String> {
     let mut out = Vec::new();
@@ -348,6 +367,16 @@ pub(crate) fn register<H: Host>(r: &mut Reg, ctx: &Ctx<H>) {
                 m.passthrough = list;
                 Ok(())
             })
+        }
+    );
+
+    f!(
+        "set_section(name, data)",
+        "Replaces a whole part of the model that is not a list of entities: functions, geometry, connections, group_rules, colors, solid_options or bush_data; () empties it. Recordings use it.",
+        "model.set_section(\"colors\", ());",
+        |c, name: ImmutableString, data: Dynamic| -> () {
+            let value = json(&data)?;
+            change(&c, |m| set_section(m, &name, value))
         }
     );
 

@@ -1,0 +1,7 @@
+# deck,solver,result vector,expected largest value,allowed difference %
+plate_cantilever_static,mystran,Total Translation,4.671871,0.5
+plate_cantilever_static,calculix,Total Translation,4.602104,0.5
+beam_cantilever,mystran,Total Translation,1.488095,0.5
+beam_cantilever,calculix,Total Translation,1.485468,0.5
+plate_pressure,mystran,Total Translation,0.4361514,0.5
+plate_pressure,calculix,Total Translation,0.4224278,0.5

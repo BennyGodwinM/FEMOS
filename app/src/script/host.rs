@@ -28,7 +28,7 @@ pub enum Message {
     Done {
         doc: Box<Document>,
         replaced: bool,
-        result: Result<(), sf_script::ScriptError>,
+        result: Result<Value, sf_script::ScriptError>,
     },
 }
 
@@ -215,7 +215,7 @@ impl Host for AppHost {
                     .map(Value::String)
                     .collect(),
             )),
-            "run_analysis" => Err("running a solver from a script is not available yet".into()),
+
             "selection" => Ok(Value::Array(
                 self.doc
                     .selection

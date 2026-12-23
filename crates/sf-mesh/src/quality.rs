@@ -24,7 +24,7 @@ pub struct Quality {
     pub max_angle: Option<f64>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Metric {
     Aspect,
     Skew,

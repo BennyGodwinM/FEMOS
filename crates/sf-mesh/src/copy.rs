@@ -8,13 +8,13 @@ use sf_model::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// The nodes and elements to act on. Elements bring their nodes with them.
-#[derive(Clone, PartialEq, Debug, Default)]
+#[derive(Clone, PartialEq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Selection {
     pub nodes: Vec<Id>,
     pub elements: Vec<Id>,
 }
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct CopyOptions {
     pub repetitions: u32,
     pub loads: bool,

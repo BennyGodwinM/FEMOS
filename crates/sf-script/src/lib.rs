@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 /// The version of the object model. The major number changes when a script
 /// written for an older version could stop working; the minor number when
 /// functions are added.
-pub const API_VERSION: (u32, u32) = (1, 0);
+pub const API_VERSION: (u32, u32) = (1, 1);
 
 pub fn api_version_text() -> String {
     format!("{}.{}", API_VERSION.0, API_VERSION.1)
@@ -39,6 +39,9 @@ pub fn api_version_text() -> String {
 pub struct Limits {
     pub max_operations: u64,
     pub max_seconds: u64,
+    /// Seconds one run may spend waiting for solvers, in all. Counted apart
+    /// from `max_seconds`.
+    pub max_solver_seconds: u64,
     /// Bytes in one string (also the largest file `file.read_text` accepts).
     pub max_string: usize,
     pub max_array: usize,
@@ -51,6 +54,7 @@ impl Default for Limits {
         Limits {
             max_operations: 500_000_000,
             max_seconds: 600,
+            max_solver_seconds: 3600,
             max_string: 32 << 20,
             max_array: 5_000_000,
             max_map: 1_000_000,
@@ -91,6 +95,10 @@ pub enum ErrorKind {
     Limit,
     Version,
     Internal,
+    /// The sandbox or the executable rules refused something.
+    Sandbox,
+    /// A solver or mesher run failed.
+    Solver,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -192,6 +200,12 @@ fn check_header(source: &str) -> Result<(), ScriptError> {
 }
 
 pub(crate) const STOPPED: &str = "stopped";
+/// Ends the run: the solver waiting limit was passed.
+pub(crate) const SOLVER_TIME: &str = "solver-time";
+/// What a message about a sandbox or executable refusal begins with.
+pub const REFUSED: &str = "refused:";
+/// What a message about a failed solver or mesher run begins with.
+pub const SOLVER: &str = "solver:";
 
 /// Shared by every registered function.
 pub(crate) struct Ctx<H: Host> {
@@ -199,8 +213,13 @@ pub(crate) struct Ctx<H: Host> {
     grants: Rc<Grants>,
     limits: Limits,
     stop: Arc<AtomicBool>,
-    deadline: Option<Instant>,
+    /// Moved back by the time spent waiting for a solver.
+    deadline: Rc<Cell<Option<Instant>>>,
     operations: Rc<Cell<u64>>,
+    /// Time spent waiting for solvers so far.
+    waited: Rc<Cell<Duration>>,
+    /// The last refusal or solver failure, to classify the error it becomes.
+    refused: Rc<RefCell<Option<(ErrorKind, String)>>>,
 }
 
 impl<H: Host> Clone for Ctx<H> {
@@ -210,8 +229,10 @@ impl<H: Host> Clone for Ctx<H> {
             grants: self.grants.clone(),
             limits: self.limits.clone(),
             stop: self.stop.clone(),
-            deadline: self.deadline,
+            deadline: self.deadline.clone(),
             operations: self.operations.clone(),
+            waited: self.waited.clone(),
+            refused: self.refused.clone(),
         }
     }
 }
@@ -225,14 +246,39 @@ impl<H: Host> Ctx<H> {
             .host
             .try_borrow_mut()
             .map_err(|_| api::fail("the host is busy"))?;
-        f(&mut host).map_err(api::fail)
+        f(&mut host).map_err(|m| self.failure(m))
+    }
+    /// The script error for a failure message. Messages that begin with
+    /// `refused:` or `solver:` keep that class to the end of the run.
+    pub(crate) fn failure(&self, message: String) -> Box<EvalAltResult> {
+        let kind = if message.starts_with(REFUSED) {
+            Some(ErrorKind::Sandbox)
+        } else if message.starts_with(SOLVER) {
+            Some(ErrorKind::Solver)
+        } else {
+            None
+        };
+        if let Some(kind) = kind {
+            *self.refused.borrow_mut() = Some((kind, message.clone()));
+        }
+        api::fail(message)
+    }
+    /// A path the script named, checked against the grants.
+    pub(crate) fn path(
+        &self,
+        text: &str,
+        write: bool,
+    ) -> Result<std::path::PathBuf, Box<EvalAltResult>> {
+        self.grants
+            .resolve(text, write)
+            .map_err(|e| self.failure(format!("{REFUSED} {e}")))
     }
     /// Why the run must end now, if it must.
     pub(crate) fn halt(&self) -> Option<&'static str> {
         if self.stop.load(Ordering::Relaxed) {
             return Some(STOPPED);
         }
-        if self.deadline.is_some_and(|d| Instant::now() > d) {
+        if self.deadline.get().is_some_and(|d| Instant::now() > d) {
             return Some("time");
         }
         None
@@ -315,6 +361,13 @@ fn describe(e: EvalAltResult, limits: &Limits) -> ScriptError {
                         limits.max_seconds
                     ),
                 ),
+                SOLVER_TIME => (
+                    ErrorKind::Limit,
+                    format!(
+                        "the script waited for solvers longer than {} s (Script settings)",
+                        limits.max_solver_seconds
+                    ),
+                ),
                 _ => (ErrorKind::Stopped, "stopped".to_string()),
             };
             ScriptError::new(kind, message).at(pos)
@@ -343,6 +396,16 @@ pub fn run<H: Host>(
     source: &str,
     options: &Options,
 ) -> Result<(), ScriptError> {
+    run_value(host, source, options).map(drop)
+}
+
+/// As [`run`], giving what the script returned as plain data (`null` when it
+/// returned nothing or something that is not data).
+pub fn run_value<H: Host>(
+    host: &Rc<RefCell<H>>,
+    source: &str,
+    options: &Options,
+) -> Result<serde_json::Value, ScriptError> {
     check_header(source)?;
     let mut limits = options.limits.clone();
     limits.sanitise();
@@ -354,8 +417,10 @@ pub fn run<H: Host>(
         grants: Rc::new(options.grants.clone()),
         limits,
         stop: options.stop.clone(),
-        deadline,
+        deadline: Rc::new(Cell::new(deadline)),
         operations: Rc::default(),
+        waited: Rc::default(),
+        refused: Rc::default(),
     };
     let engine = engine(&ctx);
     let mut scope = Scope::new();
@@ -364,12 +429,21 @@ pub fn run<H: Host>(
         let ast = engine.compile(source).map_err(|e| {
             ScriptError::new(ErrorKind::Syntax, e.err_type().to_string()).at(e.position())
         })?;
-        match engine.run_ast_with_scope(&mut scope, &ast) {
-            Ok(()) => Ok(()),
+        let value = |d: &rhai::Dynamic| convert::to_json(d).unwrap_or_default();
+        match engine.eval_ast_with_scope::<rhai::Dynamic>(&mut scope, &ast) {
+            Ok(v) => Ok(value(&v)),
             Err(e) => match *e {
                 // `exit()` is an ordinary end.
-                EvalAltResult::Exit(..) => Ok(()),
-                other => Err(describe(other, &ctx.limits)),
+                EvalAltResult::Exit(v, _) => Ok(value(&v)),
+                other => {
+                    let mut error = describe(other, &ctx.limits);
+                    if let Some((kind, message)) = ctx.refused.borrow().as_ref() {
+                        if error.kind == ErrorKind::Script && error.message.contains(message) {
+                            error.kind = *kind;
+                        }
+                    }
+                    Err(error)
+                }
             },
         }
     }));

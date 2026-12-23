@@ -127,7 +127,7 @@ pub fn set_material(
 }
 
 /// How to orient elements in bulk.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Orientation {
     /// Shells: angle from edge 1-2.
     Theta(f64),
@@ -199,7 +199,7 @@ pub fn set_orientation(
 
 // ---------------------------------------------------------------- renumbering
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub enum Numbered {
     #[default]
     Nodes,
@@ -238,7 +238,7 @@ impl Numbered {
     }
 }
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Method {
     /// Add to every id.
     Offset(i64),

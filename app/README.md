@@ -28,7 +28,8 @@ stressfield [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo]
             [--theme dark|light] [--settings <file>] [--data <dir>]
             [--show <spec>[,<spec>...]] [--shot <file.png>]
             [--solvers <dir>]... [--analyze <id|all>]...
-            [--run <script> [--arg <name>=<value>]... [--allow <folder>]...]
+            [--run <script> [--arg <name>=<value>]... [--allow <folder>]... [--json]]
+            [--trust <program>=<sha256>]...
 ```
 
 | Option | Meaning |
@@ -44,8 +45,9 @@ stressfield [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo]
 | `--shot <png>` | Open without taking the keyboard, save a picture of the window contents, exit |
 | `--solvers <dir>` | Also look for solver executables in this folder (and its `mystran` / `calculix` subfolders); may be repeated. The environment variable `STRESSFIELD_SOLVERS` does the same |
 | `--analyze <id|all>` | Run the analysis (may be repeated) before the picture is taken, or, without `--shot`, run without a window, print the messages and exit. Exit code non-zero if a job fails |
-| `--run <script>` | Run a script without a window, print its output and exit (0 success, 1 failed, 2 bad command line); with `--shot`, run it and then take the picture. See `docs/SCRIPTING.md` |
+| `--run <script>` | Run a script without a window, print its output and exit (0 success, 1 failed, 2 bad command line, 3 refused, 4 solver failure, 5 limit); with `--shot`, run it and then take the picture. See `docs/SCRIPTING.md` |
 | `--arg <name>=<value>`, `--allow <folder>` | For `--run`: a value the script reads from `args`; a further folder it may use |
+| `--json`, `--trust <program>=<sha256>` | For `--run`: one JSON document on stdout; allow a solver or Gmsh executable by path and contents |
 | `--help`, `-h` | Print the command line and exit |
 | `--crash-test <kind>` | For testing crash handling: makes the program fail on purpose |
 
@@ -110,6 +112,7 @@ window's client area (without the Windows title bar) in physical pixels.
 | `script:load:<file>`, `script:run`, `script:start` | Put a script in the editor; run it to the end, or run it while frames are drawn |
 | `script:record`, `script:stop-recording`, `script:command:<name>` | Recording, and a command by its script name |
 | `script:width:<points>`, `script:settings` | Width of the right-hand panes; the script settings |
+| `script:type:<text>`, `script:browse:<words>` | Type at the end of the editor (completion, signature help); open the API browser with a search |
 | `dock:<name>` | Window arrangement: `floating`, `autohide`, `guides`, `tiled`, `cascade`, `vertical`, `customize`, `layout:femap`, `layout:classic`, `native` (a floating pane as a window of the operating system) |
 | `study:<name>` | A solved case of an analysis type and the chart or form that goes with it (needs `--solvers`): `types`, `nonlinear`, `function`, `transient`, `frequency`, `temperature`, `large`, `plastic` |
 | `tool:<name>` | A Connect, Tools, Modify, Output or Group form on a model made for it: `connect-auto`, `connect-fastener`, `tools-measure`, `tools-mass-properties`, `modify-project`, `view-color-by-property`, `output-calculate`, `output-envelope`, `group-auto` |

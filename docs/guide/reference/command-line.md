@@ -11,7 +11,8 @@ stressfield [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo]
             [--theme dark|light] [--settings <file>] [--data <dir>]
             [--show <spec>[,<spec>...]] [--shot <file.png>]
             [--solvers <dir>]... [--analyze <id|all>]...
-            [--run <script> [--arg <name>=<value>]... [--allow <folder>]...]
+            [--run <script> [--arg <name>=<value>]... [--allow <folder>]... [--json]]
+            [--trust <program>=<sha256>]...
 ```
 
 | Option | Meaning |
@@ -24,7 +25,9 @@ stressfield [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo]
 | `--data <dir>` | Folder for job scratch, logs, recovery and crash files |
 | `--solvers <dir>` | Also look for solvers here; may be repeated (or `STRESSFIELD_SOLVERS`) |
 | `--analyze <id\|all>` | Run analyses; without `--shot`, no window; exit code non-zero if a job fails |
-| `--run <script>` | Run a script without a window; exit 0 success, 1 failure, 2 bad command line |
+| `--run <script>` | Run a script without a window; exit 0 success, 1 script or input failure, 2 bad command line, 3 refused by the sandbox, 4 solver failure, 5 limit reached |
+| `--json` | With `--run`: one JSON document on standard output (messages, result, error) |
+| `--trust <program>=<sha256>` | Allow this solver or Gmsh executable, by path and contents, in a run that cannot ask; may be repeated |
 | `--arg name=value` | A value the script reads from `args` |
 | `--allow <folder>` | Another folder the script may use |
 | `--show <specs>` | Put the window into a state, for pictures and testing |

@@ -4,7 +4,7 @@ use crate::{invalid, Report, Result};
 use sf_model::{edit, Id, Model};
 use std::collections::BTreeSet;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct DeleteOptions {
     /// Also delete what depends on the deleted entities, instead of refusing.
     pub cascade: bool,

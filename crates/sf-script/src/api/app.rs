@@ -126,12 +126,20 @@ pub(crate) fn register<H: Host>(r: &mut Reg, ctx: &Ctx<H>) {
         "for c in app.run_checks() { print(c.name); }",
         || vec![]
     );
-    f!(
-        "run_analysis(analysis)",
-        "Reserved: running a solver from a script is not available yet.",
-        "app.run_analysis(1);",
-        |n: i64| vec![json!(n)]
-    );
+    {
+        let c = ctx.clone();
+        let name = r.note(
+            "run_analysis(analysis) -> status",
+            "Runs an analysis and waits for it; the same as solve.run.",
+            "app.run_analysis(1);",
+        );
+        r.engine.register_fn(
+            name,
+            move |ncc: rhai::NativeCallContext, _: AppObj, n: i64| {
+                super::object::run_analysis(&c, &ncc, n, 0.0, None)
+            },
+        );
+    }
     {
         let c = ctx.clone();
         let name = r.note(
@@ -173,7 +181,7 @@ pub(crate) fn register<H: Host>(r: &mut Reg, ctx: &Ctx<H>) {
         r.engine.register_fn(
             name,
             move |_: AppObj, p: ImmutableString| -> Fallible<Dynamic> {
-                let path = c.grants.resolve(&p, write).map_err(fail)?;
+                let path = c.path(&p, write)?;
                 call(&c, name, vec![json!(path.to_string_lossy())])
             },
         );

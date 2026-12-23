@@ -220,7 +220,9 @@ pub fn locate(
 }
 
 fn trusted(s: &AppState, found: &setup::Found) -> bool {
-    found.how.named_by_caller() || setup::is_trusted(&s.settings.analysis.trusted, found)
+    found.how.named_by_caller()
+        || setup::is_trusted(&s.settings.analysis.trusted, found)
+        || crate::solve::approve::is_approved(&s.settings.analysis.approved, &found.path)
 }
 
 /// The version, asked once, and only of a program allowed to run.

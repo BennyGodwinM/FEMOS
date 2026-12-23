@@ -4,10 +4,10 @@
 use crate::commands::Command;
 use crate::icons::{self, Icon};
 use crate::panes::entity_editor::fields::{category, row};
-use crate::script::{self, Action, ScriptSettings};
+use crate::script::{self, assist, Action, ScriptSettings};
 use crate::state::AppState;
 use eframe::egui::{self, Color32, RichText};
-use sf_script::Level;
+use sf_script::{FnDoc, Level};
 
 fn button(ui: &mut egui::Ui, icon: Icon, hint: &str, enabled: bool, on: bool) -> bool {
     icons::tool_button(ui, icon, 16.0, hint, enabled, on)
@@ -99,6 +99,15 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
         ) {
             s.script.show_settings = !s.script.show_settings;
         }
+        if button(
+            ui,
+            Icon::Help,
+            "API browser: search the script functions",
+            true,
+            s.script.assist.browser,
+        ) {
+            s.script.assist.browser = !s.script.assist.browser;
+        }
     });
 
     if s.script.show_settings {
@@ -131,15 +140,50 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
         egui::Label::new(RichText::new(format!("{title}{changed}{recording}")).weak()).truncate(),
     );
 
-    let room = ui.available_height();
-    let editor_height = (room * 0.66).max(80.0);
+    // The API browser sits beside the editor when there is room, else below it.
+    if s.script.assist.browser && ui.available_width() >= 430.0 {
+        let room = ui.available_size();
+        let side = (room.x * 0.42).clamp(200.0, 340.0);
+        ui.horizontal_top(|ui| {
+            let left = egui::vec2(room.x - side - ui.spacing().item_spacing.x, room.y);
+            ui.allocate_ui_with_layout(left, egui::Layout::top_down(egui::Align::Min), |ui| {
+                ui.set_width(left.x);
+                work(ui, s, 0.66);
+            });
+            ui.allocate_ui_with_layout(
+                egui::vec2(side, room.y),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| browser(ui, s),
+            );
+        });
+    } else if s.script.assist.browser {
+        let half = ui.available_height() * 0.55;
+        let size = egui::vec2(ui.available_width(), half);
+        ui.allocate_ui_with_layout(size, egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.set_height(half);
+            editor_with_record(ui, s, half);
+        });
+        browser(ui, s);
+    } else {
+        work(ui, s, 0.66);
+    }
+    picked
+}
+
+fn editor_with_record(ui: &mut egui::Ui, s: &mut AppState, height: f32) {
     // While recording the box shows the lines as they are written down.
     let recorded = s.script.recorder.as_ref().map(|r| r.text());
     let kept = recorded.map(|text| std::mem::replace(&mut s.script.editor, text));
-    editor(ui, s, editor_height, kept.is_some());
+    editor(ui, s, height, kept.is_some());
     if let Some(text) = kept {
         s.script.editor = text;
     }
+}
+
+/// The editor over the output of the last run.
+fn work(ui: &mut egui::Ui, s: &mut AppState, share: f32) {
+    let editor_height = (ui.available_height() * share).max(80.0);
+    editor_with_record(ui, s, editor_height);
     ui.horizontal(|ui| {
         ui.strong("Output");
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -153,7 +197,6 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
         });
     });
     console(ui, s);
-    picked
 }
 
 fn save_as(s: &mut AppState) {
@@ -230,11 +273,215 @@ fn user_scripts(ui: &mut egui::Ui, s: &mut AppState, picked: &mut Option<Command
     });
 }
 
+/// The registry, built once: it is the same for the life of the program.
+fn documented() -> &'static [FnDoc] {
+    static DOCS: std::sync::OnceLock<Vec<FnDoc>> = std::sync::OnceLock::new();
+    DOCS.get_or_init(sf_script::documented)
+}
+
+const EDITOR: &str = "script-text";
+/// Completions listed at once.
+const LISTED: usize = 8;
+
+/// The editor's text, the failing line marked.
+fn highlighted(
+    text: &str,
+    font: &egui::FontId,
+    color: Color32,
+    error: Option<usize>,
+    mark: Color32,
+) -> egui::text::LayoutJob {
+    let mut job = egui::text::LayoutJob::default();
+    job.wrap.max_width = f32::INFINITY;
+    for (n, line) in text.split_inclusive('\n').enumerate() {
+        let background = if error == Some(n + 1) {
+            mark
+        } else {
+            Color32::TRANSPARENT
+        };
+        job.append(
+            line,
+            0.0,
+            egui::TextFormat {
+                font_id: font.clone(),
+                color,
+                background,
+                ..Default::default()
+            },
+        );
+    }
+    if job.sections.is_empty() {
+        job = egui::text::LayoutJob::simple(String::new(), font.clone(), color, f32::INFINITY);
+    }
+    job
+}
+
+/// Keys that belong to the completion list while it is open; true to accept.
+fn completion_keys(ui: &mut egui::Ui, s: &mut AppState, count: usize) -> bool {
+    use egui::{Key, Modifiers};
+    ui.input_mut(|i| {
+        let assist = &mut s.script.assist;
+        if i.consume_key(Modifiers::NONE, Key::ArrowDown) {
+            assist.choice = (assist.choice + 1) % count;
+        }
+        if i.consume_key(Modifiers::NONE, Key::ArrowUp) {
+            assist.choice = (assist.choice + count - 1) % count;
+        }
+        if i.consume_key(Modifiers::NONE, Key::Escape) {
+            assist.dismissed = Some(assist.cursor);
+            return false;
+        }
+        i.consume_key(Modifiers::NONE, Key::Tab) || i.consume_key(Modifiers::NONE, Key::Enter)
+    })
+}
+
+/// The completion list and signature help at the cursor.
+fn assistance(ui: &mut egui::Ui, s: &mut AppState, at: egui::Pos2) -> Option<egui::Rect> {
+    let docs = documented();
+    let cursor = s.script.assist.cursor;
+    let (start, found) = assist::completions(docs, &s.script.editor, cursor);
+    let found = if s.script.assist.dismissed == Some(cursor) {
+        Vec::new()
+    } else {
+        found
+    };
+    let calls = assist::signatures(docs, &s.script.editor, cursor);
+    if found.is_empty() && calls.is_empty() {
+        return None;
+    }
+    let choice = s.script.assist.choice.min(found.len().saturating_sub(1));
+    let mut accepted = None;
+    let area = egui::Area::new(egui::Id::unique("script-assist"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(at)
+        .constrain(true)
+        .show(ui.ctx(), |ui| {
+            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                ui.set_max_width(380.0);
+                let first = choice.saturating_sub(LISTED - 1);
+                for (i, c) in found.iter().enumerate().skip(first).take(LISTED) {
+                    let text = RichText::new(&c.label).monospace();
+                    if ui.selectable_label(i == choice, text).clicked() {
+                        accepted = Some(c.insert.clone());
+                    }
+                }
+                if found.len() > LISTED {
+                    ui.weak(format!("{} of {}; type to narrow", choice + 1, found.len()));
+                }
+                if let Some(c) = found.get(choice).filter(|c| !c.about.is_empty()) {
+                    ui.separator();
+                    ui.label(&c.about);
+                }
+                if found.is_empty() {
+                    for d in calls.iter().take(3) {
+                        ui.label(RichText::new(assist::call_text(d)).monospace().strong());
+                        if let Some((_, result)) = d.signature.split_once("->") {
+                            ui.weak(format!("returns {}", result.trim()));
+                        }
+                        ui.label(d.about);
+                    }
+                }
+            });
+        });
+    if let Some(with) = accepted {
+        accept(s, start, &with);
+    }
+    Some(area.response.rect)
+}
+
+fn accept(s: &mut AppState, start: usize, with: &str) {
+    let cursor = s.script.assist.cursor;
+    s.script.assist.cursor = assist::replace(&mut s.script.editor, start, cursor, with);
+    s.script.assist.choice = 0;
+    s.script.assist.place = true;
+    s.script.error_line = None;
+}
+
+/// The searchable function list; picking one writes its call at the cursor.
+fn browser(ui: &mut egui::Ui, s: &mut AppState) {
+    ui.horizontal(|ui| {
+        ui.strong("API");
+        ui.add(
+            egui::TextEdit::singleline(&mut s.script.assist.filter)
+                .hint_text("Search functions")
+                .desired_width(ui.available_width()),
+        );
+    });
+    let found = assist::search(documented(), &s.script.assist.filter);
+    ui.weak(format!("{} functions; click one to insert it", found.len()));
+    let mut insert = None;
+    let row = ui.text_style_height(&egui::TextStyle::Body) * 2.0 + 4.0;
+    egui::ScrollArea::vertical()
+        .id_salt("script-api")
+        .auto_shrink(false)
+        .show_rows(ui, row, found.len(), |ui, rows| {
+            for d in found.get(rows).unwrap_or_default() {
+                let name = if d.object.is_empty() {
+                    d.signature.to_string()
+                } else {
+                    format!("{}.{}", d.object, d.signature)
+                };
+                ui.vertical(|ui| {
+                    ui.set_height(row);
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    let title = egui::Button::new(RichText::new(name).monospace())
+                        .frame(false)
+                        .truncate();
+                    if ui
+                        .add(title)
+                        .on_hover_text(format!("{}\n\nExample: {}", d.about, d.example))
+                        .clicked()
+                    {
+                        insert = Some(assist::call_text(d));
+                    }
+                    ui.add(egui::Label::new(RichText::new(d.about).weak()).truncate());
+                });
+            }
+        });
+    if let Some(text) = insert {
+        if !s.script.running() && !s.script.recording() {
+            let at = s.script.assist.cursor.min(s.script.editor.chars().count());
+            s.script.assist.cursor = at;
+            accept(s, at, &text);
+        }
+    }
+}
+
 fn editor(ui: &mut egui::Ui, s: &mut AppState, height: f32, read_only: bool) {
     let settings = &s.settings.script;
     let font = egui::FontId::monospace(settings.editor_font_size);
+    let font_size = settings.editor_font_size;
     let numbers = settings.line_numbers;
     let error = s.script.error_line;
+    let id = egui::Id::unique(EDITOR);
+    let locked = read_only || s.script.running();
+    let focused = ui.memory(|m| m.has_focus(id)) || s.script.assist.place;
+    let popup = ui.data(|d| d.get_temp::<egui::Rect>(id));
+    let over_popup = popup.is_some_and(|r| {
+        ui.input(|i| i.pointer.interact_pos())
+            .is_some_and(|p| r.contains(p))
+    });
+    if focused && !locked && s.script.assist.dismissed != Some(s.script.assist.cursor) {
+        let (start, found) =
+            assist::completions(documented(), &s.script.editor, s.script.assist.cursor);
+        if !found.is_empty() && completion_keys(ui, s, found.len()) {
+            let choice = s.script.assist.choice.min(found.len() - 1);
+            if let Some(c) = found.get(choice) {
+                accept(s, start, &c.insert.clone());
+            }
+        }
+    }
+    if s.script.assist.place {
+        let mut state = egui::text_edit::TextEditState::load(ui.ctx(), id).unwrap_or_default();
+        let at = egui::text::CCursor::new(s.script.assist.cursor);
+        state
+            .cursor
+            .set_char_range(Some(egui::text::CCursorRange::one(at)));
+        state.store(ui.ctx(), id);
+        ui.memory_mut(|m| m.request_focus(id));
+        s.script.assist.place = false;
+    }
+    let mut at = None;
     egui::Frame::new()
         .fill(ui.visuals().extreme_bg_color)
         .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
@@ -247,67 +494,85 @@ fn editor(ui: &mut egui::Ui, s: &mut AppState, height: f32, read_only: bool) {
                 .show(ui, |ui| {
                     ui.horizontal_top(|ui| {
                         if numbers {
-                            let lines = s.script.editor.split('\n').count().max(1);
-                            let digits = lines.to_string().len().max(2);
-                            let mut job = egui::text::LayoutJob::default();
-                            let weak = ui.visuals().weak_text_color();
-                            for n in 1..=lines {
-                                let marked = error == Some(n);
-                                let format = egui::TextFormat {
-                                    font_id: font.clone(),
-                                    color: if marked { Color32::WHITE } else { weak },
-                                    background: if marked {
-                                        Color32::from_rgb(190, 50, 50)
-                                    } else {
-                                        Color32::TRANSPARENT
-                                    },
-                                    ..Default::default()
-                                };
-                                job.append(&format!("{n:>digits$}"), 0.0, format);
-                                if n < lines {
-                                    job.append(
-                                        "\n",
-                                        0.0,
-                                        egui::TextFormat {
-                                            font_id: font.clone(),
-                                            ..Default::default()
-                                        },
-                                    );
-                                }
-                            }
-                            ui.vertical(|ui| {
-                                // The text box's inner margin.
-                                ui.add_space(2.0);
-                                ui.add(egui::Label::new(job).extend().selectable(false));
-                            });
+                            line_numbers(ui, s, &font, error);
                         }
                         // No wrapping, so that the numbers stay beside their lines.
+                        let mark = if ui.visuals().dark_mode {
+                            Color32::from_rgb(110, 40, 40)
+                        } else {
+                            Color32::from_rgb(255, 205, 205)
+                        };
                         let mut unwrapped = |ui: &egui::Ui, text: &dyn egui::TextBuffer, _: f32| {
                             let color = ui.visuals().text_color();
-                            let job = egui::text::LayoutJob::simple(
-                                text.as_str().to_owned(),
-                                font.clone(),
-                                color,
-                                f32::INFINITY,
-                            );
+                            let job = highlighted(text.as_str(), &font, color, error, mark);
                             ui.fonts_mut(|f| f.layout_job(job))
                         };
-                        let rows = ((height / (settings.editor_font_size * 1.3)) as usize).max(4);
-                        let locked = read_only || s.script.running();
+                        let rows = ((height / (font_size * 1.3)) as usize).max(4);
                         let edit = egui::TextEdit::multiline(&mut s.script.editor)
-                            .id_salt("script-text")
+                            .id(id)
                             .font(font.clone())
                             .code_editor()
                             .frame(egui::Frame::NONE)
                             .desired_width(f32::INFINITY)
                             .desired_rows(rows)
                             .layouter(&mut unwrapped);
-                        if ui.add_enabled(!locked, edit).changed() {
+                        let out = ui.add_enabled_ui(!locked, |ui| edit.show(ui)).inner;
+                        if out.response.changed() {
                             s.script.error_line = None;
+                            s.script.assist.choice = 0;
+                            s.script.assist.dismissed = None;
+                        }
+                        if let Some(range) = out.cursor_range {
+                            let cursor = range.primary.index.0;
+                            if s.script.assist.cursor != cursor {
+                                s.script.assist.cursor = cursor;
+                                s.script.assist.choice = 0;
+                            }
+                        }
+                        if !locked && (ui.memory(|m| m.has_focus(id)) || over_popup) {
+                            let c = egui::text::CCursor::new(s.script.assist.cursor);
+                            let rect = out.galley.pos_from_cursor(c);
+                            at = Some(out.galley_pos + rect.left_bottom().to_vec2());
                         }
                     });
                 });
         });
+    let shown = at.and_then(|at| assistance(ui, s, at));
+    ui.data_mut(|d| match shown {
+        Some(r) => {
+            d.insert_temp(id, r);
+        }
+        None => d.remove::<egui::Rect>(id),
+    });
+}
+
+fn line_numbers(ui: &mut egui::Ui, s: &AppState, font: &egui::FontId, error: Option<usize>) {
+    let lines = s.script.editor.split('\n').count().max(1);
+    let digits = lines.to_string().len().max(2);
+    let mut job = egui::text::LayoutJob::default();
+    let weak = ui.visuals().weak_text_color();
+    let format = |color, background| egui::TextFormat {
+        font_id: font.clone(),
+        color,
+        background,
+        ..Default::default()
+    };
+    for n in 1..=lines {
+        let (color, background) = if error == Some(n) {
+            (Color32::WHITE, Color32::from_rgb(190, 50, 50))
+        } else {
+            (weak, Color32::TRANSPARENT)
+        };
+        job.append(&format!("{n:>digits$}"), 0.0, format(color, background));
+        if n < lines {
+            job.append("\n", 0.0, format(weak, Color32::TRANSPARENT));
+        }
+    }
+    ui.vertical(|ui| {
+        // The text box's inner margin.
+        ui.add_space(2.0);
+        ui.add(egui::Label::new(job).extend().selectable(false));
+    });
 }
 
 fn console(ui: &mut egui::Ui, s: &AppState) {
@@ -433,6 +698,12 @@ fn settings(ui: &mut egui::Ui, s: &mut AppState) {
         category(ui, "Limits of one run");
         changed |= whole(ui, "Operations", &mut c.limits.max_operations, 100_000.0);
         changed |= whole(ui, "Seconds", &mut c.limits.max_seconds, 1.0);
+        changed |= whole(
+            ui,
+            "Solver wait, seconds",
+            &mut c.limits.max_solver_seconds,
+            10.0,
+        );
         row(ui, "Output lines", |ui| {
             changed |= ui
                 .add(

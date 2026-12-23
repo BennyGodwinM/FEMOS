@@ -3,8 +3,10 @@
 
 mod app;
 mod basics;
+mod calc;
 mod io;
 mod model;
+mod object;
 mod results;
 mod strength;
 
@@ -97,6 +99,25 @@ objects! {
     LogObj => "log", "Log";
     StrengthObj => "strength", "Strength";
     AppObj => "app", "App";
+    MeshObj => "mesh", "Mesh";
+    GeometryObj => "geometry", "Geometry";
+    CadObj => "cad", "Cad";
+    ConnectObj => "connect", "Connect";
+    GroupObj => "groups", "Groups";
+    MeasureObj => "measure", "Measure";
+    AnalysisObj => "analysis", "Analyses";
+    SolveObj => "solve", "Solve";
+    PostObj => "post", "Post";
+    ChartObj => "chart", "Chart";
+    ChecksObj => "checks", "Checks";
+    CalcObj => "calc", "Calc";
+    LayoutObj => "layout", "Layout";
+    PrefsObj => "prefs", "Prefs";
+    LaminateObj => "laminate", "LaminateLib";
+    JointsObj => "joints", "JointsLib";
+    MetallicObj => "metallic", "MetallicLib";
+    FatigueObj => "fatigue", "FatigueLib";
+    PanelsObj => "panels", "PanelsLib";
 }
 
 pub(crate) type Fallible<T> = Result<T, Box<EvalAltResult>>;
@@ -212,6 +233,8 @@ fn register_all<H: Host>(engine: &mut Engine, ctx: &Ctx<H>, docs: &mut Vec<FnDoc
         },
         ctx,
     );
+    object::register(engine, docs, ctx);
+    calc::register(engine, docs);
 }
 
 pub(crate) fn register<H: Host>(engine: &mut Engine, ctx: &Ctx<H>) {
@@ -234,8 +257,10 @@ pub fn documented() -> Vec<FnDoc> {
         grants: Default::default(),
         limits: Default::default(),
         stop: Default::default(),
-        deadline: None,
+        deadline: Default::default(),
         operations: Default::default(),
+        waited: Default::default(),
+        refused: Default::default(),
     };
     let mut docs = Vec::new();
     register_all(&mut Engine::new_raw(), &ctx, &mut docs);
@@ -253,8 +278,10 @@ mod tests {
             grants: Default::default(),
             limits: Default::default(),
             stop: Default::default(),
-            deadline: None,
+            deadline: Default::default(),
             operations: Default::default(),
+            waited: Default::default(),
+            refused: Default::default(),
         };
         let mut engine = Engine::new_raw();
         register(&mut engine, &ctx);

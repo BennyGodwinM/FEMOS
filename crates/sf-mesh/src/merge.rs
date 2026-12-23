@@ -6,7 +6,7 @@ use crate::{invalid, Geo, Report, Result};
 use sf_model::*;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub enum Keep {
     #[default]
     Lowest,
@@ -14,7 +14,7 @@ pub enum Keep {
 }
 
 /// What to do when two coincident nodes are constrained differently.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub enum ConstraintRule {
     /// Merge; the kept node carries both sets of constraints.
     #[default]
@@ -23,7 +23,7 @@ pub enum ConstraintRule {
     KeepApart,
 }
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct MergeOptions {
     /// Nodes no farther apart than this are coincident.
     pub tolerance: f64,

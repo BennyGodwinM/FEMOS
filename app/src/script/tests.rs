@@ -103,7 +103,7 @@ fn unknown_and_unavailable_things_are_refused() {
     for (source, wanted) in [
         ("app.command(\"exit\");", "there is no command 'exit'"),
         ("app.command(\"preferences\");", "there is no command"),
-        ("app.run_analysis(1);", "not available yet"),
+        ("app.run_analysis(9);", "Analysis 9 does not exist"),
         ("app.capture(\"x.png\");", "pictures need the window"),
         ("app.output_set(9);", "there is no output set 9"),
     ] {
@@ -213,7 +213,7 @@ fn recording_a_new_model_replays_from_scratch() {
     commands::dispatch(&mut s, Command::Create(crate::entity::Kind::Group));
     commands::dispatch(&mut s, Command::Script(Action::ToggleRecord));
     let text = s.script.editor.clone();
-    assert!(text.contains("app.command(\"new\");"), "{text}");
+    assert!(text.contains("app.new_model();"), "{text}");
     let mut again = state();
     ok(&mut again, &text);
     assert_eq!(again.doc.model, s.doc.model, "{text}");
@@ -339,6 +339,82 @@ mod examples {
         assert!(csv.lines().count() > 3, "{out:?}");
     }
 
+    /// As `example`, with the solvers and Gmsh; `None`, saying so, without them.
+    fn solved(name: &str) -> Option<(TestDir, Vec<String>)> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let solvers = std::env::var_os(sf_solve::SOLVERS_ENV)
+            .map_or_else(|| root.join("solvers"), PathBuf::from);
+        let solvers = std::path::absolute(solvers).unwrap_or_else(|e| panic!("{e}"));
+        if ["mystran", "calculix", "gmsh"]
+            .iter()
+            .any(|k| !solvers.join(k).is_dir())
+        {
+            use std::io::Write;
+            let _ = writeln!(
+                std::io::stderr(),
+                "SKIPPED: example {name} needs the programs under {}",
+                solvers.display()
+            );
+            return None;
+        }
+        let dir = TestDir::new(&format!("example-{name}"));
+        let here = dir.path("scripts");
+        copy(&folder(), &here);
+        let script = here.join(format!("{name}.rhai"));
+        let source = read_script(&script).unwrap_or_else(|e| panic!("{e}"));
+        let mut s = AppState::new(crate::settings::Settings::default(), None);
+        s.settings.analysis.scratch_folder = dir.path("jobs").display().to_string();
+        s.solve.solver_dirs = vec![solvers];
+        let (r, out) = run_with(&mut s, &source, Some(script), &[]);
+        assert!(r.is_ok(), "{name}: {r:?}\n{out:?}");
+        Some((dir, out))
+    }
+
+    fn output(dir: &TestDir, name: &str) -> String {
+        std::fs::read_to_string(dir.path("scripts").join("output").join(name))
+            .unwrap_or_else(|e| panic!("{name}: {e}"))
+    }
+
+    #[test]
+    fn plate_hole_study() {
+        if let Some((dir, _)) = solved("plate_hole_study") {
+            let csv = output(&dir, "plate_hole.csv");
+            assert_eq!(csv.lines().count(), 4, "{csv}");
+        }
+    }
+
+    #[test]
+    fn solver_comparison() {
+        if let Some((dir, _)) = solved("solver_comparison") {
+            assert_eq!(output(&dir, "comparison.csv").lines().count(), 4);
+        }
+    }
+
+    #[test]
+    fn strength_report() {
+        if let Some((dir, _)) = solved("strength_report") {
+            let html = output(&dir, "strength.html");
+            assert!(html.contains("<html") && html.contains("2024-T3"), "{html}");
+        }
+    }
+
+    #[test]
+    fn composite_layup_sweep() {
+        let (dir, out) = example("composite_layup_sweep");
+        assert_eq!(
+            output(&dir, "layup_sweep.csv").lines().count(),
+            8,
+            "{out:?}"
+        );
+    }
+
+    #[test]
+    fn regression() {
+        if let Some((_dir, out)) = solved("regression") {
+            assert!(out.iter().any(|l| l.contains("All 6 numbers")), "{out:?}");
+        }
+    }
+
     #[test]
     fn every_example_is_tested() {
         let found = std::fs::read_dir(folder()).map(|d| {
@@ -346,6 +422,6 @@ mod examples {
                 .filter(|e| e.path().extension().is_some_and(|x| x == EXTENSION))
                 .count()
         });
-        assert_eq!(found.ok(), Some(4));
+        assert_eq!(found.ok(), Some(9));
     }
 }

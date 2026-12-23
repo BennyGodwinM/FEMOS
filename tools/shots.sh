@@ -198,3 +198,7 @@ shot post-averaging-options "$plate" --results "$extra/corner.F06" \
     --show "view:top,contour:1:Plate Top X Normal Stress,corners,pane:post"
 shot post-equilibrium "$extra/plate_pressure.inp" --solvers solvers --analyze 1 \
     --show "summary,bottom:520"
+shot script-completion $plate --show "script:width:700,script:type:model.add_,pane:script"
+shot script-api-browser $plate --show "script:width:760,script:browse:mesh,script:type:mesh.node(,pane:script"
+shot script-error-marker $plate \
+    --show "script:width:600,script:load:tools/script-demo/error.rhai,script:run,pane:script"

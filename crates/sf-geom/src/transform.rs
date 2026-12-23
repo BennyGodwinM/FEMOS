@@ -6,7 +6,7 @@ use crate::vec::*;
 use crate::{degenerate, invalid, next_id, GeomError, Geometry, Id, Result, V3};
 use std::collections::{BTreeMap, BTreeSet};
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Transform {
     Move(V3),
     /// About the axis through `origin`, degrees.

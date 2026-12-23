@@ -7,8 +7,8 @@ has_children: true
 # Scripting
 
 Scripts are written in [Rhai](https://rhai.rs), a small language that reads like
-the C family, and saved as `.rhai` files. They can build and edit models, import
-and export decks, read results, run hand calculations and drive the window. The
+the C family, and saved as `.rhai` files. They can build and edit models, make
+geometry and meshes, run the solvers, check strength and drive the window. The
 full list of functions is the [API reference](api.md), generated from the code.
 
 ## Run a script
@@ -19,7 +19,7 @@ full list of functions is the [API reference](api.md), generated from the code.
 * Without the window:
 
 ```
-stressfield [model file] --run script.rhai [--arg name=value]... [--allow <folder>]...
+stressfield [model file] --run script.rhai [--arg name=value]... [--allow <folder>]... [--json]
 ```
 
 A worked run is in [tutorial 8](../tutorials/08-scripting.md).
@@ -27,7 +27,7 @@ A worked run is in [tutorial 8](../tutorials/08-scripting.md).
 ## First script
 
 ```rust
-// stressfield-api: 1.0
+// stressfield-api: 1.1
 let al = model.add_isotropic("Aluminium", 72000.0, 0.33, 2.8e-9);
 let skin = model.add_shell_property("Skin", al, 2.0);
 let n = [];
@@ -38,15 +38,22 @@ model.add_element("Quad4", skin, n);
 print(`Mass: ${model.mass_summary().mass}`);
 ```
 
+While you type, the Script pane offers the functions that fit and shows the
+signature of the current call; its **?** button opens a searchable list of every
+function, and the line of an error is marked.
+
 ## What a script can reach
 
-No network and no other programs. Files only in the model's folder, the scripts
-folder, the script's folder and folders you add. It cannot write programs or
-command files, or change settings. There are limits on operations, time and
-output. A script **can** change or delete anything in the open model and overwrite
-files in the granted folders: read other people's scripts before running them.
+No network. The only programs it can cause to run are the solvers and Gmsh, and
+only ones you have named or allowed; a run without a window needs
+`--trust <program>=<sha256>` or the setting `analysis.approved` for any other.
+Files only in the model's folder, the scripts folder, the script's folder and
+folders you add. It cannot write programs or command files, or change protected
+settings. There are limits on operations, script time, solver waiting time and
+output. A script **can** change or delete anything in the open model and
+overwrite files in the granted folders: read other people's scripts before
+running them.
 
-## Not available from scripts yet
-
-Running a solver, meshing tools, geometry and CAD import, most strength
-calculators of the pane, and writing strength check definitions field by field.
+Exit codes, `--json`, the version and deprecation rules and the table of which
+menu command maps to which function are in
+[SCRIPTING.md](https://github.com/BennyGodwinM/stressfield/blob/main/docs/SCRIPTING.md).

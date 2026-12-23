@@ -81,6 +81,12 @@ impl Default for StrengthState {
 }
 
 impl StrengthState {
+    /// Whether checks are running.
+    #[cfg(test)]
+    pub fn running(&self) -> bool {
+        self.job.is_some()
+    }
+
     /// Forgets answers that belonged to another document.
     pub fn reset(&mut self) {
         *self = StrengthState {
@@ -224,6 +230,9 @@ fn finish(s: &mut AppState, answers: Vec<(u32, Answer)>, revision: u64) {
                 }
             }
             Err(why) => s.log.error(format!("Check {id} did not run: {why}")),
+        }
+        if answer.is_ok() {
+            crate::script::record::checked(s, &[*id]);
         }
     }
     let before = s.doc.revision();

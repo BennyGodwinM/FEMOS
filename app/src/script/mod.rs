@@ -2,11 +2,18 @@
 //! where scripts may work. The object model itself is `sf_script`.
 
 pub(crate) mod app_api;
+pub mod assist;
 pub mod cli;
 mod host;
+mod object;
+mod ops;
 pub mod record;
 pub mod run;
 
+#[cfg(test)]
+mod coverage;
+#[cfg(test)]
+mod object_tests;
 #[cfg(test)]
 mod tests;
 
@@ -134,6 +141,10 @@ pub struct ScriptState {
     /// Script files of the scripts folder, read when the pane asks.
     pub files: Option<Vec<PathBuf>>,
     pub show_settings: bool,
+    /// What the last successful script returned, for `--json`.
+    pub returned: serde_json::Value,
+    /// Completion, signature help and the API browser.
+    pub assist: assist::Assist,
 }
 
 impl Default for ScriptState {
@@ -151,6 +162,8 @@ impl Default for ScriptState {
             view_rect: None,
             files: None,
             show_settings: false,
+            returned: serde_json::Value::Null,
+            assist: Default::default(),
         }
     }
 }
@@ -349,6 +362,10 @@ pub enum Show {
     Record,
     StopRecording,
     Command(String),
+    /// Put text at the end of the editor, with the cursor after it.
+    Type(String),
+    /// Open the API browser with a search.
+    Browse(String),
     /// Width of the right-hand panes.
     Width(f32),
     Settings,
@@ -366,6 +383,8 @@ impl Show {
             ["command", name] => Show::Command((*name).to_string()),
             ["width", w] => Show::Width(w.parse().ok().filter(|w| (220.0..=800.0).contains(w))?),
             ["settings"] => Show::Settings,
+            ["type", text @ ..] if !text.is_empty() => Show::Type(text.join(":")),
+            ["browse", words @ ..] => Show::Browse(words.join(" ")),
             _ => return None,
         })
     }
@@ -401,6 +420,18 @@ impl Show {
                 false,
             ),
             Show::Settings => s.script.show_settings = true,
+            Show::Type(text) => {
+                if !s.script.editor.ends_with('\n') {
+                    s.script.editor.push('\n');
+                }
+                s.script.editor.push_str(text);
+                s.script.assist.cursor = s.script.editor.chars().count();
+                s.script.assist.place = true;
+            }
+            Show::Browse(words) => {
+                s.script.assist.browser = true;
+                s.script.assist.filter = words.clone();
+            }
         }
     }
 }

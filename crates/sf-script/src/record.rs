@@ -6,6 +6,17 @@ use crate::convert;
 use crate::entities::{self, Kind, KINDS};
 use sf_model::Model;
 
+/// The parts of a model that are not entities of a kind.
+pub const SECTIONS: [&str; 7] = [
+    "functions",
+    "geometry",
+    "connections",
+    "group_rules",
+    "colors",
+    "solid_options",
+    "bush_data",
+];
+
 fn same(old: &Model, new: &Model, kind: Kind, id: u32) -> bool {
     match kind {
         Kind::CoordSys => old.coord_systems.get(&id) == new.coord_systems.get(&id),
@@ -58,6 +69,19 @@ pub fn changes(old: &Model, new: &Model) -> Vec<String> {
     if old.passthrough != new.passthrough {
         if let Ok(v) = serde_json::to_value(&new.passthrough) {
             out.push(format!("model.set_passthrough({});", convert::literal(&v)));
+        }
+    }
+    // Everything else of the model, a section at a time.
+    let whole = |m: &Model| serde_json::to_value(m).unwrap_or_default();
+    let (a, b) = (whole(old), whole(new));
+    for name in SECTIONS {
+        if a.get(name) != b.get(name) {
+            let value = b.get(name).cloned().unwrap_or_default();
+            out.push(format!(
+                "model.set_section({}, {});",
+                convert::quote(name),
+                convert::literal(&value)
+            ));
         }
     }
     out

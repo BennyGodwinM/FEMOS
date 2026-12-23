@@ -155,12 +155,12 @@ pub(crate) fn register_io<H: Host>(r: &mut Reg, ctx: &Ctx<H>) {
         "Replaces the model (and its results) with a native .sfm file.",
         "io.load(\"wing.sfm\");",
         |c, p: S| -> () {
-            let path = c.grants.resolve(&p, false).map_err(fail)?;
+            let path = c.path(&p, false)?;
             c.host(|h| h.load_model(&path))
         }
     );
     f!("save(path)", "Saves model and results in the native format. The previous file is kept as a backup by the application.", "io.save(\"wing.sfm\");", |c, p: S| -> () {
-        let mut path = c.grants.resolve(&p, true).map_err(fail)?;
+        let mut path = c.path(&p, true)?;
         if path.extension().is_none() {
             path.set_extension("sfm");
         }
@@ -168,8 +168,9 @@ pub(crate) fn register_io<H: Host>(r: &mut Reg, ctx: &Ctx<H>) {
         c.host(|h| h.save_model(&path))
     });
     f!("import_deck(path) -> warnings", "Replaces the model with a Nastran (.bdf .dat .nas) or CalculiX (.inp) deck. Returns the importer's warnings.", "for w in io.import_deck(\"plate.bdf\") { print(w); }", |c, p: S| -> Array {
-        let path = c.grants.resolve(&p, false).map_err(fail)?;
-        check_includes(&c.grants, &path).map_err(fail)?;
+        let path = c.path(&p, false)?;
+        check_includes(&c.grants, &path)
+            .map_err(|e| c.failure(format!("{} {e}", crate::REFUSED)))?;
         c.host(|h| {
             let (model, warnings) = match dialect(&path) {
                 Dialect::Nastran => sf_nastran::read_bdf_file(&path).map(|i| (i.model, i.warnings)).map_err(|e| e.to_string())?,
@@ -190,7 +191,7 @@ pub(crate) fn register_io<H: Host>(r: &mut Reg, ctx: &Ctx<H>) {
     for with_analysis in [false, true] {
         let c = ctx.clone();
         let export = move |p: &str, analysis: Option<i64>| -> Fallible<Array> {
-            let path = c.grants.resolve(p, true).map_err(fail)?;
+            let path = c.path(p, true)?;
             let analysis = analysis.map(id).transpose()?;
             c.host(|h| {
                 let model = h.model();
@@ -263,7 +264,7 @@ pub(crate) fn register_file<H: Host>(r: &mut Reg, ctx: &Ctx<H>) {
     }
 
     fn write<H: Host>(c: &Ctx<H>, path: &str, content: &str, append: bool) -> Fallible<()> {
-        let path = c.grants.resolve(path, true).map_err(fail)?;
+        let path = c.path(path, true)?;
         make_parent(&path).map_err(fail)?;
         let mut all = if append && path.exists() {
             text(&path, 0).map_err(fail)?
@@ -292,7 +293,7 @@ pub(crate) fn register_file<H: Host>(r: &mut Reg, ctx: &Ctx<H>) {
         "The whole content of a text file.",
         "let t = file.read_text(\"loads.csv\");",
         |c, p: S| -> String {
-            let path = c.grants.resolve(&p, false).map_err(fail)?;
+            let path = c.path(&p, false)?;
             text(&path, c.limits.max_string).map_err(fail)
         }
     );
@@ -328,12 +329,12 @@ pub(crate) fn register_file<H: Host>(r: &mut Reg, ctx: &Ctx<H>) {
         "exists(path) -> bool",
         "Whether a file or folder exists.",
         "if file.exists(\"a.sfm\") { io.load(\"a.sfm\"); }",
-        |c, p: S| -> bool { Ok(c.grants.resolve(&p, false).map_err(fail)?.exists()) }
+        |c, p: S| -> bool { Ok(c.path(&p, false)?.exists()) }
     );
     for filtered in [false, true] {
         let c = ctx.clone();
         let list = move |folder: &str, extension: &str| -> Fallible<Array> {
-            let path = c.grants.resolve(folder, false).map_err(fail)?;
+            let path = c.path(folder, false)?;
             let entries =
                 std::fs::read_dir(&path).map_err(|e| fail(format!("{}: {e}", path.display())))?;
             let wanted = extension.trim_start_matches('.');

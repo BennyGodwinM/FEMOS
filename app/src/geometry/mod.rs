@@ -26,7 +26,7 @@ use sf_model::{Id, Model, V3};
 pub use form::FormKind;
 
 /// Which way geometry is picked for a list of ids.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum On {
     Point,
     Curve,
@@ -57,7 +57,7 @@ impl On {
 }
 
 /// One change to the model.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Op {
     /// Coordinates in coordinate system `cs`.
     Point {

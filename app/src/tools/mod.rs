@@ -21,7 +21,7 @@ use sf_model::assembly::{AutoBy, ConnectionKind, GroupOp, GroupRule, Related};
 use sf_model::Id;
 
 /// The dialogs of this module.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Dialog {
     AutoConnect,
     ConnectionProperty,
@@ -171,7 +171,12 @@ pub fn open(s: &mut AppState, dialog: Dialog) {
 pub fn apply(s: &mut AppState) {
     let Some(dialog) = s.tools.open else { return };
     let form = s.tools.form.clone();
+    crate::script::record::flush(s);
+    let picked: Vec<_> = s.doc.selection.items.iter().copied().collect();
     let result = ops::apply(s, dialog, &form);
+    if result.is_ok() {
+        crate::script::record::tool(s, dialog, &form, &picked);
+    }
     report(s, dialog, result);
 }
 

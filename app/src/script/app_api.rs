@@ -236,6 +236,6 @@ pub fn call(
             view(s)?.display.deform = false;
             Ok(Value::Null)
         }
-        other => Err(format!("app.{other} is not available")),
+        _ => super::object::call(s, name, args, replaced),
     }
 }

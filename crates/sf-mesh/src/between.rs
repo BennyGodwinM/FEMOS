@@ -7,7 +7,7 @@ use crate::vec::*;
 use crate::{invalid, stations, Alloc, Geo, IdRules, MeshError, Report, Result};
 use sf_model::*;
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct BetweenOptions {
     /// Property of the new elements, 0 for none.
     pub pid: Id,

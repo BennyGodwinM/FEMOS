@@ -24,7 +24,7 @@ use crate::error::invalid;
 use crate::LamError;
 
 /// Motion of one corner node in the element system.
-#[derive(Clone, Copy, PartialEq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct NodeMotion {
     /// Position in the element plane.
     pub xy: [f64; 2],
@@ -35,7 +35,7 @@ pub struct NodeMotion {
 }
 
 /// Strain of the reference surface.
-#[derive(Clone, Copy, PartialEq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct ShellStrain {
     /// (εx, εy, γxy).
     pub eps0: [f64; 3],

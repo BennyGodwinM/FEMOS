@@ -117,7 +117,7 @@ struct Job {
 pub struct Dialog {
     pub path: PathBuf,
     job: Option<Job>,
-    message: Option<String>,
+    pub(crate) message: Option<String>,
 }
 
 fn name(path: &Path) -> String {
@@ -134,6 +134,13 @@ pub fn pick(s: &mut AppState) {
         .pick_file();
     if let Some(path) = found {
         open(s, path);
+    }
+}
+
+impl Dialog {
+    /// Whether the file is being read.
+    pub fn running(&self) -> bool {
+        self.job.is_some()
     }
 }
 

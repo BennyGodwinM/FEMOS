@@ -95,7 +95,9 @@ fn read<H: Host, R>(c: &Ctx<H>, f: impl FnOnce(&Results) -> Result<R, String>) -
 }
 
 pub(crate) fn load<H: Host>(c: &Ctx<H>, grants: &Grants, path: &str) -> Fallible<i64> {
-    let path = grants.resolve(path, false).map_err(fail)?;
+    let path = grants
+        .resolve(path, false)
+        .map_err(|e| c.failure(format!("{} {e}", crate::REFUSED)))?;
     c.host(|h| {
         let (mut results, warnings) = read_results(&path, h.model())?;
         for w in warnings {

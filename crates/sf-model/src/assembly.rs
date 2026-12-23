@@ -150,7 +150,7 @@ pub fn apply_group_rules(model: &mut Model) {
     model.group_rules.retain(|g, _| groups.contains_key(g));
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum GroupOp {
     Union,
     Intersection,
@@ -243,7 +243,7 @@ pub fn group_operation(model: &mut Model, op: GroupOp, ids: &[Id]) -> Option<Id>
 }
 
 /// What can be added to a group from what it already holds.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Related {
     /// The nodes of the group's elements.
     NodesOfElements,
@@ -329,7 +329,7 @@ pub fn add_related(model: &mut Model, group: Id, what: Related) -> Option<(usize
 }
 
 /// How groups are made automatically.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum AutoBy {
     Property,
     Material,

@@ -2664,6 +2664,7 @@ dependencies = [
 name = "sf-mesh"
 version = "0.1.0"
 dependencies = [
+ "serde",
  "sf-f06",
  "sf-model",
  "sf-nastran",

@@ -70,7 +70,7 @@ pub(crate) fn invalid<T>(text: impl Into<String>) -> Result<T> {
 }
 
 /// What an operation did.
-#[derive(Clone, PartialEq, Debug, Default)]
+#[derive(Clone, PartialEq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Report {
     pub created_nodes: Vec<Id>,
     pub created_elements: Vec<Id>,
@@ -131,14 +131,14 @@ impl Report {
 }
 
 /// Where new ids come from.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct IdRule {
     /// 0: one past the largest id in use. Otherwise the first free id at or
     /// above this one.
     pub start: Id,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct IdRules {
     pub node: IdRule,
     pub element: IdRule,

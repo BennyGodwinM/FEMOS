@@ -5,7 +5,7 @@ use crate::{invalid, Geo, MeshError, Result};
 use sf_model::{CoordKind, Id, Model, V3};
 
 /// A movement, given in coordinate system `cs` (0 = basic).
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Transform {
     /// In a rectangular system, `vector` is along its axes. In a cylindrical or
     /// spherical one it is added to the point's coordinates (radius, angles in

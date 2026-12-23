@@ -1,9 +1,11 @@
 //! Running analyses: the queue of jobs, the questions asked before a run, and
 //! attaching results to the document. The pane is `panes/analysis_manager.rs`.
 
+pub mod approve;
 pub mod forms;
 pub mod formulation;
 pub mod run;
+pub mod scripted;
 pub mod setup;
 #[cfg(test)]
 mod tests;
@@ -63,6 +65,8 @@ pub struct AnalysisSettings {
     /// Rules about known solver weaknesses.
     pub checks: sf_solve::CheckRules,
     pub trusted: Vec<Trusted>,
+    /// Programs approved ahead of time by path and SHA-256 (`--trust`).
+    pub approved: Vec<approve::Approved>,
 }
 
 impl Default for AnalysisSettings {
@@ -82,6 +86,7 @@ impl Default for AnalysisSettings {
             ask_before_closing_with_jobs: true,
             checks: Default::default(),
             trusted: Vec::new(),
+            approved: Vec::new(),
         }
     }
 }
@@ -149,6 +154,8 @@ pub struct JobEntry {
     cancel: Arc<AtomicBool>,
     rx: Option<Receiver<run::Msg>>,
     thread: Option<JoinHandle<()>>,
+    /// Started by a script, which alone collects it.
+    pub scripted: bool,
     /// The document the job was taken from, and its state then.
     generation: u64,
     revision: u64,
@@ -389,6 +396,11 @@ fn say(s: &mut AppState, level: Level, text: String) {
 /// Checks analysis `id` and puts it in the queue. Returns false, having said
 /// why, when it cannot run.
 pub fn analyze(s: &mut AppState, id: Id) -> bool {
+    crate::script::record::analyzed(s, id);
+    queue(s, id, false)
+}
+
+fn queue(s: &mut AppState, id: Id, scripted: bool) -> bool {
     let Some(analysis) = s.doc.model.analyses.get(&id).cloned() else {
         say(s, Level::Error, format!("Analysis {id} does not exist."));
         return false;
@@ -461,7 +473,10 @@ pub fn analyze(s: &mut AppState, id: Id) -> bool {
         id: s.solve.next,
         title: format!("{id}..{}", spec.analysis.title),
         solver: def.name.to_string(),
-        state: if !warnings.is_empty() && s.settings.analysis.ask_on_warnings && !s.solve.unattended
+        state: if !warnings.is_empty()
+            && s.settings.analysis.ask_on_warnings
+            && !s.solve.unattended
+            && !scripted
         {
             State::AskWarnings
         } else {
@@ -484,6 +499,7 @@ pub fn analyze(s: &mut AppState, id: Id) -> bool {
         cancel: Arc::default(),
         rx: None,
         thread: None,
+        scripted,
         generation: s.solve.generation,
         revision: s.doc.revision(),
     };
@@ -581,7 +597,7 @@ pub fn answer_closing(s: &mut AppState, cancel_jobs: bool) {
     }
     // Running jobs end on their own threads; wait so that nothing is left.
     shutdown(s);
-    collect(s);
+    collect(s, false);
     crate::commands::dispatch(s, command);
 }
 
@@ -632,7 +648,8 @@ fn permitted(s: &mut AppState, index: usize) -> bool {
         return false;
     }
     if setup::is_trusted(&s.settings.analysis.trusted, &program)
-        || (s.solve.unattended && program.how.named_by_caller())
+        || ((s.solve.unattended || s.solve.jobs[index].scripted) && program.how.named_by_caller())
+        || approve::is_approved(&s.settings.analysis.approved, &program.path)
     {
         return true;
     }
@@ -641,10 +658,7 @@ fn permitted(s: &mut AppState, index: usize) -> bool {
     if s.solve.unattended {
         j.state = State::Failed;
         j.spec = None;
-        let text = format!(
-            "{} has not been allowed to run. Run it once from the window and confirm it, or name its folder with --solvers.",
-            program.path.display()
-        );
+        let text = approve::refusal(&program.path);
         j.errors.push(text.clone());
         say(s, Level::Error, text);
     } else {
@@ -717,14 +731,14 @@ fn start_queued(s: &mut AppState, inline: bool) {
 }
 
 /// Takes what the running jobs have sent.
-fn collect(s: &mut AppState) {
+fn collect(s: &mut AppState, scripted: bool) {
     let keep = s.settings.analysis.log_lines as usize;
     let mut finished = Vec::new();
     for j in s
         .solve
         .jobs
         .iter_mut()
-        .filter(|j| j.state == State::Running)
+        .filter(|j| j.state == State::Running && j.scripted == scripted)
     {
         let Some(rx) = &j.rx else { continue };
         // Bounded, so a solver that prints without end cannot hold the window.
@@ -879,7 +893,7 @@ fn attach(
         s.log.warn(format!("Analysis {title} gave no output sets."));
         return;
     }
-    if s.doc.revision() != revision {
+    if s.doc.revision() != revision && !s.script.running() {
         s.log.warn(
             "The model was changed while the job ran; the results belong to the model as it was.",
         );
@@ -939,7 +953,7 @@ pub fn poll(s: &mut AppState) {
     if s.solve.active() == 0 {
         return;
     }
-    collect(s);
+    collect(s, false);
     start_queued(s, false);
 }
 
@@ -1017,7 +1031,7 @@ pub fn run_blocking(s: &mut AppState, which: &[Which]) -> bool {
         ok &= analyze(s, id);
         while s.solve.jobs.iter().skip(first).any(|j| !j.state.finished()) {
             start_queued(s, true);
-            collect(s);
+            collect(s, false);
         }
         ok &= s
             .solve

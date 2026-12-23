@@ -16,7 +16,7 @@ use sf_model::sf_geom::transform::Transform;
 use sf_model::{Id, MaterialData, Model, PropertyData, V3};
 
 /// What Tools > Measure measures.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub enum MeasureWhat {
     #[default]
     Nodes,
@@ -49,7 +49,7 @@ impl MeasureWhat {
 }
 
 /// What nodes are projected onto.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub enum Target {
     #[default]
     Plane,
@@ -78,7 +78,7 @@ impl Target {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub enum CalculateWhat {
     #[default]
     Expression,
@@ -102,7 +102,7 @@ impl CalculateWhat {
 }
 
 /// Rename, copy or delete.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub enum Keep {
     #[default]
     Rename,
@@ -122,7 +122,7 @@ impl Keep {
 }
 
 /// Everything the dialogs hold.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Form {
     /// Pick boxes: empty means the current selection.
     pub nodes: String,

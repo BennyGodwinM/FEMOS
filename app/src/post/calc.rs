@@ -396,7 +396,7 @@ pub fn calculate(
 
 // ------------------------------------------------- envelopes and combinations
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub enum Envelope {
     #[default]
     Max,

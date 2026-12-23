@@ -131,7 +131,7 @@ pub fn nodes_on_line(
 }
 
 /// Everything needed to make one element from picked nodes.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct NewElement {
     pub kind: ElementKind,
     pub pid: Id,

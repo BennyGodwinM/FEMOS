@@ -393,7 +393,7 @@ pub fn to_linear(model: &mut Model, elements: Option<&[Id]>) -> Result<Report> {
 // --------------------------------------------------------- split and combine
 
 /// Which diagonal a quadrilateral is split along.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub enum Diagonal {
     #[default]
     Shortest,
@@ -565,7 +565,7 @@ pub fn split_quads(
     Ok(report)
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct CombineOptions {
     /// Largest angle between the two triangles' normals, degrees.
     pub max_fold: f64,

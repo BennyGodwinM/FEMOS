@@ -105,7 +105,7 @@ fn begin(s: &mut AppState, source: String, file: Option<PathBuf>, args: BTreeMap
                 replies,
                 thread_stop,
             )));
-            let result = sf_script::run(&host, &source, &options);
+            let result = sf_script::run_value(&host, &source, &options);
             let (doc, replaced) = match host.try_borrow_mut() {
                 Ok(mut h) => (std::mem::take(&mut h.doc), h.replaced),
                 Err(_) => (Box::default(), false),
@@ -184,6 +184,7 @@ pub fn run_blocking(
             }) => return finish(s, *doc, replaced, result),
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => {
+                crate::solve::scripted::end(s);
                 s.script.running = None;
                 return Err(ScriptError::new(
                     ErrorKind::Internal,
@@ -217,14 +218,28 @@ fn app_call(s: &mut AppState, mut doc: Box<Document>, name: &str, args: &[Value]
 }
 
 /// Applies a successful run as one undo step; a failed one changes nothing.
-fn finish(s: &mut AppState, doc: Document, replaced: bool, result: Outcome) -> Outcome {
+fn finish(
+    s: &mut AppState,
+    doc: Document,
+    replaced: bool,
+    result: Result<Value, ScriptError>,
+) -> Outcome {
     let Some(mut running) = s.script.running.take() else {
-        return result;
+        return result.map(drop);
     };
     if let Some(c) = running.capture.take() {
         s.doc = c.own;
     }
     let name = running.name;
+    // No solver outlives the run that started it.
+    let cut = crate::solve::scripted::end(s);
+    if cut > 0 {
+        s.log.warn(format!(
+            "{cut} solver job(s) the script did not wait for were cancelled."
+        ));
+    }
+    s.script.returned = Value::Null;
+    let result = result.map(|v| s.script.returned = v);
     let result = result.and_then(|()| {
         if (s.solve.generation, s.doc.revision()) == running.state {
             Ok(())
@@ -342,6 +357,7 @@ pub fn poll(s: &mut AppState, ctx: &egui::Context) {
             }
             Err(mpsc::TryRecvError::Empty) => break,
             Err(mpsc::TryRecvError::Disconnected) => {
+                crate::solve::scripted::end(s);
                 s.script.running = None;
                 s.log
                     .error("The script thread ended unexpectedly; the model is unchanged.");

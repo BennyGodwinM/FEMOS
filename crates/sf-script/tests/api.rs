@@ -137,7 +137,7 @@ fn a_script_for_a_newer_api_does_not_run_at_all() {
         let e = result.unwrap_err();
         assert_eq!((e.kind, e.line), (ErrorKind::Version, Some(1)));
         assert!(
-            e.message.contains("needs scripting API") && e.message.contains("provides API 1.0"),
+            e.message.contains("needs scripting API") && e.message.contains("provides API 1.1"),
             "{e}"
         );
         assert!(host.model.nodes.is_empty());
@@ -357,4 +357,17 @@ fn the_reference_is_up_to_date() {
         .unwrap_or_default()
         .replace("\r\n", "\n");
     assert!(kept == now, "docs/scripting-api.md is out of date: run `cargo test -p sf-script` with SF_SCRIPT_BLESS=1");
+}
+
+#[test]
+fn every_registered_function_is_in_the_reference() {
+    let reference = sf_script::docs::markdown();
+    for d in sf_script::documented() {
+        let name = if d.object.is_empty() {
+            d.signature.to_string()
+        } else {
+            format!("{}.{}", d.object, d.signature)
+        };
+        assert!(reference.contains(&format!("### `{name}`")), "{name}");
+    }
 }
