@@ -677,3 +677,29 @@ Owner decisions relayed by session 1 (their words quoted there): keep all
 three optional solvers (Elmer download pinned to a hash; Code_Aster and the
 OpenRadioss fork as bring-your-own); licence positions accepted; Fortran
 compiler "Sure" (relay only: ask the owner here before installing).
+
+### Addendum 7 to HAND-OVER 2 (2026-12-23): click-through, second pass
+Commits since Addendum 6: 2fc0268 scripting API 1.1; 603c247 NASTRAN-95
+built from NASA source (WinLibs GCC 16.2.0 in git-ignored `solvers/gcc`,
+owner approved), windowless real-input harness `app/src/testing/`, Nuxt UI
+styling (owner: "Use Nuxt UI feel"; default primary stays #4C9AFF);
+f4d568d relative paths in docs.
+Driven on screen with the real mouse by the lead (build of 10:55):
+Analysis Manager > Analyze > Run it; results shown automatically
+(deformed + contour of Total Translation, max 4.6719 at node 22, choices
+logged); pane tab switch; typing 15 into Deform > Percent applied; Messages
+pane dragged out to float, docking guides shown, dropped on the bottom
+guide and docked. All worked.
+Still wrong:
+1. Windows accessibility hit-test at a modal's buttons ("Run it") still
+   returns the Analysis Manager window behind it (the in-process harness
+   passes; real UI Automation does not). Content behind the modal is now
+   correctly disabled.
+2. Deform > Percent shows "15.000001" after typing 15 (single-precision
+   round trip in the field's display).
+3. NASTRAN-95 patch 06 changes NASA's decomposition code (always reload):
+   cause of the original 1% error not established; treat the solver as
+   experimental until understood. Demo d14011a unexplained.
+Running: Elmer translator + optional-solver framework + Criteria / Vector /
+Freebody displays (one worker); Public Sans font bundling (owner approved).
+Owner asked for an acronym name like FEMAP: options proposed, awaiting choice.
