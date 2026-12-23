@@ -460,3 +460,37 @@ it: if the request times out, carry on and record it as owed.
   `stressfield <deck> --results <file> --show "contour:1:T3 Translation,deform:auto" --shot out.png`.
 - An outside source check found a wrong constant that every internal check
   had passed; keep doing source audits for anything empirical.
+
+### Addendum to HAND-OVER 2 (session 2 kept leading; 2026-12-23)
+Session 2 could not start session 3 (the app refuses a session start from a
+session that was itself started by another one while the owner is on Remote
+Control), so it carried on. A paste-ready brief for a fresh lead is in the
+shared notes folder as `session-3-brief.md`.
+
+Since the hand-over text above was written, verified by the lead and pushed:
+K post-processing and entity editors, Q2 robustness, S3 strength checks
+(commit 607c042), Q4b scale fixes (sf-model in a06c551, sf-scene in 607c042),
+and an app follow-up pass (96754f7: indexed picking in the view, check
+defaults sourced from the crates, checks under autosave and atomic saves,
+save guard for imported models, include rule, load combinations, paint-panic
+containment). App tests: 124 pass.
+
+Running now (reports come to session 2):
+| Worker | Writes to | Review focus |
+|---|---|---|
+| Q5 scripting API | `crates/sf-script`, `app/src/script/`, `panes/script.rs`, `docs/SCRIPTING.md`, `docs/scripting-api.md`, `examples/scripts/` | sandbox refusals, one undo step per run, headless exit codes, recording round trip |
+| Stage 2 mesh tools | `crates/sf-mesh`, `app/src/meshing/`, `panes/meshing_toolbox.rs`, `docs/theory/mesh-quality.md` | positive Jacobians, renumber keeps references, MYSTRAN solve of a tool-built plate, 1M-node merge time |
+| J1 solver runner (session 1) | `crates/sf-solve`, sf-nastran, sf-calculix, `docs/SOLVERS.md`, `docs/BENCHMARKS.md` | as above; NOT reported yet, so the Analysis Manager has not started |
+
+Open problems:
+- **Build output in the repo**: commit a06c551 pushed 338 files under
+  `tools/bigmodel/target/` by mistake (compiler output only). The cleanup
+  (`git rm -r --cached tools/bigmodel/target`, add `/tools/*/target/` to
+  `.gitignore`, add `.gitattributes`) was blocked by the permission
+  classifier; the owner has been asked. Until then stage by explicit path and
+  never `git add tools/bigmodel`.
+- Known gaps recorded by workers: no Windows session-end hook (winit 0.30.13);
+  laminate and buckling checks do not work on CalculiX results; CBUSH with CID
+  is not imported; corner/centroid results and axis-aware nodal averaging are
+  missing; label culling in the view is still linear; toolbars and panes do
+  not float or dock by dragging; real-mouse click-through still owed.
