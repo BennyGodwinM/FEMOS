@@ -136,7 +136,7 @@ in `docs/theory/` for the user guide.
 | Package | Crate | State |
 |---|---|---|
 | S1. Laminate, ILS, ILT calculations | `crates/sf-laminate` | wave 1b |
-| S2. Fastener and bonded joint calculations | `crates/sf-joints` | wave 1b |
+| S2. Fastener and bonded joint calculations | `crates/sf-joints` | done, tests re-run (28 pass); five flexibility values recomputed by hand |
 | S3. Strength-check panes and contour output in the app | `app` | after stage 1 |
 
 ## Open fix list (small items found in review)
@@ -155,3 +155,9 @@ in `docs/theory/` for the user guide.
   S6-only meshes; beam section-force component order is partly unverified.
   `names` lacks strain and nodal-force names (readers invented consistent
   ones; fold them into `names` when the contract is next opened).
+- `sf-joints`: the fastener flexibility formulas (Huth, Swift, Tate-Rosenfeld,
+  Boeing, Grumman) are implemented as quoted from memory and checked for
+  dimensions, magnitude and by hand recomputation, but NOT yet compared with
+  the printed sources. Do that before the guide presents them as verified.
+  Only Huth covers double shear. No prying or contact. Thermal mismatch is in
+  Volkersen only.
