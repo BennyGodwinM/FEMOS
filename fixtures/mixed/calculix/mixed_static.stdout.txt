@@ -1,0 +1,84 @@
+
+************************************************************
+
+CalculiX Version 2.24, Copyright(C) 1998-2026 Guido Dhondt
+CalculiX comes with ABSOLUTELY NO WARRANTY. This is free
+software, and you are welcome to redistribute it under
+certain conditions, see gpl.htm
+
+************************************************************
+
+You are using an executable made on Nov 15 2026 15:44:13
+ Decascading the MPC's
+
+ Determining the structure of the matrix:
+ Using up to 1 cpu(s) for setting up the structure of the matrix.
+
+ number of equations
+ 238
+ number of nonzero lower triangular matrix elements
+ 4814
+
+ Using up to 1 cpu(s) for the stress calculation.
+
+ Using up to 1 cpu(s) for the symmetric stiffness/mass contributions.
+
+ Factoring the system of equations using the symmetric spooles solver
+ Using up to 1 cpu(s) for spooles.
+
+ Using up to 1 cpu(s) for the stress calculation.
+
+
+  The numbers below are estimated upper bounds
+
+  number of:
+
+   nodes:          704
+   elements:           51
+   one-dimensional elements:           10
+   two-dimensional elements:            2
+   integration points per element:            8
+   degrees of freedom per node:            3
+   layers per element:            2
+
+   distributed facial loads:            0
+   distributed volumetric loads:            1
+   concentrated loads:            0
+   single point constraints:         1188
+   multiple point constraints:         1456
+   terms in all multiple point constraints:         9304
+   tie constraints:            0
+   dependent nodes tied by cyclic constraints:            0
+   dependent nodes in pre-tension constraints:            0
+
+   sets:           10
+   terms in all sets:           70
+
+   materials:            3
+   constants per material and temperature:            3
+   temperature points per material:            2
+   plastic data points per material:            0
+
+   orientations:            4
+   amplitudes:            2
+   data points in all amplitudes:            2
+   print requests:            5
+   transformations:            0
+   property cards:            0
+
+
+ STEP            1
+
+ *WARNING in calinput: no elastic constants 
+  were assigned to material MASS
+          in a (thermo)mechanical calculation
+
+ Static analysis was selected
+
+
+ Job finished
+
+________________________________________
+
+Total CalculiX Time: 0.018634
+________________________________________

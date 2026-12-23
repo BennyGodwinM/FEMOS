@@ -1,0 +1,141 @@
+# External solvers: MYSTRAN and CalculiX (ccx)
+
+Everything below was observed on this Windows 11 PC on 2026-12-22 unless marked *(not tested)*.
+Binaries live under `solvers\` and are not committed (`solvers\.gitignore`). Units in all decks: N, mm, t, s.
+
+## Summary
+
+| | MYSTRAN | CalculiX CrunchiX |
+|---|---|---|
+| Version | 19.0.0 (banner: `MYSTRAN Version 19.0.0   JUN 28 2026`) | 2.24 (`ccx -v` prints `This is Version 2.24`, built Nov 15 2026) |
+| Executable | `solvers\mystran\mystran-19.0.0-windows-x86_64.exe` | `solvers\calculix\ccx_i4_static.exe` |
+| Executable size | 24,497,050 bytes | 40,709,655 bytes |
+| Executable SHA256 | `0180714701e387a735682cdcc7c90c2d9c76a199769440f36052672fd8722e68` | `169fd8aa08231db949e8e68ab7cbf84c3b6d477638bf154593ab085936270f71` |
+| Licence | MIT (`solvers\mystran\LICENSE.txt`) | GPL-2.0 (`solvers\calculix\gpl-2.0.txt`) |
+| Installer? | No, it is the solver itself. No install, admin rights or extra DLLs needed. | No. Static build, no extra DLLs needed. |
+
+## Downloads
+
+| File | URL | Bytes | SHA256 |
+|---|---|---|---|
+| `mystran-19.0.0-windows-x86_64.exe` | https://github.com/MystranSolver/MYSTRANSolver/releases/download/19.0.0/mystran-19.0.0-windows-x86_64.exe | 24,497,050 | `0180714701e387a735682cdcc7c90c2d9c76a199769440f36052672fd8722e68` (matches the digest GitHub publishes) |
+| `LICENSE.txt` | https://raw.githubusercontent.com/MystranSolver/MYSTRANSolver/19.0.0/LICENSE.txt | 1,066 | `e27071fd9045bb593efd6897e0aeb2ffce55fa5a97131d67e4f87ee47310524b` |
+| `calculix_2.24_4win.zip` | http://www.dhondt.de/calculix_2.24_4win.zip (linked from the official CalculiX page; plain HTTP, no published checksum) | 46,507,937 | `8c22c627a2e134b988121a9028a4b0c20fa9aa834448c94040c5cefadee49905` |
+| `gpl-2.0.txt` | http://www.dhondt.de/gpl-2.0.txt | 18,092 | `8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643` |
+
+The zip's `README_Install` (copied next to the exe) says the binaries were provided to the official site by a third-party
+builder, Rafal Brzegowy. Of the zip's three ccx builds only `ccx_i4_static.exe` is used; `ccx_i4.exe` and `ccx_i8.exe` need Intel MKL.
+(A first request for `.../19.0.0/LICENSE` returned a 14-byte "404: Not Found"; the file is `LICENSE.txt`.)
+
+---
+
+## MYSTRAN
+
+### Invocation
+
+```powershell
+# working directory = the folder that holds the deck
+& "C:\Users\benny\Claude Code\Stressfield\solvers\mystran\mystran-19.0.0-windows-x86_64.exe" case.bdf > case.stdout.txt
+```
+
+* Pass the deck name with its extension. Without an extension it assumes `.DAT`. There are no option switches (`--help` is read as a file name).
+* Outputs are written beside the deck, named after its stem. A full path to the deck also works, including a path with spaces.
+* **Always pass a file name.** With none (or a missing file) it prompts on stdin; with stdin closed it dies with a Fortran `End of file` backtrace, exit 2. From a GUI, close or null stdin so it cannot hang.
+* Optional `MYSTRAN.INI` settings file: its absence is reported on stdout and is harmless. We used none.
+* Environment variables: none needed, none found.
+
+### Output files
+
+| File | When | Contents |
+|---|---|---|
+| `.F06` | always | Text results: bulk echo, grid point weight (`PARAM,GRDPNT,0`), eigenvalue table, displacements, applied / SPC forces, element stresses and forces, grid point force balance, run log. Exact zeros print as `0.0`, other values as `1.488095E+00`. |
+| `.ERR` | always | Warnings, information messages, and a lot of `DEBUG` chatter from the OP2 writer. |
+| `.OP2` | always (also without `PARAM,POST`) | Nastran-style binary (Fortran records with 4-byte length markers; header contains `NASTRAN FORT TAPE ID CODE`). A fatal run can leave a 144-byte stub. |
+| `.NEU` | only with `PARAM,POST,0` or negative (`-1` used here) | FEMAP neutral text file. |
+| `.L1A`...`.L1Z` | only after a fatal error | Internal scratch files. Their presence is a sign of failure. |
+| stdout | | Progress log; also ends with the success or failure text below. |
+
+Not produced by these runs: `.ANS` (no such file in the 19.0.0 source that I saw), `.PCH` (extension exists, but none was written even with `(PUNCH)` requested).
+The source (`IOUNT1.f90`) also names `.BUG`, `.SEQ`, `.SPC`, `.F21`, `.F25`, `.OU1`-`.OU9`, `.OT1`-`.OT9` for debug / restart / matrix output *(not tested)*.
+
+### Success vs failure
+
+**The exit code is 0 even for a fatal deck error.** Do not rely on it.
+
+* Success: stdout contains `MYSTRAN terminated normally.`, and the F06 ends with `>> MYSTRAN END` / `* * * END OF JOB * * *`.
+* Failure: stdout contains `Processing terminated. Check for error messages in output file:` (preceded by `CHECK F06 OUTPUT FILE FOR ... FATAL MESSAGE(S)`); the F06 has lines starting ` *ERROR  nnnn:`.
+* Warnings: ` *WARNING    :` in F06 / ERR. Do not search case-insensitively for "error": good runs print `EPSILON ERROR ESTIMATE`.
+* Exit 2: input file problem (see above).
+
+### Deck notes and quirks
+
+* Case control used: `SOL 101` / `103` / `105`, `DISPLACEMENT`, `SPCFORCES`, `STRESS`, `ELFORCE`, each `(PRINT,PUNCH,PLOT) = ALL`, plus `OLOAD`, `GPFORCE` for statics. `SOL 105` takes `SUBCASE 1` (LOAD) and `SUBCASE 2` (METHOD). `EIGRL` worked.
+* `PSOLID` for `CHEXA` 8-node: field `IN` is **required** (`*ERROR  1964` if blank). `IN=2` (reduced, used here), `IN=3`; `ISOP=FULL` gives results identical to CalculiX C3D8.
+* `PSOLID` for `CTETRA` 10-node: `IN=2` is **rejected** (`*ERROR  1965`); leave `IN` blank. So hex and tet need different `PSOLID` cards.
+* `CELAS2` to ground with `G2` blank fails: `C2` blank gives `*ERROR  1133`, `C2` given gives `*ERROR  1900: GRID 0 ... NOT  DEFINED`. Use an explicit fully constrained grid as `G2` (see `mixed`).
+* `CBAR`, `PBAR`, `CROD`, `PROD`, `CQUAD4`, `CTRIA3`, `PSHELL`, `RBE2`, `RBE3`, `CONM2`, `PLOAD4`, `GRAV`, `FORCE`, `SPC1` all ran.
+* `AUTOSPC` removes unattached DOFs and lists them in the F06.
+* Mass is lumped, with no rotary inertia in the shells, which lowers torsion frequencies on coarse strips (see fixtures README).
+* `*WARNING    : ACCELERATION REQUESTS ONLY PROGRAMMED IN CB MODEL SOLUTION` appears although no acceleration was requested; harmless.
+
+### Run time
+0.1-0.5 s per case; the TET10 block (525 nodes, much more output) about 2 s.
+
+---
+
+## CalculiX (ccx)
+
+### Invocation
+
+```powershell
+# working directory = the folder that holds case.inp
+& "C:\Users\benny\Claude Code\Stressfield\solvers\calculix\ccx_i4_static.exe" -i case > case.stdout.txt
+```
+
+* `-i` takes the job name **without** `.inp`. `-v` prints the version (and exits 201).
+* **Set the working directory and pass a bare job name.** With a job path containing spaces, `.dat`, `.sta` and `.cvg` were written to a truncated name (path cut at the first space) while `.frd` went to the right place. The project path contains spaces. CalculiX also has a fixed job-name length limit (132 characters) *(not tested separately)*.
+* Environment variables: none set. `OMP_NUM_THREADS` / `CCX_NPROC_EQUATION_SOLVER` control threading per the CalculiX manual *(not tested; runs used 1 CPU)*.
+
+### Output files
+
+| File | Contents |
+|---|---|
+| `<job>.dat` | Text from `*NODE PRINT` / `*EL PRINT`: displacements, reaction forces and their total, stresses per element and integration point; eigenvalues, participation factors and effective mass (`*FREQUENCY`); buckling factors (`*BUCKLE`). Node and element numbers are those of the input deck. |
+| `<job>.frd` | ASCII fixed-width results for cgx: nodes, elements, then blocks `DISP`, `STRESS`, `TOSTRAIN`, `FORC` (from `RF`), `ERROR` (stress error estimate). One set per step or mode. |
+| `<job>.sta` | Step / increment summary. |
+| `<job>.cvg` | Convergence summary (header only for these linear runs). |
+| `<job>.12d` | Log of how beam, shell and truss elements were expanded to solids; empty for pure solid models. |
+| `spooles.out` | Empty solver log; fixed name, so parallel jobs need separate folders. |
+| stdout | Progress and all errors and warnings. |
+
+**Expansion:** `B31`, `S4`, `S3`, `S8R`, `S6`, `T3D2` are expanded to 3D solids. In the default FRD the node and element numbering is that of the expanded mesh (the 11-node beam has 44 nodes).
+`*NODE FILE, OUTPUT=2D` gives the original nodes (see `plate_cantilever_static_2d`); `.dat` displacements always use original numbers.
+
+### Success vs failure
+
+* Success: exit code **0** and stdout contains `Job finished`.
+* Fatal: exit code **201**, stdout has ` *ERROR ...` lines, e.g. ` *ERROR in calinput: at least one fatal` / `CalculiX stops.`; a missing deck gives ` *ERROR in readinput: cannot open file <name>.inp`. A `.sta`/`.cvg`/empty `.dat` may still exist.
+* An unknown keyword is only a warning (`*WARNING in calinput. Card image cannot be interpreted:`), so the run can succeed while ignoring input. Always show warnings.
+
+### Keyword notes and quirks
+
+| MYSTRAN card | CalculiX equivalent used | Note |
+|---|---|---|
+| `CBAR`/`PBAR` | `B31` + `*BEAM SECTION, SECTION=RECT` (thickness 1, thickness 2, direction of axis 1) | section given by dimensions, not A/I/J |
+| `CROD` | `T3D2` + `*SOLID SECTION` (area) | expansion adds local lateral modes that `CROD` does not have |
+| `CQUAD4` / `CTRIA3` | `S4` / `S3` | very stiff in plate bending and twist on coarse meshes; `S8R` / `S6` match closed form |
+| `CHEXA` / `CTETRA` 10 | `C3D8` (locks in bending; `C3D8I` better) / `C3D10` | |
+| `RBE2` | `*RIGID BODY, NSET=, REF NODE=, ROT NODE=` | ties all dependent DOFs; no per-component choice |
+| `RBE3` | `DCOUP3D` element + `*DISTRIBUTING COUPLING` | translational, weighted nodes |
+| `CONM2` | `*ELEMENT, TYPE=MASS` + `*MASS` | prints a harmless `no elastic constants were assigned to material MASS` warning |
+| `CELAS2` | `SPRING1` + `*SPRING` (dof line, then stiffness) | grounded directly |
+| `GRAV` / `PLOAD4` | `*DLOAD` `GRAV` / `P` | on these shells a negative `P` pushes toward -Z for counter-clockwise (+Z normal) elements |
+
+Every card in the `mixed` case had an equivalent that ran.
+
+* `*EL FILE, SECTION FORCES` (beams) is fatal unless `OUTPUT=2D` is set on `*NODE FILE` (see `beam_cantilever_secforc`). CalculiX has no general element force output like Nastran `ELFORCE`; rods and springs give no force table.
+* **Reaction forces (`RF`) leave out distributed load applied to the constrained nodes themselves.** `mixed_static`: reactions 104.60 N + spring 0.67 N + 13.09 N of self-weight at the clamped nodes = 118.36 N, the model weight. Same effect in `plate_pressure` (306.25 N reported of 400 N applied). Do not compare the RF total with the applied load without correcting.
+* `mixed_modes.dat` reports a total effective mass (19-87 t) far above the model mass (0.012 t). Cause unknown; do not use it as a check.
+
+### Run time
+0.05-0.2 s per case.

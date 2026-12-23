@@ -1,0 +1,294 @@
+ MYSTRAN Version 19.0.0   JUN 28 2026 MYSTRAN developed by Dr Bill Case
+
+
+ Optional Initialization file: 
+ MYSTRAN.INI
+ does not exist. Internal defaults will be used instead.                        
+ If you want to use the INI file, see the MYSTRAN Installation and Run Manual   
+
+ >> MYSTRAN BEGIN  : 12/22/2026 at 21:59:49.513. The input file is:
+    plate_cantilever_modes.bdf
+
+ >> LINK  0 BEGIN
+  0/DETERMINE ARRAY SIZES - CASE CONTROL                            21:59:49.523
+  0/DETERMINE ARRAY SIZES - BULK DATA                               21:59:49.523
+  0/READ EXEC CONTROL DECK                                          21:59:49.524
+  0/ALLOCATE MEMORY FOR SOME MODEL DATA ARRAYS                      21:59:49.524
+  0/READ CASE CONTROL DECK                                          21:59:49.524
+  0/READ BULK DATA DECK                                             21:59:49.530
+  0/WRITE EIGENVALUE DATA FROM PRIOR LINK                           21:59:49.530
+  0/SORT AND CHECK ELEMENTS                                         21:59:49.536
+  0/ELEM PROCESSOR                                                  21:59:49.537
+  0/GRID PROCESSOR                                                  21:59:49.537
+    Initialize arrays GRID and GRID_SEQ                                         Sort arrays GRID and GRID_SEQ so GRID is in numerical order    Sort arrays GRID and RGRID so GRID is in numerical order                    Check for duplicate GRID IDs                                                Check GRID_ID array                                                         Check that coord systems in field 3 referenced do exist                     Check that coord systems in field 7 referenced do exist                     Write grid data to file                                                     Write coord data to file                                                 
+  0/CHECK THAT ALL GRIDS FOR ELEMS EXIST                            21:59:49.538
+       Process element  0 of 20 (  0%)       Process element 20 of 20 (100%) -- done in ~ 0s                
+ 
+  0/GRID SEQUENCE PROCESSOR                                         21:59:49.538
+  0/SUBCASE PROCESSOR                                               21:59:49.539
+  0/DOF PROCESSOR                                                   21:59:49.540
+      DOF Set Table                                                 21:59:49.540
+       Initializing                  Process MPCs                  Process Rigid Elements       Process SPCs            
+      DOF Number Table                                              21:59:49.540
+      TDOF PROC
+       Process col 1-4 of TDOF  0 of 33 (  0%)       Process col 1-4 of TDOF 33 of 33 (100%) -- done in ~ 0s                
+       Process G -set           0 of 33 (  0%)       Process G -set          33 of 33 (100%) -- done in ~ 0s                
+       Process SB-set           0 of 33 (  0%)       Process SB-set          33 of 33 (100%) -- done in ~ 0s                
+       Process N -set           0 of 33 (  0%)       Process N -set          33 of 33 (100%) -- done in ~ 0s                
+       Process SZ-set           0 of 33 (  0%)       Process SZ-set          33 of 33 (100%) -- done in ~ 0s                
+       Process S -set           0 of 33 (  0%)       Process S -set          33 of 33 (100%) -- done in ~ 0s                
+       Process F -set           0 of 33 (  0%)       Process F -set          33 of 33 (100%) -- done in ~ 0s                
+       Process A -set           0 of 33 (  0%)       Process A -set          33 of 33 (100%) -- done in ~ 0s                
+       Process L -set           0 of 33 (  0%)       Process L -set          33 of 33 (100%) -- done in ~ 0s                
+       Setting up to get TDOFI       Sort TDOF to get TDOFI  
+  0/CONM2 PROCESSOR #1                                              21:59:49.540
+  0/ALLOCATE MEMORY FOR RBGLOBAL ARRAY                              21:59:49.541
+  0/GRID POINT WEIGHT GENERATOR                                     21:59:49.541
+    Working on element  0 of 20 (  0%)    Working on element 20 of 20 (100%) -- done in ~ 0s                
+ 
+ 
+  0/CONM2 PROCESSOR #2                                              21:59:49.541
+ >> LINK  0 END
+
+ >> LINK  1 BEGIN
+  1/ALLOCATE DOF TABLES                                             21:59:49.544
+  1/CALCULATE ESTIMATE OF MASS MATRIX SIZE                          21:59:49.544
+  1/ALLOCATE MEM FOR EMSKEY, EMSCOL, EMSPNT, EMS                    21:59:49.544
+     Initializing EMSKEY with          198 rows 
+     Initializing EMSCOL with        11520 rows 
+     Initializing EMSPNT with        11520 rows 
+     Initializing EMS    with        11520 rows 
+ 
+  1/ELEMENT MASS MATRIX PROCESSOR                                   21:59:49.544
+     Calculating mass matrix. Process elem     0 of 20 (  0%)     Calculating mass matrix. Process elem    20 of 20 (100%) -- done in ~ 0s                
+ 
+  1/CONCENTRATED MASS MATRIX PROCESSOR                              21:59:49.544
+  1/ALLOCATE MEMORY FOR ELEM MASS ARRAYS                            21:59:49.544
+  1/SPARSE MGG PROCESSOR                                            21:59:49.544
+
+     Working on grid   0 of 33 (  0%)     Working on grid  33 of 33 (100%) -- done in ~ 0s                
+ 
+  1/CALCULATE ESTIMATE OF KGG MATRIX SIZE                           21:59:49.545
+  1/ALLOCATE MEM FOR STFKEY, STFCOL, STFPNT, STF                    21:59:49.545
+     Initializing STFKEY with          198 rows 
+     Allocated    7.92E-04 MB of mem to   array: STFKEY                     
+     Initializing STF3 with        11520 terms 
+     Allocated    1.84E-01 MB of mem to   array: STF3                     
+  1/G-SET STIFFNESS MATRIX PROCESSOR                                21:59:49.545
+     Calculating stiff matrix. Process elem    0 of 20 (  0%)     Calculating stiff matrix. Process elem   20 of 20 (100%) -- done in ~ 0s                
+ 
+     Deallocated  1.84E-01 MB of mem from array: STF3     Initializing STF3 with        11520 terms 
+     Allocated    1.84E-01 MB of mem to   array: STF3                     
+  1/SPARSE KGG PROCESSOR                                            21:59:49.561
+     Working on grid   0 of 33 (  0%)     Working on grid  33 of 33 (100%) -- done in ~ 0s                
+ 
+      TDOF PROC
+       Process col 1-4 of TDOF  0 of 33 (  0%)       Process col 1-4 of TDOF 33 of 33 (100%) -- done in ~ 0s                
+       Process G -set           0 of 33 (  0%)       Process G -set          33 of 33 (100%) -- done in ~ 0s                
+       Process SA-set           0 of 33 (  0%)       Process SA-set          33 of 33 (100%) -- done in ~ 0s                
+       Process SB-set           0 of 33 (  0%)       Process SB-set          33 of 33 (100%) -- done in ~ 0s                
+       Process N -set           0 of 33 (  0%)       Process N -set          33 of 33 (100%) -- done in ~ 0s                
+       Process SZ-set           0 of 33 (  0%)       Process SZ-set          33 of 33 (100%) -- done in ~ 0s                
+       Process S -set           0 of 33 (  0%)       Process S -set          33 of 33 (100%) -- done in ~ 0s                
+       Process F -set           0 of 33 (  0%)       Process F -set          33 of 33 (100%) -- done in ~ 0s                
+       Process A -set           0 of 33 (  0%)       Process A -set          33 of 33 (100%) -- done in ~ 0s                
+       Process L -set           0 of 33 (  0%)       Process L -set          33 of 33 (100%) -- done in ~ 0s                
+       Setting up to get TDOFI       Sort TDOF to get TDOFI  
+     Deallocated  7.92E-04 MB of mem from array: STFKEY     Deallocated  1.84E-01 MB of mem from array: STF3 
+  1/WRITE DOF TABLES TO FILE AND DEALLOCATE                         21:59:49.569
+  1/WRITE ELEMENT DATA TO FILE                                      21:59:49.590
+ >> LINK  1 END
+
+ >> LINK  2 BEGIN
+  2/REDUCE G-SET TO N, M-SETS                                       21:59:49.603
+      EQUATING N-SET TO G-SET                                       21:59:49.603
+       Equate I_KNN with      199 rows        Equate J_KNN with     2497 terms       Equate KNN   with     2497 terms       Equate I_MNN with      199 rows        Equate J_MNN with       99 terms       Equate MNN   with       99 terms      DEALLOCATE G-SET ARRAYS                                       21:59:49.603
+       Deallocate KGG                 Deallocate MGG                 Deallocate PG                  Deallocate GMN                 Deallocate KNM                 Deallocate KMM                 Deallocate MMN                 Deallocate MNM                 Deallocate MMM                 Deallocate PM            
+      N SET AUTOSPC PROC #1                                         21:59:49.603
+       Proc N-set DOF    0 of 198 (  0%)       Proc N-set DOF  198 of 198 (100%) -- done in ~ 0s                
+ 
+      AUTOSPC SUMMARY TABLE                                         21:59:49.604
+  2/REDUCE N-SET TO F, S-SETS                                       21:59:49.604
+      REDUCE KNN TO KFF (PARTITION, ONLY)                           21:59:49.604
+       Det. part. size of  KFF, row   0 of 198 (  0%)       Det. part. size of  KFF, row 198 of 198 (100%) -- done in ~ 0s                
+       Partition  KFF from  KNN, row   0 of 198 (  0%)       Partition  KFF from  KNN, row 198 of 198 (100%) -- done in ~ 0s                
+       Det. part. size of  KFS, row   0 of 198 (  0%)       Det. part. size of  KFS, row 198 of 198 (100%) -- done in ~ 0s                
+       Partition  KFS from  KNN, row   0 of 198 (  0%)       Partition  KFS from  KNN, row 198 of 198 (100%) -- done in ~ 0s                
+       KSF: writing row  0 of 48 (  0%)       KSF: writing row 48 of 48 (100%) -- done in ~ 0s                
+       Det. part. size of  KSS, row   0 of 198 (  0%)       Det. part. size of  KSS, row 198 of 198 (100%) -- done in ~ 0s                
+       Partition  KSS from  KNN, row   0 of 198 (  0%)       Partition  KSS from  KNN, row 198 of 198 (100%) -- done in ~ 0s                
+      REDUCE MNN TO MFF (PARTITION, ONLY)                           21:59:49.605
+       Det. part. size of  MFF, row   0 of 198 (  0%)       Det. part. size of  MFF, row 198 of 198 (100%) -- done in ~ 0s                
+       Partition  MFF from  MNN, row   0 of 198 (  0%)       Partition  MFF from  MNN, row 198 of 198 (100%) -- done in ~ 0s                
+       Det. part. size of  MFS, row   0 of 198 (  0%)       Det. part. size of  MFS, row 198 of 198 (100%) -- done in ~ 0s                
+       Det. part. size of  MSS, row   0 of 198 (  0%)       Det. part. size of  MSS, row 198 of 198 (100%) -- done in ~ 0s                
+       Partition  MSS from  MNN, row   0 of 198 (  0%)       Partition  MSS from  MNN, row 198 of 198 (100%) -- done in ~ 0s                
+       DEALLOCATE SOME ARRAYS                                       21:59:49.605
+       Deallocate KNN                 Deallocate MNN                 Deallocate PN            
+       DEALLOCATE SOME ARRAYS                                       21:59:49.605
+       Deallocate KSSe                 Deallocate QSYS                 Deallocate YSe            
+      DEALLOCATE SOME ARRAYS
+       Deallocate KFS                 Deallocate KSF                 Deallocate KSS           
+      DEALLOCATE SOME ARRAYS
+       Deallocate MFS                 Deallocate MSF                 Deallocate MSS           
+       Deallocate PS            
+  2/REDUCE F-SET TO A, O-SETS                                       21:59:49.606
+      EQUATING A-SET TO F-SET                                       21:59:49.606
+       Equate I_KAA with      151 rows        Equate J_KAA with     2236 terms       Equate KAA   with     2236 terms       Equate I_MAA with      151 rows        Equate J_MAA with       90 terms       Equate MAA   with       90 terms      DEALLOCATE F-SET ARRAYS                                       21:59:49.606
+USING METIS ORDERING
+No of nonzeros in factor L = 1925
+No of nonzeros in factor U = 2286
+No of nonzeros in L+U = 4211
+L\U MB 0.043	total MB needed 0.097
+       Deallocate KFF                   Deallocate MFF                   Deallocate PF              
+      DEALLOCATE GOA, ABAND ARRAYS                                  21:59:49.606
+       Deallocate GOA                   Deallocate ABAND           
+      DEALLOCATE O SET ARRAYS                                       21:59:49.606
+       Deallocate KAO                 Deallocate KOO           
+       Deallocate MAO                 Deallocate MOO           
+       Deallocate PO            
+  2/REDUCE A-SET TO L, R-SETS                                       21:59:49.606
+      EQUATING L-SET TO A-SET                                       21:59:49.606
+       Equate I_KLL with      151 rows        Equate J_KLL with     2236 terms       Equate KLL   with     2236 terms       Equate I_MLL with      151 rows        Equate J_MLL with       90 terms       Equate MLL   with       90 terms      DEALLOCATE A-SET ARRAYS                                       21:59:49.606
+       Deallocate KAA           
+       Deallocate MAA           
+       Deallocate PA            
+      DEALLOCATE R-SET ARRAYS                                       21:59:49.606
+       Deallocate KRL           
+       Deallocate KRR           
+       Deallocate MRL           
+       Deallocate MRR           
+       Deallocate PR            
+  2/WRITE L SET ARRAYS TO FILE                                      21:59:49.606
+       KLL: writing row   0 of 150 (  0%)       KLL: writing row 150 of 150 (100%) -- done in ~ 0s                
+       MLL: writing row   0 of 150 (  0%)       MLL: writing row 150 of 150 (100%) -- done in ~ 0s                
+ >> LINK  2 END
+
+ >> LINK  4 BEGIN
+  4/READ EIGENVALUE DATA FROM PRIOR LINK                            21:59:49.624
+  4/ALLOCATE ARRAYS FOR NONSYM STORAGE OF MLL                       21:59:49.624
+  4/GET VALUES FOR NONSYM FORM OF MLL                               21:59:49.624
+  4/CALCULATE BANDWIDTH OF [KLL - sigma*MLL]                        21:59:49.624
+  4/ALLOCATE ARPACK BAND MAT: RFAC = KLL - sigma*MLL                21:59:49.624
+      Memory needed for RFAC =      0.001200 MB
+Init RFAC row 0 of 1 (  0%)Init RFAC row 1 of 1 (100%) -- done in ~ 0s                
+ 
+  4/DEALLOCATE SPARSE KLL ARRAYS                                    21:59:49.624
+       Deallocate KLL                 Deallocate KMSM                Memory needed for VBAS =      0.028800 MB
+Init VBAS row   0 of 150 (  0%)Init VBAS row 150 of 150 (100%) -- done in ~ 0s                
+ 
+  4/SOLVE FOR EIGENVALS/VECTORS - LANCZOS METH                      21:59:49.624
+ SUPERLU FACTORIZATION OF MATRIX KMSM SUCCEEDED IN SUBR SYM_MAT_DECOMP_SUPRLU          
+
+     Iteration   1 Rev comm loop   1 with IDO = -1     Iteration   1 Rev comm loop   2 with IDO =  2     Iteration   1 Rev comm loop   3 with IDO =  1     Iteration   1 Rev comm loop   4 with IDO =  2     Iteration   1 Rev comm loop   5 with IDO =  2     Iteration   1 Rev comm loop   6 with IDO =  2     Iteration   1 Rev comm loop   7 with IDO =  1     Iteration   1 Rev comm loop   8 with IDO =  2     Iteration   1 Rev comm loop   9 with IDO =  2     Iteration   1 Rev comm loop  10 with IDO =  2     Iteration   1 Rev comm loop  11 with IDO =  1     Iteration   1 Rev comm loop  12 with IDO =  2     Iteration   1 Rev comm loop  13 with IDO =  2     Iteration   1 Rev comm loop  14 with IDO =  2     Iteration   1 Rev comm loop  15 with IDO =  1     Iteration   1 Rev comm loop  16 with IDO =  2     Iteration   1 Rev comm loop  17 with IDO =  2     Iteration   1 Rev comm loop  18 with IDO =  2     Iteration   1 Rev comm loop  19 with IDO =  1     Iteration   1 Rev comm loop  20 with IDO =  2     Iteration   1 Rev comm loop  21 with IDO =  2     Iteration   1 Rev comm loop  22 with IDO =  2     Iteration   1 Rev comm loop  23 with IDO =  1     Iteration   1 Rev comm loop  24 with IDO =  2     Iteration   1 Rev comm loop  25 with IDO =  2     Iteration   1 Rev comm loop  26 with IDO =  2     Iteration   1 Rev comm loop  27 with IDO =  1     Iteration   1 Rev comm loop  28 with IDO =  2     Iteration   1 Rev comm loop  29 with IDO =  2     Iteration   1 Rev comm loop  30 with IDO =  2     Iteration   1 Rev comm loop  31 with IDO =  1     Iteration   1 Rev comm loop  32 with IDO =  2     Iteration   1 Rev comm loop  33 with IDO =  2     Iteration   1 Rev comm loop  34 with IDO =  2     Iteration   2 Rev comm loop   1 with IDO =  1     Iteration   1 Rev comm loop   2 with IDO =  2     Iteration   1 Rev comm loop   3 with IDO =  2     Iteration   1 Rev comm loop   4 with IDO =  2     Iteration   1 Rev comm loop   5 with IDO =  1     Iteration   1 Rev comm loop   6 with IDO =  2     Iteration   1 Rev comm loop   7 with IDO =  2     Iteration   1 Rev comm loop   8 with IDO =  2     Iteration   1 Rev comm loop   9 with IDO =  1     Iteration   1 Rev comm loop  10 with IDO =  2     Iteration   1 Rev comm loop  11 with IDO =  2     Iteration   1 Rev comm loop  12 with IDO =  2     Iteration   1 Rev comm loop  13 with IDO =  1     Iteration   1 Rev comm loop  14 with IDO =  2     Iteration   1 Rev comm loop  15 with IDO =  2     Iteration   1 Rev comm loop  16 with IDO =  2     Iteration   1 Rev comm loop  17 with IDO =  1     Iteration   1 Rev comm loop  18 with IDO =  2     Iteration   1 Rev comm loop  19 with IDO =  2     Iteration   1 Rev comm loop  20 with IDO =  2     Iteration   1 Rev comm loop  21 with IDO =  1     Iteration   1 Rev comm loop  22 with IDO =  2     Iteration   1 Rev comm loop  23 with IDO =  2     Iteration   1 Rev comm loop  24 with IDO =  2     Iteration   1 Rev comm loop  25 with IDO =  1     Iteration   1 Rev comm loop  26 with IDO =  2     Iteration   1 Rev comm loop  27 with IDO =  2     Iteration   1 Rev comm loop  28 with IDO =  2     Iteration   1 Rev comm loop  29 with IDO =  1     Iteration   1 Rev comm loop  30 with IDO =  2     Iteration   1 Rev comm loop  31 with IDO =  2     Iteration   1 Rev comm loop  32 with IDO =  2     Iteration   1 Rev comm loop  33 with IDO =  1     Iteration   1 Rev comm loop  34 with IDO =  2     Iteration   1 Rev comm loop  35 with IDO =  2     Iteration   1 Rev comm loop  36 with IDO =  2     Iteration   1 Rev comm loop  37 with IDO =  1     Iteration   1 Rev comm loop  38 with IDO =  2     Iteration   1 Rev comm loop  39 with IDO =  2     Iteration   1 Rev comm loop  40 with IDO =  2     Iteration   1 Rev comm loop  41 with IDO =  1     Iteration   1 Rev comm loop  42 with IDO =  2     Iteration   1 Rev comm loop  43 with IDO =  2     Iteration   1 Rev comm loop  44 with IDO =  2     Iteration   1 Rev comm loop  45 with IDO =  1     Iteration   1 Rev comm loop  46 with IDO =  2     Iteration   1 Rev comm loop  47 with IDO =  2     Iteration   1 Rev comm loop  48 with IDO =  2     Iteration   1 Rev comm loop  49 with IDO =  1     Iteration   1 Rev comm loop  50 with IDO =  2     Iteration   1 Rev comm loop  51 with IDO =  2     Iteration   1 Rev comm loop  52 with IDO =  2     Iteration   1 Rev comm loop  53 with IDO =  1     Iteration   1 Rev comm loop  54 with IDO =  2     Iteration   1 Rev comm loop  55 with IDO =  2     Iteration   1 Rev comm loop  56 with IDO =  2     Iteration   1 Rev comm loop  57 with IDO =  1     Iteration   1 Rev comm loop  58 with IDO =  2     Iteration   1 Rev comm loop  59 with IDO =  2     Iteration   1 Rev comm loop  60 with IDO =  2     Iteration   1 Rev comm loop  61 with IDO =  1     Iteration   1 Rev comm loop  62 with IDO =  2     Iteration   1 Rev comm loop  63 with IDO =  2     Iteration   1 Rev comm loop  64 with IDO =  2     Iteration   1 Rev comm loop  65 with IDO = 99       Deallocate KMSMn                  Deallocate IWORK                  Deallocate RFAC                   Deallocate RESID                  Deallocate SELECT                 Deallocate VBAS                   Deallocate WORKD                  Deallocate WORKL             4/CALCULATE GENERALIZED MASS                                      21:59:49.625
+     Diag term for eigenvector  0 of 6 (  0%)     Diag term for eigenvector  6 of 6 (100%) -- done in ~ 0s                
+  4/RENORMALIZE EIGENVECTORS TO UNIT GEN MASS                       21:59:49.626
+  4/WRITE EIGENVALUE SUMMARY TO OUTFIL                              21:59:49.626
+       Deallocate MLL                  Deallocate MLLn             4/WRITE EIGENVALUE DATA FROM PRIOR LINK                           21:59:49.626
+  4/WRITE EIGENVECTORS TO DISK FILE                                 21:59:49.626
+ >> LINK  4 END
+
+ >> LINK  5 BEGIN
+  5/ALLOCATE SEVERAL ARRAYS                                         21:59:49.640
+  5/READ EIGENVALUE DATA FROM PRIOR LINK                            21:59:49.640
+  5/READ  L-SET EIGENVECTORS                       Vector        1  21:59:49.641
+  5/BUILD UA DISPLS FROM UL, UR:                      "          1  21:59:49.641
+  5/BUILD UF DISPLS FROM UA, UO:                      "          1  21:59:49.641
+  5/BUILD UN DISPLS FROM UF, US:                      "          1  21:59:49.641
+  5/BUILD UG DISPLS FROM UN, UM:                      "          1  21:59:49.641
+  5/WRITE UG DISPLS TO FILE,                          "          1  21:59:49.641
+
+  5/READ  L-SET EIGENVECTORS                       Vector        2  21:59:49.642
+  5/BUILD UA DISPLS FROM UL, UR:                      "          2  21:59:49.642
+  5/BUILD UF DISPLS FROM UA, UO:                      "          2  21:59:49.642
+  5/BUILD UN DISPLS FROM UF, US:                      "          2  21:59:49.642
+  5/BUILD UG DISPLS FROM UN, UM:                      "          2  21:59:49.642
+  5/WRITE UG DISPLS TO FILE,                          "          2  21:59:49.642
+
+  5/READ  L-SET EIGENVECTORS                       Vector        3  21:59:49.643
+  5/BUILD UA DISPLS FROM UL, UR:                      "          3  21:59:49.643
+  5/BUILD UF DISPLS FROM UA, UO:                      "          3  21:59:49.643
+  5/BUILD UN DISPLS FROM UF, US:                      "          3  21:59:49.643
+  5/BUILD UG DISPLS FROM UN, UM:                      "          3  21:59:49.643
+  5/WRITE UG DISPLS TO FILE,                          "          3  21:59:49.643
+
+  5/READ  L-SET EIGENVECTORS                       Vector        4  21:59:49.644
+  5/BUILD UA DISPLS FROM UL, UR:                      "          4  21:59:49.644
+  5/BUILD UF DISPLS FROM UA, UO:                      "          4  21:59:49.644
+  5/BUILD UN DISPLS FROM UF, US:                      "          4  21:59:49.644
+  5/BUILD UG DISPLS FROM UN, UM:                      "          4  21:59:49.644
+  5/WRITE UG DISPLS TO FILE,                          "          4  21:59:49.644
+
+  5/READ  L-SET EIGENVECTORS                       Vector        5  21:59:49.645
+  5/BUILD UA DISPLS FROM UL, UR:                      "          5  21:59:49.645
+  5/BUILD UF DISPLS FROM UA, UO:                      "          5  21:59:49.645
+  5/BUILD UN DISPLS FROM UF, US:                      "          5  21:59:49.645
+  5/BUILD UG DISPLS FROM UN, UM:                      "          5  21:59:49.645
+  5/WRITE UG DISPLS TO FILE,                          "          5  21:59:49.645
+
+  5/READ  L-SET EIGENVECTORS                       Vector        6  21:59:49.646
+  5/BUILD UA DISPLS FROM UL, UR:                      "          6  21:59:49.646
+  5/BUILD UF DISPLS FROM UA, UO:                      "          6  21:59:49.646
+  5/BUILD UN DISPLS FROM UF, US:                      "          6  21:59:49.646
+  5/BUILD UG DISPLS FROM UN, UM:                      "          6  21:59:49.646
+  5/WRITE UG DISPLS TO FILE,                          "          6  21:59:49.646
+
+       Deallocate GMN                       Deallocate GOA                       Deallocate MODE_NUM                  Deallocate GEN_MASS            >> LINK  5 END
+
+ >> LINK  9 BEGIN
+  9/DEALLOCATE ARRAYS BEFORE READING LINK9S                         21:59:49.659
+  9/ALLOCATE ARRAYS FOR DATA READ IN LINK9S                         21:59:49.659
+  9/READ MODEL DATA ARRAYS                                          21:59:49.659
+  9/ALLOCATE ARRAYS FOR, AND READ, KSF                              21:59:49.662
+  9/READ KSF MATRIX                                                 21:59:49.662
+ 
+  9/READ EIGENVALUE DATA FROM PRIOR LINK                            21:59:49.662
+  9/READ G-SET EIGENVECTORS,                      Eigenvec       1  21:59:49.663
+  9/PROCESS DISPL OUTPUT REQUESTS,                    "          1  21:59:49.663
+ T          -4
+  9/PROCESS SPC FORCE OUTPUT REQUESTS,                "          1  21:59:49.665
+ T          -4
+ 
+  9/PROCESS ELEM FORCE/STRESS REQUESTS,               "          1  21:59:49.667
+  9/READ G-SET EIGENVECTORS,                      Eigenvec       2  21:59:49.672
+  9/PROCESS DISPL OUTPUT REQUESTS,                    "          2  21:59:49.673
+ T          -4
+  9/PROCESS SPC FORCE OUTPUT REQUESTS,                "          2  21:59:49.675
+ T          -4
+ 
+  9/PROCESS ELEM FORCE/STRESS REQUESTS,               "          2  21:59:49.676
+  9/READ G-SET EIGENVECTORS,                      Eigenvec       3  21:59:49.682
+  9/PROCESS DISPL OUTPUT REQUESTS,                    "          3  21:59:49.682
+ T          -4
+  9/PROCESS SPC FORCE OUTPUT REQUESTS,                "          3  21:59:49.684
+ T          -4
+ 
+  9/PROCESS ELEM FORCE/STRESS REQUESTS,               "          3  21:59:49.685
+  9/READ G-SET EIGENVECTORS,                      Eigenvec       4  21:59:49.691
+  9/PROCESS DISPL OUTPUT REQUESTS,                    "          4  21:59:49.692
+ T          -4
+  9/PROCESS SPC FORCE OUTPUT REQUESTS,                "          4  21:59:49.693
+ T          -4
+ 
+  9/PROCESS ELEM FORCE/STRESS REQUESTS,               "          4  21:59:49.695
+  9/READ G-SET EIGENVECTORS,                      Eigenvec       5  21:59:49.700
+  9/PROCESS DISPL OUTPUT REQUESTS,                    "          5  21:59:49.701
+ T          -4
+  9/PROCESS SPC FORCE OUTPUT REQUESTS,                "          5  21:59:49.702
+ T          -4
+ 
+  9/PROCESS ELEM FORCE/STRESS REQUESTS,               "          5  21:59:49.704
+  9/READ G-SET EIGENVECTORS,                      Eigenvec       6  21:59:49.710
+  9/PROCESS DISPL OUTPUT REQUESTS,                    "          6  21:59:49.710
+ T          -4
+  9/PROCESS SPC FORCE OUTPUT REQUESTS,                "          6  21:59:49.712
+ T          -4
+ 
+  9/PROCESS ELEM FORCE/STRESS REQUESTS,               "          6  21:59:49.713
+       Deallocate KSF                  Deallocate KSFD                 Deallocate MGG                  Deallocate PG                   Deallocate PM                   Deallocate PS                   Deallocate QSYS                 Deallocate GMN                  Deallocate GMNt                 Deallocate HMN                  Deallocate MSF                  Deallocate MLL                  Deallocate LMN                  Deallocate QSYS           >> LINK  9 END
+
+ >> MYSTRAN END    : 12/22/2026 at 21:59:49.721. The output file is:
+    plate_cantilever_modes.F06
+ Check ERR output file for        7 warning messages
+ MYSTRAN terminated normally. Total CPU time =  1.72E-01 seconds
+                    ========

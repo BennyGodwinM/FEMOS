@@ -1,0 +1,138 @@
+ ELEMENT            1 with label "S4      " and with nodes:
+          1          2         13         12
+  is expanded into a "C3D8I L " element with topology:
+         34         37         70         67         36         39         72         69          0          0
+          0
+
+ ELEMENT            2 with label "S4      " and with nodes:
+          2          3         14         13
+  is expanded into a "C3D8I L " element with topology:
+         37         40         73         70         39         42         75         72          0          0
+          0
+
+ ELEMENT            3 with label "S4      " and with nodes:
+          3          4         15         14
+  is expanded into a "C3D8I L " element with topology:
+         40         43         76         73         42         45         78         75          0          0
+          0
+
+ ELEMENT            4 with label "S4      " and with nodes:
+          4          5         16         15
+  is expanded into a "C3D8I L " element with topology:
+         43         46         79         76         45         48         81         78          0          0
+          0
+
+ ELEMENT            5 with label "S4      " and with nodes:
+          5          6         17         16
+  is expanded into a "C3D8I L " element with topology:
+         46         49         82         79         48         51         84         81          0          0
+          0
+
+ ELEMENT            6 with label "S4      " and with nodes:
+          6          7         18         17
+  is expanded into a "C3D8I L " element with topology:
+         49         52         85         82         51         54         87         84          0          0
+          0
+
+ ELEMENT            7 with label "S4      " and with nodes:
+          7          8         19         18
+  is expanded into a "C3D8I L " element with topology:
+         52         55         88         85         54         57         90         87          0          0
+          0
+
+ ELEMENT            8 with label "S4      " and with nodes:
+          8          9         20         19
+  is expanded into a "C3D8I L " element with topology:
+         55         58         91         88         57         60         93         90          0          0
+          0
+
+ ELEMENT            9 with label "S4      " and with nodes:
+          9         10         21         20
+  is expanded into a "C3D8I L " element with topology:
+         58         61         94         91         60         63         96         93          0          0
+          0
+
+ ELEMENT           10 with label "S4      " and with nodes:
+         10         11         22         21
+  is expanded into a "C3D8I L " element with topology:
+         61         64         97         94         63         66         99         96          0          0
+          0
+
+ ELEMENT           11 with label "S4      " and with nodes:
+         12         13         24         23
+  is expanded into a "C3D8I L " element with topology:
+         67         70        103        100         69         72        105        102          0          0
+          0
+
+ ELEMENT           12 with label "S4      " and with nodes:
+         13         14         25         24
+  is expanded into a "C3D8I L " element with topology:
+         70         73        106        103         72         75        108        105          0          0
+          0
+
+ ELEMENT           13 with label "S4      " and with nodes:
+         14         15         26         25
+  is expanded into a "C3D8I L " element with topology:
+         73         76        109        106         75         78        111        108          0          0
+          0
+
+ ELEMENT           14 with label "S4      " and with nodes:
+         15         16         27         26
+  is expanded into a "C3D8I L " element with topology:
+         76         79        112        109         78         81        114        111          0          0
+          0
+
+ ELEMENT           15 with label "S4      " and with nodes:
+         16         17         28         27
+  is expanded into a "C3D8I L " element with topology:
+         79         82        115        112         81         84        117        114          0          0
+          0
+
+ ELEMENT           16 with label "S4      " and with nodes:
+         17         18         29         28
+  is expanded into a "C3D8I L " element with topology:
+         82         85        118        115         84         87        120        117          0          0
+          0
+
+ ELEMENT           17 with label "S4      " and with nodes:
+         18         19         30         29
+  is expanded into a "C3D8I L " element with topology:
+         85         88        121        118         87         90        123        120          0          0
+          0
+
+ ELEMENT           18 with label "S4      " and with nodes:
+         19         20         31         30
+  is expanded into a "C3D8I L " element with topology:
+         88         91        124        121         90         93        126        123          0          0
+          0
+
+ ELEMENT           19 with label "S4      " and with nodes:
+         20         21         32         31
+  is expanded into a "C3D8I L " element with topology:
+         91         94        127        124         93         96        129        126          0          0
+          0
+
+ ELEMENT           20 with label "S4      " and with nodes:
+         21         22         33         32
+  is expanded into a "C3D8I L " element with topology:
+         94         97        130        127         96         99        132        129          0          0
+          0
+
+ a MEAN ROTATION MPC was generated in node            1
+                 about the axis (   1.0000000000000000      ,   0.0000000000000000      ,   0.0000000000000000      )
+
+ a MEAN ROTATION MPC was generated in node            1
+                 about the axis (   0.0000000000000000      ,   1.0000000000000000      ,   0.0000000000000000      )
+
+ a MEAN ROTATION MPC was generated in node           12
+                 about the axis (   1.0000000000000000      ,   0.0000000000000000      ,   0.0000000000000000      )
+
+ a MEAN ROTATION MPC was generated in node           12
+                 about the axis (   0.0000000000000000      ,   1.0000000000000000      ,   0.0000000000000000      )
+
+ a MEAN ROTATION MPC was generated in node           23
+                 about the axis (   1.0000000000000000      ,   0.0000000000000000      ,   0.0000000000000000      )
+
+ a MEAN ROTATION MPC was generated in node           23
+                 about the axis (   0.0000000000000000      ,   1.0000000000000000      ,   0.0000000000000000      )
+

@@ -1,0 +1,1666 @@
+  1222215844
+
+ MYSTRAN Version 19.0.0   JUN 28 2026 MYSTRAN developed by Dr Bill Case
+*** Please report any problems to mystransolver@gmail.com ***                                                                                                                                                                                                   
+
+ >> MYSTRAN BEGIN  : 12/22/2026 at 21:58:44.986 The input file is mixed_modes.bdf                                                                                                                                                                                                                                                 
+
+
+ >> LINK  0 BEGIN
+
+
+SOL 103                                                                                                                                                                                                                                                         
+CEND                                                                                                                                                                                                                                                            
+TITLE = MIXED FRAME MODES                                                                                                                                                                                                                                       
+ECHO = UNSORT                                                                                                                                                                                                                                                   
+SPC = 1                                                                                                                                                                                                                                                         
+METHOD = 10                                                                                                                                                                                                                                                     
+DISPLACEMENT(PRINT,PUNCH,PLOT) = ALL                                                                                                                                                                                                                            
+SPCFORCES(PRINT,PUNCH,PLOT) = ALL                                                                                                                                                                                                                               
+STRESS(PRINT,PUNCH,PLOT) = ALL                                                                                                                                                                                                                                  
+ELFORCE(PRINT,PUNCH,PLOT) = ALL                                                                                                                                                                                                                                 
+BEGIN BULK                                                                                                                                                                                                                                                      
+ECHO: loadb PARAM,POST,-1                                                                                                                                                                                                                                                   
+ECHO: loadb PARAM,GRDPNT,0                                                                                                                                                                                                                                                  
+ECHO: loadb EIGRL,10,,,6                                                                                                                                                                                                                                                    
+ECHO: loadb GRID,1,,0.0,0.0,0.0                                                                                                                                                                                                                                             
+ECHO: loadb GRID,5,,0.0,0.0,150.0                                                                                                                                                                                                                                           
+ECHO: loadb GRID,11,,0.0,0.0,300.0                                                                                                                                                                                                                                          
+ECHO: loadb GRID,2,,400.0,0.0,0.0                                                                                                                                                                                                                                           
+ECHO: loadb GRID,6,,400.0,0.0,150.0                                                                                                                                                                                                                                         
+ECHO: loadb GRID,12,,400.0,0.0,300.0                                                                                                                                                                                                                                        
+ECHO: loadb GRID,3,,400.0,200.0,0.0                                                                                                                                                                                                                                         
+ECHO: loadb GRID,7,,400.0,200.0,150.0                                                                                                                                                                                                                                       
+ECHO: loadb GRID,13,,400.0,200.0,300.0                                                                                                                                                                                                                                      
+ECHO: loadb GRID,4,,0.0,200.0,0.0                                                                                                                                                                                                                                           
+ECHO: loadb GRID,8,,0.0,200.0,150.0                                                                                                                                                                                                                                         
+ECHO: loadb GRID,14,,0.0,200.0,300.0                                                                                                                                                                                                                                        
+ECHO: loadb GRID,15,,200.0,0.0,300.0                                                                                                                                                                                                                                        
+ECHO: loadb GRID,16,,200.0,200.0,300.0                                                                                                                                                                                                                                      
+ECHO: loadb GRID,20,,200.0,100.0,350.0                                                                                                                                                                                                                                      
+ECHO: loadb GRID,30,,200.0,100.0,150.0                                                                                                                                                                                                                                      
+ECHO: loadb CBAR,1,1,1,5,1.0,0.0,0.0                                                                                                                                                                                                                                        
+ECHO: loadb CBAR,2,1,5,11,1.0,0.0,0.0                                                                                                                                                                                                                                       
+ECHO: loadb CBAR,3,1,2,6,1.0,0.0,0.0                                                                                                                                                                                                                                        
+ECHO: loadb CBAR,4,1,6,12,1.0,0.0,0.0                                                                                                                                                                                                                                       
+ECHO: loadb CBAR,5,1,3,7,1.0,0.0,0.0                                                                                                                                                                                                                                        
+ECHO: loadb CBAR,6,1,7,13,1.0,0.0,0.0                                                                                                                                                                                                                                       
+ECHO: loadb CBAR,7,1,4,8,1.0,0.0,0.0                                                                                                                                                                                                                                        
+ECHO: loadb CBAR,8,1,8,14,1.0,0.0,0.0                                                                                                                                                                                                                                       
+ECHO: loadb CQUAD4,11,2,11,15,16,14                                                                                                                                                                                                                                         
+ECHO: loadb CQUAD4,12,2,15,12,13,16                                                                                                                                                                                                                                         
+ECHO: loadb CROD,21,3,1,12                                                                                                                                                                                                                                                  
+ECHO: loadb CROD,22,3,3,14                                                                                                                                                                                                                                                  
+ECHO: loadb RBE2,31,20,123456,11,12,13,14                                                                                                                                                                                                                                   
+ECHO: loadb RBE3,32,,30,123,1.0,123,5,6,+R1                                                                                                                                                                                                                                 
+ECHO:  nextc +R1,7,8                                                                                                                                                                                                                                                         
+ECHO: loadb CONM2,41,20,,0.005                                                                                                                                                                                                                                              
+ECHO: loadb GRID,40,,200.0,0.0,300.0                                                                                                                                                                                                                                        
+ECHO: loadb SPC1,1,123456,40                                                                                                                                                                                                                                                
+ECHO: loadb CELAS2,51,1000.0,15,3,40,3                                                                                                                                                                                                                                      
+ECHO: loadb PBAR,1,1,400.,13333.33,13333.33,22496.                                                                                                                                                                                                                          
+ECHO: loadb PSHELL,2,1,4.0,1,,1                                                                                                                                                                                                                                             
+ECHO: loadb PROD,3,1,100.,1406.                                                                                                                                                                                                                                             
+ECHO: loadb MAT1,1,210000.,,0.3,7.85E-9                                                                                                                                                                                                                                     
+ *INFORMATION: MAT1 ENTRY        1 HAD FIELD FOR G  BLANK. MYSTRAN CALCULATED G  =  8.076923E+04
+ECHO: loadb SPC1,1,123456,1,2,3,4                                                                                                                                                                                                                                           
+ECHO: loadb ENDDATA                                                                                                                                                                                                                                                         
+
+
+
+
+       O U T P U T   F R O M   T H E   G R I D   P O I N T   W E I G H T   G E N E R A T O R   F O R   O V E R A L L   M O D E L
+                                             (reference point is basic coord system origin)
+
+                                                      Total mass =  1.206500E-02
+
+                                                             X             Y             Z
+                                       C.G. location :  2.000000E+02  1.000000E+02  2.641152E+02
+                                        (relative to reference point in basic coordinate system)
+
+
+                             6x6 Rigid body mass matrix - about reference point in basic coordinate system
+                      ***                                                                                     ***
+                      *  1.206500E-02  0.000000E+00  0.000000E+00  *  0.000000E+00  3.186550E+00 -1.206500E+00  *
+                      *  0.000000E+00  1.206500E-02  0.000000E+00  * -3.186550E+00  0.000000E+00  2.413000E+00  *
+                      *  0.000000E+00  0.000000E+00  1.206500E-02  *  1.206500E+00 -2.413000E+00  0.000000E+00  *
+                      *  ************  ************  ************  *  ************  ************  ************  *
+                      *  0.000000E+00  0.000000E+00  0.000000E+00  *  1.192375E+03 -2.413000E+02 -6.373100E+02  *
+                      *  0.000000E+00  0.000000E+00  0.000000E+00  * -2.413000E+02  1.716035E+03 -3.186550E+02  *
+                      *  0.000000E+00  0.000000E+00  0.000000E+00  * -6.373100E+02 -3.186550E+02  9.062600E+02  *
+                      ***                                                                                     ***
+
+
+                                    M.O.I. matrix - about reference point in basic coordinate system
+                                             ***                                        ***
+                                             *  1.192375E+03 -2.413000E+02 -6.373100E+02  *
+                                             * -2.413000E+02  1.716035E+03 -3.186550E+02  *
+                                             * -6.373100E+02 -3.186550E+02  9.062600E+02  *
+                                             ***                                        ***
+
+
+                                  M.O.I. matrix - about above c.g. location in basic coordinate system
+                                             ***                                        ***
+                                             *  2.301087E+02 -5.684342E-14 -1.136868E-13  *
+                                             * -5.684342E-14  3.918187E+02 -5.684342E-14  *
+                                             * -1.136868E-13 -5.684342E-14  3.030100E+02  *
+                                             ***                                        ***
+
+
+                                     M.O.I. matrix - about above c.g. location in principal directions
+                                             ***                                        ***
+                                             *  2.301087E+02 -1.009742E-28  4.466623E-14  *
+                                             * -2.019484E-28  3.030100E+02  0.000000E+00  *
+                                             *  4.466623E-14  2.524355E-29  3.918187E+02  *
+                                             ***                                        ***
+
+
+                                     Transformation from basic coordinates to principal directions
+                                             ***                                        ***
+                                             *  1.000000E+00  9.436896E-16  1.559462E-15  *
+                                             * -1.559462E-15  6.400660E-16  1.000000E+00  *
+                                             * -1.165734E-15  1.000000E+00 -6.400660E-16  *
+                                             ***                                        ***
+
+
+
+ >> LINK  0 END
+
+
+ >> LINK  1 BEGIN
+
+               DEALLOCATED  4.38E-02 MB MEMORY FROM ARRAY STF3
+
+
+ *INFORMATION: AUTOSPC Summary, Stage 1 after identification of AUTOSPC's at the grid level                                                 
+
+                                     AUTOSPC_RAT = 1.000000E-08
+
+                       Number of DOF's identified for AUTOSPC in component  1         =            0
+                       Number of DOF's identified for AUTOSPC in component  2         =            0
+                       Number of DOF's identified for AUTOSPC in component  3         =            0
+                       Number of DOF's identified for AUTOSPC in component  4         =            1
+                       Number of DOF's identified for AUTOSPC in component  5         =            1
+                       Number of DOF's identified for AUTOSPC in component  6         =            3
+                                                                                        ------------
+                       Total number of DOF's identified in this stage                 =            5
+
+               DEALLOCATED  4.08E-04 MB MEMORY FROM ARRAY STFKEY
+               DEALLOCATED  4.38E-02 MB MEMORY FROM ARRAY STF3
+
+ >> LINK  1 END
+
+
+ >> LINK  2 BEGIN
+
+
+
+ *INFORMATION: AUTOSPC Summary, Overall: after identification of all AUTOSPC's                                                               
+
+                                     AUTOSPC_RAT = 1.000000E-08
+
+                       Number of DOF's identified for AUTOSPC in component  1         =            0
+                       Number of DOF's identified for AUTOSPC in component  2         =            0
+                       Number of DOF's identified for AUTOSPC in component  3         =            0
+                       Number of DOF's identified for AUTOSPC in component  4         =            1
+                       Number of DOF's identified for AUTOSPC in component  5         =            1
+                       Number of DOF's identified for AUTOSPC in component  6         =            3
+                                                                                        ------------
+                       Total number of DOF's identified overall                       =            5
+
+
+ >> LINK  2 END
+
+
+ >> LINK  4 BEGIN
+
+ SUPERLU FACTORIZATION OF MATRIX KMSM SUCCEEDED IN SUBR SYM_MAT_DECOMP_SUPRLU          
+
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+
+                           E I G E N V A L U E   A N A L Y S I S   S U M M A R Y   (LANCZOS  Mode 3 DGB, Shift eigen = -1.00E+00)
+                                                                      (SPARSE solution)
+
+                                NUMBER OF EIGENVALUES EXTRACTED  . . . . . .         6
+
+                                LARGEST OFF-DIAGONAL GENERALIZED MASS TERM    -2.6E-16 (Vecs renormed to 1.0 for gen masses)
+
+                                                                       . . .         4
+                                          MODE PAIR . . . . . . . . . .
+                                                                       . . .         3
+
+                                NUMBER OF OFF DIAGONAL GENERALIZED MASS
+                                TERMS FAILING CRITERION OF  1.0E-04. . . . .         0
+
+
+
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+
+                                            R E A L   E I G E N V A L U E S
+    MODE  EXTRACTION      EIGENVALUE           RADIANS              CYCLES            GENERALIZED         GENERALIZED        
+   NUMBER   ORDER                                                                        MASS              STIFFNESS
+
+        1       1        4.899565E+05        6.999689E+02        1.114035E+02        1.000000E+00        4.899565E+05
+        2       2        5.268477E+05        7.258427E+02        1.155215E+02        1.000000E+00        5.268477E+05
+        3       3        2.110943E+06        1.452908E+03        2.312376E+02        1.000000E+00        2.110943E+06
+        4       4        4.721318E+06        2.172860E+03        3.458213E+02        1.000000E+00        4.721318E+06
+        5       5        5.871426E+06        2.423102E+03        3.856487E+02        1.000000E+00        5.871426E+06
+        6       6        4.227411E+07        6.501854E+03        1.034802E+03        1.000000E+00        4.227411E+07
+
+
+
+ >> LINK  4 END
+
+
+ >> LINK  5 BEGIN
+
+
+ >> LINK  5 END
+
+
+ >> LINK  9 BEGIN
+
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        1
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                         E I G E N V E C T O R
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+              1        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              2        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              3        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              4        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              5        0 -1.134879E-04  9.481633E-02 -1.569661E-03 -9.497637E-04 -1.139405E-06  3.642492E-05
+              6        0 -1.134879E-04  1.095571E-01 -1.541369E-03 -1.095463E-03 -1.139405E-06  3.642492E-05
+              7        0 -7.483894E-03  1.095571E-01 -1.161516E-02 -1.095463E-03 -7.398924E-05  3.642492E-05
+              8        0 -7.483894E-03  9.481633E-02 -1.164346E-02 -9.497637E-04 -7.398924E-05  3.642492E-05
+             11        0 -2.349524E-04  1.949886E-01 -3.138675E-03 -1.007172E-04 -1.414295E-07  7.284983E-05
+             12        0 -2.349524E-04  2.241285E-01 -3.082104E-03 -1.007172E-04 -1.414295E-07  7.284983E-05
+             13        0 -1.480492E-02  2.241285E-01 -2.322554E-02 -1.007172E-04 -1.414295E-07  7.284983E-05
+             14        0 -1.480492E-02  1.949886E-01 -2.328211E-02 -1.007172E-04 -1.414295E-07  7.284983E-05
+             15        0 -2.339045E-04  2.097583E-01  3.748948E+00 -7.551890E-02 -1.414295E-07  0.0         
+             16        0 -1.481098E-02  2.097583E-01 -3.971939E+01 -3.347516E-01 -1.414295E-07  0.0         
+             20        0 -7.527007E-03  2.145944E-01 -1.318211E-02 -1.007172E-04 -1.414295E-07  7.284983E-05
+             30        0 -3.798691E-03  1.021867E-01 -6.592412E-03  0.0           0.0           0.0         
+             40        0  0.0           0.0           0.0           0.0           0.0           0.0         
+                         ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    0.0           2.241285E-01  3.748948E+00  0.0           0.0           7.284983E-05
+                MIN* :   -1.481098E-02  0.0          -3.971939E+01 -3.347516E-01 -7.398924E-05  0.0         
+
+                ABS* :    1.481098E-02  2.241285E-01  3.971939E+01  3.347516E-01  7.398924E-05  7.284983E-05
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        1
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                          S P C   F O R C E S
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+              1        0  6.872981E+01 -2.347923E+02  9.303482E+02  3.534504E+04  4.219986E+01 -4.361998E+02
+              2        0  2.790797E-01 -2.727561E+02  8.631668E+02  4.090536E+04  4.219986E+01 -4.412234E+02
+              3        0 -5.215014E+01 -2.727561E+02  6.558050E+03  4.092794E+04  2.825709E+03 -4.581600E+02
+              4        0  1.926102E+01 -2.347923E+02  6.520335E+03  3.533834E+04  2.825709E+03 -4.412234E+02
+             40        0  0.0           0.0          -3.748948E+03  0.0           0.0           0.0         
+                         ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    6.872981E+01  0.0           6.558050E+03  4.092794E+04  2.825709E+03  0.0         
+                MIN* :   -5.215014E+01 -2.727561E+02 -3.748948E+03  0.0           0.0          -4.581600E+02
+
+                ABS* :    6.872981E+01  2.727561E+02  6.558050E+03  4.092794E+04  2.825709E+03  4.581600E+02
+                *for output set
+                         ------------- ------------- ------------- ------------- ------------- -------------
+     SPC FORCE TOTALS:    3.611977E+01 -1.015097E+03  1.112295E+04  1.525167E+05  5.735817E+03 -1.776807E+03
+     (for output set)
+
+                                                    SPC Force Summary on AUTOSPC'd DOF's
+                                                 (in global coordinate system at each grid)
+        For detailed information on the SPC forces for the AUTOSPC DOF's, set field 7 (AUTOSPC_SPCF) on the PARAM AUTOSPC entry to Y
+
+                              T1             T2             T3             R1             R2             R3
+
+ ABS AUTOSPC FORCES  :   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00
+ AUTOSPC FORCE TOTALS:   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00
+     (for output set)
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        1
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                       E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                             F O R   E L E M E N T   T Y P E   B A R      
+                 Element       Bend-Moment End A           Bend-Moment End B              - Shear -              Axial         Torque
+                    ID       Plane 1       Plane 2       Plane 1       Plane 2      Plane 1       Plane 2        Force
+                       1 -4.219986E+01  3.533834E+04 -3.379002E-01  1.194999E+02 -2.790797E-01  2.347923E+02 -8.790102E+02  4.412234E+02
+                       2 -3.379002E-01  1.194999E+02  3.759563E+01 -3.181723E+04 -2.528902E-01  2.129115E+02 -8.786480E+02  4.412234E+02
+                       3 -4.219986E+01  4.090536E+04 -3.379002E-01 -8.065018E+00 -2.790797E-01  2.727561E+02 -8.631668E+02  4.412234E+02
+                       4 -3.379002E-01 -8.065018E+00  3.759563E+01 -3.712912E+04 -2.528902E-01  2.474737E+02 -8.628111E+02  4.412234E+02
+                       5 -2.825709E+03  4.090536E+04  6.344454E+01 -8.065018E+00 -1.926102E+01  2.727561E+02 -6.504491E+03  4.412234E+02
+                       6  6.344454E+01 -8.065018E+00  2.693540E+03 -3.712912E+04 -1.753397E+01  2.474737E+02 -6.501811E+03  4.412234E+02
+                       7 -2.825709E+03  3.533834E+04  6.344454E+01  1.194999E+02 -1.926102E+01  2.347923E+02 -6.520335E+03  4.412234E+02
+                       8  6.344454E+01  1.194999E+02  2.693540E+03 -3.181723E+04 -1.753397E+01  2.129115E+02 -6.517648E+03  4.412234E+02
+          ------------- ------------- ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    6.344454E+01  4.090536E+04  2.693540E+03  1.194999E+02 -2.528902E-01  2.727561E+02 -8.628111E+02  4.412234E+02
+                MIN* :   -2.825709E+03 -8.065018E+00 -3.379002E-01 -3.712912E+04 -1.926102E+01  2.129115E+02 -6.520335E+03  4.412234E+02
+
+                ABS* :    2.825709E+03  4.090536E+04  2.693540E+03  3.712912E+04  1.926102E+01  2.727561E+02  6.520335E+03  4.412234E+02
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        1
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                 E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                     F O R   E L E M E N T   T Y P E   E L A S 2  
+                 Element     Force      Element     Force      Element     Force      Element     Force      Element     Force
+                    ID                     ID                     ID                     ID                     ID
+                      51  3.748948E+03
+                         -------------
+                MAX* :    3.748948E+03
+                MIN* :    3.748948E+03
+
+                ABS* :    3.748948E+03
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        1
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                 E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                     F O R   E L E M E N T   T Y P E   R O D      
+                 Element     Axial        Torque      Element     Axial        Torque      Element     Axial        Torque
+                    ID       Force                       ID       Force                       ID       Force
+                      21 -8.556341E+01 -8.372631E+00      22 -8.926395E+01  2.822768E+01
+                         ------------- -------------
+                MAX* :   -8.556341E+01  2.822768E+01
+                MIN* :   -8.926395E+01 -8.372631E+00
+
+                ABS* :    8.926395E+01  2.822768E+01
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        1
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                       E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                           F O R   E L E M E N T   T Y P E   Q U A D 4  
+  Element Location               N o r m a l   F o r c e s                       M o m e n t s                   T r a n s v e r s e
+     ID                                                                                                        S h e a r   F o r c e s
+                              Nxx           Nyy           Nxy           Mxx           Myy           Mxy            Qx           Qy
+       11                -1.157300E-02 -3.471901E-03  3.169622E-01 -2.392917E+02 -7.976391E+02 -4.416128E+02 -3.704197E+01 -3.312096E+00
+       12                 1.157300E-02  3.471901E-03 -3.284489E-01 -2.392917E+02 -7.976391E+02  4.416128E+02  3.704197E+01 -3.312096E+00
+                          ------------- ------------- ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    1.157300E-02  3.471901E-03  3.169622E-01 -2.392917E+02 -7.976391E+02  4.416128E+02  3.704197E+01 -3.312096E+00
+                MIN* :   -1.157300E-02 -3.471901E-03 -3.284489E-01 -2.392917E+02 -7.976391E+02 -4.416128E+02 -3.704197E+01 -3.312096E+00
+
+                ABS* :    1.157300E-02  3.471901E-03  3.284489E-01  2.392917E+02  7.976391E+02  4.416128E+02  3.704197E+01  3.312096E+00
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        1
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+             E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                          F O R   E L E M E N T   T Y P E   B A R      
+  Element      SA1           SA2           SA3           SA4          Axial         SA-Max        SA-Min      M.S.-T
+     ID        SB1           SB2           SB3           SB4          Stress        SB-Max        SB-Min      M.S.-C
+
+        1  0.0           0.0           0.0           0.0          -2.197525E+00 -2.197525E+00 -2.197525E+00                          
+           0.0           0.0           0.0           0.0                        -2.197525E+00 -2.197525E+00                          
+
+        2  0.0           0.0           0.0           0.0          -2.196620E+00 -2.196620E+00 -2.196620E+00                          
+           0.0           0.0           0.0           0.0                        -2.196620E+00 -2.196620E+00                          
+
+        3  0.0           0.0           0.0           0.0          -2.157917E+00 -2.157917E+00 -2.157917E+00                          
+           0.0           0.0           0.0           0.0                        -2.157917E+00 -2.157917E+00                          
+
+        4  0.0           0.0           0.0           0.0          -2.157028E+00 -2.157028E+00 -2.157028E+00                          
+           0.0           0.0           0.0           0.0                        -2.157028E+00 -2.157028E+00                          
+
+        5  0.0           0.0           0.0           0.0          -1.626123E+01 -1.626123E+01 -1.626123E+01                          
+           0.0           0.0           0.0           0.0                        -1.626123E+01 -1.626123E+01                          
+
+        6  0.0           0.0           0.0           0.0          -1.625453E+01 -1.625453E+01 -1.625453E+01                          
+           0.0           0.0           0.0           0.0                        -1.625453E+01 -1.625453E+01                          
+
+        7  0.0           0.0           0.0           0.0          -1.630084E+01 -1.630084E+01 -1.630084E+01                          
+           0.0           0.0           0.0           0.0                        -1.630084E+01 -1.630084E+01                          
+
+        8  0.0           0.0           0.0           0.0          -1.629412E+01 -1.629412E+01 -1.629412E+01                          
+           0.0           0.0           0.0           0.0                        -1.629412E+01 -1.629412E+01                          
+          ------------- ------------- ------------- ------------- ------------- ------------- ------------- ---------
+ MAX* :    0.0           0.0           0.0           0.0          -2.157028E+00 -2.157028E+00 -2.157028E+00 -1.00E+00
+ MAX* :    0.0           0.0           0.0           0.0          -2.157028E+00 -2.157028E+00 -2.157028E+00 -1.00E+00
+
+ MIN* :    0.0           0.0           0.0           0.0          -1.630084E+01 -1.630084E+01 -1.630084E+01 -1.00E+00
+ MIN* :    0.0           0.0           0.0           0.0          -1.630084E+01 -1.630084E+01 -1.630084E+01 -1.00E+00
+
+ ABS* :    0.0           0.0           0.0           0.0           1.630084E+01  1.630084E+01  1.630084E+01  1.00E+00
+ ABS* :    0.0           0.0           0.0           0.0           1.630084E+01  1.630084E+01  1.630084E+01  1.00E+00
+ *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        1
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+           E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                        F O R   E L E M E N T   T Y P E   E L A S 2  
+  Element     Stress     Element     Stress     Element     Stress     Element     Stress     Element     Stress
+     ID                     ID                     ID                     ID                     ID
+       51  3.748948E+03
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        1
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                          E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                                                       F O R   E L E M E N T   T Y P E   Q U A D 4  
+    Elem  Location        Fiber      Stresses In Element Coord System     Principal Stresses (Zero Shear)                Transverse   Transverse   % Poly
+     ID                  Distance   Normal-X     Normal-Y     Shear-XY     Angle     Major        Minor      von Mises    Shear-XZ     Shear-YZ    Fit Err
+                                                                                                                         (max through thickness)
+
+       11  CENTER      -2.000E+00 -8.97373E+01 -2.99116E+02 -1.65526E+02  -28.84  1.42692E+00 -3.90280E+02  3.90995E+02 -1.11126E+01 -9.93629E-01
+                        2.000E+00  8.97315E+01  2.99114E+02  1.65684E+02   61.14  3.90411E+02 -1.56572E+00  3.91196E+02
+
+       12  CENTER      -2.000E+00 -8.97315E+01 -2.99114E+02  1.65523E+02   28.84  1.42934E+00 -3.90275E+02  3.90991E+02  1.11126E+01 -9.93629E-01
+                        2.000E+00  8.97373E+01  2.99116E+02 -1.65687E+02  -61.14  3.90416E+02 -1.56331E+00  3.91200E+02
+                                  ------------ ------------ ------------         ------------ ------------ ------------ ------------ ------------ --------
+ MAX* :                            8.97373E+01  2.99116E+02  1.65684E+02          3.90416E+02 -1.56331E+00  3.91200E+02  1.11126E+01 -9.93629E-01  0.0E+00
+ MIN* :                           -8.97373E+01 -2.99116E+02 -1.65687E+02          1.42692E+00 -3.90280E+02  3.90991E+02 -1.11126E+01 -9.93629E-01  0.0E+00
+
+ ABS* :                            8.97373E+01  2.99116E+02  1.65687E+02          3.90416E+02  3.90280E+02  3.91200E+02  1.11126E+01  9.93629E-01  0.0E+00
+ *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        1
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+             E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                          F O R   E L E M E N T   T Y P E   R O D      
+  Element     Axial       Safety     Torsional     Safety    Element    Axial       Safety     Torsional     Safety
+     ID       Stress      Margin       Stress      Margin       ID      Stress      Margin       Stress      Margin
+       21 -8.556341E-01             0.000000E+00                 22 -8.926395E-01             0.000000E+00             
+          ------------- ---------  ------------- ---------
+ MAX* :   -8.556341E-01 -1.00E+00   0.000000E+00  1.00E+10
+ MIN* :   -8.926395E-01 -1.00E+00   0.000000E+00  1.00E+10
+
+ ABS* :    8.926395E-01  1.00E+00   0.000000E+00  1.00E+10
+ *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        2
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                         E I G E N V E C T O R
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+              1        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              2        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              3        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              4        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              5        0  2.979319E-02 -5.201309E+00 -3.913016E-02  5.146262E-02  2.943674E-04  7.700364E-07
+              6        0  2.979319E-02 -5.200997E+00 -3.936790E-02  5.145954E-02  2.943674E-04  7.700364E-07
+              7        0  2.963724E-02 -5.200997E+00  3.885377E-02  5.145954E-02  2.928273E-04  7.700364E-07
+              8        0  2.963724E-02 -5.201309E+00  3.909150E-02  5.146262E-02  2.928273E-04  7.700364E-07
+             11        0  5.893290E-02 -1.033163E+01 -7.824298E-02  7.820433E-04  1.188418E-06  1.540073E-06
+             12        0  5.893290E-02 -1.033101E+01 -7.871835E-02  7.820433E-04  1.188418E-06  1.540073E-06
+             13        0  5.862489E-02 -1.033101E+01  7.769032E-02  7.820433E-04  1.188418E-06  1.540073E-06
+             14        0  5.862489E-02 -1.033163E+01  7.816568E-02  7.820433E-04  1.188418E-06  1.540073E-06
+             15        0  5.895406E-02 -1.034191E+01  6.109224E-02 -1.373529E-03  1.188418E-06  0.0         
+             16        0  5.864588E-02 -1.034191E+01 -8.148035E-01 -6.805393E-03  1.188418E-06  0.0         
+             20        0  5.883831E-02 -1.037042E+01 -2.763324E-04  7.820433E-04  1.188418E-06  1.540073E-06
+             30        0  2.971521E-02 -5.201153E+00 -1.381968E-04  0.0           0.0           0.0         
+             40        0  0.0           0.0           0.0           0.0           0.0           0.0         
+                         ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    5.895406E-02  0.0           7.816568E-02  5.146262E-02  2.943674E-04  1.540073E-06
+                MIN* :    0.0          -1.037042E+01 -8.148035E-01 -6.805393E-03  0.0           0.0         
+
+                ABS* :    5.895406E-02  1.037042E+01  8.148035E-01  5.146262E-02  2.943674E-04  1.540073E-06
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        2
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                          S P C   F O R C E S
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+              1        0 -7.396783E+01  1.335649E+04  2.191502E+04 -1.962486E+06 -1.125586E+04 -9.471119E+01
+              2        0 -7.681338E+01  1.335569E+04  2.204602E+04 -1.962254E+06 -1.125586E+04 -9.327629E+00
+              3        0 -7.642747E+01  1.335569E+04 -2.175810E+04 -1.962368E+06 -1.119691E+04  7.580409E+01
+              4        0 -7.641073E+01  1.335649E+04 -2.189124E+04 -1.962372E+06 -1.119691E+04 -9.327629E+00
+             40        0  0.0           0.0          -6.109224E+01  0.0           0.0           0.0         
+                         ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    0.0           1.335649E+04  2.204602E+04  0.0           0.0           7.580409E+01
+                MIN* :   -7.681338E+01  0.0          -2.189124E+04 -1.962486E+06 -1.125586E+04 -9.471119E+01
+
+                ABS* :    7.681338E+01  1.335649E+04  2.204602E+04  1.962486E+06  1.125586E+04  9.471119E+01
+                *for output set
+                         ------------- ------------- ------------- ------------- ------------- -------------
+     SPC FORCE TOTALS:   -3.036194E+02  5.342435E+04  2.506154E+02 -7.849480E+06 -4.490555E+04 -3.756236E+01
+     (for output set)
+
+                                                    SPC Force Summary on AUTOSPC'd DOF's
+                                                 (in global coordinate system at each grid)
+        For detailed information on the SPC forces for the AUTOSPC DOF's, set field 7 (AUTOSPC_SPCF) on the PARAM AUTOSPC entry to Y
+
+                              T1             T2             T3             R1             R2             R3
+
+ ABS AUTOSPC FORCES  :   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00
+ AUTOSPC FORCE TOTALS:   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00
+     (for output set)
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        2
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                       E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                             F O R   E L E M E N T   T Y P E   B A R      
+                 Element       Bend-Moment End A           Bend-Moment End B              - Shear -              Axial         Torque
+                    ID       Plane 1       Plane 2       Plane 1       Plane 2      Plane 1       Plane 2        Force
+                       1  1.125586E+04 -1.962372E+06 -2.661470E+02  4.110143E+04  7.681338E+01 -1.335649E+04 -2.191289E+04  9.327629E+00
+                       2 -2.661470E+02  4.110143E+04 -1.067920E+04  1.850973E+06  6.942035E+01 -1.206581E+04 -2.190318E+04  9.327629E+00
+                       3  1.125586E+04 -1.962254E+06 -2.661470E+02  4.109853E+04  7.681338E+01 -1.335569E+04 -2.204602E+04  9.327629E+00
+                       4 -2.661470E+02  4.109853E+04 -1.067920E+04  1.850861E+06  6.942035E+01 -1.206508E+04 -2.203625E+04  9.327629E+00
+                       5  1.119691E+04 -1.962254E+06 -2.646958E+02  4.109853E+04  7.641073E+01 -1.335569E+04  2.175811E+04  9.327629E+00
+                       6 -2.646958E+02  4.109853E+04 -1.062315E+04  1.850861E+06  6.905639E+01 -1.206508E+04  2.174847E+04  9.327629E+00
+                       7  1.119691E+04 -1.962372E+06 -2.646958E+02  4.110143E+04  7.641073E+01 -1.335649E+04  2.189124E+04  9.327629E+00
+                       8 -2.646958E+02  4.110143E+04 -1.062315E+04  1.850973E+06  6.905639E+01 -1.206581E+04  2.188154E+04  9.327629E+00
+          ------------- ------------- ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    1.125586E+04  4.110143E+04 -2.646958E+02  1.850973E+06  7.681338E+01 -1.206508E+04  2.189124E+04  9.327629E+00
+                MIN* :   -2.661470E+02 -1.962372E+06 -1.067920E+04  4.109853E+04  6.905639E+01 -1.335649E+04 -2.204602E+04  9.327629E+00
+
+                ABS* :    1.125586E+04  1.962372E+06  1.067920E+04  1.850973E+06  7.681338E+01  1.335649E+04  2.204602E+04  9.327629E+00
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        2
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                 E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                     F O R   E L E M E N T   T Y P E   E L A S 2  
+                 Element     Force      Element     Force      Element     Force      Element     Force      Element     Force
+                    ID                     ID                     ID                     ID                     ID
+                      51  6.109224E+01
+                         -------------
+                MAX* :    6.109224E+01
+                MIN* :    6.109224E+01
+
+                ABS* :    6.109224E+01
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        2
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                 E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                     F O R   E L E M E N T   T Y P E   R O D      
+                 Element     Axial        Torque      Element     Axial        Torque      Element     Axial        Torque
+                    ID       Force                       ID       Force                       ID       Force
+                      21 -3.556935E+00  1.423059E+02      22 -2.093052E-02 -1.418862E+02
+                         ------------- -------------
+                MAX* :   -2.093052E-02  1.423059E+02
+                MIN* :   -3.556935E+00 -1.418862E+02
+
+                ABS* :    3.556935E+00  1.423059E+02
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        2
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                       E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                           F O R   E L E M E N T   T Y P E   Q U A D 4  
+  Element Location               N o r m a l   F o r c e s                       M o m e n t s                   T r a n s v e r s e
+     ID                                                                                                        S h e a r   F o r c e s
+                              Nxx           Nyy           Nxy           Mxx           Myy           Mxy            Qx           Qy
+       11                 9.727289E-02  2.918187E-02 -1.710877E+01 -5.014028E+00 -1.671343E+01 -1.049247E+01 -7.761635E-01 -7.869353E-02
+       12                -9.727289E-02 -2.918187E-02  1.710851E+01 -5.014028E+00 -1.671343E+01  1.049247E+01  7.761635E-01 -7.869353E-02
+                          ------------- ------------- ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    9.727289E-02  2.918187E-02  1.710851E+01 -5.014028E+00 -1.671343E+01  1.049247E+01  7.761635E-01 -7.869353E-02
+                MIN* :   -9.727289E-02 -2.918187E-02 -1.710877E+01 -5.014028E+00 -1.671343E+01 -1.049247E+01 -7.761635E-01 -7.869353E-02
+
+                ABS* :    9.727289E-02  2.918187E-02  1.710877E+01  5.014028E+00  1.671343E+01  1.049247E+01  7.761635E-01  7.869353E-02
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        2
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+             E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                          F O R   E L E M E N T   T Y P E   B A R      
+  Element      SA1           SA2           SA3           SA4          Axial         SA-Max        SA-Min      M.S.-T
+     ID        SB1           SB2           SB3           SB4          Stress        SB-Max        SB-Min      M.S.-C
+
+        1  0.0           0.0           0.0           0.0          -5.478222E+01 -5.478222E+01 -5.478222E+01                          
+           0.0           0.0           0.0           0.0                        -5.478222E+01 -5.478222E+01                          
+
+        2  0.0           0.0           0.0           0.0          -5.475795E+01 -5.475795E+01 -5.475795E+01                          
+           0.0           0.0           0.0           0.0                        -5.475795E+01 -5.475795E+01                          
+
+        3  0.0           0.0           0.0           0.0          -5.511506E+01 -5.511506E+01 -5.511506E+01                          
+           0.0           0.0           0.0           0.0                        -5.511506E+01 -5.511506E+01                          
+
+        4  0.0           0.0           0.0           0.0          -5.509063E+01 -5.509063E+01 -5.509063E+01                          
+           0.0           0.0           0.0           0.0                        -5.509063E+01 -5.509063E+01                          
+
+        5  0.0           0.0           0.0           0.0           5.439527E+01  5.439527E+01  5.439527E+01                          
+           0.0           0.0           0.0           0.0                         5.439527E+01  5.439527E+01                          
+
+        6  0.0           0.0           0.0           0.0           5.437117E+01  5.437117E+01  5.437117E+01                          
+           0.0           0.0           0.0           0.0                         5.437117E+01  5.437117E+01                          
+
+        7  0.0           0.0           0.0           0.0           5.472810E+01  5.472810E+01  5.472810E+01                          
+           0.0           0.0           0.0           0.0                         5.472810E+01  5.472810E+01                          
+
+        8  0.0           0.0           0.0           0.0           5.470385E+01  5.470385E+01  5.470385E+01                          
+           0.0           0.0           0.0           0.0                         5.470385E+01  5.470385E+01                          
+          ------------- ------------- ------------- ------------- ------------- ------------- ------------- ---------
+ MAX* :    0.0           0.0           0.0           0.0           5.472810E+01  5.472810E+01  5.472810E+01 -1.00E+00
+ MAX* :    0.0           0.0           0.0           0.0           5.472810E+01  5.472810E+01  5.472810E+01 -1.00E+00
+
+ MIN* :    0.0           0.0           0.0           0.0          -5.511506E+01 -5.511506E+01 -5.511506E+01 -1.00E+00
+ MIN* :    0.0           0.0           0.0           0.0          -5.511506E+01 -5.511506E+01 -5.511506E+01 -1.00E+00
+
+ ABS* :    0.0           0.0           0.0           0.0           5.511506E+01  5.511506E+01  5.511506E+01  1.00E+00
+ ABS* :    0.0           0.0           0.0           0.0           5.511506E+01  5.511506E+01  5.511506E+01  1.00E+00
+ *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        2
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+           E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                        F O R   E L E M E N T   T Y P E   E L A S 2  
+  Element     Stress     Element     Stress     Element     Stress     Element     Stress     Element     Stress
+     ID                     ID                     ID                     ID                     ID
+       51  6.109224E+01
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        2
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                          E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                                                       F O R   E L E M E N T   T Y P E   Q U A D 4  
+    Elem  Location        Fiber      Stresses In Element Coord System     Principal Stresses (Zero Shear)                Transverse   Transverse   % Poly
+     ID                  Distance   Normal-X     Normal-Y     Shear-XY     Angle     Major        Minor      von Mises    Shear-XZ     Shear-YZ    Fit Err
+                                                                                                                         (max through thickness)
+
+       11  CENTER      -2.000E+00 -1.85594E+00 -6.26024E+00 -8.21187E+00  -37.49  4.44392E+00 -1.25601E+01  1.52748E+01 -2.32849E-01 -2.36081E-02
+                        2.000E+00  1.90458E+00  6.27483E+00 -3.42516E-01  -85.55  6.30151E+00  1.87790E+00  5.60375E+00
+
+       12  CENTER      -2.000E+00 -1.90458E+00 -6.27483E+00  8.21180E+00   37.55  4.40785E+00 -1.25873E+01  1.52758E+01  2.32849E-01 -2.36081E-02
+                        2.000E+00  1.85594E+00  6.26024E+00  3.42451E-01   85.58  6.28671E+00  1.82947E+00  5.60074E+00
+                                  ------------ ------------ ------------         ------------ ------------ ------------ ------------ ------------ --------
+ MAX* :                            1.90458E+00  6.27483E+00  8.21180E+00          6.30151E+00  1.87790E+00  1.52758E+01  2.32849E-01 -2.36081E-02  0.0E+00
+ MIN* :                           -1.90458E+00 -6.27483E+00 -8.21187E+00          4.40785E+00 -1.25873E+01  5.60074E+00 -2.32849E-01 -2.36081E-02  0.0E+00
+
+ ABS* :                            1.90458E+00  6.27483E+00  8.21187E+00          6.30151E+00  1.25873E+01  1.52758E+01  2.32849E-01  2.36081E-02  0.0E+00
+ *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        2
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+             E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                          F O R   E L E M E N T   T Y P E   R O D      
+  Element     Axial       Safety     Torsional     Safety    Element    Axial       Safety     Torsional     Safety
+     ID       Stress      Margin       Stress      Margin       ID      Stress      Margin       Stress      Margin
+       21 -3.556935E-02             0.000000E+00                 22 -2.093052E-04             0.000000E+00             
+          ------------- ---------  ------------- ---------
+ MAX* :   -2.093052E-04 -1.00E+00   0.000000E+00  1.00E+10
+ MIN* :   -3.556935E-02 -1.00E+00   0.000000E+00  1.00E+10
+
+ ABS* :    3.556935E-02  1.00E+00   0.000000E+00  1.00E+10
+ *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        3
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                         E I G E N V E C T O R
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+              1        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              2        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              3        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              4        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              5        0  1.145849E-02 -9.271832E-03 -1.165410E-02  9.695565E-05  1.089380E-04  7.171985E-05
+              6        0  1.145849E-02  2.092392E-02 -1.177402E-02 -1.899237E-04  1.089380E-04  7.171985E-05
+              7        0 -3.639384E-03  2.092392E-02 -4.673961E-03 -1.899237E-04 -3.450165E-05  7.171985E-05
+              8        0 -3.639384E-03 -9.271832E-03 -4.554044E-03  9.695565E-05 -3.450165E-05  7.171985E-05
+             11        0  2.181756E-02 -2.293801E-02 -2.328751E-02  7.093752E-05  5.990503E-07  1.434397E-04
+             12        0  2.181756E-02  3.443787E-02 -2.352713E-02  7.093752E-05  5.990503E-07  1.434397E-04
+             13        0 -6.870377E-03  3.443787E-02 -9.339623E-03  7.093752E-05  5.990503E-07  1.434397E-04
+             14        0 -6.870377E-03 -2.293801E-02 -9.100002E-03  7.093752E-05  5.990503E-07  1.434397E-04
+             15        0  2.185852E-02  5.773623E-03 -3.972769E+01  3.264509E-01  5.990503E-07  0.0         
+             16        0 -6.889838E-03  5.773623E-03 -3.749295E+00  1.312532E-02  5.990503E-07  0.0         
+             20        0  7.503545E-03  2.203056E-03 -1.631356E-02  7.093752E-05  5.990503E-07  1.434397E-04
+             30        0  3.909554E-03  5.826045E-03 -8.164030E-03  0.0           0.0           0.0         
+             40        0  0.0           0.0           0.0           0.0           0.0           0.0         
+                         ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    2.185852E-02  3.443787E-02  0.0           3.264509E-01  1.089380E-04  1.434397E-04
+                MIN* :   -6.889838E-03 -2.293801E-02 -3.972769E+01 -1.899237E-04 -3.450165E-05  0.0         
+
+                ABS* :    2.185852E-02  3.443787E-02  3.972769E+01  3.264509E-01  1.089380E-04  1.434397E-04
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        3
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                          S P C   F O R C E S
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+              1        0 -1.448844E+02  1.991268E+01  6.442184E+03 -3.329238E+03 -4.488653E+03 -8.882209E+02
+              2        0 -3.273524E+01 -6.649952E+01  6.593449E+03  8.532706E+03 -4.488653E+03 -8.687591E+02
+              3        0  1.169054E+01 -6.649952E+01  2.616503E+03  8.538033E+03  1.429345E+03 -8.727538E+02
+              4        0  1.047086E+01  1.991268E+01  2.550265E+03 -3.303289E+03  1.429345E+03 -8.687591E+02
+             40        0  0.0           0.0           3.972769E+04  0.0           0.0           0.0         
+                         ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    1.169054E+01  1.991268E+01  3.972769E+04  8.538033E+03  1.429345E+03  0.0         
+                MIN* :   -1.448844E+02 -6.649952E+01  0.0          -3.329238E+03 -4.488653E+03 -8.882209E+02
+
+                ABS* :    1.448844E+02  6.649952E+01  3.972769E+04  8.538033E+03  4.488653E+03  8.882209E+02
+                *for output set
+                         ------------- ------------- ------------- ------------- ------------- -------------
+     SPC FORCE TOTALS:   -1.554583E+02 -9.317369E+01  5.793009E+04  1.043821E+04 -6.118616E+03 -3.498493E+03
+     (for output set)
+
+                                                    SPC Force Summary on AUTOSPC'd DOF's
+                                                 (in global coordinate system at each grid)
+        For detailed information on the SPC forces for the AUTOSPC DOF's, set field 7 (AUTOSPC_SPCF) on the PARAM AUTOSPC entry to Y
+
+                              T1             T2             T3             R1             R2             R3
+
+ ABS AUTOSPC FORCES  :   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00
+ AUTOSPC FORCE TOTALS:   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00
+     (for output set)
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        3
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                       E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                             F O R   E L E M E N T   T Y P E   B A R      
+                 Element       Bend-Moment End A           Bend-Moment End B              - Shear -              Axial         Torque
+                    ID       Plane 1       Plane 2       Plane 1       Plane 2      Plane 1       Plane 2        Force
+                       1  4.488653E+03 -3.303289E+03 -4.216334E+02 -3.163875E+02  3.273524E+01 -1.991268E+01 -6.526295E+03  8.687591E+02
+                       2 -4.216334E+02 -3.163875E+02 -3.623022E+03  1.287731E+03  2.134259E+01 -1.069412E+01 -6.514708E+03  8.687591E+02
+                       3  4.488653E+03  8.532706E+03 -4.216334E+02 -1.442222E+03  3.273524E+01  6.649952E+01 -6.593449E+03  8.687591E+02
+                       4 -4.216334E+02 -1.442222E+03 -3.623022E+03 -8.296596E+03  2.134259E+01  4.569583E+01 -6.581742E+03  8.687591E+02
+                       5 -1.429345E+03  8.532706E+03  1.412839E+02 -1.442222E+03 -1.047086E+01  6.649952E+01 -2.617418E+03  8.687591E+02
+                       6  1.412839E+02 -1.442222E+03  1.169142E+03 -8.296596E+03 -6.852386E+00  4.569583E+01 -2.612771E+03  8.687591E+02
+                       7 -1.429345E+03 -3.303289E+03  1.412839E+02 -3.163875E+02 -1.047086E+01 -1.991268E+01 -2.550265E+03  8.687591E+02
+                       8  1.412839E+02 -3.163875E+02  1.169142E+03  1.287731E+03 -6.852386E+00 -1.069412E+01 -2.545737E+03  8.687591E+02
+          ------------- ------------- ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    4.488653E+03  8.532706E+03  1.169142E+03  1.287731E+03  3.273524E+01  6.649952E+01 -2.545737E+03  8.687591E+02
+                MIN* :   -1.429345E+03 -3.303289E+03 -3.623022E+03 -8.296596E+03 -1.047086E+01 -1.991268E+01 -6.593449E+03  8.687591E+02
+
+                ABS* :    4.488653E+03  8.532706E+03  3.623022E+03  8.296596E+03  3.273524E+01  6.649952E+01  6.593449E+03  8.687591E+02
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        3
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                 E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                     F O R   E L E M E N T   T Y P E   E L A S 2  
+                 Element     Force      Element     Force      Element     Force      Element     Force      Element     Force
+                    ID                     ID                     ID                     ID                     ID
+                      51 -3.972769E+04
+                         -------------
+                MAX* :   -3.972769E+04
+                MIN* :   -3.972769E+04
+
+                ABS* :    3.972769E+04
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        3
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                 E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                     F O R   E L E M E N T   T Y P E   R O D      
+                 Element     Axial        Torque      Element     Axial        Torque      Element     Axial        Torque
+                    ID       Force                       ID       Force                       ID       Force
+                      21  1.401865E+02  3.243632E+01      22  1.524595E+00  6.657840E+00
+                         ------------- -------------
+                MAX* :    1.401865E+02  3.243632E+01
+                MIN* :    1.524595E+00  6.657840E+00
+
+                ABS* :    1.401865E+02  3.243632E+01
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        3
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                       E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                           F O R   E L E M E N T   T Y P E   Q U A D 4  
+  Element Location               N o r m a l   F o r c e s                       M o m e n t s                   T r a n s v e r s e
+     ID                                                                                                        S h e a r   F o r c e s
+                              Nxx           Nyy           Nxy           Mxx           Myy           Mxy            Qx           Qy
+       11                 4.960891E-02  1.488267E-02 -1.053088E-02 -2.892236E+02 -9.640786E+02  3.655446E+02 -4.477134E+01  2.741585E+00
+       12                -4.960891E-02 -1.488267E-02 -8.707020E-02 -2.892236E+02 -9.640786E+02 -3.655446E+02  4.477134E+01  2.741585E+00
+                          ------------- ------------- ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    4.960891E-02  1.488267E-02 -1.053088E-02 -2.892236E+02 -9.640786E+02  3.655446E+02  4.477134E+01  2.741585E+00
+                MIN* :   -4.960891E-02 -1.488267E-02 -8.707020E-02 -2.892236E+02 -9.640786E+02 -3.655446E+02 -4.477134E+01  2.741585E+00
+
+                ABS* :    4.960891E-02  1.488267E-02  8.707020E-02  2.892236E+02  9.640786E+02  3.655446E+02  4.477134E+01  2.741585E+00
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        3
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+             E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                          F O R   E L E M E N T   T Y P E   B A R      
+  Element      SA1           SA2           SA3           SA4          Axial         SA-Max        SA-Min      M.S.-T
+     ID        SB1           SB2           SB3           SB4          Stress        SB-Max        SB-Min      M.S.-C
+
+        1  0.0           0.0           0.0           0.0          -1.631574E+01 -1.631574E+01 -1.631574E+01                          
+           0.0           0.0           0.0           0.0                        -1.631574E+01 -1.631574E+01                          
+
+        2  0.0           0.0           0.0           0.0          -1.628677E+01 -1.628677E+01 -1.628677E+01                          
+           0.0           0.0           0.0           0.0                        -1.628677E+01 -1.628677E+01                          
+
+        3  0.0           0.0           0.0           0.0          -1.648362E+01 -1.648362E+01 -1.648362E+01                          
+           0.0           0.0           0.0           0.0                        -1.648362E+01 -1.648362E+01                          
+
+        4  0.0           0.0           0.0           0.0          -1.645436E+01 -1.645436E+01 -1.645436E+01                          
+           0.0           0.0           0.0           0.0                        -1.645436E+01 -1.645436E+01                          
+
+        5  0.0           0.0           0.0           0.0          -6.543545E+00 -6.543545E+00 -6.543545E+00                          
+           0.0           0.0           0.0           0.0                        -6.543545E+00 -6.543545E+00                          
+
+        6  0.0           0.0           0.0           0.0          -6.531927E+00 -6.531927E+00 -6.531927E+00                          
+           0.0           0.0           0.0           0.0                        -6.531927E+00 -6.531927E+00                          
+
+        7  0.0           0.0           0.0           0.0          -6.375662E+00 -6.375662E+00 -6.375662E+00                          
+           0.0           0.0           0.0           0.0                        -6.375662E+00 -6.375662E+00                          
+
+        8  0.0           0.0           0.0           0.0          -6.364342E+00 -6.364342E+00 -6.364342E+00                          
+           0.0           0.0           0.0           0.0                        -6.364342E+00 -6.364342E+00                          
+          ------------- ------------- ------------- ------------- ------------- ------------- ------------- ---------
+ MAX* :    0.0           0.0           0.0           0.0          -6.364342E+00 -6.364342E+00 -6.364342E+00 -1.00E+00
+ MAX* :    0.0           0.0           0.0           0.0          -6.364342E+00 -6.364342E+00 -6.364342E+00 -1.00E+00
+
+ MIN* :    0.0           0.0           0.0           0.0          -1.648362E+01 -1.648362E+01 -1.648362E+01 -1.00E+00
+ MIN* :    0.0           0.0           0.0           0.0          -1.648362E+01 -1.648362E+01 -1.648362E+01 -1.00E+00
+
+ ABS* :    0.0           0.0           0.0           0.0           1.648362E+01  1.648362E+01  1.648362E+01  1.00E+00
+ ABS* :    0.0           0.0           0.0           0.0           1.648362E+01  1.648362E+01  1.648362E+01  1.00E+00
+ *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        3
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+           E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                        F O R   E L E M E N T   T Y P E   E L A S 2  
+  Element     Stress     Element     Stress     Element     Stress     Element     Stress     Element     Stress
+     ID                     ID                     ID                     ID                     ID
+       51 -3.972769E+04
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        3
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                          E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                                                       F O R   E L E M E N T   T Y P E   Q U A D 4  
+    Elem  Location        Fiber      Stresses In Element Coord System     Principal Stresses (Zero Shear)                Transverse   Transverse   % Poly
+     ID                  Distance   Normal-X     Normal-Y     Shear-XY     Angle     Major        Minor      von Mises    Shear-XZ     Shear-YZ    Fit Err
+                                                                                                                         (max through thickness)
+
+       11  CENTER      -2.000E+00 -1.08446E+02 -3.61526E+02  1.37077E+02   23.64 -4.84324E+01 -4.21540E+02  3.99531E+02 -1.34314E+01  8.22475E-01
+                        2.000E+00  1.08471E+02  3.61533E+02 -1.37082E+02  -66.35  4.21554E+02  4.84505E+01  3.99538E+02
+
+       12  CENTER      -2.000E+00 -1.08471E+02 -3.61533E+02 -1.37101E+02  -23.65 -4.84365E+01 -4.21568E+02  3.99558E+02  1.34314E+01  8.22475E-01
+                        2.000E+00  1.08446E+02  3.61526E+02  1.37057E+02   66.36  4.21526E+02  4.84465E+01  3.99512E+02
+                                  ------------ ------------ ------------         ------------ ------------ ------------ ------------ ------------ --------
+ MAX* :                            1.08471E+02  3.61533E+02  1.37077E+02          4.21554E+02  4.84505E+01  3.99558E+02  1.34314E+01  8.22475E-01  0.0E+00
+ MIN* :                           -1.08471E+02 -3.61533E+02 -1.37101E+02         -4.84365E+01 -4.21568E+02  3.99512E+02 -1.34314E+01  8.22475E-01  0.0E+00
+
+ ABS* :                            1.08471E+02  3.61533E+02  1.37101E+02          4.21554E+02  4.21568E+02  3.99558E+02  1.34314E+01  8.22475E-01  0.0E+00
+ *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        3
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+             E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                          F O R   E L E M E N T   T Y P E   R O D      
+  Element     Axial       Safety     Torsional     Safety    Element    Axial       Safety     Torsional     Safety
+     ID       Stress      Margin       Stress      Margin       ID      Stress      Margin       Stress      Margin
+       21  1.401865E+00             0.000000E+00                 22  1.524595E-02             0.000000E+00             
+          ------------- ---------  ------------- ---------
+ MAX* :    1.401865E+00 -1.00E+00   0.000000E+00  1.00E+10
+ MIN* :    1.524595E-02 -1.00E+00   0.000000E+00  1.00E+10
+
+ ABS* :    1.401865E+00  1.00E+00   0.000000E+00  1.00E+10
+ *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        4
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                         E I G E N V E C T O R
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+              1        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              2        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              3        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              4        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              5        0 -4.289851E+00  8.579726E+00  1.383005E-01 -7.621512E-02 -3.810746E-02 -3.810755E-02
+              6        0 -4.289851E+00 -8.579718E+00  1.382998E-01  7.621506E-02 -3.810746E-02 -3.810755E-02
+              7        0  4.289871E+00 -8.579718E+00  1.383055E-01  7.621506E-02  3.810763E-02 -3.810755E-02
+              8        0  4.289871E+00  8.579726E+00  1.383061E-01 -7.621512E-02  3.810763E-02 -3.810755E-02
+             11        0 -7.621491E+00  1.524302E+01  2.760517E-01  5.636558E-08  3.144989E-09 -7.621509E-02
+             12        0 -7.621491E+00 -1.524302E+01  2.760505E-01  5.636558E-08  3.144989E-09 -7.621509E-02
+             13        0  7.621527E+00 -1.524302E+01  2.760618E-01  5.636558E-08  3.144989E-09 -7.621509E-02
+             14        0  7.621527E+00  1.524302E+01  2.760630E-01  5.636558E-08  3.144989E-09 -7.621509E-02
+             15        0 -7.657486E+00  2.514554E-06 -7.168058E-02  2.537003E-03  3.144989E-09  0.0         
+             16        0  7.657522E+00  2.514554E-06 -4.555348E-02 -2.290406E-03  3.144989E-09  0.0         
+             20        0  1.802086E-05 -3.268021E-07  2.760568E-01  5.636558E-08  3.144989E-09 -7.621509E-02
+             30        0  9.921991E-06  3.781813E-06  1.383030E-01  0.0           0.0           0.0         
+             40        0  0.0           0.0           0.0           0.0           0.0           0.0         
+                         ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    7.657522E+00  1.524302E+01  2.760630E-01  7.621506E-02  3.810763E-02  0.0         
+                MIN* :   -7.657486E+00 -1.524302E+01 -7.168058E-02 -7.621512E-02 -3.810746E-02 -7.621509E-02
+
+                ABS* :    7.657522E+00  1.524302E+01  2.760630E-01  7.621512E-02  3.810763E-02  7.621509E-02
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        4
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                          S P C   F O R C E S
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+              1        0  2.135548E+05 -2.850864E+04  7.202712E+04  3.569139E+06  1.780410E+06  4.678372E+05
+              2        0  1.425428E+04  2.850861E+04 -7.744791E+04 -3.560826E+06  1.780410E+06  4.616055E+05
+              3        0 -2.135556E+05  2.850861E+04  7.202484E+04 -3.569135E+06 -1.780418E+06  4.678372E+05
+              4        0 -1.425434E+04 -2.850864E+04 -7.745142E+04  3.560830E+06 -1.780418E+06  4.616055E+05
+             40        0  0.0           0.0           7.168058E+01  0.0           0.0           0.0         
+                         ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    2.135548E+05  2.850861E+04  7.202712E+04  3.569139E+06  1.780410E+06  4.678372E+05
+                MIN* :   -2.135556E+05 -2.850864E+04 -7.745142E+04 -3.569135E+06 -1.780418E+06  0.0         
+
+                ABS* :    2.135556E+05  2.850864E+04  7.745142E+04  3.569139E+06  1.780418E+06  4.678372E+05
+                *for output set
+                         ------------- ------------- ------------- ------------- ------------- -------------
+     SPC FORCE TOTALS:   -8.384213E-01 -7.130785E-02 -1.077569E+04  7.314010E+00 -1.641293E+01  1.858885E+06
+     (for output set)
+
+                                                    SPC Force Summary on AUTOSPC'd DOF's
+                                                 (in global coordinate system at each grid)
+        For detailed information on the SPC forces for the AUTOSPC DOF's, set field 7 (AUTOSPC_SPCF) on the PARAM AUTOSPC entry to Y
+
+                              T1             T2             T3             R1             R2             R3
+
+ ABS AUTOSPC FORCES  :   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00
+ AUTOSPC FORCE TOTALS:   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00
+     (for output set)
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        4
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                       E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                             F O R   E L E M E N T   T Y P E   B A R      
+                 Element       Bend-Moment End A           Bend-Moment End B              - Shear -              Axial         Torque
+                    ID       Plane 1       Plane 2       Plane 1       Plane 2      Plane 1       Plane 2        Force
+                       1 -1.780410E+06  3.560830E+06  3.577319E+05 -7.154663E+05 -1.425428E+04  2.850864E+04  7.744826E+04 -4.616055E+05
+                       2  3.577319E+05 -7.154663E+05  1.064946E+06 -2.129899E+06 -4.714762E+03  9.429554E+03  7.714072E+04 -4.616055E+05
+                       3 -1.780410E+06 -3.560826E+06  3.577319E+05  7.154646E+05 -1.425428E+04 -2.850861E+04  7.744791E+04 -4.616055E+05
+                       4  3.577319E+05  7.154646E+05  1.064946E+06  2.129895E+06 -4.714762E+03 -9.429535E+03  7.714037E+04 -4.616055E+05
+                       5  1.780418E+06 -3.560826E+06 -3.577335E+05  7.154646E+05  1.425434E+04 -2.850861E+04  7.745107E+04 -4.616055E+05
+                       6 -3.577335E+05  7.154646E+05 -1.064951E+06  2.129895E+06  4.714783E+03 -9.429535E+03  7.714352E+04 -4.616055E+05
+                       7  1.780418E+06  3.560830E+06 -3.577335E+05 -7.154663E+05  1.425434E+04  2.850864E+04  7.745142E+04 -4.616055E+05
+                       8 -3.577335E+05 -7.154663E+05 -1.064951E+06 -2.129899E+06  4.714783E+03  9.429554E+03  7.714387E+04 -4.616055E+05
+          ------------- ------------- ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    1.780418E+06  3.560830E+06  1.064946E+06  2.129895E+06  1.425434E+04  2.850864E+04  7.745142E+04 -4.616055E+05
+                MIN* :   -1.780410E+06 -3.560826E+06 -1.064951E+06 -2.129899E+06 -1.425428E+04 -2.850861E+04  7.714037E+04 -4.616055E+05
+
+                ABS* :    1.780418E+06  3.560830E+06  1.064951E+06  2.129899E+06  1.425434E+04  2.850864E+04  7.745142E+04  4.616055E+05
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        4
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                 E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                     F O R   E L E M E N T   T Y P E   E L A S 2  
+                 Element     Force      Element     Force      Element     Force      Element     Force      Element     Force
+                    ID                     ID                     ID                     ID                     ID
+                      51 -7.168058E+01
+                         -------------
+                MAX* :   -7.168058E+01
+                MIN* :   -7.168058E+01
+
+                ABS* :    7.168058E+01
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        4
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                 E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                     F O R   E L E M E N T   T Y P E   R O D      
+                 Element     Axial        Torque      Element     Axial        Torque      Element     Axial        Torque
+                    ID       Force                       ID       Force                       ID       Force
+                      21 -2.491256E+05 -1.038611E+04      22 -2.491265E+05 -1.038613E+04
+                         ------------- -------------
+                MAX* :   -2.491256E+05 -1.038611E+04
+                MIN* :   -2.491265E+05 -1.038613E+04
+
+                ABS* :    2.491265E+05  1.038613E+04
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        4
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                       E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                           F O R   E L E M E N T   T Y P E   Q U A D 4  
+  Element Location               N o r m a l   F o r c e s                       M o m e n t s                   T r a n s v e r s e
+     ID                                                                                                        S h e a r   F o r c e s
+                              Nxx           Nyy           Nxy           Mxx           Myy           Mxy            Qx           Qy
+       11                 2.656803E-04  7.970407E-05  5.814547E+01 -4.456070E+00 -1.485357E+01  2.654445E-01 -6.897925E-01  1.990834E-03
+       12                -2.656803E-04 -7.970413E-05  5.814540E+01 -4.456070E+00 -1.485357E+01 -2.654445E-01  6.897925E-01  1.990834E-03
+                          ------------- ------------- ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    2.656803E-04  7.970407E-05  5.814547E+01 -4.456070E+00 -1.485357E+01  2.654445E-01  6.897925E-01  1.990834E-03
+                MIN* :   -2.656803E-04 -7.970413E-05  5.814540E+01 -4.456070E+00 -1.485357E+01 -2.654445E-01 -6.897925E-01  1.990834E-03
+
+                ABS* :    2.656803E-04  7.970413E-05  5.814547E+01  4.456070E+00  1.485357E+01  2.654445E-01  6.897925E-01  1.990834E-03
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        4
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+             E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                          F O R   E L E M E N T   T Y P E   B A R      
+  Element      SA1           SA2           SA3           SA4          Axial         SA-Max        SA-Min      M.S.-T
+     ID        SB1           SB2           SB3           SB4          Stress        SB-Max        SB-Min      M.S.-C
+
+        1  0.0           0.0           0.0           0.0           1.936207E+02  1.936207E+02  1.936207E+02                          
+           0.0           0.0           0.0           0.0                         1.936207E+02  1.936207E+02                          
+
+        2  0.0           0.0           0.0           0.0           1.928518E+02  1.928518E+02  1.928518E+02                          
+           0.0           0.0           0.0           0.0                         1.928518E+02  1.928518E+02                          
+
+        3  0.0           0.0           0.0           0.0           1.936198E+02  1.936198E+02  1.936198E+02                          
+           0.0           0.0           0.0           0.0                         1.936198E+02  1.936198E+02                          
+
+        4  0.0           0.0           0.0           0.0           1.928509E+02  1.928509E+02  1.928509E+02                          
+           0.0           0.0           0.0           0.0                         1.928509E+02  1.928509E+02                          
+
+        5  0.0           0.0           0.0           0.0           1.936277E+02  1.936277E+02  1.936277E+02                          
+           0.0           0.0           0.0           0.0                         1.936277E+02  1.936277E+02                          
+
+        6  0.0           0.0           0.0           0.0           1.928588E+02  1.928588E+02  1.928588E+02                          
+           0.0           0.0           0.0           0.0                         1.928588E+02  1.928588E+02                          
+
+        7  0.0           0.0           0.0           0.0           1.936286E+02  1.936286E+02  1.936286E+02                          
+           0.0           0.0           0.0           0.0                         1.936286E+02  1.936286E+02                          
+
+        8  0.0           0.0           0.0           0.0           1.928597E+02  1.928597E+02  1.928597E+02                          
+           0.0           0.0           0.0           0.0                         1.928597E+02  1.928597E+02                          
+          ------------- ------------- ------------- ------------- ------------- ------------- ------------- ---------
+ MAX* :    0.0           0.0           0.0           0.0           1.936286E+02  1.936286E+02  1.936286E+02 -1.00E+00
+ MAX* :    0.0           0.0           0.0           0.0           1.936286E+02  1.936286E+02  1.936286E+02 -1.00E+00
+
+ MIN* :    0.0           0.0           0.0           0.0           1.928509E+02  1.928509E+02  1.928509E+02 -1.00E+00
+ MIN* :    0.0           0.0           0.0           0.0           1.928509E+02  1.928509E+02  1.928509E+02 -1.00E+00
+
+ ABS* :    0.0           0.0           0.0           0.0           1.936286E+02  1.936286E+02  1.936286E+02  1.00E+00
+ ABS* :    0.0           0.0           0.0           0.0           1.936286E+02  1.936286E+02  1.936286E+02  1.00E+00
+ *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        4
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+           E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                        F O R   E L E M E N T   T Y P E   E L A S 2  
+  Element     Stress     Element     Stress     Element     Stress     Element     Stress     Element     Stress
+     ID                     ID                     ID                     ID                     ID
+       51 -7.168058E+01
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        4
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                          E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                                                       F O R   E L E M E N T   T Y P E   Q U A D 4  
+    Elem  Location        Fiber      Stresses In Element Coord System     Principal Stresses (Zero Shear)                Transverse   Transverse   % Poly
+     ID                  Distance   Normal-X     Normal-Y     Shear-XY     Angle     Major        Minor      von Mises    Shear-XZ     Shear-YZ    Fit Err
+                                                                                                                         (max through thickness)
+
+       11  CENTER      -2.000E+00 -1.67096E+00 -5.57007E+00  1.46359E+01   41.21  1.11447E+01 -1.83857E+01  2.58291E+01 -2.06938E-01  5.97250E-04
+                        2.000E+00  1.67109E+00  5.57011E+00  1.44368E+01   48.85  1.81885E+01 -1.09473E+01  2.54907E+01
+
+       12  CENTER      -2.000E+00 -1.67109E+00 -5.57011E+00  1.44368E+01   41.15  1.09472E+01 -1.81884E+01  2.54907E+01  2.06938E-01  5.97250E-04
+                        2.000E+00  1.67096E+00  5.57007E+00  1.46359E+01   48.79  1.83857E+01 -1.11446E+01  2.58290E+01
+                                  ------------ ------------ ------------         ------------ ------------ ------------ ------------ ------------ --------
+ MAX* :                            1.67109E+00  5.57011E+00  1.46359E+01          1.83857E+01 -1.09473E+01  2.58291E+01  2.06938E-01  5.97250E-04  0.0E+00
+ MIN* :                           -1.67109E+00 -5.57011E+00  1.44368E+01          1.09472E+01 -1.83857E+01  2.54907E+01 -2.06938E-01  5.97250E-04  0.0E+00
+
+ ABS* :                            1.67109E+00  5.57011E+00  1.46359E+01          1.83857E+01  1.83857E+01  2.58291E+01  2.06938E-01  5.97250E-04  0.0E+00
+ *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        4
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+             E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                          F O R   E L E M E N T   T Y P E   R O D      
+  Element     Axial       Safety     Torsional     Safety    Element    Axial       Safety     Torsional     Safety
+     ID       Stress      Margin       Stress      Margin       ID      Stress      Margin       Stress      Margin
+       21 -2.491256E+03             0.000000E+00                 22 -2.491265E+03             0.000000E+00             
+          ------------- ---------  ------------- ---------
+ MAX* :   -2.491256E+03 -1.00E+00   0.000000E+00  1.00E+10
+ MIN* :   -2.491265E+03 -1.00E+00   0.000000E+00  1.00E+10
+
+ ABS* :    2.491265E+03  1.00E+00   0.000000E+00  1.00E+10
+ *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        5
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                         E I G E N V E C T O R
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+              1        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              2        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              3        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              4        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              5        0  5.831907E+00  2.311032E-01  4.766293E-02 -1.554649E-03  5.049631E-02  3.656748E-08
+              6        0  5.831907E+00  2.311202E-01 -3.968459E-01 -1.554795E-03  5.049631E-02  3.656748E-08
+              7        0  5.831899E+00  2.311202E-01 -4.765958E-02 -1.554795E-03  5.049623E-02  3.656748E-08
+              8        0  5.831899E+00  2.311032E-01  3.968492E-01 -1.554649E-03  5.049623E-02  3.656748E-08
+             11        0  1.021011E+01  1.367678E-01  9.509048E-02  3.483241E-03  2.217056E-03  7.313497E-08
+             12        0  1.021011E+01  1.367970E-01 -7.917320E-01  3.483241E-03  2.217056E-03  7.313497E-08
+             13        0  1.021010E+01  1.367970E-01 -9.508379E-02  3.483241E-03  2.217056E-03  7.313497E-08
+             14        0  1.021010E+01  1.367678E-01  7.917387E-01  3.483241E-03  2.217056E-03  7.313497E-08
+             15        0  1.025106E+01  1.383615E-01  3.167111E-02 -9.241116E-05  2.217056E-03  0.0         
+             16        0  1.025105E+01  1.383615E-01 -2.200149E-02 -2.272105E-05  2.217056E-03  0.0         
+             20        0  1.032096E+01 -3.737965E-02  3.344227E-06  3.483241E-03  2.217056E-03  7.313497E-08
+             30        0  5.831903E+00  2.311117E-01  1.676253E-06  0.0           0.0           0.0         
+             40        0  0.0           0.0           0.0           0.0           0.0           0.0         
+                         ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    1.032096E+01  2.311202E-01  7.917387E-01  3.483241E-03  5.049631E-02  7.313497E-08
+                MIN* :    0.0          -3.737965E-02 -7.917320E-01 -1.554795E-03  0.0           0.0         
+
+                ABS* :    1.032096E+01  2.311202E-01  7.917387E-01  3.483241E-03  5.049631E-02  7.313497E-08
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        5
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                          S P C   F O R C E S
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+              1        0 -2.788425E+05 -1.139956E+03 -2.205562E+05  1.140105E+05 -2.469295E+06 -3.801886E+02
+              2        0 -2.035597E+04 -1.140016E+03  2.222337E+05  1.145240E+05 -2.469295E+06 -4.429504E-01
+              3        0 -2.788420E+05 -1.140016E+03  2.205539E+05  1.140177E+05 -2.469291E+06  3.792908E+02
+              4        0 -2.035594E+04 -1.139956E+03 -2.222356E+05  1.145168E+05 -2.469291E+06 -4.429504E-01
+             40        0  0.0           0.0          -3.167111E+01  0.0           0.0           0.0         
+                         ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    0.0           0.0           2.222337E+05  1.145240E+05  0.0           3.792908E+02
+                MIN* :   -2.788425E+05 -1.140016E+03 -2.222356E+05  0.0          -2.469295E+06 -3.801886E+02
+
+                ABS* :    2.788425E+05  1.140016E+03  2.222356E+05  1.145240E+05  2.469295E+06  3.801886E+02
+                *for output set
+                         ------------- ------------- ------------- ------------- ------------- -------------
+     SPC FORCE TOTALS:   -5.983964E+05 -4.559943E+03 -3.582193E+01  4.570690E+05 -9.877172E+06 -1.783761E+00
+     (for output set)
+
+                                                    SPC Force Summary on AUTOSPC'd DOF's
+                                                 (in global coordinate system at each grid)
+        For detailed information on the SPC forces for the AUTOSPC DOF's, set field 7 (AUTOSPC_SPCF) on the PARAM AUTOSPC entry to Y
+
+                              T1             T2             T3             R1             R2             R3
+
+ ABS AUTOSPC FORCES  :   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00
+ AUTOSPC FORCE TOTALS:   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00
+     (for output set)
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        5
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                       E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                             F O R   E L E M E N T   T Y P E   B A R      
+                 Element       Bend-Moment End A           Bend-Moment End B              - Shear -              Axial         Torque
+                    ID       Plane 1       Plane 2       Plane 1       Plane 2      Plane 1       Plane 2        Force
+                       1  2.469295E+06  1.145168E+05 -5.840999E+05 -5.647658E+04  2.035597E+04  1.139956E+03  2.669124E+04  4.429504E-01
+                       2 -5.840999E+05 -5.647658E+04 -1.218325E+06 -1.316046E+05  4.228167E+03  5.008535E+02  2.655943E+04  4.429504E-01
+                       3  2.469295E+06  1.145240E+05 -5.840999E+05 -5.647834E+04  2.035597E+04  1.140016E+03 -2.222337E+05  4.429504E-01
+                       4 -5.840999E+05 -5.647834E+04 -1.218325E+06 -1.316083E+05  4.228167E+03  5.008664E+02 -2.211362E+05  4.429504E-01
+                       5  2.469291E+06  1.145240E+05 -5.840990E+05 -5.647834E+04  2.035594E+04  1.140016E+03 -2.668936E+04  4.429504E-01
+                       6 -5.840990E+05 -5.647834E+04 -1.218323E+06 -1.316083E+05  4.228160E+03  5.008664E+02 -2.655756E+04  4.429504E-01
+                       7  2.469291E+06  1.145168E+05 -5.840990E+05 -5.647658E+04  2.035594E+04  1.139956E+03  2.222356E+05  4.429504E-01
+                       8 -5.840990E+05 -5.647658E+04 -1.218323E+06 -1.316046E+05  4.228160E+03  5.008535E+02  2.211381E+05  4.429504E-01
+          ------------- ------------- ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    2.469295E+06  1.145240E+05 -5.840990E+05 -5.647658E+04  2.035597E+04  1.140016E+03  2.222356E+05  4.429504E-01
+                MIN* :   -5.840999E+05 -5.647834E+04 -1.218325E+06 -1.316083E+05  4.228160E+03  5.008535E+02 -2.222337E+05  4.429504E-01
+
+                ABS* :    2.469295E+06  1.145240E+05  1.218325E+06  1.316083E+05  2.035597E+04  1.140016E+03  2.222356E+05  4.429504E-01
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        5
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                 E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                     F O R   E L E M E N T   T Y P E   E L A S 2  
+                 Element     Force      Element     Force      Element     Force      Element     Force      Element     Force
+                    ID                     ID                     ID                     ID                     ID
+                      51  3.167111E+01
+                         -------------
+                MAX* :    3.167111E+01
+                MIN* :    3.167111E+01
+
+                ABS* :    3.167111E+01
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        5
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                 E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                     F O R   E L E M E N T   T Y P E   R O D      
+                 Element     Axial        Torque      Element     Axial        Torque      Element     Axial        Torque
+                    ID       Force                       ID       Force                       ID       Force
+                      21  3.231082E+05  6.329095E+02      22 -3.231075E+05 -6.328895E+02
+                         ------------- -------------
+                MAX* :    3.231082E+05  6.329095E+02
+                MIN* :   -3.231075E+05 -6.328895E+02
+
+                ABS* :    3.231082E+05  6.329095E+02
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        5
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                       E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                           F O R   E L E M E N T   T Y P E   Q U A D 4  
+  Element Location               N o r m a l   F o r c e s                       M o m e n t s                   T r a n s v e r s e
+     ID                                                                                                        S h e a r   F o r c e s
+                              Nxx           Nyy           Nxy           Mxx           Myy           Mxy            Qx           Qy
+       11                 1.889913E+02  5.669738E+01  2.550802E+00  6.432933E-02  2.144311E-01 -7.626354E+00  9.958077E-03 -5.719765E-02
+       12                -1.889913E+02 -5.669738E+01 -2.550940E+00  6.432933E-02  2.144311E-01  7.626354E+00 -9.958077E-03 -5.719765E-02
+                          ------------- ------------- ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    1.889913E+02  5.669738E+01  2.550802E+00  6.432933E-02  2.144311E-01  7.626354E+00  9.958077E-03 -5.719765E-02
+                MIN* :   -1.889913E+02 -5.669738E+01 -2.550940E+00  6.432933E-02  2.144311E-01 -7.626354E+00 -9.958077E-03 -5.719765E-02
+
+                ABS* :    1.889913E+02  5.669738E+01  2.550940E+00  6.432933E-02  2.144311E-01  7.626354E+00  9.958077E-03  5.719765E-02
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        5
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+             E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                          F O R   E L E M E N T   T Y P E   B A R      
+  Element      SA1           SA2           SA3           SA4          Axial         SA-Max        SA-Min      M.S.-T
+     ID        SB1           SB2           SB3           SB4          Stress        SB-Max        SB-Min      M.S.-C
+
+        1  0.0           0.0           0.0           0.0           6.672810E+01  6.672810E+01  6.672810E+01                          
+           0.0           0.0           0.0           0.0                         6.672810E+01  6.672810E+01                          
+
+        2  0.0           0.0           0.0           0.0           6.639858E+01  6.639858E+01  6.639858E+01                          
+           0.0           0.0           0.0           0.0                         6.639858E+01  6.639858E+01                          
+
+        3  0.0           0.0           0.0           0.0          -5.555842E+02 -5.555842E+02 -5.555842E+02                          
+           0.0           0.0           0.0           0.0                        -5.555842E+02 -5.555842E+02                          
+
+        4  0.0           0.0           0.0           0.0          -5.528406E+02 -5.528406E+02 -5.528406E+02                          
+           0.0           0.0           0.0           0.0                        -5.528406E+02 -5.528406E+02                          
+
+        5  0.0           0.0           0.0           0.0          -6.672341E+01 -6.672341E+01 -6.672341E+01                          
+           0.0           0.0           0.0           0.0                        -6.672341E+01 -6.672341E+01                          
+
+        6  0.0           0.0           0.0           0.0          -6.639391E+01 -6.639391E+01 -6.639391E+01                          
+           0.0           0.0           0.0           0.0                        -6.639391E+01 -6.639391E+01                          
+
+        7  0.0           0.0           0.0           0.0           5.555889E+02  5.555889E+02  5.555889E+02                          
+           0.0           0.0           0.0           0.0                         5.555889E+02  5.555889E+02                          
+
+        8  0.0           0.0           0.0           0.0           5.528452E+02  5.528452E+02  5.528452E+02                          
+           0.0           0.0           0.0           0.0                         5.528452E+02  5.528452E+02                          
+          ------------- ------------- ------------- ------------- ------------- ------------- ------------- ---------
+ MAX* :    0.0           0.0           0.0           0.0           5.555889E+02  5.555889E+02  5.555889E+02 -1.00E+00
+ MAX* :    0.0           0.0           0.0           0.0           5.555889E+02  5.555889E+02  5.555889E+02 -1.00E+00
+
+ MIN* :    0.0           0.0           0.0           0.0          -5.555842E+02 -5.555842E+02 -5.555842E+02 -1.00E+00
+ MIN* :    0.0           0.0           0.0           0.0          -5.555842E+02 -5.555842E+02 -5.555842E+02 -1.00E+00
+
+ ABS* :    0.0           0.0           0.0           0.0           5.555889E+02  5.555889E+02  5.555889E+02  1.00E+00
+ ABS* :    0.0           0.0           0.0           0.0           5.555889E+02  5.555889E+02  5.555889E+02  1.00E+00
+ *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        5
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+           E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                        F O R   E L E M E N T   T Y P E   E L A S 2  
+  Element     Stress     Element     Stress     Element     Stress     Element     Stress     Element     Stress
+     ID                     ID                     ID                     ID                     ID
+       51  3.167111E+01
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        5
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                          E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                                                       F O R   E L E M E N T   T Y P E   Q U A D 4  
+    Elem  Location        Fiber      Stresses In Element Coord System     Principal Stresses (Zero Shear)                Transverse   Transverse   % Poly
+     ID                  Distance   Normal-X     Normal-Y     Shear-XY     Angle     Major        Minor      von Mises    Shear-XZ     Shear-YZ    Fit Err
+                                                                                                                         (max through thickness)
+
+       11  CENTER      -2.000E+00  4.72719E+01  1.42548E+01 -2.22218E+00   -3.83  4.74208E+01  1.41059E+01  4.21758E+01  2.98742E-03 -1.71593E-02
+                        2.000E+00  4.72237E+01  1.40939E+01  3.49758E+00    5.96  4.75889E+01  1.37287E+01  4.24246E+01
+
+       12  CENTER      -2.000E+00 -4.72237E+01 -1.40939E+01  2.22215E+00   86.18 -1.39456E+01 -4.73721E+01  4.21659E+01 -2.98742E-03 -1.71593E-02
+                        2.000E+00 -4.72719E+01 -1.42548E+01 -3.49762E+00  -84.02 -1.38883E+01 -4.76384E+01  4.24345E+01
+                                  ------------ ------------ ------------         ------------ ------------ ------------ ------------ ------------ --------
+ MAX* :                            4.72719E+01  1.42548E+01  3.49758E+00          4.75889E+01  1.41059E+01  4.24345E+01  2.98742E-03 -1.71593E-02  0.0E+00
+ MIN* :                           -4.72719E+01 -1.42548E+01 -3.49762E+00         -1.39456E+01 -4.76384E+01  4.21659E+01 -2.98742E-03 -1.71593E-02  0.0E+00
+
+ ABS* :                            4.72719E+01  1.42548E+01  3.49762E+00          4.75889E+01  4.76384E+01  4.24345E+01  2.98742E-03  1.71593E-02  0.0E+00
+ *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        5
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+             E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                          F O R   E L E M E N T   T Y P E   R O D      
+  Element     Axial       Safety     Torsional     Safety    Element    Axial       Safety     Torsional     Safety
+     ID       Stress      Margin       Stress      Margin       ID      Stress      Margin       Stress      Margin
+       21  3.231082E+03             0.000000E+00                 22 -3.231075E+03             0.000000E+00             
+          ------------- ---------  ------------- ---------
+ MAX* :    3.231082E+03 -1.00E+00   0.000000E+00  1.00E+10
+ MIN* :   -3.231075E+03 -1.00E+00   0.000000E+00  1.00E+10
+
+ ABS* :    3.231082E+03  1.00E+00   0.000000E+00  1.00E+10
+ *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        6
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                         E I G E N V E C T O R
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+              1        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              2        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              3        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              4        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              5        0  9.295859E+00  8.426685E-01 -2.286104E-14 -2.568862E-16 -2.225978E-16 -1.369294E-16
+              6        0  2.494516E+01  3.934760E-01  2.869416E-14  2.838926E-16 -2.225978E-16 -1.369294E-16
+              7        0 -2.842697E+01 -1.751398E+01  2.967397E-14  2.838926E-16  4.779160E-17 -1.369294E-16
+              8        0 -5.814042E+00  1.627784E+01 -1.423683E-14 -2.568862E-16  4.779160E-17 -1.369294E-16
+             11        0 -3.806772E-14  5.349241E-14  4.028630E-14 -4.571210E-17  1.367378E-16 -2.738588E-16
+             12        0 -3.806772E-14 -5.605112E-14 -1.440883E-14 -4.571210E-17  1.367378E-16 -2.738588E-16
+             13        0  1.670405E-14 -5.605112E-14 -2.355125E-14 -4.571210E-17  1.367378E-16 -2.738588E-16
+             14        0  1.670405E-14  5.349241E-14  3.114388E-14 -4.571210E-17  1.367378E-16 -2.738588E-16
+             15        0  7.018558E-15  7.788538E-15  1.327882E-15  9.217337E-17  1.347863E-16  0.0         
+             16        0  1.915150E-14  3.187002E-15  2.987928E-16 -8.308982E-17  1.225890E-16  0.0         
+             20        0 -3.844946E-15  1.006250E-15  8.367526E-15 -4.571210E-17  1.367378E-16 -2.738588E-16
+             30        0  3.730349E-14 -1.421085E-14  5.317564E-15  0.0           0.0           0.0         
+             40        0  0.0           0.0           0.0           0.0           0.0           0.0         
+                         ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    2.494516E+01  1.627784E+01  4.028630E-14  2.838926E-16  1.367378E-16  0.0         
+                MIN* :   -2.842697E+01 -1.751398E+01 -2.355125E-14 -2.568862E-16 -2.225978E-16 -2.738588E-16
+
+                ABS* :    2.842697E+01  1.751398E+01  4.028630E-14  2.838926E-16  2.225978E-16  2.738588E-16
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        6
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                          S P C   F O R C E S
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+              1        0 -9.254542E+04 -8.389231E+03  1.378749E-08  6.291924E+05 -6.940906E+06  1.686033E-09
+              2        0 -2.483428E+05 -3.917271E+03 -1.606873E-08  2.937953E+05 -1.862571E+07  1.658658E-09
+              3        0  2.830062E+05  1.743614E+05 -1.675156E-08 -1.307710E+07  2.122547E+07  1.676066E-09
+              4        0  5.788200E+04 -1.620549E+05  7.972626E-09  1.215412E+07  4.341150E+06  1.658658E-09
+             40        0  0.0           0.0          -1.327882E-12  0.0           0.0           0.0         
+                         ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    2.830062E+05  1.743614E+05  1.378749E-08  1.215412E+07  2.122547E+07  1.686033E-09
+                MIN* :   -2.483428E+05 -1.620549E+05 -1.675156E-08 -1.307710E+07 -1.862571E+07  0.0         
+
+                ABS* :    2.830062E+05  1.743614E+05  1.675156E-08  1.307710E+07  2.122547E+07  1.686033E-09
+                *for output set
+                         ------------- ------------- ------------- ------------- ------------- -------------
+     SPC FORCE TOTALS:   -1.891749E-10  5.238689E-10 -1.106151E-08 -3.911555E-08 -1.238659E-07  6.679414E-09
+     (for output set)
+
+                                                    SPC Force Summary on AUTOSPC'd DOF's
+                                                 (in global coordinate system at each grid)
+        For detailed information on the SPC forces for the AUTOSPC DOF's, set field 7 (AUTOSPC_SPCF) on the PARAM AUTOSPC entry to Y
+
+                              T1             T2             T3             R1             R2             R3
+
+ ABS AUTOSPC FORCES  :   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00
+ AUTOSPC FORCE TOTALS:   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00   0.000000E+00
+     (for output set)
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        6
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                       E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                             F O R   E L E M E N T   T Y P E   B A R      
+                 Element       Bend-Moment End A           Bend-Moment End B              - Shear -              Axial         Torque
+                    ID       Plane 1       Plane 2       Plane 1       Plane 2      Plane 1       Plane 2        Force
+                       1  6.940906E+06  6.291924E+05 -6.940906E+06 -6.291924E+05  9.254542E+04  8.389231E+03 -1.280218E-08 -1.658658E-09
+                       2 -6.940906E+06 -6.291924E+05  6.940906E+06  6.291924E+05 -9.254542E+04 -8.389231E+03  3.536251E-08 -1.658658E-09
+                       3  1.862571E+07  2.937953E+05 -1.862571E+07 -2.937953E+05  2.483428E+05  3.917271E+03  1.606873E-08 -1.658658E-09
+                       4 -1.862571E+07 -2.937953E+05  1.862571E+07  2.937953E+05 -2.483428E+05 -3.917271E+03 -2.413767E-08 -1.658658E-09
+                       5 -2.122547E+07 -1.307710E+07  2.122547E+07  1.307710E+07 -2.830062E+05 -1.743614E+05  1.661742E-08 -1.658658E-09
+                       6  2.122547E+07  1.307710E+07 -2.122547E+07 -1.307710E+07  2.830062E+05  1.743614E+05 -2.980612E-08 -1.658658E-09
+                       7 -4.341150E+06  1.215412E+07  4.341150E+06 -1.215412E+07 -5.788200E+04  1.620549E+05 -7.972626E-09 -1.658658E-09
+                       8  4.341150E+06 -1.215412E+07 -4.341150E+06  1.215412E+07  5.788200E+04 -1.620549E+05  2.541320E-08 -1.658658E-09
+          ------------- ------------- ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    2.122547E+07  1.307710E+07  2.122547E+07  1.307710E+07  2.830062E+05  1.743614E+05  3.536251E-08 -1.658658E-09
+                MIN* :   -2.122547E+07 -1.307710E+07 -2.122547E+07 -1.307710E+07 -2.830062E+05 -1.743614E+05 -2.980612E-08 -1.658658E-09
+
+                ABS* :    2.122547E+07  1.307710E+07  2.122547E+07  1.307710E+07  2.830062E+05  1.743614E+05  3.536251E-08  1.658658E-09
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        6
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                 E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                     F O R   E L E M E N T   T Y P E   E L A S 2  
+                 Element     Force      Element     Force      Element     Force      Element     Force      Element     Force
+                    ID                     ID                     ID                     ID                     ID
+                      51  1.327882E-12
+                         -------------
+                MAX* :    1.327882E-12
+                MIN* :    1.327882E-12
+
+                ABS* :    1.327882E-12
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        6
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                 E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                     F O R   E L E M E N T   T Y P E   R O D      
+                 Element     Axial        Torque      Element     Axial        Torque      Element     Axial        Torque
+                    ID       Force                       ID       Force                       ID       Force
+                      21 -1.642178E-09 -4.562561E-11      22  2.235699E-10 -2.901398E-11
+                         ------------- -------------
+                MAX* :    2.235699E-10 -2.901398E-11
+                MIN* :   -1.642178E-09 -4.562561E-11
+
+                ABS* :    1.642178E-09  4.562561E-11
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        6
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                                       E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                           F O R   E L E M E N T   T Y P E   Q U A D 4  
+  Element Location               N o r m a l   F o r c e s                       M o m e n t s                   T r a n s v e r s e
+     ID                                                                                                        S h e a r   F o r c e s
+                              Nxx           Nyy           Nxy           Mxx           Myy           Mxy            Qx           Qy
+       11                 1.065076E-10  2.228904E-11 -2.350754E-11 -1.122417E-13 -5.244094E-13  1.213747E-13 -1.475589E-14 -3.180133E-15
+       12                -1.128789E-10 -4.352690E-11 -4.537056E-11 -2.113211E-13 -5.541332E-13 -9.510360E-14  1.038721E-14 -2.076930E-15
+                          ------------- ------------- ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    1.065076E-10  2.228904E-11 -2.350754E-11 -1.122417E-13 -5.244094E-13  1.213747E-13  1.038721E-14 -2.076930E-15
+                MIN* :   -1.128789E-10 -4.352690E-11 -4.537056E-11 -2.113211E-13 -5.541332E-13 -9.510360E-14 -1.475589E-14 -3.180133E-15
+
+                ABS* :    1.128789E-10  4.352690E-11  4.537056E-11  2.113211E-13  5.541332E-13  1.213747E-13  1.475589E-14  3.180133E-15
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        6
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+             E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                          F O R   E L E M E N T   T Y P E   B A R      
+  Element      SA1           SA2           SA3           SA4          Axial         SA-Max        SA-Min      M.S.-T
+     ID        SB1           SB2           SB3           SB4          Stress        SB-Max        SB-Min      M.S.-C
+
+        1  0.0           0.0           0.0           0.0          -3.200545E-11 -3.200545E-11 -3.200545E-11                          
+           0.0           0.0           0.0           0.0                        -3.200545E-11 -3.200545E-11                          
+
+        2  0.0           0.0           0.0           0.0           8.840627E-11  8.840627E-11  8.840627E-11                          
+           0.0           0.0           0.0           0.0                         8.840627E-11  8.840627E-11                          
+
+        3  0.0           0.0           0.0           0.0           4.017182E-11  4.017182E-11  4.017182E-11                          
+           0.0           0.0           0.0           0.0                         4.017182E-11  4.017182E-11                          
+
+        4  0.0           0.0           0.0           0.0          -6.034418E-11 -6.034418E-11 -6.034418E-11                          
+           0.0           0.0           0.0           0.0                        -6.034418E-11 -6.034418E-11                          
+
+        5  0.0           0.0           0.0           0.0           4.154356E-11  4.154356E-11  4.154356E-11                          
+           0.0           0.0           0.0           0.0                         4.154356E-11  4.154356E-11                          
+
+        6  0.0           0.0           0.0           0.0          -7.451531E-11 -7.451531E-11 -7.451531E-11                          
+           0.0           0.0           0.0           0.0                        -7.451531E-11 -7.451531E-11                          
+
+        7  0.0           0.0           0.0           0.0          -1.993157E-11 -1.993157E-11 -1.993157E-11                          
+           0.0           0.0           0.0           0.0                        -1.993157E-11 -1.993157E-11                          
+
+        8  0.0           0.0           0.0           0.0           6.353300E-11  6.353300E-11  6.353300E-11                          
+           0.0           0.0           0.0           0.0                         6.353300E-11  6.353300E-11                          
+          ------------- ------------- ------------- ------------- ------------- ------------- ------------- ---------
+ MAX* :    0.0           0.0           0.0           0.0           8.840627E-11  8.840627E-11  8.840627E-11  1.00E+10
+ MAX* :    0.0           0.0           0.0           0.0           8.840627E-11  8.840627E-11  8.840627E-11  1.00E+10
+
+ MIN* :    0.0           0.0           0.0           0.0          -7.451531E-11 -7.451531E-11 -7.451531E-11  1.00E+10
+ MIN* :    0.0           0.0           0.0           0.0          -7.451531E-11 -7.451531E-11 -7.451531E-11  1.00E+10
+
+ ABS* :    0.0           0.0           0.0           0.0           8.840627E-11  8.840627E-11  8.840627E-11  1.00E+10
+ ABS* :    0.0           0.0           0.0           0.0           8.840627E-11  8.840627E-11  8.840627E-11  1.00E+10
+ *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        6
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+           E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                        F O R   E L E M E N T   T Y P E   E L A S 2  
+  Element     Stress     Element     Stress     Element     Stress     Element     Stress     Element     Stress
+     ID                     ID                     ID                     ID                     ID
+       51  1.327882E-12
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        6
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+                                          E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                                                       F O R   E L E M E N T   T Y P E   Q U A D 4  
+    Elem  Location        Fiber      Stresses In Element Coord System     Principal Stresses (Zero Shear)                Transverse   Transverse   % Poly
+     ID                  Distance   Normal-X     Normal-Y     Shear-XY     Angle     Major        Minor      von Mises    Shear-XZ     Shear-YZ    Fit Err
+                                                                                                                         (max through thickness)
+
+       11  CENTER      -2.000E+00  2.65848E-11  5.37561E-12 -5.83137E-12  -14.40  2.80824E-11  3.87804E-12  2.63582E-11 -4.42677E-15 -9.54040E-16
+                        2.000E+00  2.66690E-11  5.76891E-12 -5.92240E-12  -14.77  2.82305E-11  4.20737E-12  2.63797E-11
+
+       12  CENTER      -2.000E+00 -2.82990E-11 -1.10895E-11 -1.13783E-11  -63.55 -5.42866E-12 -3.39598E-11  3.15972E-11  3.11616E-15 -6.23079E-16
+                        2.000E+00 -2.81405E-11 -1.06739E-11 -1.13070E-11  -63.84 -5.12022E-12 -3.36942E-11  3.14483E-11
+                                  ------------ ------------ ------------         ------------ ------------ ------------ ------------ ------------ --------
+ MAX* :                            2.66690E-11  5.76891E-12 -5.83137E-12          2.82305E-11  4.20737E-12  3.15972E-11  3.11616E-15 -6.23079E-16  0.0E+00
+ MIN* :                           -2.82990E-11 -1.10895E-11 -1.13783E-11         -5.42866E-12 -3.39598E-11  2.63582E-11 -4.42677E-15 -9.54040E-16  0.0E+00
+
+ ABS* :                            2.82990E-11  1.10895E-11  1.13783E-11          2.82305E-11  3.39598E-11  3.15972E-11  4.42677E-15  9.54040E-16  0.0E+00
+ *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ OUTPUT FOR EIGENVECTOR        6
+ MIXED FRAME MODES                                                                                                                                                                                                                                               
+
+             E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                          F O R   E L E M E N T   T Y P E   R O D      
+  Element     Axial       Safety     Torsional     Safety    Element    Axial       Safety     Torsional     Safety
+     ID       Stress      Margin       Stress      Margin       ID      Stress      Margin       Stress      Margin
+       21 -1.642178E-11             0.000000E+00                 22  2.235699E-12             0.000000E+00             
+          ------------- ---------  ------------- ---------
+ MAX* :    2.235699E-12  1.00E+10   0.000000E+00  1.00E+10
+ MIN* :   -1.642178E-11  1.00E+10   0.000000E+00  1.00E+10
+
+ ABS* :    1.642178E-11  1.00E+10   0.000000E+00  1.00E+10
+ *for output set
+
+ >> LINK  9 END
+
+    Total CPU time =  1.41E-01 seconds
+
+ >> MYSTRAN END    : 12/22/2026 at 21:58:45.181
+
+                                          * * * END OF JOB * * *

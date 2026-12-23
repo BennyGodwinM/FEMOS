@@ -1,0 +1,423 @@
+  1222215844
+
+ MYSTRAN Version 19.0.0   JUN 28 2026 MYSTRAN developed by Dr Bill Case
+*** Please report any problems to mystransolver@gmail.com ***                                                                                                                                                                                                   
+
+ >> MYSTRAN BEGIN  : 12/22/2026 at 21:58:44.385 The input file is beam_cantilever.bdf                                                                                                                                                                                                                                             
+
+
+ >> LINK  0 BEGIN
+
+
+SOL 101                                                                                                                                                                                                                                                         
+CEND                                                                                                                                                                                                                                                            
+TITLE = BEAM CANTILEVER STATIC                                                                                                                                                                                                                                  
+ECHO = UNSORT                                                                                                                                                                                                                                                   
+SPC = 1                                                                                                                                                                                                                                                         
+LOAD = 2                                                                                                                                                                                                                                                        
+DISPLACEMENT(PRINT,PUNCH,PLOT) = ALL                                                                                                                                                                                                                            
+SPCFORCES(PRINT,PUNCH,PLOT) = ALL                                                                                                                                                                                                                               
+STRESS(PRINT,PUNCH,PLOT) = ALL                                                                                                                                                                                                                                  
+ELFORCE(PRINT,PUNCH,PLOT) = ALL                                                                                                                                                                                                                                 
+OLOAD = ALL                                                                                                                                                                                                                                                     
+GPFORCE = ALL                                                                                                                                                                                                                                                   
+BEGIN BULK                                                                                                                                                                                                                                                      
+ECHO: loadb PARAM,POST,-1                                                                                                                                                                                                                                                   
+ECHO: loadb PARAM,GRDPNT,0                                                                                                                                                                                                                                                  
+ECHO: loadb GRID,1,,0.0,0.0,0.0                                                                                                                                                                                                                                             
+ECHO: loadb GRID,2,,100.0,0.0,0.0                                                                                                                                                                                                                                           
+ECHO: loadb GRID,3,,200.0,0.0,0.0                                                                                                                                                                                                                                           
+ECHO: loadb GRID,4,,300.0,0.0,0.0                                                                                                                                                                                                                                           
+ECHO: loadb GRID,5,,400.0,0.0,0.0                                                                                                                                                                                                                                           
+ECHO: loadb GRID,6,,500.0,0.0,0.0                                                                                                                                                                                                                                           
+ECHO: loadb GRID,7,,600.0,0.0,0.0                                                                                                                                                                                                                                           
+ECHO: loadb GRID,8,,700.0,0.0,0.0                                                                                                                                                                                                                                           
+ECHO: loadb GRID,9,,800.0,0.0,0.0                                                                                                                                                                                                                                           
+ECHO: loadb GRID,10,,900.0,0.0,0.0                                                                                                                                                                                                                                          
+ECHO: loadb GRID,11,,1000.0,0.0,0.0                                                                                                                                                                                                                                         
+ECHO: loadb CBAR,1,1,1,2,0.0,0.0,1.0                                                                                                                                                                                                                                        
+ECHO: loadb CBAR,2,1,2,3,0.0,0.0,1.0                                                                                                                                                                                                                                        
+ECHO: loadb CBAR,3,1,3,4,0.0,0.0,1.0                                                                                                                                                                                                                                        
+ECHO: loadb CBAR,4,1,4,5,0.0,0.0,1.0                                                                                                                                                                                                                                        
+ECHO: loadb CBAR,5,1,5,6,0.0,0.0,1.0                                                                                                                                                                                                                                        
+ECHO: loadb CBAR,6,1,6,7,0.0,0.0,1.0                                                                                                                                                                                                                                        
+ECHO: loadb CBAR,7,1,7,8,0.0,0.0,1.0                                                                                                                                                                                                                                        
+ECHO: loadb CBAR,8,1,8,9,0.0,0.0,1.0                                                                                                                                                                                                                                        
+ECHO: loadb CBAR,9,1,9,10,0.0,0.0,1.0                                                                                                                                                                                                                                       
+ECHO: loadb CBAR,10,1,10,11,0.0,0.0,1.0                                                                                                                                                                                                                                     
+ECHO: loadb PBAR,1,1,800.,106666.7,26666.67,73241.6                                                                                                                                                                                                                         
+ECHO: loadb MAT1,1,210000.,,0.3,7.85E-9                                                                                                                                                                                                                                     
+ *INFORMATION: MAT1 ENTRY        1 HAD FIELD FOR G  BLANK. MYSTRAN CALCULATED G  =  8.076923E+04
+ECHO: loadb SPC1,1,123456,1                                                                                                                                                                                                                                                 
+ECHO: loadb FORCE,2,11,0,1.0,0.0,0.0,-100.0                                                                                                                                                                                                                                 
+ECHO: loadb ENDDATA                                                                                                                                                                                                                                                         
+
+
+
+
+       O U T P U T   F R O M   T H E   G R I D   P O I N T   W E I G H T   G E N E R A T O R   F O R   O V E R A L L   M O D E L
+                                             (reference point is basic coord system origin)
+
+                                                      Total mass =  6.280000E-03
+
+                                                             X             Y             Z
+                                       C.G. location :  5.000000E+02  0.000000E+00  0.000000E+00
+                                        (relative to reference point in basic coordinate system)
+
+
+                             6x6 Rigid body mass matrix - about reference point in basic coordinate system
+                      ***                                                                                     ***
+                      *  6.280000E-03  0.000000E+00  0.000000E+00  *  0.000000E+00  0.000000E+00 -0.000000E+00  *
+                      *  0.000000E+00  6.280000E-03  0.000000E+00  * -0.000000E+00  0.000000E+00  3.140000E+00  *
+                      *  0.000000E+00  0.000000E+00  6.280000E-03  *  0.000000E+00 -3.140000E+00  0.000000E+00  *
+                      *  ************  ************  ************  *  ************  ************  ************  *
+                      *  0.000000E+00  0.000000E+00  0.000000E+00  *  0.000000E+00  0.000000E+00  0.000000E+00  *
+                      *  0.000000E+00  0.000000E+00  0.000000E+00  *  0.000000E+00  2.103800E+03  0.000000E+00  *
+                      *  0.000000E+00  0.000000E+00  0.000000E+00  *  0.000000E+00  0.000000E+00  2.103800E+03  *
+                      ***                                                                                     ***
+
+
+                                    M.O.I. matrix - about reference point in basic coordinate system
+                                             ***                                        ***
+                                             *  0.000000E+00  0.000000E+00  0.000000E+00  *
+                                             *  0.000000E+00  2.103800E+03  0.000000E+00  *
+                                             *  0.000000E+00  0.000000E+00  2.103800E+03  *
+                                             ***                                        ***
+
+
+                                  M.O.I. matrix - about above c.g. location in basic coordinate system
+                                             ***                                        ***
+                                             *  0.000000E+00  0.000000E+00  0.000000E+00  *
+                                             *  0.000000E+00  5.338000E+02  0.000000E+00  *
+                                             *  0.000000E+00  0.000000E+00  5.338000E+02  *
+                                             ***                                        ***
+
+
+                                     M.O.I. matrix - about above c.g. location in principal directions
+                                             ***                                        ***
+                                             *  0.000000E+00  0.000000E+00  0.000000E+00  *
+                                             *  0.000000E+00  5.338000E+02  0.000000E+00  *
+                                             *  0.000000E+00  0.000000E+00  5.338000E+02  *
+                                             ***                                        ***
+
+
+                                     Transformation from basic coordinates to principal directions
+                                             ***                                        ***
+                                             *  1.000000E+00  0.000000E+00  0.000000E+00  *
+                                             * -0.000000E+00  1.000000E+00  0.000000E+00  *
+                                             *  0.000000E+00  0.000000E+00  1.000000E+00  *
+                                             ***                                        ***
+
+
+
+ >> LINK  0 END
+
+
+ >> LINK  1 BEGIN
+
+               DEALLOCATED  2.30E-02 MB MEMORY FROM ARRAY STF3
+
+               DEALLOCATED  2.64E-04 MB MEMORY FROM ARRAY STFKEY
+               DEALLOCATED  2.30E-02 MB MEMORY FROM ARRAY STF3
+
+ >> LINK  1 END
+
+
+ >> LINK  2 BEGIN
+
+
+
+ *INFORMATION: AUTOSPC Summary, Overall: after identification of all AUTOSPC's                                                               
+
+                                     AUTOSPC_RAT = 1.000000E-08
+
+                       Number of DOF's identified for AUTOSPC in component  1         =            0
+                       Number of DOF's identified for AUTOSPC in component  2         =            0
+                       Number of DOF's identified for AUTOSPC in component  3         =            0
+                       Number of DOF's identified for AUTOSPC in component  4         =            0
+                       Number of DOF's identified for AUTOSPC in component  5         =            0
+                       Number of DOF's identified for AUTOSPC in component  6         =            0
+                                                                                        ------------
+                       Total number of DOF's identified overall                       =            0
+
+
+ >> LINK  2 END
+
+
+ >> LINK  3 BEGIN
+
+ SUPERLU FACTORIZATION OF MATRIX KLL SUCCEEDED IN SUBR SYM_MAT_DECOMP_SUPRLU          
+
+ *INFORMATION: FOR INTERNAL SUBCASE NUMBER        1 EPSILON ERROR ESTIMATE            = -3.074310E-14 Based on U'*(K*U - P)/(U'*P)
+
+
+ >> LINK  3 END
+
+
+ >> LINK  5 BEGIN
+
+
+ >> LINK  5 END
+
+
+ >> LINK  9 BEGIN
+
+
+
+ OUTPUT FOR SUBCASE        1
+ BEAM CANTILEVER STATIC                                                                                                                                                                                                                                          
+
+                                                       D I S P L A C E M E N T S
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+              1        0  0.0           0.0           0.0           0.0           0.0           0.0         
+              2        0  0.0           0.0          -2.157737E-02  0.0           4.241070E-04  0.0         
+              3        0  0.0           0.0          -8.333331E-02  0.0           8.035712E-04  0.0         
+              4        0  0.0           0.0          -1.808035E-01  0.0           1.138393E-03  0.0         
+              5        0  0.0           0.0          -3.095237E-01  0.0           1.428571E-03  0.0         
+              6        0  0.0           0.0          -4.650296E-01  0.0           1.674107E-03  0.0         
+              7        0  0.0           0.0          -6.428569E-01  0.0           1.874999E-03  0.0         
+              8        0  0.0           0.0          -8.385414E-01  0.0           2.031249E-03  0.0         
+              9        0  0.0           0.0          -1.047619E+00  0.0           2.142856E-03  0.0         
+             10        0  0.0           0.0          -1.265625E+00  0.0           2.209821E-03  0.0         
+             11        0  0.0           0.0          -1.488095E+00  0.0           2.232142E-03  0.0         
+                         ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :    0.0           0.0           0.0           0.0           2.232142E-03  0.0         
+                MIN* :    0.0           0.0          -1.488095E+00  0.0           0.0           0.0         
+
+                ABS* :    0.0           0.0           1.488095E+00  0.0           2.232142E-03  0.0         
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ BEAM CANTILEVER STATIC                                                                                                                                                                                                                                          
+
+                                                     A P P L I E D    F O R C E S
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+             11        0  0.0           0.0          -1.000000E+02  0.0           0.0           0.0         
+
+
+ OUTPUT FOR SUBCASE        1
+ BEAM CANTILEVER STATIC                                                                                                                                                                                                                                          
+
+                                                          S P C   F O R C E S
+                                              (in global coordinate system at each grid)
+           GRID     COORD      T1            T2            T3            R1            R2            R3
+                     SYS
+              1        0  0.0           0.0           1.000000E+02  0.0          -1.000000E+05  0.0         
+
+
+ OUTPUT FOR SUBCASE        1
+ BEAM CANTILEVER STATIC                                                                                                                                                                                                                                          
+
+
+
+                                           G R I D   P O I N T   F O R C E   B A L A N C E
+                                             (in global coordinate system at each grid)
+
+                                FORCE BALANCE FOR GRID POINT        1 IN GLOBAL COORD SYSTEM        0
+
+                               T1            T2            T3            R1            R2            R3
+
+ SPC FORCE                0.000000E+00  0.000000E+00  1.000000E+02  0.000000E+00 -1.000000E+05  0.000000E+00
+ BAR      ELEM         1  0.000000E+00  0.000000E+00 -1.000000E+02  0.000000E+00  1.000000E+05  0.000000E+00
+                         ------------- ------------- ------------- ------------- ------------- -------------
+ TOTALS                :  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+ (should all be 0)
+
+
+                                FORCE BALANCE FOR GRID POINT        2 IN GLOBAL COORD SYSTEM        0
+
+                               T1            T2            T3            R1            R2            R3
+
+ BAR      ELEM         1  0.000000E+00  0.000000E+00  1.000000E+02  0.000000E+00 -9.000000E+04  0.000000E+00
+ BAR      ELEM         2  0.000000E+00  0.000000E+00 -1.000000E+02  0.000000E+00  9.000000E+04  0.000000E+00
+                         ------------- ------------- ------------- ------------- ------------- -------------
+ TOTALS                :  0.000000E+00  0.000000E+00  9.094947E-13  0.000000E+00  0.000000E+00  0.000000E+00
+ (should all be 0)
+
+
+                                FORCE BALANCE FOR GRID POINT        3 IN GLOBAL COORD SYSTEM        0
+
+                               T1            T2            T3            R1            R2            R3
+
+ BAR      ELEM         2  0.000000E+00  0.000000E+00  1.000000E+02  0.000000E+00 -8.000000E+04  0.000000E+00
+ BAR      ELEM         3  0.000000E+00  0.000000E+00 -1.000000E+02  0.000000E+00  8.000000E+04  0.000000E+00
+                         ------------- ------------- ------------- ------------- ------------- -------------
+ TOTALS                :  0.000000E+00  0.000000E+00  1.818989E-11  0.000000E+00  1.746230E-10  0.000000E+00
+ (should all be 0)
+
+
+                                FORCE BALANCE FOR GRID POINT        4 IN GLOBAL COORD SYSTEM        0
+
+                               T1            T2            T3            R1            R2            R3
+
+ BAR      ELEM         3  0.000000E+00  0.000000E+00  1.000000E+02  0.000000E+00 -7.000000E+04  0.000000E+00
+ BAR      ELEM         4  0.000000E+00  0.000000E+00 -1.000000E+02  0.000000E+00  7.000000E+04  0.000000E+00
+                         ------------- ------------- ------------- ------------- ------------- -------------
+ TOTALS                :  0.000000E+00  0.000000E+00 -4.911271E-11  0.000000E+00 -2.328306E-10  0.000000E+00
+ (should all be 0)
+
+
+                                FORCE BALANCE FOR GRID POINT        5 IN GLOBAL COORD SYSTEM        0
+
+                               T1            T2            T3            R1            R2            R3
+
+ BAR      ELEM         4  0.000000E+00  0.000000E+00  1.000000E+02  0.000000E+00 -6.000000E+04  0.000000E+00
+ BAR      ELEM         5  0.000000E+00  0.000000E+00 -1.000000E+02  0.000000E+00  6.000000E+04  0.000000E+00
+                         ------------- ------------- ------------- ------------- ------------- -------------
+ TOTALS                :  0.000000E+00  0.000000E+00  1.455192E-11  0.000000E+00  4.656613E-10  0.000000E+00
+ (should all be 0)
+
+
+                                FORCE BALANCE FOR GRID POINT        6 IN GLOBAL COORD SYSTEM        0
+
+                               T1            T2            T3            R1            R2            R3
+
+ BAR      ELEM         5  0.000000E+00  0.000000E+00  1.000000E+02  0.000000E+00 -5.000000E+04  0.000000E+00
+ BAR      ELEM         6  0.000000E+00  0.000000E+00 -1.000000E+02  0.000000E+00  5.000000E+04  0.000000E+00
+                         ------------- ------------- ------------- ------------- ------------- -------------
+ TOTALS                :  0.000000E+00  0.000000E+00  3.637979E-12  0.000000E+00  1.047738E-09  0.000000E+00
+ (should all be 0)
+
+
+                                FORCE BALANCE FOR GRID POINT        7 IN GLOBAL COORD SYSTEM        0
+
+                               T1            T2            T3            R1            R2            R3
+
+ BAR      ELEM         6  0.000000E+00  0.000000E+00  1.000000E+02  0.000000E+00 -4.000000E+04  0.000000E+00
+ BAR      ELEM         7  0.000000E+00  0.000000E+00 -1.000000E+02  0.000000E+00  4.000000E+04  0.000000E+00
+                         ------------- ------------- ------------- ------------- ------------- -------------
+ TOTALS                :  0.000000E+00  0.000000E+00  3.637979E-12  0.000000E+00 -8.149073E-10  0.000000E+00
+ (should all be 0)
+
+
+                                FORCE BALANCE FOR GRID POINT        8 IN GLOBAL COORD SYSTEM        0
+
+                               T1            T2            T3            R1            R2            R3
+
+ BAR      ELEM         7  0.000000E+00  0.000000E+00  1.000000E+02  0.000000E+00 -3.000000E+04  0.000000E+00
+ BAR      ELEM         8  0.000000E+00  0.000000E+00 -1.000000E+02  0.000000E+00  3.000000E+04  0.000000E+00
+                         ------------- ------------- ------------- ------------- ------------- -------------
+ TOTALS                :  0.000000E+00  0.000000E+00 -7.639755E-11  0.000000E+00 -8.149073E-10  0.000000E+00
+ (should all be 0)
+
+
+                                FORCE BALANCE FOR GRID POINT        9 IN GLOBAL COORD SYSTEM        0
+
+                               T1            T2            T3            R1            R2            R3
+
+ BAR      ELEM         8  0.000000E+00  0.000000E+00  1.000000E+02  0.000000E+00 -2.000000E+04  0.000000E+00
+ BAR      ELEM         9  0.000000E+00  0.000000E+00 -1.000000E+02  0.000000E+00  2.000000E+04  0.000000E+00
+                         ------------- ------------- ------------- ------------- ------------- -------------
+ TOTALS                :  0.000000E+00  0.000000E+00 -1.164153E-10  0.000000E+00  0.000000E+00  0.000000E+00
+ (should all be 0)
+
+
+                                FORCE BALANCE FOR GRID POINT       10 IN GLOBAL COORD SYSTEM        0
+
+                               T1            T2            T3            R1            R2            R3
+
+ BAR      ELEM         9  0.000000E+00  0.000000E+00  1.000000E+02  0.000000E+00 -1.000000E+04  0.000000E+00
+ BAR      ELEM        10  0.000000E+00  0.000000E+00 -1.000000E+02  0.000000E+00  1.000000E+04  0.000000E+00
+                         ------------- ------------- ------------- ------------- ------------- -------------
+ TOTALS                :  0.000000E+00  0.000000E+00  1.091394E-10  0.000000E+00 -2.095476E-09  0.000000E+00
+ (should all be 0)
+
+
+                                FORCE BALANCE FOR GRID POINT       11 IN GLOBAL COORD SYSTEM        0
+
+                               T1            T2            T3            R1            R2            R3
+
+ APPLIED FORCE            0.000000E+00  0.000000E+00 -1.000000E+02  0.000000E+00  0.000000E+00  0.000000E+00
+ BAR      ELEM        10  0.000000E+00  0.000000E+00  1.000000E+02  0.000000E+00  2.328306E-10  0.000000E+00
+                         ------------- ------------- ------------- ------------- ------------- -------------
+ TOTALS                :  0.000000E+00  0.000000E+00 -1.818989E-11  0.000000E+00  2.328306E-10  0.000000E+00
+ (should all be 0)
+
+
+
+
+ OUTPUT FOR SUBCASE        1
+ BEAM CANTILEVER STATIC                                                                                                                                                                                                                                          
+
+                                                       E L E M E N T   E N G I N E E R I N G   F O R C E S
+                                                             F O R   E L E M E N T   T Y P E   B A R      
+                 Element       Bend-Moment End A           Bend-Moment End B              - Shear -              Axial         Torque
+                    ID       Plane 1       Plane 2       Plane 1       Plane 2      Plane 1       Plane 2        Force
+                       1 -1.000000E+05  0.000000E+00 -9.000000E+04  0.000000E+00 -1.000000E+02  0.000000E+00  0.000000E+00  0.000000E+00
+                       2 -9.000000E+04  0.000000E+00 -8.000000E+04  0.000000E+00 -1.000000E+02  0.000000E+00  0.000000E+00  0.000000E+00
+                       3 -8.000000E+04  0.000000E+00 -7.000000E+04  0.000000E+00 -1.000000E+02  0.000000E+00  0.000000E+00  0.000000E+00
+                       4 -7.000000E+04  0.000000E+00 -6.000000E+04  0.000000E+00 -1.000000E+02  0.000000E+00  0.000000E+00  0.000000E+00
+                       5 -6.000000E+04  0.000000E+00 -5.000000E+04  0.000000E+00 -1.000000E+02  0.000000E+00  0.000000E+00  0.000000E+00
+                       6 -5.000000E+04  0.000000E+00 -4.000000E+04  0.000000E+00 -1.000000E+02  0.000000E+00  0.000000E+00  0.000000E+00
+                       7 -4.000000E+04  0.000000E+00 -3.000000E+04  0.000000E+00 -1.000000E+02  0.000000E+00  0.000000E+00  0.000000E+00
+                       8 -3.000000E+04  0.000000E+00 -2.000000E+04  0.000000E+00 -1.000000E+02  0.000000E+00  0.000000E+00  0.000000E+00
+                       9 -2.000000E+04  0.000000E+00 -1.000000E+04  0.000000E+00 -1.000000E+02  0.000000E+00  0.000000E+00  0.000000E+00
+                      10 -1.000000E+04  0.000000E+00 -1.891749E-10  0.000000E+00 -1.000000E+02  0.000000E+00  0.000000E+00  0.000000E+00
+          ------------- ------------- ------------- ------------- ------------- ------------- ------------- -------------
+                MAX* :   -1.000000E+04  0.000000E+00 -1.891749E-10  0.000000E+00 -1.000000E+02  0.000000E+00  0.000000E+00  0.000000E+00
+                MIN* :   -1.000000E+05  0.000000E+00 -9.000000E+04  0.000000E+00 -1.000000E+02  0.000000E+00  0.000000E+00  0.000000E+00
+
+                ABS* :    1.000000E+05  0.000000E+00  9.000000E+04  0.000000E+00  1.000000E+02  0.000000E+00  0.000000E+00  0.000000E+00
+                *for output set
+
+
+ OUTPUT FOR SUBCASE        1
+ BEAM CANTILEVER STATIC                                                                                                                                                                                                                                          
+
+             E L E M E N T   S T R E S S E S   I N   L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M
+                                          F O R   E L E M E N T   T Y P E   B A R      
+  Element      SA1           SA2           SA3           SA4          Axial         SA-Max        SA-Min      M.S.-T
+     ID        SB1           SB2           SB3           SB4          Stress        SB-Max        SB-Min      M.S.-C
+
+        1  0.0           0.0           0.0           0.0           0.0           0.0           0.0                                   
+           0.0           0.0           0.0           0.0                         0.0           0.0                                   
+
+        2  0.0           0.0           0.0           0.0           0.0           0.0           0.0                                   
+           0.0           0.0           0.0           0.0                         0.0           0.0                                   
+
+        3  0.0           0.0           0.0           0.0           0.0           0.0           0.0                                   
+           0.0           0.0           0.0           0.0                         0.0           0.0                                   
+
+        4  0.0           0.0           0.0           0.0           0.0           0.0           0.0                                   
+           0.0           0.0           0.0           0.0                         0.0           0.0                                   
+
+        5  0.0           0.0           0.0           0.0           0.0           0.0           0.0                                   
+           0.0           0.0           0.0           0.0                         0.0           0.0                                   
+
+        6  0.0           0.0           0.0           0.0           0.0           0.0           0.0                                   
+           0.0           0.0           0.0           0.0                         0.0           0.0                                   
+
+        7  0.0           0.0           0.0           0.0           0.0           0.0           0.0                                   
+           0.0           0.0           0.0           0.0                         0.0           0.0                                   
+
+        8  0.0           0.0           0.0           0.0           0.0           0.0           0.0                                   
+           0.0           0.0           0.0           0.0                         0.0           0.0                                   
+
+        9  0.0           0.0           0.0           0.0           0.0           0.0           0.0                                   
+           0.0           0.0           0.0           0.0                         0.0           0.0                                   
+
+       10  0.0           0.0           0.0           0.0           0.0           0.0           0.0                                   
+           0.0           0.0           0.0           0.0                         0.0           0.0                                   
+          ------------- ------------- ------------- ------------- ------------- ------------- ------------- ---------
+ MAX* :    0.0           0.0           0.0           0.0           0.0           0.0           0.0           1.00E+10
+ MAX* :    0.0           0.0           0.0           0.0           0.0           0.0           0.0           1.00E+10
+
+ MIN* :    0.0           0.0           0.0           0.0           0.0           0.0           0.0           1.00E+10
+ MIN* :    0.0           0.0           0.0           0.0           0.0           0.0           0.0           1.00E+10
+
+ ABS* :    0.0           0.0           0.0           0.0           0.0           0.0           0.0           1.00E+10
+ ABS* :    0.0           0.0           0.0           0.0           0.0           0.0           0.0           1.00E+10
+ *for output set
+
+ >> LINK  9 END
+
+    Total CPU time =  3.12E-02 seconds
+
+ >> MYSTRAN END    : 12/22/2026 at 21:58:44.489
+
+                                          * * * END OF JOB * * *

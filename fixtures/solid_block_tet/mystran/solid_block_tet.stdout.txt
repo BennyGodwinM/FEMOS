@@ -1,0 +1,228 @@
+ MYSTRAN Version 19.0.0   JUN 28 2026 MYSTRAN developed by Dr Bill Case
+
+
+ Optional Initialization file: 
+ MYSTRAN.INI
+ does not exist. Internal defaults will be used instead.                        
+ If you want to use the INI file, see the MYSTRAN Installation and Run Manual   
+
+ >> MYSTRAN BEGIN  : 12/22/2026 at 21:58:49.203. The input file is:
+    solid_block_tet.bdf
+
+ >> LINK  0 BEGIN
+  0/DETERMINE ARRAY SIZES - CASE CONTROL                            21:58:49.229
+  0/DETERMINE ARRAY SIZES - BULK DATA                               21:58:49.229
+  0/READ EXEC CONTROL DECK                                          21:58:49.239
+  0/ALLOCATE MEMORY FOR SOME MODEL DATA ARRAYS                      21:58:49.239
+  0/READ CASE CONTROL DECK                                          21:58:49.239
+  0/READ BULK DATA DECK                                             21:58:49.245
+  0/SORT AND CHECK ELEMENTS                                         21:58:49.305
+  0/ELEM PROCESSOR                                                  21:58:49.306
+  0/GRID PROCESSOR                                                  21:58:49.306
+    Initialize arrays GRID and GRID_SEQ                                         Sort arrays GRID and GRID_SEQ so GRID is in numerical order    Sort arrays GRID and RGRID so GRID is in numerical order                    Check for duplicate GRID IDs                                                Check GRID_ID array                                                         Check that coord systems in field 3 referenced do exist                     Check that coord systems in field 7 referenced do exist                     Write grid data to file                                                     Write coord data to file                                                 
+  0/CHECK THAT ALL GRIDS FOR ELEMS EXIST                            21:58:49.318
+       Process element   0 of 240 (  0%)       Process element 240 of 240 (100%) -- done in ~ 0s                
+ 
+  0/GRID SEQUENCE PROCESSOR                                         21:58:49.318
+  0/SUBCASE PROCESSOR                                               21:58:49.320
+  0/GRID/ELEMENT CONNECTION TABLE                                   21:58:49.323
+  0/DOF PROCESSOR                                                   21:58:49.324
+      DOF Set Table                                                 21:58:49.324
+       Initializing                  Process MPCs                  Process Rigid Elements       Process SPCs            
+      DOF Number Table                                              21:58:49.324
+      TDOF PROC
+       Process col 1-4 of TDOF   0 of 525 (  0%)       Process col 1-4 of TDOF 525 of 525 (100%) -- done in ~ 0s                
+       Process G -set            0 of 525 (  0%)       Process G -set          525 of 525 (100%) -- done in ~ 0s                
+       Process SB-set            0 of 525 (  0%)       Process SB-set          525 of 525 (100%) -- done in ~ 0s                
+       Process N -set            0 of 525 (  0%)       Process N -set          525 of 525 (100%) -- done in ~ 0s                
+       Process SZ-set            0 of 525 (  0%)       Process SZ-set          525 of 525 (100%) -- done in ~ 0s                
+       Process S -set            0 of 525 (  0%)       Process S -set          525 of 525 (100%) -- done in ~ 0s                
+       Process F -set            0 of 525 (  0%)       Process F -set          525 of 525 (100%) -- done in ~ 0s                
+       Process A -set            0 of 525 (  0%)       Process A -set          525 of 525 (100%) -- done in ~ 0s                
+       Process L -set            0 of 525 (  0%)       Process L -set          525 of 525 (100%) -- done in ~ 0s                
+       Setting up to get TDOFI       Sort TDOF to get TDOFI  
+  0/CONM2 PROCESSOR #1                                              21:58:49.325
+  0/ALLOCATE MEMORY FOR RBGLOBAL ARRAY                              21:58:49.325
+  0/GRID POINT WEIGHT GENERATOR                                     21:58:49.326
+    Working on element   0 of 240 (  0%)    Working on element 240 of 240 (100%) -- done in ~ 0s                
+ 
+ 
+  0/CONM2 PROCESSOR #2                                              21:58:49.328
+  0/ALLOCATE MEM FOR ELEM AND GRID TEMP ARRAYS                      21:58:49.328
+  0/ALLOCATE MEMORY FOR ELEM PRESSURE DATA ARRAYS                   21:58:49.328
+ >> LINK  0 END
+
+ >> LINK  1 BEGIN
+  1/ALLOCATE DOF TABLES                                             21:58:49.330
+  1/ALLOCATE MEMORY FOR SYS_LOAD ARRAY                              21:58:49.331
+  1/FORCE/MOMENT PROCESSOR                                          21:58:49.331
+  1/ALLOCATE MEMORY FOR THERMAL LOAD ARRAYS                         21:58:49.331
+  1/CALCULATE ESTIMATE OF MASS MATRIX SIZE                          21:58:49.332
+  1/ALLOCATE MEM FOR EMSKEY, EMSCOL, EMSPNT, EMS                    21:58:49.332
+     Initializing EMSKEY with         3150 rows 
+     Initializing EMSCOL with       864000 rows 
+     Initializing EMSPNT with       864000 rows 
+     Initializing EMS    with       864000 rows 
+ 
+  1/ELEMENT MASS MATRIX PROCESSOR                                   21:58:49.334
+     Calculating mass matrix. Process elem      0 of 240 (  0%)     Calculating mass matrix. Process elem    240 of 240 (100%) -- done in ~ 0s                
+ 
+  1/CONCENTRATED MASS MATRIX PROCESSOR                              21:58:49.342
+  1/ALLOCATE MEMORY FOR ELEM MASS ARRAYS                            21:58:49.342
+  1/SPARSE MGG PROCESSOR                                            21:58:49.342
+
+     Working on grid    0 of 525 (  0%)     Working on grid  525 of 525 (100%) -- done in ~ 0s                
+ 
+  1/CONVERT LOADS TO SPARSE MATRIX FORM                             21:58:49.348
+
+      Write L1E G-set DOF    0 of 3150 (  0%)      Write L1E G-set DOF 3150 of 3150 (100%) -- done in ~ 0s                
+  1/CALCULATE ESTIMATE OF KGG MATRIX SIZE                           21:58:49.348
+  1/ALLOCATE MEM FOR STFKEY, STFCOL, STFPNT, STF                    21:58:49.348
+     Initializing STFKEY with         3150 rows 
+     Allocated    1.26E-02 MB of mem to   array: STFKEY                     
+     Initializing STF3 with       864000 terms 
+     Allocated    1.38E+01 MB of mem to   array: STF3                     
+  1/G-SET STIFFNESS MATRIX PROCESSOR                                21:58:49.350
+     Calculating stiff matrix. Process elem     0 of 240 (  0%)     Calculating stiff matrix. Process elem   240 of 240 (100%) -- done in ~ 0s                
+ 
+     Deallocated  1.38E+01 MB of mem from array: STF3     Initializing STF3 with       864000 terms 
+     Allocated    1.38E+01 MB of mem to   array: STF3                     
+  1/SPARSE KGG PROCESSOR                                            21:58:49.862
+     Working on grid    0 of 525 (  0%)     Working on grid  259 of 525 ( 49%) -- ~259/s, ETA =  1s      Working on grid  525 of 525 (100%) -- done in ~ 1s                
+ 
+      TDOF PROC
+       Process col 1-4 of TDOF   0 of 525 (  0%)       Process col 1-4 of TDOF 525 of 525 (100%) -- done in ~ 0s                
+       Process G -set            0 of 525 (  0%)       Process G -set          525 of 525 (100%) -- done in ~ 0s                
+       Process SA-set            0 of 525 (  0%)       Process SA-set          525 of 525 (100%) -- done in ~ 0s                
+       Process SB-set            0 of 525 (  0%)       Process SB-set          525 of 525 (100%) -- done in ~ 0s                
+       Process N -set            0 of 525 (  0%)       Process N -set          525 of 525 (100%) -- done in ~ 0s                
+       Process SZ-set            0 of 525 (  0%)       Process SZ-set          525 of 525 (100%) -- done in ~ 0s                
+       Process S -set            0 of 525 (  0%)       Process S -set          525 of 525 (100%) -- done in ~ 0s                
+       Process F -set            0 of 525 (  0%)       Process F -set          525 of 525 (100%) -- done in ~ 0s                
+       Process A -set            0 of 525 (  0%)       Process A -set          525 of 525 (100%) -- done in ~ 0s                
+       Process L -set            0 of 525 (  0%)       Process L -set          525 of 525 (100%) -- done in ~ 0s                
+       Setting up to get TDOFI       Sort TDOF to get TDOFI  
+     Deallocated  1.26E-02 MB of mem from array: STFKEY     Deallocated  1.38E+01 MB of mem from array: STF3 
+  1/WRITE DOF TABLES TO FILE AND DEALLOCATE                         21:58:50.103
+  1/WRITE ELEMENT DATA TO FILE                                      21:58:50.431
+ >> LINK  1 END
+
+ >> LINK  2 BEGIN
+  2/REDUCE G-SET TO N, M-SETS                                       21:58:50.456
+      EQUATING N-SET TO G-SET                                       21:58:50.456
+       Equate I_KNN with     3151 rows        Equate J_KNN with    93275 terms       Equate KNN   with    93275 terms       Equate I_MNN with     3151 rows        Equate J_MNN with     1575 terms       Equate MNN   with     1575 terms       Equate I_PN  with     3151 rows        Equate J_PN  with       16 terms       Equate PN    with       16 terms      DEALLOCATE G-SET ARRAYS                                       21:58:50.456
+       Deallocate KGG                 Deallocate MGG                 Deallocate PG                  Deallocate GMN                 Deallocate KNM                 Deallocate KMM                 Deallocate MMN                 Deallocate MNM                 Deallocate MMM                 Deallocate PM            
+      N SET AUTOSPC PROC #1                                         21:58:50.456
+       Proc N-set DOF     0 of 3150 (  0%)       Proc N-set DOF  3150 of 3150 (100%) -- done in ~ 0s                
+ 
+      AUTOSPC SUMMARY TABLE                                         21:58:50.457
+  2/REDUCE N-SET TO F, S-SETS                                       21:58:50.457
+      REDUCE KNN TO KFF (PARTITION, ONLY)                           21:58:50.457
+       Det. part. size of  KFF, row    0 of 3150 (  0%)       Det. part. size of  KFF, row 3150 of 3150 (100%) -- done in ~ 0s                
+       Partition  KFF from  KNN, row    0 of 3150 (  0%)       Partition  KFF from  KNN, row 3150 of 3150 (100%) -- done in ~ 0s                
+       Det. part. size of  KFS, row    0 of 3150 (  0%)       Det. part. size of  KFS, row 3150 of 3150 (100%) -- done in ~ 0s                
+       Partition  KFS from  KNN, row    0 of 3150 (  0%)       Partition  KFS from  KNN, row 3150 of 3150 (100%) -- done in ~ 0s                
+       KSF: writing row    0 of 1650 (  0%)       KSF: writing row 1650 of 1650 (100%) -- done in ~ 0s                
+       Det. part. size of  KSS, row    0 of 3150 (  0%)       Det. part. size of  KSS, row 3150 of 3150 (100%) -- done in ~ 0s                
+       Partition  KSS from  KNN, row    0 of 3150 (  0%)       Partition  KSS from  KNN, row 3150 of 3150 (100%) -- done in ~ 0s                
+      REDUCE MNN TO MFF (PARTITION, ONLY)                           21:58:50.467
+       Det. part. size of  MFF, row    0 of 3150 (  0%)       Det. part. size of  MFF, row 3150 of 3150 (100%) -- done in ~ 0s                
+       Partition  MFF from  MNN, row    0 of 3150 (  0%)       Partition  MFF from  MNN, row 3150 of 3150 (100%) -- done in ~ 0s                
+       Det. part. size of  MFS, row    0 of 3150 (  0%)       Det. part. size of  MFS, row 3150 of 3150 (100%) -- done in ~ 0s                
+       Det. part. size of  MSS, row    0 of 3150 (  0%)       Det. part. size of  MSS, row 3150 of 3150 (100%) -- done in ~ 0s                
+       Partition  MSS from  MNN, row    0 of 3150 (  0%)       Partition  MSS from  MNN, row 3150 of 3150 (100%) -- done in ~ 0s                
+      REDUCE PN TO PF (SPARSE MATRIX ROUTINES)                      21:58:50.468
+       Det. part. size of   PF, row    0 of 3150 (  0%)       Det. part. size of   PF, row 3150 of 3150 (100%) -- done in ~ 0s                
+       Partition   PF from   PN, row    0 of 3150 (  0%)       Partition   PF from   PN, row 3150 of 3150 (100%) -- done in ~ 0s                
+USING METIS ORDERING
+No of nonzeros in factor L = 210843
+No of nonzeros in factor U = 210837
+No of nonzeros in L+U = 421680
+L\U MB 4.064	total MB needed 4.598
+       Det. part. size of   PS, row    0 of 3150 (  0%)       Det. part. size of   PS, row 3150 of 3150 (100%) -- done in ~ 0s                
+       Deallocate PN                  DEALLOCATE SOME ARRAYS                                       21:58:50.468
+       Deallocate KNN                 Deallocate MNN                 Deallocate PN            
+       DEALLOCATE SOME ARRAYS                                       21:58:50.468
+       Deallocate KSSe                 Deallocate QSYS                 Deallocate YSe            
+      DEALLOCATE SOME ARRAYS
+       Deallocate KFS                 Deallocate KSF                 Deallocate KSS           
+      DEALLOCATE SOME ARRAYS
+       Deallocate MFS                 Deallocate MSF                 Deallocate MSS           
+       Deallocate PS            
+  2/REDUCE F-SET TO A, O-SETS                                       21:58:50.469
+      EQUATING A-SET TO F-SET                                       21:58:50.469
+       Equate I_KAA with     1501 rows        Equate J_KAA with    87808 terms       Equate KAA   with    87808 terms       Equate I_MAA with     1501 rows        Equate J_MAA with     1500 terms       Equate MAA   with     1500 terms       Equate I_PA  with     1501 rows        Equate J_PA  with       16 terms       Equate PA    with       16 terms      DEALLOCATE F-SET ARRAYS                                       21:58:50.469
+       Deallocate KFF                   Deallocate MFF                   Deallocate PF              
+      DEALLOCATE GOA, ABAND ARRAYS                                  21:58:50.469
+       Deallocate GOA                   Deallocate ABAND           
+      DEALLOCATE O SET ARRAYS                                       21:58:50.469
+       Deallocate KAO                 Deallocate KOO           
+       Deallocate MAO                 Deallocate MOO           
+       Deallocate PO            
+  2/REDUCE A-SET TO L, R-SETS                                       21:58:50.469
+      EQUATING L-SET TO A-SET                                       21:58:50.469
+       Equate I_KLL with     1501 rows        Equate J_KLL with    87808 terms       Equate KLL   with    87808 terms       Equate I_MLL with     1501 rows        Equate J_MLL with     1500 terms       Equate MLL   with     1500 terms       Equate I_PL  with     1501 rows        Equate J_PL  with       16 terms       Equate PL    with       16 terms      DEALLOCATE A-SET ARRAYS                                       21:58:50.469
+       Deallocate KAA           
+       Deallocate MAA           
+       Deallocate PA            
+      DEALLOCATE R-SET ARRAYS                                       21:58:50.469
+       Deallocate KRL           
+       Deallocate KRR           
+       Deallocate MRL           
+       Deallocate MRR           
+       Deallocate PR            
+  2/WRITE L SET ARRAYS TO FILE                                      21:58:50.470
+       KLL: writing row    0 of 1500 (  0%)       KLL: writing row 1500 of 1500 (100%) -- done in ~ 0s                
+       MLL: writing row    0 of 1500 (  0%)       MLL: writing row 1500 of 1500 (100%) -- done in ~ 0s                
+       PL : writing row    0 of 1500 (  0%)       PL : writing row 1500 of 1500 (100%) -- done in ~ 0s                
+ >> LINK  2 END
+
+ >> LINK  3 BEGIN
+ SUPERLU FACTORIZATION OF MATRIX KLL SUCCEEDED IN SUBR SYM_MAT_DECOMP_SUPRLU          
+  3/GET COL OF PL LOADS FOR                        Subcase       1  21:58:50.739
+  3/FBS - SOLVE FOR RHS ANSWERS FOR                   "          1  21:58:50.739
+  3/CALC  EPSILON ERROR ESTIMATE                      "          1  21:58:50.740
+ SUPERLU STORAGE FREED
+  3/DEALLOCATE ARRAYS                                               21:58:50.744
+       Deallocate KLL                   Deallocate ABAND                  Deallocate RES              >> LINK  3 END
+
+ >> LINK  5 BEGIN
+  5/ALLOCATE SEVERAL ARRAYS                                         21:58:50.757
+  5/READ  L-SET DISPLACEMENTS                      Subcase       1  21:58:50.757
+  5/BUILD UA DISPLS FROM UL, UR:                      "          1  21:58:50.761
+  5/BUILD UF DISPLS FROM UA, UO:                      "          1  21:58:50.761
+  5/BUILD UN DISPLS FROM UF, US:                      "          1  21:58:50.761
+  5/BUILD UG DISPLS FROM UN, UM:                      "          1  21:58:50.761
+  5/WRITE UG DISPLS TO FILE,                          "          1  21:58:50.761
+
+       Deallocate GMN                       Deallocate GOA                       Deallocate MODE_NUM                  Deallocate GEN_MASS            >> LINK  5 END
+
+ >> LINK  9 BEGIN
+  9/DEALLOCATE ARRAYS BEFORE READING LINK9S                         21:58:50.784
+  9/ALLOCATE ARRAYS FOR DATA READ IN LINK9S                         21:58:50.784
+  9/READ MODEL DATA ARRAYS                                          21:58:50.784
+  9/ALLOCATING SPARSE ARRAYS FOR PG LOADS                           21:58:50.798
+  9/READ PG LOADS                                                   21:58:50.798
+ 
+  9/ALLOCATE ARRAYS FOR, AND READ, KSF                              21:58:50.798
+  9/READ KSF MATRIX                                                 21:58:50.798
+ 
+  9/READ G-SET DISPLACEMENTS,                      Subcase       1  21:58:50.803
+  9/PROCESS DISPL OUTPUT REQUESTS,                    "          1  21:58:50.811
+ T          -4
+  9/PROCESS APPLIED LOAD OUTPUT REQS,                 "          1  21:58:50.831
+ T          -4
+  9/PROCESS SPC FORCE OUTPUT REQUESTS,                "          1  21:58:50.844
+ T          -4
+  9/PROCESS G.P. FORCE BALANCE REQUESTS,              "          1  21:58:50.861
+Process grid    0 of 525 (  0%)Process grid  525 of 525 (100%) -- done in ~ 0s                
+ 
+ 
+  9/PROCESS ELEM FORCE/STRESS REQUESTS,               "          1  21:58:50.983
+       Deallocate KSF                  Deallocate KSFD                 Deallocate MGG                  Deallocate PG                   Deallocate PM                   Deallocate PS                   Deallocate QSYS                 Deallocate GMN                  Deallocate GMNt                 Deallocate HMN                  Deallocate MSF                  Deallocate MLL                  Deallocate LMN                  Deallocate QSYS           >> LINK  9 END
+
+ >> MYSTRAN END    : 12/22/2026 at 21:58:51. 13. The output file is:
+    solid_block_tet.F06
+ Check ERR output file for        1 warning messages
+ MYSTRAN terminated normally. Total CPU time =  1.73E+00 seconds
+                    ========
