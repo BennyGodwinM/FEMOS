@@ -6,7 +6,47 @@ use crate::{plane_von_mises, solid_von_mises, Error};
 use sf_model::coords::Frames;
 use sf_model::results::names as n;
 use sf_model::{Id, Location, Model, Quantity, ResultKind, ResultSet, Results, V3};
-use std::collections::BTreeMap;
+use std::borrow::Cow;
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+/// How many line numbers a warning about unreadable rows lists.
+const LINES_LISTED: usize = 10;
+
+/// Turns bare carriage returns (classic Mac line endings) into line feeds.
+fn normalize(text: &str) -> Cow<'_, str> {
+    let lone = text.as_bytes().iter().enumerate().any(|(i, &b)| b == b'\r' && text.as_bytes().get(i + 1) != Some(&b'\n'));
+    if lone {
+        Cow::Owned(text.replace("\r\n", "\n").replace('\r', "\n"))
+    } else {
+        Cow::Borrowed(text)
+    }
+}
+
+/// At most `max` characters of a name taken from the file.
+fn clip(text: &str, max: usize) -> String {
+    text.chars().take(max).collect()
+}
+
+/// A token that stands where a result value would, readable or not.
+fn is_value_like(token: &str) -> bool {
+    let t = token.trim_start_matches(['+', '-']);
+    let lower = t.to_ascii_lowercase();
+    token == "0.0"
+        || matches!(lower.as_str(), "nan" | "inf" | "infinity")
+        || (t.len() >= 4 && t.bytes().all(|b| b == b'*'))
+        || (t.starts_with(|c: char| c.is_ascii_digit()) && t.contains('.') && (t.contains("E+") || t.contains("E-")))
+}
+
+fn value_like(line: &str) -> usize {
+    line.split_whitespace().filter(|t| is_value_like(t)).count()
+}
+
+/// Rows of one table that could not be read.
+#[derive(Default)]
+struct BadRows {
+    count: usize,
+    lines: Vec<usize>,
+}
 
 /// One row of the real eigenvalue table. For buckling only `mode` and
 /// `eigenvalue` (the load factor) are printed; the rest are `None`.
@@ -33,6 +73,7 @@ pub struct Weight {
 
 pub fn grid_point_weight(text: &str) -> Option<Weight> {
     let mut mass = None;
+    let text = normalize(text);
     for line in text.lines().map(str::trim) {
         if let Some(v) = line.strip_prefix("Total mass =") {
             mass = number(v.trim());
@@ -56,6 +97,9 @@ pub fn eigenvalues(text: &str) -> Vec<Eigenvalue> {
 pub fn read(text: &str, model: Option<&Model>) -> Result<(Results, Vec<String>), Error> {
     let mut reader = Reader::new(model);
     reader.run(text);
+    if text.contains("MYSTRAN BEGIN") && !text.contains("MYSTRAN END") {
+        reader.warn("The F06 file has no MYSTRAN END line; it may be incomplete".to_string());
+    }
     if reader.tables == 0 {
         if !text.contains("MYSTRAN") {
             return Err(Error::NotF06);
@@ -65,8 +109,13 @@ pub fn read(text: &str, model: Option<&Model>) -> Result<(Results, Vec<String>),
     Ok(reader.finish())
 }
 
-/// A number as Fortran prints it, including `1.0D+00` and `2.225074-308`.
+/// A finite number as Fortran prints it, including `1.0D+00` and `2.225074-308`.
+/// `NaN`, `Infinity`, overflowing exponents and overflow stars are not numbers.
 fn number(token: &str) -> Option<f64> {
+    any_number(token).filter(|v| v.is_finite())
+}
+
+fn any_number(token: &str) -> Option<f64> {
     if let Ok(v) = token.parse() {
         return Some(v);
     }
@@ -121,6 +170,8 @@ enum Table {
     None,
     Eigen { buckling: bool, subcase: Option<Id> },
     Nodal(&'static Nodal),
+    /// A table that is not read; its rows are expected and ignored.
+    Skipped,
     /// A force or stress heading waiting for its element type line.
     Pending(Kind),
     Element(&'static ElementTable),
@@ -134,9 +185,20 @@ struct Reader {
     positions: BTreeMap<Id, V3>,
     have_model: bool,
     sets: Vec<(Key, Set)>,
+    set_index: HashMap<Key, usize>,
     labels: BTreeMap<Id, String>,
     eigen: Vec<Eigenvalue>,
     warnings: Vec<String>,
+    warned: HashSet<String>,
+    /// Number of the line being read, from 1.
+    line_number: usize,
+    /// An "OUTPUT FOR" line has been seen, so rows of numbers are results.
+    seen_output: bool,
+    /// The previous line was a corner row, whose second fibre line follows.
+    after_corner: bool,
+    /// Most columns of a centre row in the current shell or solid table, and
+    /// the line of its first row.
+    width: Option<(usize, usize)>,
     tables: usize,
     subcase: Id,
     vector: u32,
@@ -147,7 +209,7 @@ struct Reader {
     second_line: Option<Id>,
     has_von_mises: bool,
     corner_rows: usize,
-    bad_rows: BTreeMap<String, usize>,
+    bad_rows: BTreeMap<String, BadRows>,
     table_name: String,
 }
 
@@ -166,6 +228,12 @@ impl Reader {
             positions: model.map(Model::node_positions).unwrap_or_default(),
             have_model: model.is_some(),
             sets: Vec::new(),
+            set_index: HashMap::new(),
+            warned: HashSet::new(),
+            line_number: 0,
+            seen_output: false,
+            after_corner: false,
+            width: None,
             labels: BTreeMap::new(),
             eigen: Vec::new(),
             warnings,
@@ -183,7 +251,7 @@ impl Reader {
     }
 
     fn warn(&mut self, message: String) {
-        if !self.warnings.contains(&message) {
+        if self.warned.insert(message.clone()) {
             self.warnings.push(message);
         }
     }
@@ -194,7 +262,8 @@ impl Reader {
     }
 
     fn run(&mut self, text: &str) {
-        for line in text.lines() {
+        for (i, line) in normalize(text).lines().enumerate() {
+            self.line_number = i + 1;
             self.line(line);
         }
     }
@@ -206,14 +275,35 @@ impl Reader {
         }
         if let Some(rest) = trimmed.strip_prefix("OUTPUT FOR SUBCASE") {
             self.end_table();
-            self.subcase = integer(rest.trim()).unwrap_or(self.subcase);
+            match integer(rest.trim()) {
+                Some(subcase) => self.subcase = subcase,
+                None => self.warn(format!(
+                    "line {}: unreadable subcase number; its results are filed under subcase {}",
+                    self.line_number, self.subcase
+                )),
+            }
             self.vector = 0;
             self.in_titles = true;
+            self.seen_output = true;
             return;
         }
         if let Some(rest) = trimmed.strip_prefix("OUTPUT FOR EIGENVECTOR") {
-            self.vector = integer(rest.trim()).unwrap_or(0);
-            self.in_titles = true;
+            match integer(rest.trim()) {
+                Some(vector) => {
+                    self.vector = vector;
+                    self.in_titles = true;
+                }
+                None => {
+                    self.warn(format!(
+                        "line {}: unreadable eigenvector number; the tables that follow were not read",
+                        self.line_number
+                    ));
+                    self.end_table();
+                    self.table = Table::Skipped;
+                    self.in_titles = false;
+                }
+            }
+            self.seen_output = true;
             return;
         }
         if trimmed.starts_with(">>") {
@@ -226,22 +316,50 @@ impl Reader {
             self.heading(&joined, &spaced);
             return;
         }
+        if matches!(self.table, Table::Pending(_)) && trimmed.starts_with("F O R   E L E M E N T") {
+            self.warn(format!("line {}: unreadable element type heading; its table was not read", self.line_number));
+            self.table = Table::Skipped;
+            return;
+        }
         if trimmed.contains("E I G E N V A L U E   A N A L Y S I S") {
             self.in_titles = false;
             return;
         }
         if self.in_titles {
+            // A row of results here means the table heading was not recognised.
+            if value_like(trimmed) >= 3 {
+                self.orphan_row();
+                return;
+            }
             // The last title line is the LABEL, else SUBTITLE, else TITLE.
             self.labels.insert(self.subcase, trimmed.to_string());
             return;
         }
-        match self.table {
-            Table::None | Table::Pending(_) => {}
-            _ if trimmed.starts_with("---") => self.end_table(),
+        let consumed = match self.table {
+            Table::Skipped => true,
+            Table::None | Table::Pending(_) => {
+                if self.seen_output && value_like(trimmed) >= 3 && !is_summary(trimmed) {
+                    self.orphan_row();
+                }
+                true
+            }
+            _ if trimmed.starts_with("---") => {
+                self.end_table();
+                true
+            }
             Table::Eigen { buckling, subcase } => self.eigen_line(trimmed, buckling, subcase),
             Table::Nodal(spec) => self.nodal_line(trimmed, spec),
             Table::Element(spec) => self.element_line(trimmed, spec),
+        };
+        if !consumed && value_like(trimmed) > 0 && !is_summary(trimmed) {
+            self.second_line = None;
+            self.bad_row();
         }
+    }
+
+    fn orphan_row(&mut self) {
+        self.table_name = "(rows outside any recognised table)".to_string();
+        self.bad_row();
     }
 
     fn heading(&mut self, joined: &str, spaced: &str) {
@@ -251,19 +369,24 @@ impl Reader {
                 Some(spec) => {
                     self.table = Table::Element(spec);
                     self.second_line = None;
+                    self.width = None;
                     self.has_von_mises = false;
                     self.tables += 1;
                 }
                 None => {
                     let what = if k == Kind::Force { "forces" } else { "stresses" };
-                    self.warn(format!("Unparsed table: element {what} for element type {kind}"));
+                    let message = format!("Unparsed table: element {what} for element type {}", clip(kind, 80));
+                    if self.warned.insert(message.clone()) {
+                        self.warnings.push(format!("{message} (first at line {})", self.line_number));
+                    }
                     self.end_table();
+                    self.table = Table::Skipped;
                 }
             }
             return;
         }
         self.end_table();
-        self.table_name = spaced.to_string();
+        self.table_name = clip(spaced, 80);
         if let Some(spec) = NODAL.iter().find(|t| t.title == joined) {
             self.table = Table::Nodal(spec);
             self.tables += 1;
@@ -276,34 +399,55 @@ impl Reader {
             self.table = Table::Pending(Kind::Stress);
         } else if joined == "GRIDPOINTFORCEBALANCE" {
             self.tables += 1;
-            self.warn(format!("Skipped table: {spaced}"));
+            self.table = Table::Skipped;
+            self.warn(format!("Skipped table: {}", clip(spaced, 80)));
         } else if !joined.starts_with("OUTPUTFROM") {
             self.tables += 1;
-            self.warn(format!("Unparsed table: {spaced}"));
+            self.table = Table::Skipped;
+            self.warn(format!("Unparsed table: {}", clip(spaced, 80)));
         }
     }
 
     fn bad_row(&mut self) {
-        *self.bad_rows.entry(self.table_name.clone()).or_default() += 1;
+        let rows = self.bad_rows.entry(self.table_name.clone()).or_default();
+        rows.count += 1;
+        if rows.lines.len() < LINES_LISTED {
+            rows.lines.push(self.line_number);
+        }
     }
 
-    fn eigen_line(&mut self, line: &str, buckling: bool, subcase: Option<Id>) {
+    /// The `*_line` methods return false for a line they made nothing of.
+    fn eigen_line(&mut self, line: &str, buckling: bool, subcase: Option<Id>) -> bool {
         if let Some(rest) = line.strip_prefix("(subcase") {
             if rest.contains("buckling") {
                 let subcase = rest.split_whitespace().next().and_then(integer);
+                if subcase.is_none() {
+                    self.warn(format!("line {}: unreadable subcase number of a buckling table", self.line_number));
+                }
                 self.table = Table::Eigen { buckling: true, subcase };
             }
-            return;
+            return true;
         }
         let t: Vec<&str> = line.split_whitespace().collect();
         let (Some(mode), Some(_order)) = (t.first().and_then(|s| integer(s)), t.get(1).and_then(|s| integer(s))) else {
-            return;
+            return false;
         };
-        let Some(v) = numbers(&t[2..]).filter(|v| !v.is_empty()) else { return self.bad_row() };
+        let Some(v) = t.get(2..).and_then(numbers) else {
+            self.bad_row();
+            return true;
+        };
         let at = |i: usize| v.get(i).copied();
+        let Some(eigenvalue) = at(0) else {
+            self.bad_row();
+            return true;
+        };
+        // A mode row has five values; fewer means the row is cut or damaged.
+        if !buckling && v.len() < 5 {
+            self.bad_row();
+        }
         self.eigen.push(Eigenvalue {
             mode,
-            eigenvalue: v[0],
+            eigenvalue,
             radians: at(1),
             cycles_hz: at(2),
             generalized_mass: at(3),
@@ -311,31 +455,39 @@ impl Reader {
             buckling,
             subcase,
         });
+        true
     }
 
-    fn set(&mut self) -> &mut Set {
+    /// Adds a value to the current set, refusing one that overflowed.
+    fn put(&mut self, name: &str, quantity: Quantity, location: Location, id: Id, value: f64) {
+        if !value.is_finite() {
+            return self.bad_row();
+        }
         let key = (self.subcase, self.vector);
-        let i = match self.sets.iter().position(|(k, _)| *k == key) {
-            Some(i) => i,
-            None => {
-                self.sets.push((key, Set::default()));
-                self.sets.len() - 1
-            }
-        };
-        &mut self.sets[i].1
+        let sets = &mut self.sets;
+        let i = *self.set_index.entry(key).or_insert_with(|| {
+            sets.push((key, Set::default()));
+            sets.len() - 1
+        });
+        if let Some((_, set)) = self.sets.get_mut(i) {
+            set.put(name, quantity, location, id, value);
+        }
     }
 
     fn element(&mut self, name: &str, quantity: Quantity, id: Id, value: f64) {
-        self.set().put(name, quantity, Location::Element, id, value);
+        self.put(name, quantity, Location::Element, id, value);
     }
 
-    fn nodal_line(&mut self, line: &str, spec: &'static Nodal) {
+    fn nodal_line(&mut self, line: &str, spec: &'static Nodal) -> bool {
         let t: Vec<&str> = line.split_whitespace().collect();
         let (Some(node), Some(cs)) = (t.first().and_then(|s| integer(s)), t.get(1).and_then(|s| integer(s))) else {
-            return;
+            return false;
         };
-        let Some(v) = numbers(&t[2..]).filter(|v| v.len() == 6) else { return self.bad_row() };
-        let mut parts = [[v[0], v[1], v[2]], [v[3], v[4], v[5]]];
+        let Some(&[a, b, c, d, e, f]) = t.get(2..).and_then(numbers).as_deref() else {
+            self.bad_row();
+            return true;
+        };
+        let mut parts = [[a, b, c], [d, e, f]];
         if cs != 0 {
             let at = self.positions.get(&node).copied();
             for part in &mut parts {
@@ -353,16 +505,16 @@ impl Reader {
         }
         for (i, part) in parts.iter().enumerate() {
             let q = spec.quantities[i];
-            let set = self.set();
-            for (k, value) in part.iter().enumerate() {
-                set.put(spec.names[3 * i + k], q, Location::Node, node, *value);
+            for (name, value) in spec.names.iter().skip(3 * i).zip(part) {
+                self.put(name, q, Location::Node, node, *value);
             }
             let total = part.iter().map(|x| x * x).sum::<f64>().sqrt();
-            set.put(spec.totals[i], q, Location::Node, node, total);
+            self.put(spec.totals[i], q, Location::Node, node, total);
         }
+        true
     }
 
-    fn element_line(&mut self, line: &str, spec: &'static ElementTable) {
+    fn element_line(&mut self, line: &str, spec: &'static ElementTable) -> bool {
         // Column headings.
         if line.contains("von Mises") {
             self.has_von_mises = true;
@@ -370,8 +522,10 @@ impl Reader {
         if line.starts_with("GRD") {
             self.corner_rows += 1;
             self.second_line = None;
-            return;
+            self.after_corner = true;
+            return true;
         }
+        let after_corner = std::mem::take(&mut self.after_corner);
         let t: Vec<&str> = line
             .split_whitespace()
             .filter(|w| !matches!(*w, "CENTER" | "Anywhere" | "in" | "elem") && !is_margin_word(w, spec.layout))
@@ -391,86 +545,140 @@ impl Reader {
                 }
             }),
             Layout::BarStress => self.bar_stress(&t),
-            Layout::ShellStress => self.shell_stress(line, &t),
+            Layout::ShellStress => {
+                let consumed = self.shell_stress(line, &t);
+                // The second fibre line of a corner row is not kept either.
+                consumed || (after_corner && is_row(&t))
+            }
             Layout::SolidStress => self.solid_stress(line, &t),
         }
     }
 
     /// Lines of `id v1..vn` groups. Lines not starting with an integer are headings.
-    fn packed(&mut self, t: &[&str], n: usize, mut emit: impl FnMut(&mut Reader, Id, &[f64])) {
+    fn packed(&mut self, t: &[&str], n: usize, mut emit: impl FnMut(&mut Reader, Id, &[f64])) -> bool {
         if t.first().and_then(|s| integer(s)).is_none() {
-            return;
+            return false;
         }
-        if t.len() % (n + 1) != 0 {
-            return self.bad_row();
+        if !t.len().is_multiple_of(n + 1) {
+            self.bad_row();
+            return true;
         }
         for group in t.chunks(n + 1) {
-            match (integer(group[0]), numbers(&group[1..])) {
+            let id = group.first().and_then(|s| integer(s));
+            match (id, group.get(1..).and_then(numbers)) {
                 (Some(id), Some(v)) => emit(self, id, &v),
                 _ => self.bad_row(),
             }
         }
+        true
     }
 
-    fn bar_stress(&mut self, t: &[&str]) {
+    fn bar_stress(&mut self, t: &[&str]) -> bool {
         if let (8, Some(id)) = (t.len(), t.first().and_then(|s| integer(s))) {
-            let Some(v) = numbers(&t[1..]) else { return self.bad_row() };
+            let Some(v) = t.get(1..).and_then(numbers) else {
+                self.second_line = None;
+                self.bad_row();
+                return true;
+            };
+            let &[_, _, _, _, axial, max, min] = v.as_slice() else { return false };
             for (name, value) in BAR_POINTS[0].iter().zip(&v) {
                 self.element(name, Quantity::Stress, id, *value);
             }
-            self.element(n::BAR_AXIAL_STRESS, Quantity::Stress, id, v[4]);
-            self.element(n::BAR_A_MAX_STRESS, Quantity::Stress, id, v[5]);
-            self.element(n::BAR_A_MIN_STRESS, Quantity::Stress, id, v[6]);
+            self.element(n::BAR_AXIAL_STRESS, Quantity::Stress, id, axial);
+            self.element(n::BAR_A_MAX_STRESS, Quantity::Stress, id, max);
+            self.element(n::BAR_A_MIN_STRESS, Quantity::Stress, id, min);
             self.second_line = Some(id);
         } else if let (true, Some(id)) = (is_row(t), self.second_line) {
             self.second_line = None;
-            let Some(v) = numbers(t).filter(|v| v.len() == 6) else { return self.bad_row() };
-            for (name, value) in BAR_POINTS[1].iter().zip(&v) {
-                self.element(name, Quantity::Stress, id, *value);
+            let v = numbers(t);
+            let Some(&[c, d, e, f, max, min]) = v.as_deref() else {
+                self.bad_row();
+                return true;
+            };
+            for (name, value) in BAR_POINTS[1].iter().zip([c, d, e, f]) {
+                self.element(name, Quantity::Stress, id, value);
             }
-            self.element(n::BAR_B_MAX_STRESS, Quantity::Stress, id, v[4]);
-            self.element(n::BAR_B_MIN_STRESS, Quantity::Stress, id, v[5]);
+            self.element(n::BAR_B_MAX_STRESS, Quantity::Stress, id, max);
+            self.element(n::BAR_B_MIN_STRESS, Quantity::Stress, id, min);
+        } else {
+            return false;
         }
+        true
+    }
+
+    /// True if a row has fewer columns than the first row of its table.
+    fn short_row(&mut self, columns: usize) -> bool {
+        let (most, first) = *self.width.get_or_insert((columns, self.line_number));
+        if columns > most {
+            // The first row was the short one, and has been read already.
+            self.warn(format!("line {first}: fewer columns than the other rows of the table; check its values"));
+            self.width = Some((columns, first));
+        }
+        columns < most
     }
 
     /// Columns after the fibre distance: X, Y, XY, angle, major, minor, von Mises.
-    fn shell_stress(&mut self, line: &str, t: &[&str]) {
+    fn shell_stress(&mut self, line: &str, t: &[&str]) -> bool {
         let centre = line.contains("CENTER") || line.contains("Anywhere");
         let (id, values, face) = if centre {
-            let Some(id) = t.first().and_then(|s| integer(s)) else { return };
-            (id, &t[1..], "Bot")
+            let Some((id, rest)) = t.split_first().and_then(|(s, rest)| Some((integer(s)?, rest))) else { return false };
+            (id, rest, "Bot")
         } else if let (true, Some(id)) = (is_row(t), self.second_line) {
             (id, t, "Top")
         } else {
-            return;
+            return false;
         };
         self.second_line = None;
         let has_vm = self.has_von_mises;
-        let Some(v) = values.get(..8).and_then(numbers) else { return self.bad_row() };
-        let (x, y, xy) = (v[1], v[2], v[3]);
-        let last = if has_vm { v[7] } else { plane_von_mises(x, y, xy) };
+        // The angle is printed without an exponent and the other seven with one,
+        // so a lost column shows up even though more columns follow.
+        let shifted = values.iter().take(8).enumerate().any(|(i, t)| {
+            if i == 4 {
+                t.contains('E')
+            } else {
+                *t != "0.0" && number(t).is_some() && !t.contains(['E', 'D', '+']) && !t.get(1..).is_some_and(|r| r.contains('-'))
+            }
+        });
+        if shifted || (centre && self.short_row(values.len())) {
+            self.bad_row();
+            return true;
+        }
+        let v = values.get(..8).and_then(numbers);
+        let Some(&[_, x, y, xy, _, major, minor, eighth]) = v.as_deref() else {
+            self.bad_row();
+            return true;
+        };
+        let last = if has_vm { eighth } else { plane_von_mises(x, y, xy) };
         let mut put = |what: &str, value: f64| self.element(&n::plate(face, what), Quantity::Stress, id, value);
         put(n::X_NORMAL_STRESS, x);
         put(n::Y_NORMAL_STRESS, y);
         put(n::XY_SHEAR_STRESS, xy);
-        put(n::MAJOR_PRINCIPAL_STRESS, v[5]);
-        put(n::MINOR_PRINCIPAL_STRESS, v[6]);
+        put(n::MAJOR_PRINCIPAL_STRESS, major);
+        put(n::MINOR_PRINCIPAL_STRESS, minor);
         put(n::VON_MISES_STRESS, last);
         if !has_vm {
-            put("MaxShear Stress", v[7]);
+            put("MaxShear Stress", eighth);
         }
         if centre {
             self.second_line = Some(id);
         }
+        true
     }
 
-    fn solid_stress(&mut self, line: &str, t: &[&str]) {
+    fn solid_stress(&mut self, line: &str, t: &[&str]) -> bool {
         if !line.contains("CENTER") {
-            return;
+            return false;
         }
-        let Some(id) = t.first().and_then(|s| integer(s)) else { return };
-        let Some(v) = numbers(&t[1..]).filter(|v| v.len() >= 6) else { return self.bad_row() };
-        let s = [v[0], v[1], v[2], v[3], v[4], v[5]];
+        let Some(id) = t.first().and_then(|s| integer(s)) else { return false };
+        let v = t.get(1..).and_then(numbers).unwrap_or_default();
+        if self.has_von_mises && v.len() < 7 || self.short_row(v.len()) {
+            self.bad_row();
+            return true;
+        }
+        let Some(&s) = v.first_chunk::<6>() else {
+            self.bad_row();
+            return true;
+        };
         let what = [
             n::X_NORMAL_STRESS,
             n::Y_NORMAL_STRESS,
@@ -487,6 +695,7 @@ impl Reader {
             _ => solid_von_mises(s),
         };
         self.element(&n::solid(n::VON_MISES_STRESS), Quantity::Stress, id, vm);
+        true
     }
 
     fn finish(mut self) -> (Results, Vec<String>) {
@@ -496,16 +705,39 @@ impl Reader {
                 self.corner_rows
             ));
         }
-        for (table, count) in std::mem::take(&mut self.bad_rows) {
-            self.warn(format!("{count} row(s) of table {table} could not be read"));
+        for (table, rows) in std::mem::take(&mut self.bad_rows) {
+            let lines: Vec<String> = rows.lines.iter().map(usize::to_string).collect();
+            let more = if rows.count > rows.lines.len() { ", ..." } else { "" };
+            self.warn(format!(
+                "{} row(s) of table {table} could not be read (line {}{more})",
+                rows.count,
+                lines.join(", ")
+            ));
         }
 
         // Modes with an eigenvalue but no printed output still get a set.
+        let mut first_shape = self.sets.iter().find(|(k, _)| k.1 > 0).map(|(k, _)| k.0);
+        let mut keys: HashSet<Key> = self.sets.iter().map(|(k, _)| *k).collect();
+        let mut modes: HashSet<u32> = keys.iter().map(|k| k.1).collect();
         for e in &self.eigen {
-            let subcase = e.subcase.or_else(|| self.sets.iter().find(|(k, _)| k.1 > 0).map(|(k, _)| k.0)).unwrap_or(1);
-            if !self.sets.iter().any(|(k, _)| k.1 == e.mode && e.subcase.is_none_or(|s| s == k.0)) {
+            let subcase = e.subcase.or(first_shape).unwrap_or(1);
+            let present = match e.subcase {
+                Some(s) => keys.contains(&(s, e.mode)),
+                None => modes.contains(&e.mode),
+            };
+            if !present {
                 self.sets.push(((subcase, e.mode), Set::default()));
+                keys.insert((subcase, e.mode));
+                modes.insert(e.mode);
+                if e.mode > 0 {
+                    first_shape.get_or_insert(subcase);
+                }
             }
+        }
+        // The first row of each mode and subcase.
+        let mut rows: HashMap<(u32, Option<Id>), usize> = HashMap::new();
+        for (i, e) in self.eigen.iter().enumerate() {
+            rows.entry((e.mode, e.subcase)).or_insert(i);
         }
         let mut sets = std::mem::take(&mut self.sets);
         sets.sort_by_key(|(k, _)| if k.1 == 0 { (false, 0, 0) } else { (true, k.0, k.1) });
@@ -519,11 +751,10 @@ impl Reader {
                 };
                 (title, ResultKind::Static)
             } else {
-                let row = self
-                    .eigen
-                    .iter()
-                    .find(|e| e.mode == index && e.subcase == Some(subcase))
-                    .or_else(|| self.eigen.iter().find(|e| e.mode == index && e.subcase.is_none()));
+                let row = rows
+                    .get(&(index, Some(subcase)))
+                    .or_else(|| rows.get(&(index, None)))
+                    .and_then(|&i| self.eigen.get(i));
                 match row {
                     Some(e) if e.buckling => (
                         format!("Buckling {index}, factor {}", significant(e.eigenvalue, 5)),
@@ -546,6 +777,12 @@ impl Reader {
         }
         (Results { sets: out }, self.warnings)
     }
+}
+
+/// The extreme-value lines MYSTRAN prints under a table.
+fn is_summary(line: &str) -> bool {
+    ["MAX", "MIN", "ABS", "*"].iter().any(|p| line.starts_with(p) && !line.starts_with("****"))
+        || line.contains("TOTALS:")
 }
 
 /// A line of numbers, as opposed to a repeated column heading or page number.

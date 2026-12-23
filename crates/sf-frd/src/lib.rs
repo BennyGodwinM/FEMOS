@@ -62,8 +62,66 @@ mod tensor;
 pub use dat::{read_dat, BucklingFactor, Dat, Eigenfrequency, NodeTable, Stamp, StressRow, StressTable, TotalForce};
 pub use status::job_status;
 
-use sf_model::{Model, Results};
+use sf_model::{Model, ResultSet, Results};
+use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+
+/// How many line numbers a warning about skipped content lists.
+const LINES_LISTED: usize = 10;
+
+/// Turns bare carriage returns (classic Mac line endings) into line feeds.
+fn normalize(text: &str) -> Cow<'_, str> {
+    let lone = text.as_bytes().iter().enumerate().any(|(i, &b)| b == b'\r' && text.as_bytes().get(i + 1) != Some(&b'\n'));
+    if lone {
+        Cow::Owned(text.replace("\r\n", "\n").replace('\r', "\n"))
+    } else {
+        Cow::Borrowed(text)
+    }
+}
+
+/// Content left out while reading, gathered into one warning per reason.
+#[derive(Default)]
+struct Skips(BTreeMap<&'static str, (usize, Vec<usize>)>);
+
+impl Skips {
+    /// `line` starts at 0.
+    fn add(&mut self, what: &'static str, line: usize) {
+        let entry = self.0.entry(what).or_default();
+        entry.0 += 1;
+        if entry.1.len() < LINES_LISTED {
+            entry.1.push(line + 1);
+        }
+    }
+
+    fn report(self, warnings: &mut Vec<String>) {
+        for (what, (count, lines)) in self.0 {
+            let more = if count > lines.len() { ", ..." } else { "" };
+            let lines: Vec<String> = lines.iter().map(usize::to_string).collect();
+            warnings.push(format!("{what}: {count} skipped (line {}{more})", lines.join(", ")));
+        }
+    }
+}
+
+/// Last line of defence: values that overflowed while being averaged or
+/// combined are left out, with a warning.
+fn drop_non_finite(sets: &mut [ResultSet], warnings: &mut Vec<String>) {
+    for set in sets {
+        let mut dropped = 0usize;
+        for vector in &mut set.vectors {
+            if vector.values.iter().all(|v| v.is_finite()) {
+                continue;
+            }
+            let (ids, values): (Vec<_>, Vec<_>) =
+                vector.ids.iter().copied().zip(vector.values.iter().copied()).filter(|(_, v)| v.is_finite()).unzip();
+            dropped += vector.values.len() - values.len();
+            (vector.ids, vector.values) = (ids, values);
+        }
+        if dropped > 0 {
+            warnings.push(format!("{}: {dropped} derived values overflowed and were left out", set.title));
+        }
+    }
+}
 
 /// What the reader may use besides the `.frd` text.
 #[derive(Clone, Copy, Debug, Default)]
@@ -103,7 +161,8 @@ pub fn read_frd(text: &str, ctx: &Context) -> Result<(Results, Vec<String>), Err
     let mut warnings = Vec::new();
     let forces = build::Forces::new(ctx.model);
     let read = job::convert(text, ctx, &forces, false, &mut warnings)?;
-    let sets = read.sets.into_iter().map(|b| b.set).collect();
+    let mut sets: Vec<ResultSet> = read.sets.into_iter().map(|b| b.set).collect();
+    drop_non_finite(&mut sets, &mut warnings);
     Ok((Results { sets }, warnings))
 }
 

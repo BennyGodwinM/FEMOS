@@ -60,7 +60,12 @@ pub fn read_f06(text: &str, model: Option<&Model>) -> Result<(Results, Vec<Strin
 /// [`read_f06`] on a file.
 pub fn read_f06_file(path: impl AsRef<Path>, model: Option<&Model>) -> Result<(Results, Vec<String>), Error> {
     let bytes = std::fs::read(path).map_err(Error::Io)?;
-    read_f06(&String::from_utf8_lossy(&bytes), model)
+    let text = String::from_utf8_lossy(&bytes);
+    let (results, mut warnings) = read_f06(&text, model)?;
+    if matches!(text, std::borrow::Cow::Owned(_)) {
+        warnings.push("the file holds bytes that are not UTF-8; they were replaced before reading".to_string());
+    }
+    Ok((results, warnings))
 }
 
 /// Von Mises stress of a plane stress state.

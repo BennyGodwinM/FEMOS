@@ -365,14 +365,12 @@ impl<'a> Builder<'a> {
 pub(crate) fn result_sets(builder: &mut Builder) -> Vec<Built> {
     let frd = builder.frd;
     let mut groups: Vec<Vec<&Block>> = Vec::new();
+    let mut index: BTreeMap<(u32, u32, u32, Option<u32>, u64), usize> = BTreeMap::new();
     for block in &frd.blocks {
-        let same = |g: &Vec<&Block>| {
-            g.first().is_some_and(|f| {
-                (f.step, f.ictype, f.numstp, f.mode) == (block.step, block.ictype, block.numstp, block.mode)
-                    && f.value == block.value
-            })
-        };
-        match groups.iter_mut().find(|g| same(g)) {
+        // Adding zero turns -0.0 into 0.0, so both give the same key.
+        let key = (block.step, block.ictype, block.numstp, block.mode, (block.value + 0.0).to_bits());
+        let at = *index.entry(key).or_insert(groups.len());
+        match groups.get_mut(at) {
             Some(group) => group.push(block),
             None => groups.push(vec![block]),
         }

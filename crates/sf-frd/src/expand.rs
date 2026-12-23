@@ -58,10 +58,12 @@ pub(crate) fn from_log(text: &str, present: &BTreeMap<Id, V3>, warnings: &mut Ve
     let mut label = String::new();
     let (mut originals, mut expanded): (Vec<Id>, Vec<Id>) = (Vec::new(), Vec::new());
     let mut state = 0; // 0 idle, 1 original nodes, 2 expanded topology
-    for line in text.lines().chain(std::iter::once("")) {
+    let text = crate::normalize(text);
+    let mut skips = crate::Skips::default();
+    for (n, line) in text.lines().chain(std::iter::once("")).enumerate() {
         let trimmed = line.trim();
         if trimmed.starts_with("ELEMENT") && trimmed.contains("with label") {
-            label = trimmed.split('"').nth(1).unwrap_or("").trim().to_string();
+            label = trimmed.split('"').nth(1).unwrap_or("").trim().chars().take(20).collect();
             originals.clear();
             expanded.clear();
             state = 1;
@@ -69,7 +71,13 @@ pub(crate) fn from_log(text: &str, present: &BTreeMap<Id, V3>, warnings: &mut Ve
             state = 2;
         } else if state > 0 && !trimmed.is_empty() {
             let into = if state == 1 { &mut originals } else { &mut expanded };
-            into.extend(trimmed.split_whitespace().filter_map(|t| t.parse::<Id>().ok()).filter(|&i| i > 0));
+            for token in trimmed.split_whitespace() {
+                match token.parse::<Id>() {
+                    Ok(0) => {}
+                    Ok(id) => into.push(id),
+                    Err(_) => skips.add("expansion log: unreadable node numbers", n),
+                }
+            }
         } else if state == 2 {
             state = 0;
             let is_line = label.starts_with('B') || label.starts_with("T3D");
@@ -84,6 +92,7 @@ pub(crate) fn from_log(text: &str, present: &BTreeMap<Id, V3>, warnings: &mut Ve
             }
         }
     }
+    skips.report(warnings);
     if !unknown.is_empty() {
         let list: Vec<String> = unknown.into_iter().collect();
         warnings.push(format!("expansion log: element types not understood: {}", list.join(", ")));

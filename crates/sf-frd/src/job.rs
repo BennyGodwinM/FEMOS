@@ -22,7 +22,7 @@ pub(crate) fn convert(
     section_forces: bool,
     warnings: &mut Vec<String>,
 ) -> Result<Converted, Error> {
-    let frd = frd::parse(text, warnings)?;
+    let frd = frd::parse(&crate::normalize(text), warnings)?;
     let mut map = match ctx.expansion_log {
         Some(log) => expand::from_log(log, &frd.nodes, warnings),
         None => expand::Map::new(),
@@ -56,10 +56,17 @@ pub(crate) fn convert(
     Ok(Converted { sets, frd_nodes: frd.nodes.keys().copied().collect(), mapped })
 }
 
-fn optional(path: &Path) -> Result<Option<String>, Error> {
+fn optional(path: &Path, warnings: &mut Vec<String>) -> Result<Option<String>, Error> {
     match std::fs::read(path) {
         // Titles may hold bytes that are not UTF-8; the data is ASCII.
-        Ok(bytes) => Ok(Some(String::from_utf8_lossy(&bytes).into_owned())),
+        Ok(bytes) => {
+            let text = String::from_utf8_lossy(&bytes);
+            if matches!(text, std::borrow::Cow::Owned(_)) {
+                let name = path.file_name().unwrap_or_default().to_string_lossy();
+                warnings.push(format!("{name} holds bytes that are not UTF-8; they were replaced before reading"));
+            }
+            Ok(Some(text.into_owned()))
+        }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(source) => Err(Error::Io { path: path.to_path_buf(), source }),
     }
@@ -75,13 +82,21 @@ fn asks_for_section_forces(deck: &str) -> bool {
 pub(crate) fn read_job(dir: &Path, job: &str, model: Option<&Model>) -> Result<(Results, Vec<String>), Error> {
     let file = |ext: &str| dir.join(format!("{job}.{ext}"));
     let mut warnings = Vec::new();
-    let frd_text = optional(&file("frd"))?;
-    let dat = match optional(&file("dat"))? {
-        Some(text) => Some(crate::read_dat(&text)?),
+    let frd_text = optional(&file("frd"), &mut warnings)?;
+    let dat = match optional(&file("dat"), &mut warnings)? {
+        Some(text) => {
+            let mut dat = crate::read_dat(&text)?;
+            // A static run that prints nothing leaves an empty .dat.
+            let found = std::mem::take(&mut dat.warnings);
+            if !text.trim().is_empty() {
+                warnings.extend(found.into_iter().map(|w| format!(".dat: {w}")));
+            }
+            Some(dat)
+        }
         None => None,
     };
-    let log = optional(&file("12d"))?;
-    let section_forces = optional(&file("inp"))?.is_some_and(|d| asks_for_section_forces(&d));
+    let log = optional(&file("12d"), &mut warnings)?;
+    let section_forces = optional(&file("inp"), &mut warnings)?.is_some_and(|d| asks_for_section_forces(&d));
     let forces = Forces::new(model);
 
     let mut sets = match &frd_text {
@@ -111,7 +126,12 @@ pub(crate) fn read_job(dir: &Path, job: &str, model: Option<&Model>) -> Result<(
             merge(built, dat, model, &forces, &mut warnings);
         }
     }
-    Ok((Results { sets: sets.into_iter().map(|b| b.set).collect() }, warnings))
+    let mut sets: Vec<ResultSet> = sets.into_iter().map(|b| b.set).collect();
+    if sets.is_empty() {
+        warnings.push("no result sets were found".into());
+    }
+    crate::drop_non_finite(&mut sets, &mut warnings);
+    Ok((Results { sets }, warnings))
 }
 
 /// Empty sets for every point in the run that has a nodal table or eigenvalue.
