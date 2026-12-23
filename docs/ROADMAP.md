@@ -222,6 +222,65 @@ Limits to keep honest:
   warns). NASTRAN-95 flavour is untested; its solids and rigid elements are
   not translated yet.
 
+## Owner requirement: enterprise grade (2026-12-22)
+
+"Ensure the product is enterprise grade." The lead's working definition, to
+be applied to every package from now on (a package is not done until its part
+of this list holds):
+
+- **Never lose work**: autosave and crash recovery, atomic file writes
+  (write to a temporary file, then rename), backup of the previous file,
+  versioned native format with migration, full undo/redo.
+- **Never crash on input**: no panic on any deck, result file or setting; a
+  panic hook that writes a crash report and recovery file; fuzz-style tests of
+  the readers with truncated and corrupted fixtures.
+- **Traceable numbers**: every result names its solver, version, deck and
+  run time; every strength check shows its inputs, method, source and
+  intermediate values; a verification manual (`docs/BENCHMARKS.md`) with
+  closed-form and cross-solver cases run in CI.
+- **Scale**: models of a million nodes import, draw and pick at interactive
+  rates; long operations run off the UI thread with progress and cancel;
+  performance budgets are tested.
+- **Diagnosable**: log file with levels, job folders kept, solver output shown
+  live, clear error text with line numbers, a "collect diagnostics" command.
+- **Engineering process**: CI on every push (build, tests, clippy with
+  warnings as errors, formatting), dependency licence and advisory audit,
+  changelog, semantic versions, reproducible release builds, signed installer
+  when the owner provides a certificate.
+- **Usable in a company**: per-user and machine-wide settings, silent install,
+  no network access unless asked, no telemetry, configurable solver paths and
+  scratch folders, documented file formats, accessibility (keyboard access,
+  UI scale), complete user guide with theory.
+- **Scriptable** (owner request): a documented, versioned scripting API that
+  can do everything the menus can, command recording, headless batch runs.
+
+| Package | Where | State |
+|---|---|---|
+| Q1. CI, lint gates, licence/advisory audit, quality doc | `.github/`, `docs/QUALITY.md`, workspace lint config | running (session 2) |
+| Q2. Robustness: panic hook, crash report, autosave/recovery, atomic saves, log file | `app` | after the three app packages land |
+| Q3. Reader hardening: corrupted/truncated input tests for every reader | reader crates | after sf-solve lands |
+| Q4. Scale: large-model generator, import/draw/pick budgets | `tools/bigmodel`, `docs/PERFORMANCE.md` (measure), then fixes in the crates | Q4a measuring: running (session 2) |
+| Q5. Scripting API (owner, 2026-12-22: "Add scripting api to enterprise list") | new crate `crates/sf-script` + app | not started; design below |
+| Q6. Source check of every empirical constant | `docs/theory/SOURCES.md` | running (session 2) |
+
+**Scripting API (Q5), lead's design to brief from:** every user action already
+goes through the one `Command` dispatcher in `app/src/commands.rs`; the
+scripting API exposes the same operations so a script can do anything the
+menus can, and so that the app can record a session as a script (FEMAP's
+program files / API equivalent). Parts: (1) a stable, documented, versioned
+object model over `sf_model` (model, entities, groups, analyses, results,
+strength checks, import/export, run solver, view and picture commands);
+(2) an embedded interpreter with no build tools needed on the user's PC
+(candidates: Rhai or Lua via a pure-Rust crate, or Python through an optional
+external interpreter; choose by licence, sandboxing and familiarity to
+engineers, and say why); (3) a headless mode `stressfield --run script` for
+batch use and CI, with exit codes; (4) a script editor/console pane, command
+recording, and user-defined toolbar buttons; (5) scripts are sandboxed: no
+file or network access outside what the user grants in settings; (6) the API
+reference is generated from the code and tested by example scripts in CI.
+Start after the Analysis Manager and post-processing land, because the API
+must cover them.
+
 ## HAND-OVER 1 (2026-12-22, lead session 1 -> session 2)
 
 Session 1 reached 339K of 400K context and handed over here.
