@@ -14,6 +14,8 @@ use flavor::Traits;
 struct Writer<'a> {
     model: &'a Model,
     opts: &'a Options,
+    /// Extraction method of a buckling analysis; `None` writes the default.
+    buckling_method: Option<&'a str>,
     traits: Traits,
     layout: Layout,
     out: String,
@@ -26,9 +28,18 @@ fn one_line(s: &str) -> String {
 }
 
 pub(crate) fn write(model: &Model, analysis: Option<&Analysis>, opts: &Options) -> Result<Written, Error> {
+    write_solution(model, analysis, opts, None)
+}
+
+pub(crate) fn write_solution(
+    model: &Model,
+    analysis: Option<&Analysis>,
+    opts: &Options,
+    buckling_method: Option<&str>,
+) -> Result<Written, Error> {
     let traits = flavor::traits(opts.flavor);
     let layout = Layout { format: opts.field, auto_large: opts.auto_large, named: traits.named_continuations, counter: 0 };
-    let mut w = Writer { model, opts, traits, layout, out: String::new(), warnings: Warnings::default() };
+    let mut w = Writer { model, opts, buckling_method, traits, layout, out: String::new(), warnings: Warnings::default() };
     w.deck(analysis)?;
     Ok(Written { text: w.out, warnings: w.warnings.finish() })
 }
@@ -267,7 +278,12 @@ impl Writer<'_> {
                 }
             }
             AnalysisKind::Buckling { count } => {
-                if self.traits.lanczos {
+                let chosen = self.buckling_method.map(str::trim).filter(|m| !m.is_empty() && !m.eq_ignore_ascii_case("LANCZOS"));
+                if let (Some(how), false) = (chosen, self.traits.rigid_formats) {
+                    let mut e = Entry::new("EIGR");
+                    e.id(method).text(&how.to_ascii_uppercase()).blanks(3).push(count_field(*count));
+                    self.emit(&e)?;
+                } else if self.traits.lanczos {
                     let mut e = Entry::new("EIGRL");
                     e.id(method).blanks(2).push(count_field(*count));
                     self.emit(&e)?;

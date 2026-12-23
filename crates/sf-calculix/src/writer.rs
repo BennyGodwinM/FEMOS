@@ -12,6 +12,14 @@ use std::collections::{BTreeMap, BTreeSet};
 /// Writes `model` as a CalculiX deck with one `*STEP` per subcase of
 /// `analysis`. Without an analysis only the model definition is written.
 pub fn write_inp(model: &Model, analysis: Option<&Analysis>, opts: &Options) -> Result<Written, Error> {
+    write_inp_solver(model, analysis, opts, None)
+}
+
+/// As [`write_inp`], also putting `SOLVER=<solver>` on every `*STATIC`,
+/// `*FREQUENCY`, `*BUCKLE` and `*HEAT TRANSFER` card. The text is written as
+/// given (for example `SPOOLES` or `ITERATIVE SCALING`); `None` or blank leaves
+/// the choice to CalculiX, which gives the same deck as [`write_inp`].
+pub fn write_inp_solver(model: &Model, analysis: Option<&Analysis>, opts: &Options, solver: Option<&str>) -> Result<Written, Error> {
     if let Some(a) = analysis {
         match a.kind {
             AnalysisKind::FrequencyResponse { .. } => return Err(Error::Unsupported("a FrequencyResponse analysis".into())),
@@ -23,6 +31,7 @@ pub fn write_inp(model: &Model, analysis: Option<&Analysis>, opts: &Options) -> 
     let mut w = Writer {
         model,
         opts,
+        solver: solver.map(str::trim).filter(|s| !s.is_empty()),
         analysis,
         frames,
         positions: model.node_positions(),
@@ -56,6 +65,7 @@ struct Passed {
 struct Writer<'a> {
     model: &'a Model,
     opts: &'a Options,
+    solver: Option<&'a str>,
     analysis: Option<&'a Analysis>,
     frames: Frames,
     positions: BTreeMap<Id, V3>,

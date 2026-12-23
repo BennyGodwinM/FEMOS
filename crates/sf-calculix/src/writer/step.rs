@@ -489,6 +489,14 @@ impl<'a> Writer<'a> {
         }
     }
 
+    /// A procedure card with the chosen equation solver.
+    fn procedure(&self, card: &str) -> String {
+        match self.solver {
+            Some(s) => format!("{card}, SOLVER={s}"),
+            None => card.to_string(),
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn step(
         &mut self,
@@ -510,12 +518,12 @@ impl<'a> Writer<'a> {
         match &a.kind {
             AnalysisKind::Static => {
                 self.line("*STEP");
-                self.line("*STATIC");
+                self.line(self.procedure("*STATIC"));
             }
             AnalysisKind::NonlinearStatic { large_displacement, initial_increment, max_increments } => {
                 let nlgeom = if *large_displacement { ", NLGEOM" } else { "" };
                 self.line(format!("*STEP, INC={max_increments}{nlgeom}"));
-                self.line("*STATIC");
+                self.line(self.procedure("*STATIC"));
                 if *initial_increment > 0.0 {
                     let line = self.reals(&[*initial_increment, 1.0]);
                     self.line(line);
@@ -530,7 +538,7 @@ impl<'a> Writer<'a> {
                     self.count("loads of a frequency subcase are not written");
                 }
                 self.line("*STEP");
-                self.line("*FREQUENCY");
+                self.line(self.procedure("*FREQUENCY"));
                 let mut line = count.to_string();
                 if f_min.is_some() || f_max.is_some() {
                     let low = f_min.map(|v| self.real(v)).unwrap_or_default();
@@ -544,7 +552,7 @@ impl<'a> Writer<'a> {
                     self.warn(format!("subcase {}: buckling without a load", sub.id));
                 }
                 self.line("*STEP");
-                self.line("*BUCKLE");
+                self.line(self.procedure("*BUCKLE"));
                 self.line(count.to_string());
             }
             AnalysisKind::SteadyHeat => {
@@ -552,7 +560,7 @@ impl<'a> Writer<'a> {
                     self.count("mechanical loads are not written in a heat transfer step");
                 }
                 self.line("*STEP");
-                self.line("*HEAT TRANSFER, STEADY STATE");
+                self.line(self.procedure("*HEAT TRANSFER, STEADY STATE"));
             }
             // Rejected before writing started.
             AnalysisKind::FrequencyResponse { .. } | AnalysisKind::Transient { .. } => return,

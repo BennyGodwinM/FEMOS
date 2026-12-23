@@ -143,6 +143,20 @@ pub fn write_bdf_with_warnings(model: &Model, analysis: Option<&Analysis>, opts:
     write::write(model, analysis, opts)
 }
 
+/// As [`write_bdf_with_warnings`], choosing the eigenvalue extraction method of
+/// a buckling analysis (`"MGIV"`, `"INV"`, ...), which [`sf_model::AnalysisKind::Buckling`]
+/// has no field for. A method other than Lanczos is written as an `EIGR` entry;
+/// `None` writes the default `EIGRL`. NASTRAN-95 decks ignore it. For modes the
+/// method is part of the analysis itself.
+pub fn write_bdf_solution(
+    model: &Model,
+    analysis: Option<&Analysis>,
+    opts: &Options,
+    buckling_method: Option<&str>,
+) -> Result<Written, Error> {
+    write::write_solution(model, analysis, opts, buckling_method)
+}
+
 /// Collects warnings, merging repeats into one line with a count.
 #[derive(Default)]
 pub(crate) struct Warnings {

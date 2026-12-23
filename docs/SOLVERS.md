@@ -139,3 +139,84 @@ Every card in the `mixed` case had an equivalent that ran.
 
 ### Run time
 0.05-0.2 s per case.
+
+---
+
+## Solution methods
+
+What `crates/sf-solve` offers as options, and what was found out about the rest. Sources: the MYSTRAN 19.0.0 source
+(github.com/MystranSolver/MYSTRANSolver, tag `19.0.0`: `PARAMS.f90`, `BD_PARAM.F90`, `BD_EIGR.f90`, `LINK3.f90`,
+`LINK4.f90`) and the CalculiX 2.24 manual (https://www.dhondt.de/ccx_2.24.pdf, section 2 and `*STATIC`, `*FREQUENCY`,
+`*BUCKLE`). Every "runs" below was run with the executables in `solvers\`. With nothing chosen the deck and the run are
+as before, except that CalculiX is given `CCX_NPROC_EQUATION_SOLVER=1` (see "threads").
+
+### MYSTRAN 19.0.0
+
+| Choice (`SolutionOptions`) | Written as | Verdict |
+|---|---|---|
+| `equation_solver = "sparse"` | `PARAM,SOLLIB,SPARSE` (SuperLU, the default) | runs |
+| `equation_solver = "banded"` | `PARAM,SOLLIB,BANDED` (LAPACK) | runs: static, modes, buckling; same results |
+| `eigen_method = "LANCZOS"` | `EIGRL` (default) | runs: modes, buckling |
+| `eigen_method = "MGIV"` | `EIGR,id,MGIV` | runs: modes, buckling (buckling factor 0.3% from Lanczos on the plate). Dense matrices: small models only |
+| `eigen_method = "GIV"` | `EIGR,id,GIV` | runs for modes only when every free DOF has mass (solids). Shell and bar models stop with `*ERROR 989 ... MLL`, buckling likewise |
+| `eigen_method = "INV"` | `EIGR,id,INV` | runs: modes, buckling; finds only the lowest root |
+| `extra: SPARSTOR = SYM` | `PARAM,SPARSTOR,SYM` | **not offered**: stops the sparse solver ("Code not written for sparse SuperLU decomp"), crashes modes and fails buckling even with banded; banded statics runs but was slower (21 s against 14 s) |
+| `threads` | `PARAM,SLU_NTHR` | **needs another build**: the parameter is inside `#ifdef USE_SUPERLU_MT` and is not in the released executable |
+| `mass = Coupled` | none | **not in MYSTRAN**: no coupled-mass parameter in 19.0.0 |
+| `extra` | any other `PARAM,name,value` | written as given; a `PARAM` on the analysis wins |
+
+`EIGR` is used for buckling through `sf_nastran::write_bdf_solution`.
+
+### CalculiX 2.24 (`ccx_i4_static.exe`)
+
+| Choice | Written as / set as | Verdict |
+|---|---|---|
+| `equation_solver = "spooles"` | `SOLVER=SPOOLES` (the default) | runs |
+| `equation_solver = "iterative-scaling"` | `SOLVER=ITERATIVE SCALING` | runs: static, nonlinear static, heat. On `*FREQUENCY` CalculiX warns and uses SPOOLES |
+| `equation_solver = "iterative-cholesky"` | `SOLVER=ITERATIVE CHOLESKY` | as above; on the solid block it was slower than the other two |
+| `equation_solver = "pardiso"` | `SOLVER=PARDISO` | **needs another build**: `*ERROR in linstatic: the PARDISO library is not linked` |
+| `equation_solver = "pastix"` | `SOLVER=PASTIX` | **needs another build**: `the PASTIX library is not linked` |
+| `threads = n` | `OMP_NUM_THREADS`, `CCX_NPROC_STIFFNESS`, `CCX_NPROC_RESULTS` = n | runs (assembly and stress recovery) |
+| more than one SPOOLES thread | `CCX_NPROC_EQUATION_SOLVER` | **do not use with this build**, see below |
+| eigenvalue method | none | Lanczos (ARPACK) only |
+| `mass = Lumped` | none | not available in frequency steps |
+| `extra` | environment variables | set as given, over everything else |
+
+**Multithreaded SPOOLES returns wrong results in this build.** With `CCX_NPROC_EQUATION_SOLVER=4` (which
+`OMP_NUM_THREADS` alone also implies) a 208-node static block gave wrong displacements, some of the wrong sign, in several
+of 251 runs, each of them ending with exit code 0 and `Job finished`. With `CCX_NPROC_EQUATION_SOLVER=1` and 8 threads elsewhere,
+600 of 600 runs agreed; `CCX_NPROC_STIFFNESS=4` or `CCX_NPROC_RESULTS=4` alone gave 250 of 250 runs that agreed. The
+runner therefore always sets `CCX_NPROC_EQUATION_SOLVER=1` unless the user's configuration or `extra` sets it, and
+pre-flight warns when it is raised. It is the only multithreaded part that shortens the solve (measured before this was
+found, 45 600-node block: statics 36 s at 1 thread, 20 s at 4, 29 s at 8, 36 s at 16; six modes 49, 33, 24, 57 s).
+
+Also seen once or twice and not reproduced: a run with `SOLVER=ITERATIVE SCALING` and several threads that stopped
+making progress when started from Git Bash with output redirected to a file (9 runs through the job runner all finished).
+A time limit (`SolverConfig::timeout_seconds`) covers this.
+
+### Measured run times
+
+Solid block 100 x 20 x 20, refined to 100 x 16 x 16 `CHEXA` / `C3D8I`: 29 189 nodes, about 86 000 DOF. Whole job
+(deck written, solver run, results read), one run each, on a PC that was also compiling, so read differences under about
+20% as noise. "Difference" is the largest deviation of any displacement or frequency from the default run, relative to
+the largest value. To repeat: `cargo test -p sf-solve --test solution -- --ignored --nocapture`.
+
+| Solver | Analysis | Method | Seconds | Difference |
+|---|---|---|---|---|
+| CalculiX | static | default (SPOOLES) | 20.9 | - |
+| CalculiX | static | iterative, scaling | 19.9 | 8e-8 |
+| CalculiX | static | iterative, Cholesky | 34.6 | 3e-6 |
+| CalculiX | static | 2 / 4 / 8 / 16 threads | 19.9 / 20.1 / 31.1 / 27.4 | < 1e-10 |
+| CalculiX | 6 modes | default | 46.5 | - |
+| CalculiX | 6 modes | 2 / 4 / 8 / 16 threads | 43.7 / 45.0 / 44.7 / 44.2 | 0 |
+| MYSTRAN | static | default (SuperLU) | 145.7 | - |
+| MYSTRAN | static | sparse | 149.7 | 0 |
+| MYSTRAN | static | banded | 130.6 | 8e-11 |
+| MYSTRAN | 6 modes | default (SuperLU, Lanczos) | 163.5 | - |
+| MYSTRAN | 6 modes | sparse | 154.7 | 0 |
+| MYSTRAN | 6 modes | banded | 150.1 | 0 |
+| MYSTRAN | 6 modes | inverse power (lowest mode only) | 164.6 | 0 |
+
+No option gave a large gain on these builds: threads do little while the factorisation stays on one thread, and the
+iterative solver with diagonal scaling takes about as long as SPOOLES on this mesh. On MYSTRAN, banded was about 10%
+faster than sparse, within the noise; most of its time is in assembly and output, not in the solver.

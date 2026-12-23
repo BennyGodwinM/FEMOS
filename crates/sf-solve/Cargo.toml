@@ -13,3 +13,7 @@ sf-f06.workspace = true
 sf-frd.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+
+# Job objects: cancelling a run takes the solver's whole process tree with it.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }

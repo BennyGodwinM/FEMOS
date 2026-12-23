@@ -20,7 +20,7 @@ use sf_model::Model;
 use std::fmt;
 
 pub use reader::{read_inp, read_inp_file};
-pub use writer::write_inp;
+pub use writer::{write_inp, write_inp_solver};
 
 /// A model read from a deck, with everything the user should be told about.
 #[derive(Clone, Debug, Default)]
