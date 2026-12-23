@@ -27,7 +27,8 @@ pub enum CentreWidth {
 /// Single edge crack of length `a` in width `W`, tension, `l = a/W`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SingleEdge {
-    /// `1.12 - 0.231 l + 10.55 l^2 - 21.72 l^3 + 30.39 l^4`, for `l <= 0.6`.
+    /// `1.122 - 0.231 l + 10.550 l^2 - 21.710 l^3 + 30.382 l^4`, for `l <= 0.6`.
+    /// Checked against secondary sources only (`docs/theory/SOURCES.md`).
     Polynomial,
     /// Tada: `sqrt(tan(x)/x) (0.752 + 2.02 l + 0.37 (1 - sin x)^3) / cos x`,
     /// `x = pi l/2`, any `l < 1`.
@@ -90,7 +91,7 @@ pub fn single_edge_factor(a: f64, width: f64, formula: SingleEdge) -> Result<f64
                 l <= 0.6,
                 "at most 0.6 for the edge-crack polynomial",
             )?;
-            1.12 - 0.231 * l + 10.55 * l.powi(2) - 21.72 * l.powi(3) + 30.39 * l.powi(4)
+            1.122 - 0.231 * l + 10.550 * l.powi(2) - 21.710 * l.powi(3) + 30.382 * l.powi(4)
         }
         SingleEdge::Tada => {
             let x = 0.5 * PI * l;

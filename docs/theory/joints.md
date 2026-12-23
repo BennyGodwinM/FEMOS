@@ -26,7 +26,7 @@ and is absent when nothing is applied.
 
 | Joint | a | b |
 |---|---|---|
-| Bolted metallic (default) | 2/5 | 3.0 |
+| Bolted metallic (default) | 2/3 | 3.0 |
 | Riveted metallic | 2/5 | 2.2 |
 | Bolted graphite/epoxy | 2/3 | 4.2 |
 
@@ -62,14 +62,19 @@ Some references print 3.7 for 3.72.
 
 | Method | C (mm/N) | 1/C (N/mm) |
 |---|---|---|
-| Huth bolted metallic | 3.896e-5 | 25 665 |
+| Huth bolted metallic | 3.085e-5 | 32 413 |
 | Huth riveted metallic | 2.857e-5 | 34 997 |
 | Huth graphite/epoxy constants | 4.319e-5 | 23 153 |
-| Huth bolted metallic, double shear (2 mm outers) | 1.461e-5 | 68 439 |
+| Huth bolted metallic, double shear (2 mm outers) | 1.157e-5 | 86 436 |
 | Swift | 2.058e-5 | 48 589 |
 | Tate-Rosenfeld | 2.616e-5 | 38 231 |
 | Boeing | 2.405e-5 | 41 589 |
 | Grumman | 5.298e-5 | 18 874 |
+
+Hand value for Huth bolted metallic, single shear:
+`(4/9.6)^(2/3) = 0.557859`; the bracket is
+`2/(2·72000) + 2/(2·2·110000) = 1.8434343e-5`; so
+`C = 0.557859 · 3 · 1.8434343e-5 = 3.085e-5` mm/N.
 
 A spread of about 2.6 between single-shear methods is normal for these
 formulas. Choose by the joint type the method was calibrated on.
@@ -275,3 +280,19 @@ Limits of this verification:
   matches a continuum model of the joint.
 * Fastener, hole and interaction checks are definitions; only their arithmetic
   is tested.
+
+## Source status
+
+Citations and details are in [`SOURCES.md`](SOURCES.md). A check covers the
+expression and coefficients, not the validity range or fitness for a given part.
+
+**Verified against a primary source:** none.
+
+**Verified against secondary sources:** the Huth formula and its three constant
+sets; Swift, Tate-Rosenfeld, Boeing and Grumman flexibility; Goland-Reissner
+moment factors, shear and peel.
+
+**Not yet verified against a source:** Volkersen shear lag (not compared);
+Hart-Smith long-overlap strength coefficients; bond interaction exponents (the
+project's own criterion); default fastener interaction exponents; the 40°
+shear-out angle.

@@ -274,3 +274,23 @@ the Heywood width factor. The published plate coefficients (9.34, 5.35, 10.07)
 are from memory; 6.97 and the free-edge values are also reproduced by the exact
 solutions in the tests. The Peterson polynomial is from memory and serves only
 as a cross-check of the Heywood formula.
+
+## Source status
+
+Citations and details are in [`SOURCES.md`](SOURCES.md). A check covers the
+expression and coefficients, not the validity range or fitness for a given part.
+
+**Verified against a primary source:** the bending-twisting coupling parameters
+`gamma` and `delta`; the long-plate shear test value 5.35.
+
+**Verified against secondary sources:** wrinkling factors 0.5, 0.91, 0.825 (the
+source read attributes 0.825 to Williams, not Plantema), honeycomb 0.82 and
+0.816; the dimpling expression (the Norris report 1817 citation is unverified);
+Lekhnitskii `Kt`, Konish-Whitney, point and average stress criteria for holes
+and cracks; Heywood width factor.
+
+**Not yet verified against a source:** Allen wrinkling 0.78; core shear
+interaction exponent; sandwich stiffness (not compared); Feddersen secant; long
+orthotropic plate formula; the 0.1 anisotropy threshold (the project's own
+choice); typical `d0` and `a0` values; the Peterson fit and the plate test
+values 9.34, 9.325 and 10.07.

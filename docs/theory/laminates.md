@@ -347,3 +347,18 @@ independent proof beyond self-consistency: check them against the papers.
 | σ_r(r=6) = 12.443211 (a=5, b=7, κ=2, M=100): separate numerical solution of the stress function | `orthotropic_hand_value_and_maximum_location` (ilt) |
 | End-force field against Timoshenko (isotropic) and equilibrium (orthotropic) | `isotropic_end_force_matches_timoshenko`, `radial_and_tangential_equilibrium` (ilt) |
 | MYSTRAN moment sign and stresses | `mystran_moment_sign_reproduces_printed_top_stresses` (bridge) |
+
+## Source status
+
+Citations and details are in [`SOURCES.md`](SOURCES.md). A check covers the
+expression and coefficients, not the validity range or fitness for a given part.
+
+**Verified against a primary source:** none.
+
+**Verified against secondary sources:** Hashin failure surfaces and default
+`α`; Tsai-Hill; the Tsai-Wu polynomial; the Hoffman `F12`.
+
+**Not yet verified against a source:** the defaults `S23 = Yc/2` and
+`F12* = -0.5`; the 5/6 shear correction; the thin-section interlaminar tension
+formula; the Lekhnitskii curved beam and `β`; the interlaminar interaction
+exponents.

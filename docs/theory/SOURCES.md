@@ -215,7 +215,7 @@ validity range or whether the method suits a given structure.
 
 Ordered by effect on a margin. Fixes are not applied here.
 
-1. **Huth bolted metallic exponent** (`sf-joints/src/flexibility.rs:56`): change
+1. **Huth bolted metallic exponent** (fixed on 2026-12-22) (`sf-joints/src/flexibility.rs:56`): change
    `a: 0.4` to `a: 2.0 / 3.0`. For t1 = t2 = 2, d = 4.8 the compliance falls by
    about 21 %, so joints become stiffer and the end fasteners of a multi-row
    joint pick up more load. The present value can be unconservative for
@@ -223,7 +223,7 @@ Ordered by effect on a margin. Fixes are not applied here.
    the hand value at line 65 (3.896e-5) and any test that pins it. Since this is
    the default method, re-run every joint example. All three sources are
    secondary; confirm against ASTM STP 927 if a copy is available.
-2. **Single edge crack polynomial** (`sf-fatigue/src/sif.rs:93` and doc at :30):
+2. **Single edge crack polynomial** (fixed on 2026-12-22) (`sf-fatigue/src/sif.rs:93` and doc at :30):
    sources give -21.71 and 30.38 (30.382); code has -21.72 and 30.39. The net
    effect on K is below 0.1 %. Both roundings circulate; either adopt
    `1.122, -0.231, 10.55, -21.71, 30.382` and cite it, or keep and cite the Tada

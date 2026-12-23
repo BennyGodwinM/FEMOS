@@ -151,7 +151,7 @@ Transition life: `2Nt = (εf' E/σf')^(1/(b−c))`.
 
 **Single edge crack**, `λ = a/W`, ends free to rotate:
 
-* `1.12 − 0.231λ + 10.55λ² − 21.72λ³ + 30.39λ⁴`, `λ ≤ 0.6` (Brown and Srawley).
+* `1.122 − 0.231λ + 10.550λ² − 21.710λ³ + 30.382λ⁴`, `λ ≤ 0.6` (Brown and Srawley).
 * Tada: `√(tan x / x) (0.752 + 2.02λ + 0.37(1 − sin x)³)/cos x`, `x = πλ/2`.
 
 **Double edge crack**, each `a`, `λ = 2a/W` (Tada, Paris and Irwin):
@@ -296,7 +296,7 @@ solutions, composite fatigue.
 | Kf limits; analytic Kt; finite-width fits within 2 % for d/W ≤ 0.5 | `kf_limits_and_hand_values`, `analytic_kt_cases`, `finite_width_hole_limits_and_agreement` |
 | Neuber on hyperbola and curve; closed symmetric loop; memory; Basquin limit | tests in `tests/strain_life.rs` |
 | Centre crack `σ√(πa)`; width forms → 1, within 1.5 % for 2a/W ≤ 0.5 (Irwin 6 %) | `centre_crack_in_infinite_plate`, `centre_width_factors_tend_to_one_and_agree` |
-| Edge → 1.12; single-edge forms within 1.5 % (a/W ≤ 0.6); double-edge within 2 % (largest 1.9 %) | `edge_crack_factors` |
+| Edge → 1.122; single-edge forms within 1.5 % (a/W ≤ 0.6); double-edge within 2 % (largest 1.9 %) | `edge_crack_factors` |
 | Bowie fit: short crack ≈ 3 × 1.122, long crack ≈ equivalent centre crack (within 6 %) | `cracked_hole_limits` |
 | Newman-Raju: report's check case K = 1.11 S√(πc) fw; long surface crack within 5 % of the edge crack; branch continuity | `newman_raju_*` |
 | Paris vs closed form (m = 2, 3, 4) to 1e-4; second-order step convergence | `paris_life_matches_closed_form`, `step_size_convergence_is_second_order` |
@@ -307,3 +307,25 @@ solutions, composite fatigue.
 Hand recomputation. Paris, `C = 1e-11`, `m = 3`, `Δσ = 100`, `a` 0.001 → 0.01:
 `N = 2 (31.6228 − 10)/(1e-11 · 1e6 · 5.56833) = 776 636` cycles. Goodman,
 `Sa = 100`, `Sm = 200`, `Su = 500`: `100/(1 − 0.4) = 166.667`.
+
+## Source status
+
+Citations and details are in [`SOURCES.md`](SOURCES.md). A check covers the
+expression and coefficients, not the validity range or fitness for a given part.
+
+**Verified against a primary source:** Newman-Raju shape factor `Q`, surface and
+corner crack `M` and `g` functions, corner finite-width factor, bending
+multiplier `H` and the surface `a/t` limit; NASGRO 2.0 rate equation, Newman
+`A0` to `A3`, opening function and arctan threshold.
+
+**Verified against secondary sources:** Paris, Walker and Wheeler; Koiter centre
+crack; single edge crack polynomial; Neuber notch sensitivity, Kirsch, Inglis
+and Heywood; Basquin, Goodman, Gerber, Soderberg, Morrow, SWT, Walker mean
+stress and Miner; Coffin-Manson-Basquin and its Morrow, modified Morrow and SWT
+forms; Neuber rule and Glinka.
+
+**Not yet verified against a source:** surface crack finite-width factor; Forman
+law; the usual plastic zone coefficients; Feddersen, Tada, Isida and Irwin
+centre crack factors; single edge Tada and both double edge factors; Bowie hole
+fits; Peterson notch sensitivity; Pilkey polynomial; the cyclic Ramberg-Osgood
+curve; ASTM E1049 counting procedures.

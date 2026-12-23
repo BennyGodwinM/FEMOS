@@ -51,7 +51,15 @@ fn centre_width_factors_tend_to_one_and_agree() {
 fn edge_crack_factors() {
     close(
         single_edge_factor(0.0, 1.0, SingleEdge::Polynomial).unwrap(),
-        1.12,
+        1.122,
+        1e-12,
+    );
+    // At l = 0.5:
+    //   1.122 - 0.231*0.5 + 10.550*0.25 - 21.710*0.125 + 30.382*0.0625
+    //   = 1.122 - 0.1155 + 2.6375 - 2.71375 + 1.898875 = 2.829125
+    close(
+        single_edge_factor(0.5, 1.0, SingleEdge::Polynomial).unwrap(),
+        2.829125,
         1e-12,
     );
     close(

@@ -182,8 +182,10 @@ are lower bounds at other lengths. Other gradients or edges: supply `k`.
 ### Combined loading
 
 `Rc^p + Rb^q + Rs^r <= 1`, default (1, 1.75, 2); `bending_shear()` sets q = 2
-(Bruhn ch. C5; NACA TN 3781). The pairs are the handbook forms; the three-term
-default is their combination chosen here, not a source equation. Numerical
+(Bruhn ch. C5). The compression + shear and bending + shear pairs are in NACA
+TN 3781; the compression + bending exponent 1.75 is not (source not yet
+identified). The three-term default is a combination chosen here, not a source
+equation. Numerical
 check, simply supported, a/b = 1 and 2 (strength ratio of the formula at the
 Ritz critical point; below 1 is conservative):
 
@@ -297,3 +299,30 @@ Pass the crippling stress as the cut-off of `column::johnson_euler`.
 
 The crippling hand cases check the arithmetic of the formulas, not the
 empirical constants.
+
+## Source status
+
+Citations and details are in [`SOURCES.md`](SOURCES.md). A check covers the
+expression and coefficients, not the validity range or fitness for a given part.
+
+**Verified against a primary source:** cylinder knock-down constants, `phi`,
+the `R/t` limit and the classical cylinder stress; rivet end-fixity
+coefficients; clamped shear constant 8.98; simply supported bending constant
+23.9; the compression + shear and bending + shear interactions; Poisson ratio
+rule and plastic value; the plasticity factors for long flanges, long plates,
+the square plate column and shear.
+
+**Verified against secondary sources:** Gerard distorted-section and two-corner
+coefficients; Needham constants; von Kármán effective width 1.90 and 1.7; column
+fixity values.
+
+**Not yet verified against a source:** Gerard straight-edge coefficients 0.67
+and 0.40; one-edge-free width constant 0.62; Winter, Koiter and Marguerre; the
+clamped shear aspect term 5.60; clamped bending constant 39.6; the 1.75
+compression + bending exponent (source not yet identified) and the three-way
+interaction; section interaction exponents; fitting factor 1.15; Johnson-Euler,
+flexural-torsional, secant beam-column and Cozzone; the 0.002 offset; Batdorf
+`Z`; plasticity factors for the short plate column and cylinder compression.
+
+**Differs slightly:** the simply supported shear constant is 5.34 here and 5.35
+in the sources read (rounding).

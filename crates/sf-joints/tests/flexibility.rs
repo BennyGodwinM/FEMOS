@@ -55,10 +55,14 @@ fn plate_swap_symmetry() {
 
 #[test]
 fn typical_joint_methods_within_band() {
-    let values: Vec<f64> = all().into_iter().map(|m| c(&typical(), m)).collect();
+    let mut values: Vec<f64> = all().into_iter().map(|m| c(&typical(), m)).collect();
     for (m, v) in all().iter().zip(&values) {
         println!("{m:?}: C = {v:.4e} mm/N, k = {:.1} N/mm", 1.0 / v);
     }
+    // The band is for single-shear methods; double shear (index 3) is a
+    // different joint and is bounded only by the absolute limits below.
+    let double = values.remove(3);
+    assert!(double > 1e-5 && double < 1e-4);
     let max = values.iter().cloned().fold(0.0, f64::max);
     let min = values.iter().cloned().fold(f64::MAX, f64::min);
     assert!(max / min < 4.0, "spread {}", max / min);
@@ -70,7 +74,17 @@ fn typical_joint_methods_within_band() {
 fn hand_values() {
     let v: Vec<f64> = all().into_iter().map(|m| c(&typical(), m)).collect();
     let close = |a: f64, b: f64| assert!((a / b - 1.0).abs() < 2e-3, "{a:e} {b:e}");
-    close(v[0], 3.897e-5); // Huth bolted metallic
+    // Huth bolted metallic, a = 2/3, b = 3:
+    //   ((2+2)/(2*4.8))^(2/3) = (5/12)^(2/3) = 0.557859
+    //   b/n = 3, single shear
+    //   1/(2*72000) + 1/(2*72000) + 1/(2*2*110000) + 1/(2*2*110000)
+    //     = 6.944444e-6 + 6.944444e-6 + 2.272727e-6 + 2.272727e-6 = 1.8434343e-5
+    //   C = 0.557859 * 3 * 1.8434343e-5 = 3.0851e-5 mm/N
+    close(v[0], 3.0851e-5);
+    // Same, double shear (n = 2):
+    //   6.944444e-6 + 3.472222e-6 + 2.272727e-6 + 1.136364e-6 = 1.3825758e-5
+    //   C = 0.557859 * 1.5 * 1.3825758e-5 = 1.1569e-5 mm/N
+    close(v[3], 1.1569e-5);
     close(v[4], 2.058e-5); // Swift
     close(v[5], 2.616e-5); // Tate-Rosenfeld
     close(v[6], 2.404e-5); // Boeing

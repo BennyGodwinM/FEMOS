@@ -167,7 +167,8 @@ Read from primary NASA documents (public, scanned pages): Newman-Raju
 FROM MEMORY, NOT COMPARED WITH PRINT — review before trusting:
 - Checked numerically against limits or a second formula: centre-crack secant,
   Tada, Isida (1, 0.128, -0.288, 1.525), Koiter, Irwin; SENT polynomial
-  (1.12, -0.231, 10.55, -21.72, 30.38) and Tada (0.752, 2.02, 0.37), agree
+  (1.122, -0.231, 10.55, -21.71, 30.382; updated 2026-12-22 after the source
+  audit) and Tada (0.752, 2.02, 0.37), agree
   within 1.3%; DENT (1.122, -0.561, -0.205, 0.471, -0.190) and
   (1 + 0.122 cos^4), differ up to 1.9%; Bowie/Grandt (0.8733, 0.3245, 0.6762;
   0.6866, 0.2772, 0.9439), limits only, within 6%; Heywood and Pilkey

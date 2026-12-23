@@ -53,7 +53,7 @@ pub struct HuthConstants {
 
 impl HuthConstants {
     pub fn bolted_metallic() -> Self {
-        HuthConstants { a: 0.4, b: 3.0 }
+        HuthConstants { a: 2.0 / 3.0, b: 3.0 }
     }
     pub fn riveted_metallic() -> Self {
         HuthConstants { a: 0.4, b: 2.2 }
