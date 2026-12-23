@@ -46,8 +46,16 @@ fn shape(p: i32, q: i32, i: usize, x: f64) -> [f64; 3] {
         let ef = f64::from(e);
         [
             base.powi(e),
-            if e >= 1 { sign * ef * base.powi(e - 1) } else { 0.0 },
-            if e >= 2 { ef * (ef - 1.0) * base.powi(e - 2) } else { 0.0 },
+            if e >= 1 {
+                sign * ef * base.powi(e - 1)
+            } else {
+                0.0
+            },
+            if e >= 2 {
+                ef * (ef - 1.0) * base.powi(e - 2)
+            } else {
+                0.0
+            },
         ]
     };
     let mul = |a: [f64; 3], b: [f64; 3]| {
@@ -58,7 +66,10 @@ fn shape(p: i32, q: i32, i: usize, x: f64) -> [f64; 3] {
         ]
     };
     let l = legendre(i, 2.0 * x - 1.0);
-    mul(mul(pw(x, p, 1.0), pw(1.0 - x, q, -1.0)), [l[0], 2.0 * l[1], 4.0 * l[2]])
+    mul(
+        mul(pw(x, p, 1.0), pw(1.0 - x, q, -1.0)),
+        [l[0], 2.0 * l[1], 4.0 * l[2]],
+    )
 }
 
 /// Essential condition exponent of an edge: 0 free, 1 supported, 2 clamped.
@@ -70,7 +81,9 @@ pub const CL: i32 = 2;
 pub fn jacobi(mut a: Vec<Vec<f64>>) -> Vec<f64> {
     let n = a.len();
     for _ in 0..60 {
-        let off: f64 = (0..n).map(|p| (p + 1..n).map(|q| a[p][q].powi(2)).sum::<f64>()).sum();
+        let off: f64 = (0..n)
+            .map(|p| (p + 1..n).map(|q| a[p][q].powi(2)).sum::<f64>())
+            .sum();
         let diag: f64 = (0..n).map(|p| a[p][p].powi(2)).sum();
         if off <= 1e-26 * diag {
             break;
@@ -173,21 +186,26 @@ impl Plate {
         let pts = gauss(36);
         let table = |edges: [i32; 2], n: usize| -> Vec<Vec<[f64; 3]>> {
             (0..n)
-                .map(|i| pts.iter().map(|&(x, _)| shape(edges[0], edges[1], i, x)).collect())
+                .map(|i| {
+                    pts.iter()
+                        .map(|&(x, _)| shape(edges[0], edges[1], i, x))
+                        .collect()
+                })
                 .collect()
         };
         let (nx, ny) = (self.terms[0], self.terms[1]);
         let xs = table(self.x_edges, nx);
         let ys = table(self.y_edges, ny);
-        let int = |t: &[Vec<[f64; 3]>], i: usize, k: usize, r: usize, s: usize, bend: bool| -> f64 {
-            pts.iter()
-                .enumerate()
-                .map(|(q, &(x, w))| {
-                    let f = if bend { 1.0 - 2.0 * x } else { 1.0 };
-                    w * f * t[i][q][r] * t[k][q][s]
-                })
-                .sum()
-        };
+        let int =
+            |t: &[Vec<[f64; 3]>], i: usize, k: usize, r: usize, s: usize, bend: bool| -> f64 {
+                pts.iter()
+                    .enumerate()
+                    .map(|(q, &(x, w))| {
+                        let f = if bend { 1.0 - 2.0 * x } else { 1.0 };
+                        w * f * t[i][q][r] * t[k][q][s]
+                    })
+                    .sum()
+            };
         // [i][k] -> (r, s) integrals: 00, 11, 22, 20, 02, 10, 01, bending 00.
         let pairs = [(0, 0), (1, 1), (2, 2), (2, 0), (0, 2), (1, 0), (0, 1)];
         let all = |t: &[Vec<[f64; 3]>], n: usize| -> Vec<Vec<[f64; 8]>> {

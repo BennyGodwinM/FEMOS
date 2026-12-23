@@ -30,7 +30,9 @@ pub fn config(key: &str) -> Option<SolverConfig> {
     match find_executable(solver.def(), &config) {
         Ok(_) => Some(config),
         Err(_) => {
-            eprintln!("SKIPPED: no {key} executable under {}", dir.display());
+            // Written past the test harness's capture, so a skip shows in the log.
+            let note = format!("SKIPPED: no {key} executable under {}", dir.display());
+            let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!("{note}\n"));
             None
         }
     }
@@ -44,14 +46,22 @@ pub fn scratch(tag: &str) -> PathBuf {
 
 /// A fixture's MYSTRAN deck as a model and its analysis.
 pub fn fixture(case: &str, deck: &str) -> (Model, Analysis) {
-    let path = root().join("fixtures").join(case).join(format!("{deck}.bdf"));
+    let path = root()
+        .join("fixtures")
+        .join(case)
+        .join(format!("{deck}.bdf"));
     let imported = sf_nastran::read_bdf_file(&path).unwrap();
     let analysis = imported.model.analyses.values().next().unwrap().clone();
     (imported.model, analysis)
 }
 
 /// Runs a job and checks that it succeeded; the job folder is removed.
-pub fn solve(config: &SolverConfig, model: &Model, analysis: &Analysis, mut settings: JobSettings) -> JobOutcome {
+pub fn solve(
+    config: &SolverConfig,
+    model: &Model,
+    analysis: &Analysis,
+    mut settings: JobSettings,
+) -> JobOutcome {
     let folder = scratch(&config.key);
     settings.folder = folder.clone();
     let mut analysis = analysis.clone();
@@ -60,11 +70,24 @@ pub fn solve(config: &SolverConfig, model: &Model, analysis: &Analysis, mut sett
         // MYSTRAN's PARAMs mean nothing to CalculiX.
         analysis.params.clear();
     }
-    let mut job = Job::new(&Registry::builtin(), model.clone(), analysis, config.clone(), settings).unwrap();
+    let mut job = Job::new(
+        &Registry::builtin(),
+        model.clone(),
+        analysis,
+        config.clone(),
+        settings,
+    )
+    .unwrap();
     let issues = job.preflight();
     assert!(!has_errors(&issues), "{}: {issues:?}", config.key);
     let outcome = job.run(&mut |_| {}, &AtomicBool::new(false));
-    assert!(outcome.status.ok, "{}: {:?} (folder {})", config.key, outcome.status.errors, folder.display());
+    assert!(
+        outcome.status.ok,
+        "{}: {:?} (folder {})",
+        config.key,
+        outcome.status.errors,
+        folder.display()
+    );
     let _ = std::fs::remove_dir_all(folder);
     outcome
 }
@@ -151,17 +174,127 @@ pub fn cases() -> Vec<Case> {
         note,
     };
     vec![
-        case("beam_cantilever", "tip deflection", "beam_cantilever", "beam_cantilever", Deflection(11), 1.4881, Closed(0.01), Some(0.05), ""),
-        case("beam_cantilever", "frequency 1 (Hz)", "beam_cantilever", "beam_cantilever_modes", Frequency, 16.71, Closed(0.01), Some(0.05), ""),
-        case("plate_cantilever", "tip deflection", "plate_cantilever", "plate_cantilever_static", Deflection(22), 4.762, Closed(0.05), Some(0.05), ""),
-        case("plate_cantilever", "frequency 1 (Hz)", "plate_cantilever", "plate_cantilever_modes", Frequency, 41.78, Closed(0.035), Some(0.05), ""),
-        case("plate_cantilever", "buckling factor 1", "plate_cantilever", "plate_cantilever_buckling", Buckling, 345.4, Between(345.4, 379.6), Some(0.05), "Between the Euler column and the wide-plate load."),
-        case("plate_pressure", "centre deflection", "plate_pressure", "plate_pressure", Deflection(41), 0.4225, Gap(0.05, 0.5), None, GAP_NOTE),
-        case("plate_pressure", "frequency 1 (Hz)", "plate_pressure", "plate_pressure_modes", Frequency, 245.9, Gap(0.02, 0.4), None, GAP_NOTE),
-        case("solid_block", "tip deflection", "solid_block", "solid_block", Deflection(55), 0.012276, Closed(0.06), Some(0.05), HEX_NOTE),
-        case("solid_block", "frequency 1 (Hz)", "solid_block", "solid_block_modes", Frequency, 1671.0, Closed(0.02), Some(0.05), ""),
-        case("solid_block_tet", "tip deflection", "solid_block_tet", "solid_block_tet", Deflection(55), 0.012276, Closed(0.03), Some(0.05), ""),
-        case("solid_block_tet", "frequency 1 (Hz)", "solid_block_tet", "solid_block_tet_modes", Frequency, 1671.0, Closed(0.02), Some(0.05), ""),
+        case(
+            "beam_cantilever",
+            "tip deflection",
+            "beam_cantilever",
+            "beam_cantilever",
+            Deflection(11),
+            1.4881,
+            Closed(0.01),
+            Some(0.05),
+            "",
+        ),
+        case(
+            "beam_cantilever",
+            "frequency 1 (Hz)",
+            "beam_cantilever",
+            "beam_cantilever_modes",
+            Frequency,
+            16.71,
+            Closed(0.01),
+            Some(0.05),
+            "",
+        ),
+        case(
+            "plate_cantilever",
+            "tip deflection",
+            "plate_cantilever",
+            "plate_cantilever_static",
+            Deflection(22),
+            4.762,
+            Closed(0.05),
+            Some(0.05),
+            "",
+        ),
+        case(
+            "plate_cantilever",
+            "frequency 1 (Hz)",
+            "plate_cantilever",
+            "plate_cantilever_modes",
+            Frequency,
+            41.78,
+            Closed(0.035),
+            Some(0.05),
+            "",
+        ),
+        case(
+            "plate_cantilever",
+            "buckling factor 1",
+            "plate_cantilever",
+            "plate_cantilever_buckling",
+            Buckling,
+            345.4,
+            Between(345.4, 379.6),
+            Some(0.05),
+            "Between the Euler column and the wide-plate load.",
+        ),
+        case(
+            "plate_pressure",
+            "centre deflection",
+            "plate_pressure",
+            "plate_pressure",
+            Deflection(41),
+            0.4225,
+            Gap(0.05, 0.5),
+            None,
+            GAP_NOTE,
+        ),
+        case(
+            "plate_pressure",
+            "frequency 1 (Hz)",
+            "plate_pressure",
+            "plate_pressure_modes",
+            Frequency,
+            245.9,
+            Gap(0.02, 0.4),
+            None,
+            GAP_NOTE,
+        ),
+        case(
+            "solid_block",
+            "tip deflection",
+            "solid_block",
+            "solid_block",
+            Deflection(55),
+            0.012276,
+            Closed(0.06),
+            Some(0.05),
+            HEX_NOTE,
+        ),
+        case(
+            "solid_block",
+            "frequency 1 (Hz)",
+            "solid_block",
+            "solid_block_modes",
+            Frequency,
+            1671.0,
+            Closed(0.02),
+            Some(0.05),
+            "",
+        ),
+        case(
+            "solid_block_tet",
+            "tip deflection",
+            "solid_block_tet",
+            "solid_block_tet",
+            Deflection(55),
+            0.012276,
+            Closed(0.03),
+            Some(0.05),
+            "",
+        ),
+        case(
+            "solid_block_tet",
+            "frequency 1 (Hz)",
+            "solid_block_tet",
+            "solid_block_tet_modes",
+            Frequency,
+            1671.0,
+            Closed(0.02),
+            Some(0.05),
+            "",
+        ),
     ]
 }
 
@@ -188,9 +321,15 @@ fn value(read: Read, results: &Results) -> f64 {
 }
 
 /// Runs one case on whichever solvers are given. `None` for both: nothing ran.
-pub fn run_case(case: &Case, mystran: Option<&SolverConfig>, calculix: Option<&SolverConfig>) -> Row {
+pub fn run_case(
+    case: &Case,
+    mystran: Option<&SolverConfig>,
+    calculix: Option<&SolverConfig>,
+) -> Row {
     let (model, analysis) = fixture(case.folder, case.deck);
-    let run = |c: &SolverConfig, s: JobSettings| value(case.read, &solve(c, &model, &analysis, s).results);
+    let run = |c: &SolverConfig, s: JobSettings| {
+        value(case.read, &solve(c, &model, &analysis, s).results)
+    };
     let m = mystran.map(|c| run(c, JobSettings::default()));
     let c = calculix.map(|c| run(c, cross_settings()));
     let near = |v: f64, tol: f64| ((v - case.closed) / case.closed).abs() <= tol;
@@ -202,7 +341,15 @@ pub fn run_case(case: &Case, mystran: Option<&SolverConfig>, calculix: Option<&S
     if let (Some(limit), Some(m), Some(c)) = (case.cross, m, c) {
         pass &= ((c - m) / m).abs() <= limit;
     }
-    Row { name: case.name, quantity: case.quantity, closed: case.closed, mystran: m, calculix: c, pass, note: case.note }
+    Row {
+        name: case.name,
+        quantity: case.quantity,
+        closed: case.closed,
+        mystran: m,
+        calculix: c,
+        pass,
+        note: case.note,
+    }
 }
 
 // -------------------------------------------------------------------- meshes
@@ -211,14 +358,28 @@ pub fn run_case(case: &Case, mystran: Option<&SolverConfig>, calculix: Option<&S
 /// eight-node hexahedra, x = 0 fixed, 100 N downwards over the tip nodes.
 /// Node numbers run across the section first, so the bandwidth stays small.
 pub fn block(nx: u32, ny: u32, nz: u32) -> Model {
-    let mut m = Model { title: "block".into(), ..Model::default() };
+    let mut m = Model {
+        title: "block".into(),
+        ..Model::default()
+    };
     let across = (ny + 1) * (nz + 1);
     let id = |i: u32, j: u32, k: u32| i * across + k * (ny + 1) + j + 1;
     for i in 0..=nx {
         for k in 0..=nz {
             for j in 0..=ny {
-                let xyz = [100.0 * f64::from(i) / f64::from(nx), 20.0 * f64::from(j) / f64::from(ny), 20.0 * f64::from(k) / f64::from(nz)];
-                m.nodes.insert(id(i, j, k), Node { id: id(i, j, k), xyz, ..Node::default() });
+                let xyz = [
+                    100.0 * f64::from(i) / f64::from(nx),
+                    20.0 * f64::from(j) / f64::from(ny),
+                    20.0 * f64::from(k) / f64::from(nz),
+                ];
+                m.nodes.insert(
+                    id(i, j, k),
+                    Node {
+                        id: id(i, j, k),
+                        xyz,
+                        ..Node::default()
+                    },
+                );
             }
         }
     }
@@ -227,9 +388,25 @@ pub fn block(nx: u32, ny: u32, nz: u32) -> Model {
         for k in 0..nz {
             for j in 0..ny {
                 e += 1;
-                let face = |k| [id(i, j, k), id(i + 1, j, k), id(i + 1, j + 1, k), id(i, j + 1, k)];
+                let face = |k| {
+                    [
+                        id(i, j, k),
+                        id(i + 1, j, k),
+                        id(i + 1, j + 1, k),
+                        id(i, j + 1, k),
+                    ]
+                };
                 let nodes = [face(k), face(k + 1)].concat();
-                m.elements.insert(e, Element { id: e, kind: ElementKind::Hexa8, pid: 1, nodes, extra: ElementExtra::None });
+                m.elements.insert(
+                    e,
+                    Element {
+                        id: e,
+                        kind: ElementKind::Hexa8,
+                        pid: 1,
+                        nodes,
+                        extra: ElementExtra::None,
+                    },
+                );
             }
         }
     }
@@ -238,16 +415,61 @@ pub fn block(nx: u32, ny: u32, nz: u32) -> Model {
         Material {
             id: 1,
             title: "STEEL".into(),
-            data: MaterialData::Isotropic { e: Some(210000.0), g: None, nu: Some(0.3), rho: 7.85e-9, alpha: 0.0, tref: 0.0, ge: 0.0, allowables: [0.0; 3] },
+            data: MaterialData::Isotropic {
+                e: Some(210000.0),
+                g: None,
+                nu: Some(0.3),
+                rho: 7.85e-9,
+                alpha: 0.0,
+                tref: 0.0,
+                ge: 0.0,
+                allowables: [0.0; 3],
+            },
             thermal: None,
         },
     );
-    m.properties.insert(1, Property { id: 1, title: String::new(), data: PropertyData::Solid { mid: 1, material_cs: None } });
-    let fixed = (1..=across).map(|node| Spc { node, dofs: Dofs::TRANSLATIONS, value: 0.0 }).collect();
-    m.constraint_sets.insert(1, ConstraintSet { id: 1, spcs: fixed, ..ConstraintSet::default() });
+    m.properties.insert(
+        1,
+        Property {
+            id: 1,
+            title: String::new(),
+            data: PropertyData::Solid {
+                mid: 1,
+                material_cs: None,
+            },
+        },
+    );
+    let fixed = (1..=across)
+        .map(|node| Spc {
+            node,
+            dofs: Dofs::TRANSLATIONS,
+            value: 0.0,
+        })
+        .collect();
+    m.constraint_sets.insert(
+        1,
+        ConstraintSet {
+            id: 1,
+            spcs: fixed,
+            ..ConstraintSet::default()
+        },
+    );
     let each = -100.0 / f64::from(across);
-    let loads = (1..=across).map(|n| Load::Force { node: nx * across + n, cs: 0, vector: [0.0, 0.0, each] }).collect();
-    m.load_sets.insert(1, LoadSet { id: 1, title: String::new(), loads });
+    let loads = (1..=across)
+        .map(|n| Load::Force {
+            node: nx * across + n,
+            cs: 0,
+            vector: [0.0, 0.0, each],
+        })
+        .collect();
+    m.load_sets.insert(
+        1,
+        LoadSet {
+            id: 1,
+            title: String::new(),
+            loads,
+        },
+    );
     m
 }
 
@@ -258,8 +480,18 @@ pub fn analysis(solver: &str, kind: AnalysisKind) -> Analysis {
         title: "block".into(),
         solver: solver.into(),
         kind,
-        subcases: vec![Subcase { id: 1, load_set, constraint_set: Some(1), ..Subcase::default() }],
-        outputs: OutputRequests { element_forces: false, stress: false, constraint_forces: false, ..OutputRequests::default() },
+        subcases: vec![Subcase {
+            id: 1,
+            load_set,
+            constraint_set: Some(1),
+            ..Subcase::default()
+        }],
+        outputs: OutputRequests {
+            element_forces: false,
+            stress: false,
+            constraint_forces: false,
+            ..OutputRequests::default()
+        },
         params: Default::default(),
         extra_lines: Vec::new(),
         solution: Default::default(),
@@ -267,5 +499,10 @@ pub fn analysis(solver: &str, kind: AnalysisKind) -> Analysis {
 }
 
 pub fn modes(count: u32) -> AnalysisKind {
-    AnalysisKind::Modes { count, f_min: None, f_max: None, method: String::new() }
+    AnalysisKind::Modes {
+        count,
+        f_min: None,
+        f_max: None,
+        method: String::new(),
+    }
 }

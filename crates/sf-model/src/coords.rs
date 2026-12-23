@@ -42,9 +42,18 @@ pub enum CoordError {
 impl fmt::Display for CoordError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            CoordError::Missing(id) => write!(f, "coordinate system {id} depends on a system that does not exist"),
-            CoordError::Cycle(id) => write!(f, "coordinate system {id} depends on a circular chain of reference systems"),
-            CoordError::Degenerate(id) => write!(f, "coordinate system {id} depends on coincident or collinear defining points"),
+            CoordError::Missing(id) => write!(
+                f,
+                "coordinate system {id} depends on a system that does not exist"
+            ),
+            CoordError::Cycle(id) => write!(
+                f,
+                "coordinate system {id} depends on a circular chain of reference systems"
+            ),
+            CoordError::Degenerate(id) => write!(
+                f,
+                "coordinate system {id} depends on coincident or collinear defining points"
+            ),
         }
     }
 }
@@ -149,7 +158,11 @@ impl Frames {
             CoordKind::Cylindrical => [l[0].hypot(l[1]), l[1].atan2(l[0]).to_degrees(), l[2]],
             CoordKind::Spherical => {
                 let rho = l[0].hypot(l[1]);
-                [norm(l), rho.atan2(l[2]).to_degrees(), l[1].atan2(l[0]).to_degrees()]
+                [
+                    norm(l),
+                    rho.atan2(l[2]).to_degrees(),
+                    l[1].atan2(l[0]).to_degrees(),
+                ]
             }
         })
     }
@@ -175,7 +188,11 @@ impl Frame {
         let l = project(&self.axes, sub(at, self.origin));
         let rho = l[0].hypot(l[1]);
         let r = norm(l);
-        let (sp, cp) = if rho > RELATIVE_ZERO * r { (l[1] / rho, l[0] / rho) } else { (0.0, 1.0) };
+        let (sp, cp) = if rho > RELATIVE_ZERO * r {
+            (l[1] / rho, l[0] / rho)
+        } else {
+            (0.0, 1.0)
+        };
         match self.kind {
             CoordKind::Rectangular => self.axes,
             CoordKind::Cylindrical => [
@@ -184,7 +201,11 @@ impl Frame {
                 self.axes[2],
             ],
             CoordKind::Spherical => {
-                let (st, ct) = if r > 0.0 { (rho / r, l[2] / r) } else { (0.0, 1.0) };
+                let (st, ct) = if r > 0.0 {
+                    (rho / r, l[2] / r)
+                } else {
+                    (0.0, 1.0)
+                };
                 [
                     combine(&self.axes, [st * cp, st * sp, ct]),
                     combine(&self.axes, [ct * cp, ct * sp, -st]),
@@ -232,7 +253,11 @@ fn build(parent: &Frame, sys: &CoordSys) -> Option<Frame> {
     let y = unit(n)?;
     // Re-normalising keeps long reference chains orthonormal.
     let x = unit(cross(y, z))?;
-    Some(Frame { origin, axes: [x, y, z], kind: sys.kind })
+    Some(Frame {
+        origin,
+        axes: [x, y, z],
+        kind: sys.kind,
+    })
 }
 
 impl Model {
@@ -262,7 +287,14 @@ mod tests {
 
     /// A tilted, shifted system of the given kind.
     fn tilted(kind: CoordKind) -> Frames {
-        let (f, e) = frames(vec![sys(1, kind, 0, [1.0, -2.0, 3.0], [2.0, -1.0, 5.0], [4.0, -2.0, 3.5])]);
+        let (f, e) = frames(vec![sys(
+            1,
+            kind,
+            0,
+            [1.0, -2.0, 3.0],
+            [2.0, -1.0, 5.0],
+            [4.0, -2.0, 3.5],
+        )]);
         assert!(e.is_empty());
         f
     }
@@ -279,16 +311,40 @@ mod tests {
             let f = tilted(kind);
             let b = f.point_to_basic(1, p).unwrap();
             assert_close(f.point_from_basic(1, b).unwrap(), p, 1e-12);
-            assert_close(f.point_to_basic(1, f.point_from_basic(1, b).unwrap()).unwrap(), b, 1e-12);
+            assert_close(
+                f.point_to_basic(1, f.point_from_basic(1, b).unwrap())
+                    .unwrap(),
+                b,
+                1e-12,
+            );
         }
     }
 
     #[test]
     fn spherical_convention() {
-        let (f, _) = frames(vec![sys(1, CoordKind::Spherical, 0, [0.0; 3], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0])]);
-        assert_close(f.point_to_basic(1, [2.0, 0.0, 77.0]).unwrap(), [0.0, 0.0, 2.0], 1e-12);
-        assert_close(f.point_to_basic(1, [2.0, 90.0, 90.0]).unwrap(), [0.0, 2.0, 0.0], 1e-12);
-        assert_close(f.point_from_basic(1, [0.0, 0.0, -3.0]).unwrap(), [3.0, 180.0, 0.0], 1e-12);
+        let (f, _) = frames(vec![sys(
+            1,
+            CoordKind::Spherical,
+            0,
+            [0.0; 3],
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 0.0],
+        )]);
+        assert_close(
+            f.point_to_basic(1, [2.0, 0.0, 77.0]).unwrap(),
+            [0.0, 0.0, 2.0],
+            1e-12,
+        );
+        assert_close(
+            f.point_to_basic(1, [2.0, 90.0, 90.0]).unwrap(),
+            [0.0, 2.0, 0.0],
+            1e-12,
+        );
+        assert_close(
+            f.point_from_basic(1, [0.0, 0.0, -3.0]).unwrap(),
+            [3.0, 180.0, 0.0],
+            1e-12,
+        );
     }
 
     #[test]
@@ -296,16 +352,41 @@ mod tests {
         // 1: cylindrical at (10,0,0). 2: rectangular whose points are given in 1.
         // 3: defined in 2.
         let (f, e) = frames(vec![
-            sys(1, CoordKind::Cylindrical, 0, [10.0, 0.0, 0.0], [10.0, 0.0, 1.0], [11.0, 0.0, 0.0]),
-            sys(3, CoordKind::Rectangular, 2, [1.0, 0.0, 0.0], [1.0, 0.0, 1.0], [2.0, 0.0, 0.0]),
-            sys(2, CoordKind::Rectangular, 1, [5.0, 90.0, 0.0], [5.0, 90.0, 1.0], [6.0, 90.0, 0.0]),
+            sys(
+                1,
+                CoordKind::Cylindrical,
+                0,
+                [10.0, 0.0, 0.0],
+                [10.0, 0.0, 1.0],
+                [11.0, 0.0, 0.0],
+            ),
+            sys(
+                3,
+                CoordKind::Rectangular,
+                2,
+                [1.0, 0.0, 0.0],
+                [1.0, 0.0, 1.0],
+                [2.0, 0.0, 0.0],
+            ),
+            sys(
+                2,
+                CoordKind::Rectangular,
+                1,
+                [5.0, 90.0, 0.0],
+                [5.0, 90.0, 1.0],
+                [6.0, 90.0, 0.0],
+            ),
         ]);
         assert!(e.is_empty(), "{e:?}");
         // System 2 sits at (10,5,0) with x along +y.
         assert_close(f.get(2).unwrap().origin, [10.0, 5.0, 0.0], 1e-12);
         assert_close(f.get(2).unwrap().axes[0], [0.0, 1.0, 0.0], 1e-12);
         assert_close(f.get(3).unwrap().origin, [10.0, 6.0, 0.0], 1e-12);
-        assert_close(f.point_to_basic(3, [0.0, 1.0, 2.0]).unwrap(), [9.0, 6.0, 2.0], 1e-12);
+        assert_close(
+            f.point_to_basic(3, [0.0, 1.0, 2.0]).unwrap(),
+            [9.0, 6.0, 2.0],
+            1e-12,
+        );
     }
 
     #[test]
@@ -327,7 +408,17 @@ mod tests {
         use CoordError::*;
         assert_eq!(
             e,
-            vec![Cycle(1), Cycle(2), Cycle(3), Cycle(4), Missing(5), Missing(6), Degenerate(7), Degenerate(8), Cycle(9)]
+            vec![
+                Cycle(1),
+                Cycle(2),
+                Cycle(3),
+                Cycle(4),
+                Missing(5),
+                Missing(6),
+                Degenerate(7),
+                Degenerate(8),
+                Cycle(9)
+            ]
         );
         assert!(f.get(10).is_some() && f.get(0).is_some());
         assert!(f.get(1).is_none() && f.point_to_basic(8, [0.0; 3]).is_none());
@@ -335,13 +426,36 @@ mod tests {
 
     #[test]
     fn vectors_at_a_cylindrical_point() {
-        let (f, _) = frames(vec![sys(1, CoordKind::Cylindrical, 0, [1.0, 1.0, 0.0], [1.0, 1.0, 1.0], [2.0, 1.0, 0.0])]);
+        let (f, _) = frames(vec![sys(
+            1,
+            CoordKind::Cylindrical,
+            0,
+            [1.0, 1.0, 0.0],
+            [1.0, 1.0, 1.0],
+            [2.0, 1.0, 0.0],
+        )]);
         // At theta = 90 degrees the radial direction is +y and the tangential -x.
         let at = [1.0, 3.0, 5.0];
-        assert_close(f.vector_to_basic(1, at, [1.0, 0.0, 0.0]).unwrap(), [0.0, 1.0, 0.0], 1e-12);
-        assert_close(f.vector_to_basic(1, at, [0.0, 1.0, 0.0]).unwrap(), [-1.0, 0.0, 0.0], 1e-12);
-        assert_close(f.vector_to_basic(1, at, [0.0, 0.0, 1.0]).unwrap(), [0.0, 0.0, 1.0], 1e-12);
-        assert_close(f.vector_from_basic(1, at, [-1.0, 2.0, 3.0]).unwrap(), [2.0, 1.0, 3.0], 1e-12);
+        assert_close(
+            f.vector_to_basic(1, at, [1.0, 0.0, 0.0]).unwrap(),
+            [0.0, 1.0, 0.0],
+            1e-12,
+        );
+        assert_close(
+            f.vector_to_basic(1, at, [0.0, 1.0, 0.0]).unwrap(),
+            [-1.0, 0.0, 0.0],
+            1e-12,
+        );
+        assert_close(
+            f.vector_to_basic(1, at, [0.0, 0.0, 1.0]).unwrap(),
+            [0.0, 0.0, 1.0],
+            1e-12,
+        );
+        assert_close(
+            f.vector_from_basic(1, at, [-1.0, 2.0, 3.0]).unwrap(),
+            [2.0, 1.0, 3.0],
+            1e-12,
+        );
     }
 
     #[test]
@@ -366,9 +480,34 @@ mod tests {
     #[test]
     fn node_positions_skip_unresolved() {
         let mut m = Model::default();
-        m.coord_systems.insert(1, sys(1, CoordKind::Cylindrical, 0, [0.0; 3], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]));
-        m.nodes.insert(1, Node { id: 1, cs: 1, xyz: [2.0, 90.0, 1.0], ..Node::default() });
-        m.nodes.insert(2, Node { id: 2, cs: 42, ..Node::default() });
+        m.coord_systems.insert(
+            1,
+            sys(
+                1,
+                CoordKind::Cylindrical,
+                0,
+                [0.0; 3],
+                [0.0, 0.0, 1.0],
+                [1.0, 0.0, 0.0],
+            ),
+        );
+        m.nodes.insert(
+            1,
+            Node {
+                id: 1,
+                cs: 1,
+                xyz: [2.0, 90.0, 1.0],
+                ..Node::default()
+            },
+        );
+        m.nodes.insert(
+            2,
+            Node {
+                id: 2,
+                cs: 42,
+                ..Node::default()
+            },
+        );
         let p = m.node_positions();
         assert_eq!(p.len(), 1);
         assert_close(p[&1], [0.0, 2.0, 1.0], 1e-12);

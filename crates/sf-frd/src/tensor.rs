@@ -24,7 +24,15 @@ fn principals(t: &[f64; 6]) -> V3 {
 pub(crate) fn spatial(t: &[f64; 6], strain: bool) -> [f64; 3] {
     let [a, b, c] = principals(t);
     let von_mises = (0.5 * ((a - b).powi(2) + (b - c).powi(2) + (c - a).powi(2))).sqrt();
-    [if strain { von_mises * 2.0 / 3.0 } else { von_mises }, a, c]
+    [
+        if strain {
+            von_mises * 2.0 / 3.0
+        } else {
+            von_mises
+        },
+        a,
+        c,
+    ]
 }
 
 /// The same for the part of the tensor in the plane with unit normal `n`
@@ -32,20 +40,42 @@ pub(crate) fn spatial(t: &[f64; 6], strain: bool) -> [f64; 3] {
 /// the in-plane equivalent 2/sqrt(3) sqrt(e1^2 - e1 e2 + e2^2).
 pub(crate) fn in_plane(t: &[f64; 6], n: V3, strain: bool) -> [f64; 3] {
     let dot = |a: V3, b: V3| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    let seed = if n[0].abs() < 0.9 { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
+    let seed = if n[0].abs() < 0.9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
     let along = dot(seed, n);
     let raw: V3 = std::array::from_fn(|k| seed[k] - along * n[k]);
     let len = dot(raw, raw).sqrt();
     let u: V3 = raw.map(|x| x / len);
-    let v: V3 = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+    let v: V3 = [
+        n[1] * u[2] - n[2] * u[1],
+        n[2] * u[0] - n[0] * u[2],
+        n[0] * u[1] - n[1] * u[0],
+    ];
     let [xx, yy, zz, xy, yz, zx] = *t;
-    let apply = |a: V3| [xx * a[0] + xy * a[1] + zx * a[2], xy * a[0] + yy * a[1] + yz * a[2], zx * a[0] + yz * a[1] + zz * a[2]];
+    let apply = |a: V3| {
+        [
+            xx * a[0] + xy * a[1] + zx * a[2],
+            xy * a[0] + yy * a[1] + yz * a[2],
+            zx * a[0] + yz * a[1] + zz * a[2],
+        ]
+    };
     let (suu, svv, suv) = (dot(u, apply(u)), dot(v, apply(v)), dot(u, apply(v)));
     let centre = 0.5 * (suu + svv);
     let radius = (0.25 * (suu - svv).powi(2) + suv * suv).sqrt();
     let (a, b) = (centre + radius, centre - radius);
     let von_mises = (a * a - a * b + b * b).sqrt();
-    [if strain { von_mises * 2.0 / 3.0f64.sqrt() } else { von_mises }, a, b]
+    [
+        if strain {
+            von_mises * 2.0 / 3.0f64.sqrt()
+        } else {
+            von_mises
+        },
+        a,
+        b,
+    ]
 }
 
 #[cfg(test)]
@@ -56,10 +86,17 @@ mod tests {
     fn invariants_of_known_tensors() {
         // Pure shear: principals are +/- tau, von Mises sqrt(3) tau.
         let [vm, high, low] = spatial(&[0.0, 0.0, 0.0, 2.0, 0.0, 0.0], false);
-        assert!((vm - 2.0 * 3f64.sqrt()).abs() < 1e-12 && (high - 2.0).abs() < 1e-12 && (low + 2.0).abs() < 1e-12);
+        assert!(
+            (vm - 2.0 * 3f64.sqrt()).abs() < 1e-12
+                && (high - 2.0).abs() < 1e-12
+                && (low + 2.0).abs() < 1e-12
+        );
         // The normal stress is left out of a plate's in-plane values.
         let t = [10.0, 0.0, 7.0, 0.0, 0.0, 0.0];
         assert_eq!(in_plane(&t, [0.0, 0.0, 1.0], false), [10.0, 10.0, 0.0]);
-        assert_eq!(spatial(&[5.0, 5.0, 5.0, 0.0, 0.0, 0.0], false), [0.0, 5.0, 5.0]);
+        assert_eq!(
+            spatial(&[5.0, 5.0, 5.0, 0.0, 0.0, 0.0], false),
+            [0.0, 5.0, 5.0]
+        );
     }
 }

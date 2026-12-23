@@ -82,7 +82,9 @@ fn any_real(text: &str) -> Option<f64> {
         return Some(v);
     }
     let at = text.rfind(['+', '-']).filter(|&i| i > 0)?;
-    format!("{}e{}", text.get(..at)?, text.get(at..)?).parse().ok()
+    format!("{}e{}", text.get(..at)?, text.get(at..)?)
+        .parse()
+        .ok()
 }
 
 /// A token that stands where a result value would, readable or not.
@@ -91,7 +93,9 @@ fn is_value_like(token: &str) -> bool {
     let lower = t.to_ascii_lowercase();
     matches!(lower.as_str(), "nan" | "inf" | "infinity")
         || (t.len() >= 4 && t.bytes().all(|b| b == b'*'))
-        || (t.starts_with(|c: char| c.is_ascii_digit()) && t.contains('.') && (t.contains("E+") || t.contains("E-")))
+        || (t.starts_with(|c: char| c.is_ascii_digit())
+            && t.contains('.')
+            && (t.contains("E+") || t.contains("E-")))
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -127,9 +131,16 @@ pub fn read_dat(text: &str) -> Result<Dat, Error> {
         }
         // Headings are letter-spaced ("S T E P"), so compare without blanks.
         let squeezed: String = trimmed.chars().filter(|c| !c.is_whitespace()).collect();
-        let last_number = || trimmed.split_whitespace().last().and_then(|t| t.parse::<u32>().ok());
+        let last_number = || {
+            trimmed
+                .split_whitespace()
+                .last()
+                .and_then(|t| t.parse::<u32>().ok())
+        };
         let letter_spaced = trimmed.split_whitespace().count() >= 5
-            && trimmed.split_whitespace().all(|w| w.len() == 1 && w.bytes().all(|b| b.is_ascii_alphanumeric()));
+            && trimmed
+                .split_whitespace()
+                .all(|w| w.len() == 1 && w.bytes().all(|b| b.is_ascii_alphanumeric()));
         if let Some(set_at) = trimmed.find(" for set ") {
             let head = &trimmed[..set_at];
             let rest = &trimmed[set_at + " for set ".len()..];
@@ -141,18 +152,35 @@ pub fn read_dat(text: &str) -> Result<Dat, Error> {
                 table = Table::Skipped;
                 continue;
             };
-            let stamp = Stamp { set: set.trim().to_string(), step, time, mode };
+            let stamp = Stamp {
+                set: set.trim().to_string(),
+                step,
+                time,
+                mode,
+            };
             table = if head.starts_with("displacements") {
-                dat.displacements.push(NodeTable { stamp, rows: Vec::new() });
+                dat.displacements.push(NodeTable {
+                    stamp,
+                    rows: Vec::new(),
+                });
                 Table::Displacements
             } else if head.starts_with("forces") {
-                dat.forces.push(NodeTable { stamp, rows: Vec::new() });
+                dat.forces.push(NodeTable {
+                    stamp,
+                    rows: Vec::new(),
+                });
                 Table::Forces
             } else if head.starts_with("total force") {
-                dat.total_forces.push(TotalForce { stamp, force: [0.0; 3] });
+                dat.total_forces.push(TotalForce {
+                    stamp,
+                    force: [0.0; 3],
+                });
                 Table::Total
             } else if head.starts_with("stresses (elem, integ.pnt.") {
-                dat.stresses.push(StressTable { stamp, rows: Vec::new() });
+                dat.stresses.push(StressTable {
+                    stamp,
+                    rows: Vec::new(),
+                });
                 Table::Stresses
             } else {
                 Table::Skipped
@@ -180,12 +208,15 @@ pub fn read_dat(text: &str) -> Result<Dat, Error> {
         } else if squeezed == "BUCKLINGFACTOROUTPUT" {
             headings += 1;
             (table, rows) = (Table::Buckling, 0);
-        } else if squeezed.starts_with("PARTICIPATIONFACTORS") || (letter_spaced && table == Table::None) {
+        } else if squeezed.starts_with("PARTICIPATIONFACTORS")
+            || (letter_spaced && table == Table::None)
+        {
             (table, rows) = (Table::Skipped, 0);
         } else {
             let fields: Vec<&str> = trimmed.split_whitespace().collect();
-            let starts_a_row =
-                fields.first().is_some_and(|f| f.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '-' | '+' | '.')));
+            let starts_a_row = fields.first().is_some_and(|f| {
+                f.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '-' | '+' | '.'))
+            });
             let values = fields.iter().filter(|f| is_value_like(f)).count();
             if table == Table::Skipped {
                 rows += usize::from(starts_a_row);
@@ -212,7 +243,11 @@ pub fn read_dat(text: &str) -> Result<Dat, Error> {
             let mut row = || -> Option<()> {
                 match table {
                     Table::Displacements | Table::Forces => {
-                        let tables = if table == Table::Displacements { &mut dat.displacements } else { &mut dat.forces };
+                        let tables = if table == Table::Displacements {
+                            &mut dat.displacements
+                        } else {
+                            &mut dat.forces
+                        };
                         if let Some(t) = tables.last_mut() {
                             t.rows.push((id(0)?, triple(1)?));
                         }
@@ -223,9 +258,20 @@ pub fn read_dat(text: &str) -> Result<Dat, Error> {
                         }
                     }
                     Table::Stresses => {
-                        let values = [value(2)?, value(3)?, value(4)?, value(5)?, value(6)?, value(7)?];
+                        let values = [
+                            value(2)?,
+                            value(3)?,
+                            value(4)?,
+                            value(5)?,
+                            value(6)?,
+                            value(7)?,
+                        ];
                         if let Some(t) = dat.stresses.last_mut() {
-                            t.rows.push(StressRow { element: id(0)?, point: id(1)?, values });
+                            t.rows.push(StressRow {
+                                element: id(0)?,
+                                point: id(1)?,
+                                values,
+                            });
                         }
                     }
                     // Mode, eigenvalue, rad/time, cycles/time, imaginary part.
@@ -236,7 +282,11 @@ pub fn read_dat(text: &str) -> Result<Dat, Error> {
                         eigenvalue: value(1)?,
                         frequency_hz: value(3)?,
                     }),
-                    Table::Buckling => dat.buckling_factors.push(BucklingFactor { step, index: id(0)?, factor: value(1)? }),
+                    Table::Buckling => dat.buckling_factors.push(BucklingFactor {
+                        step,
+                        index: id(0)?,
+                        factor: value(1)?,
+                    }),
                     Table::None | Table::Skipped => {}
                 }
                 Some(())
@@ -248,7 +298,8 @@ pub fn read_dat(text: &str) -> Result<Dat, Error> {
     }
     skips.report(&mut dat.warnings);
     if headings == 0 {
-        dat.warnings.push("no result tables were found in the .dat file".into());
+        dat.warnings
+            .push("no result tables were found in the .dat file".into());
     }
     Ok(dat)
 }

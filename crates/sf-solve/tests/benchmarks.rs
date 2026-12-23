@@ -53,9 +53,13 @@ fn solid_block_tet() {
 /// MYSTRAN its reactions must still carry its weight (fixtures README).
 #[test]
 fn mixed_weight_on_mystran() {
-    let Some(mystran) = config("mystran") else { return };
+    let Some(mystran) = config("mystran") else {
+        return;
+    };
     let (model, analysis) = fixture("mixed", "mixed_static");
     let outcome = solve(&mystran, &model, &analysis, Default::default());
-    let total: f64 = outcome.results.sets[0].vector(names::CF3).map_or(0.0, |v| v.values.iter().sum());
+    let total: f64 = outcome.results.sets[0]
+        .vector(names::CF3)
+        .map_or(0.0, |v| v.values.iter().sum());
     assert!((total - 118.36).abs() < 0.05, "reactions {total}");
 }

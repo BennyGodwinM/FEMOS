@@ -63,7 +63,9 @@ fn standard_dirs() -> Vec<PathBuf> {
     if let Some(dir) = std::env::var_os(SOLVERS_ENV).filter(|v| !v.is_empty()) {
         out.push(PathBuf::from(dir));
     }
-    let program = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf));
+    let program = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(Path::to_path_buf));
     for start in program.into_iter().chain(std::env::current_dir().ok()) {
         out.extend(start.ancestors().map(|a| a.join("solvers")));
     }
@@ -78,7 +80,11 @@ pub fn find_executable(def: &SolverDef, config: &SolverConfig) -> Result<PathBuf
         return if path.is_file() {
             Ok(path)
         } else {
-            Err(format!("the configured {} executable {} does not exist", def.name, path.display()))
+            Err(format!(
+                "the configured {} executable {} does not exist",
+                def.name,
+                path.display()
+            ))
         };
     }
     let names: Vec<&str> = if config.executable_names.is_empty() {

@@ -35,7 +35,13 @@ pub(crate) fn rect(t1: f64, t2: f64) -> (BarSection, Option<SectionShape>) {
         stress_points: corners(t1, t2),
         ..BarSection::default()
     };
-    (section, Some(SectionShape { kind: "BAR".into(), dims: vec![t2, t1] }))
+    (
+        section,
+        Some(SectionShape {
+            kind: "BAR".into(),
+            dims: vec![t2, t1],
+        }),
+    )
 }
 
 /// Ellipse with diameters `t1` (element y) and `t2` (element z). Only a circle
@@ -47,11 +53,18 @@ pub(crate) fn circ(t1: f64, t2: f64) -> (BarSection, Option<SectionShape>) {
         area: PI * a * b,
         i1: PI * b * a.powi(3) / 4.0,
         i2: PI * a * b.powi(3) / 4.0,
-        j: if sum > 0.0 { PI * a.powi(3) * b.powi(3) / sum } else { 0.0 },
+        j: if sum > 0.0 {
+            PI * a.powi(3) * b.powi(3) / sum
+        } else {
+            0.0
+        },
         stress_points: round_points(a, b),
         ..BarSection::default()
     };
-    let shape = (t1 == t2).then(|| SectionShape { kind: "ROD".into(), dims: vec![a] });
+    let shape = (t1 == t2).then(|| SectionShape {
+        kind: "ROD".into(),
+        dims: vec![a],
+    });
     (section, shape)
 }
 
@@ -67,7 +80,13 @@ pub(crate) fn pipe(ro: f64, t: f64) -> (BarSection, Option<SectionShape>) {
         stress_points: round_points(ro, ro),
         ..BarSection::default()
     };
-    (section, Some(SectionShape { kind: "TUBE".into(), dims: vec![ro, ri] }))
+    (
+        section,
+        Some(SectionShape {
+            kind: "TUBE".into(),
+            dims: vec![ro, ri],
+        }),
+    )
 }
 
 /// Box: `a` along element y, `b` along z, walls at +y, +z, -y, -z.
@@ -78,13 +97,27 @@ pub(crate) fn boxed(a: f64, b: f64, t: [f64; 4]) -> (BarSection, Option<SectionS
     let (cy, cz) = ((t3 - t1) / 2.0, (t4 - t2) / 2.0);
     let (ao, ah) = (a * b, hy * hz);
     let area = ao - ah;
-    let (yc, zc) = if area > 0.0 { (-ah * cy / area, -ah * cz / area) } else { (0.0, 0.0) };
-    let i1 = b * a.powi(3) / 12.0 + ao * yc * yc - (hz * hy.powi(3) / 12.0 + ah * (cy - yc).powi(2));
-    let i2 = a * b.powi(3) / 12.0 + ao * zc * zc - (hy * hz.powi(3) / 12.0 + ah * (cz - zc).powi(2));
+    let (yc, zc) = if area > 0.0 {
+        (-ah * cy / area, -ah * cz / area)
+    } else {
+        (0.0, 0.0)
+    };
+    let i1 =
+        b * a.powi(3) / 12.0 + ao * yc * yc - (hz * hy.powi(3) / 12.0 + ah * (cy - yc).powi(2));
+    let i2 =
+        a * b.powi(3) / 12.0 + ao * zc * zc - (hy * hz.powi(3) / 12.0 + ah * (cz - zc).powi(2));
     // Bredt-Batho for the closed thin wall.
     let (mh, mb) = (a - (t1 + t3) / 2.0, b - (t2 + t4) / 2.0);
-    let path = if t.iter().all(|&v| v > 0.0) { mb / t1 + mb / t3 + mh / t2 + mh / t4 } else { 0.0 };
-    let j = if path > 0.0 { 4.0 * (mh * mb).powi(2) / path } else { 0.0 };
+    let path = if t.iter().all(|&v| v > 0.0) {
+        mb / t1 + mb / t3 + mh / t2 + mh / t4
+    } else {
+        0.0
+    };
+    let j = if path > 0.0 {
+        4.0 * (mh * mb).powi(2) / path
+    } else {
+        0.0
+    };
     let section = BarSection {
         area,
         i1,
@@ -94,13 +127,19 @@ pub(crate) fn boxed(a: f64, b: f64, t: [f64; 4]) -> (BarSection, Option<SectionS
         ..BarSection::default()
     };
     let symmetric = t1 == t3 && t2 == t4;
-    let shape = symmetric.then(|| SectionShape { kind: "BOX".into(), dims: vec![b, a, t1, t2] });
+    let shape = symmetric.then(|| SectionShape {
+        kind: "BOX".into(),
+        dims: vec![b, a, t1, t2],
+    });
     (section, shape)
 }
 
 /// `SECTION=` name and data line for a library shape, if CalculiX has it.
 pub(crate) fn shape_data(shape: &SectionShape) -> Option<(&'static str, Vec<f64>)> {
-    match (shape.kind.to_ascii_uppercase().as_str(), shape.dims.as_slice()) {
+    match (
+        shape.kind.to_ascii_uppercase().as_str(),
+        shape.dims.as_slice(),
+    ) {
         ("BAR", &[w, h]) => Some(("RECT", vec![h, w])),
         ("ROD", &[r]) => Some(("CIRC", vec![2.0 * r, 2.0 * r])),
         ("TUBE", &[ro, ri]) => Some(("PIPE", vec![ro, ro - ri])),

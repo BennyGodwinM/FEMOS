@@ -23,10 +23,21 @@ fn view(s: &mut AppState) -> Option<&mut Viewport> {
 
 /// The output set the active window shows, as (1-based id, set).
 pub fn current_set(s: &AppState) -> Option<(u32, &ResultSet)> {
-    let v = s.views.get(s.active_view.min(s.views.len().saturating_sub(1)))?;
+    let v = s
+        .views
+        .get(s.active_view.min(s.views.len().saturating_sub(1)))?;
     // A multi-set animation shows its own set, whatever is chosen.
-    let id = v.viewport.animated_set().or(v.viewport.display.output_set).or(s.doc.active.output_set).unwrap_or(1);
-    s.doc.results.sets.get((id as usize).checked_sub(1)?).map(|set| (id, set))
+    let id = v
+        .viewport
+        .animated_set()
+        .or(v.viewport.display.output_set)
+        .or(s.doc.active.output_set)
+        .unwrap_or(1);
+    s.doc
+        .results
+        .sets
+        .get((id as usize).checked_sub(1)?)
+        .map(|set| (id, set))
 }
 
 fn show_set(s: &mut AppState, id: u32) {
@@ -46,7 +57,10 @@ fn show_set(s: &mut AppState, id: u32) {
 pub fn enabled(s: &AppState, action: &Action) -> bool {
     match action {
         Action::OpenPane | Action::ToggleMarkers => true,
-        Action::StepFrame(_) => s.views.get(s.active_view).is_some_and(|v| v.viewport.player.active()),
+        Action::StepFrame(_) => s
+            .views
+            .get(s.active_view)
+            .is_some_and(|v| v.viewport.player.active()),
         Action::NextSet | Action::PreviousSet => s.doc.results.sets.len() > 1,
         _ => !s.doc.results.sets.is_empty(),
     }
@@ -125,7 +139,9 @@ pub fn run(s: &mut AppState, action: Action) {
             }
         }
         Action::SaveResultsCsv => {
-            let dialog = rfd::FileDialog::new().add_filter("CSV", &["csv"]).set_file_name("results.csv");
+            let dialog = rfd::FileDialog::new()
+                .add_filter("CSV", &["csv"])
+                .set_file_name("results.csv");
             if let Some(path) = dialog.save_file() {
                 run(s, Action::SaveResultsCsvPath(path));
             }
@@ -135,7 +151,9 @@ pub fn run(s: &mut AppState, action: Action) {
             match super::data_table::results_text(s, separator) {
                 Some(text) => match crate::safeio::write_atomic(&path, text.as_bytes()) {
                     Ok(()) => s.log.info(format!("Results saved to {}", path.display())),
-                    Err(e) => s.log.error(format!("Cannot save results to {}: {e}", path.display())),
+                    Err(e) => s
+                        .log
+                        .error(format!("Cannot save results to {}: {e}", path.display())),
                 },
                 None => s.log.warn("There are no results to save."),
             }
@@ -191,7 +209,13 @@ fn whole(ui: &mut egui::Ui, label: &str, value: &mut u32, range: std::ops::Range
 fn format_rows(ui: &mut egui::Ui, label: &str, f: &mut NumberFormat) {
     choose(ui, label, &mut f.style, &Style::ALL, Style::label);
     row(ui, "Digits", |ui| {
-        ui.push_id(label, |ui| ui.add(egui::DragValue::new(&mut f.digits).speed(0.05).range(0..=MOST_DIGITS)));
+        ui.push_id(label, |ui| {
+            ui.add(
+                egui::DragValue::new(&mut f.digits)
+                    .speed(0.05)
+                    .range(0..=MOST_DIGITS),
+            )
+        });
     });
 }
 
@@ -199,7 +223,8 @@ fn icon_button(ui: &mut egui::Ui, icon: Icon, hint: &str) -> bool {
     let (rect, r) = ui.allocate_exact_size(egui::Vec2::splat(22.0), egui::Sense::click());
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), hint));
     if r.hovered() {
-        ui.painter().rect_filled(rect, 3.0, ui.visuals().widgets.hovered.weak_bg_fill);
+        ui.painter()
+            .rect_filled(rect, 3.0, ui.visuals().widgets.hovered.weak_bg_fill);
     }
     crate::icons::paint(ui.painter(), rect.shrink(3.0), icon, ui.is_enabled());
     r.on_hover_text(hint).clicked()
@@ -225,16 +250,24 @@ fn deform_section(ui: &mut egui::Ui, v: &mut Viewport, view: &mut ViewConfig, sh
     let chosen = v.display.deform_vector.clone();
     let now = match &chosen {
         None => "Total Translation".to_string(),
-        Some(c) => triples.iter().find(|t| &t.names == c).map_or_else(|| c.join(", "), |t| t.label.clone()),
+        Some(c) => triples
+            .iter()
+            .find(|t| &t.names == c)
+            .map_or_else(|| c.join(", "), |t| t.label.clone()),
     };
     row(ui, "Vector", |ui| {
         combo(ui, "deform-vector", now, |ui| {
-            if ui.selectable_label(chosen.is_none(), "Total Translation").clicked() {
+            if ui
+                .selectable_label(chosen.is_none(), "Total Translation")
+                .clicked()
+            {
                 v.display.deform_vector = None;
             }
             for t in &triples {
                 if t.names != vectors::translation_names()
-                    && ui.selectable_label(chosen.as_ref() == Some(&t.names), &t.label).clicked()
+                    && ui
+                        .selectable_label(chosen.as_ref() == Some(&t.names), &t.label)
+                        .clicked()
                 {
                     v.display.deform_vector = Some(t.names.clone());
                 }
@@ -248,14 +281,24 @@ fn deform_section(ui: &mut egui::Ui, v: &mut Viewport, view: &mut ViewConfig, sh
     }
     let auto = v.display.deform_scale == DeformScale::Auto;
     row(ui, "Scale", |ui| {
-        combo(ui, "deform-scale", if auto { "Percent of model" } else { "Actual factor" }.into(), |ui| {
-            if ui.selectable_label(auto, "Percent of model").clicked() {
-                v.display.deform_scale = DeformScale::Auto;
+        combo(
+            ui,
+            "deform-scale",
+            if auto {
+                "Percent of model"
+            } else {
+                "Actual factor"
             }
-            if ui.selectable_label(!auto, "Actual factor").clicked() && auto {
-                v.display.deform_scale = DeformScale::Factor(1.0);
-            }
-        });
+            .into(),
+            |ui| {
+                if ui.selectable_label(auto, "Percent of model").clicked() {
+                    v.display.deform_scale = DeformScale::Auto;
+                }
+                if ui.selectable_label(!auto, "Actual factor").clicked() && auto {
+                    v.display.deform_scale = DeformScale::Factor(1.0);
+                }
+            },
+        );
     });
     match &mut v.display.deform_scale {
         DeformScale::Auto => {
@@ -287,59 +330,103 @@ fn contour_section(
 ) {
     category(ui, "Contour");
     tick(ui, "Contour", &mut v.display.contour);
-    let mut vector = v.display.vector.clone().or_else(|| shown.set.vectors.first().map(|x| x.name.clone()));
+    let mut vector = v
+        .display
+        .vector
+        .clone()
+        .or_else(|| shown.set.vectors.first().map(|x| x.name.clone()));
     let before = vector.clone();
     row(ui, "Vector", |ui| {
         let now = vector.clone().unwrap_or_else(|| "None".into());
-        combo(ui, "contour-vector", now, |ui| vector_menu(ui, shown.set, &mut vector));
+        combo(ui, "contour-vector", now, |ui| {
+            vector_menu(ui, shown.set, &mut vector)
+        });
     });
     if vector != before {
         v.display.vector.clone_from(&vector);
         v.display.range = Range::Auto;
     }
-    let element = vector.as_deref().and_then(|n| shown.set.vector(n)).map(|x| x.location);
+    let element = vector
+        .as_deref()
+        .and_then(|n| shown.set.vector(n))
+        .map(|x| x.location);
     if element == Some(sf_model::Location::Element) {
         tick(ui, "Convert to nodes", &mut view.contour_average);
         if view.contour_average {
             let all = ConversionChoice::ALL;
-            choose(ui, "Conversion", &mut view.contour_conversion, &all, ConversionChoice::label);
-            choose(ui, "Keep apart at", &mut view.contour_split, &SplitChoice::ALL, SplitChoice::label);
+            choose(
+                ui,
+                "Conversion",
+                &mut view.contour_conversion,
+                all,
+                ConversionChoice::label,
+            );
+            choose(
+                ui,
+                "Keep apart at",
+                &mut view.contour_split,
+                SplitChoice::ALL,
+                SplitChoice::label,
+            );
         }
-    } else if vector.as_deref().is_some_and(|n| shown.set.vector(n).is_none()) {
+    } else if vector
+        .as_deref()
+        .is_some_and(|n| shown.set.vector(n).is_none())
+    {
         row(ui, "", |ui| {
             ui.weak("Not in this output set.");
         });
     }
     let mut banded = view.contour_levels > 0;
     row(ui, "Levels", |ui| {
-        combo(ui, "level-mode", if banded { "Bands" } else { "Continuous" }.into(), |ui| {
-            ui.selectable_value(&mut banded, false, "Continuous");
-            ui.selectable_value(&mut banded, true, "Bands");
-        });
+        combo(
+            ui,
+            "level-mode",
+            if banded { "Bands" } else { "Continuous" }.into(),
+            |ui| {
+                ui.selectable_value(&mut banded, false, "Continuous");
+                ui.selectable_value(&mut banded, true, "Bands");
+            },
+        );
     });
     if banded != (view.contour_levels > 0) {
-        view.contour_levels = if banded { ViewConfig::default().contour_levels.max(2) } else { 0 };
+        view.contour_levels = if banded {
+            ViewConfig::default().contour_levels.max(2)
+        } else {
+            0
+        };
     }
     if view.contour_levels > 0 {
         whole(ui, "Number of bands", &mut view.contour_levels, 2..=64);
     }
     let auto = v.display.range == Range::Auto;
     row(ui, "Range", |ui| {
-        combo(ui, "range", if auto { "Automatic" } else { "Manual" }.into(), |ui| {
-            if ui.selectable_label(auto, "Automatic").clicked() {
-                v.display.range = Range::Auto;
-            }
-            if ui.selectable_label(!auto, "Manual").clicked() && auto {
-                let (lo, hi) = range_now.unwrap_or((0.0, 1.0));
-                v.display.range = Range::Manual(lo, hi);
-            }
-        });
+        combo(
+            ui,
+            "range",
+            if auto { "Automatic" } else { "Manual" }.into(),
+            |ui| {
+                if ui.selectable_label(auto, "Automatic").clicked() {
+                    v.display.range = Range::Auto;
+                }
+                if ui.selectable_label(!auto, "Manual").clicked() && auto {
+                    let (lo, hi) = range_now.unwrap_or((0.0, 1.0));
+                    v.display.range = Range::Manual(lo, hi);
+                }
+            },
+        );
     });
     if let Range::Manual(lo, hi) = &mut v.display.range {
         number(ui, "Minimum", lo);
         number(ui, "Maximum", hi);
     }
-    choose(ui, "Colour map", &mut view.contour_map, &MapChoice::ALL, MapChoice::label);
+    choose(
+        ui,
+        "Colour map",
+        &mut view.contour_map,
+        MapChoice::ALL,
+        MapChoice::label,
+    );
     tick(ui, "Reverse colours", &mut view.contour_reversed);
     tick(ui, "Legend", &mut view.show_legend);
     let mut width = f64::from(view.legend_width);
@@ -398,7 +485,11 @@ fn animation_section(
         Mode::Sets => "Across output sets",
     };
     let before = mode;
-    let modes: &[Mode] = if shown.sets.len() > 1 { &[Mode::Off, Mode::Single, Mode::Sets] } else { &[Mode::Off, Mode::Single] };
+    let modes: &[Mode] = if shown.sets.len() > 1 {
+        &[Mode::Off, Mode::Single, Mode::Sets]
+    } else {
+        &[Mode::Off, Mode::Single]
+    };
     choose(ui, "Animation", &mut mode, modes, name);
     if mode != before {
         v.animate(mode);
@@ -410,8 +501,20 @@ fn animation_section(
     let mut fps = f64::from(post.animation_fps);
     number(ui, "Frames per second", &mut fps);
     post.animation_fps = fps as f32;
-    choose(ui, "Static sets swing", &mut post.static_swing, &Swing::ALL, Swing::label);
-    choose(ui, "Mode shapes swing", &mut post.mode_swing, &Swing::ALL, Swing::label);
+    choose(
+        ui,
+        "Static sets swing",
+        &mut post.static_swing,
+        &Swing::ALL,
+        Swing::label,
+    );
+    choose(
+        ui,
+        "Mode shapes swing",
+        &mut post.mode_swing,
+        &Swing::ALL,
+        Swing::label,
+    );
     tick(ui, "One scale for all sets", &mut post.common_scale);
     tick(ui, "One range for all sets", &mut post.common_range);
 }
@@ -450,8 +553,10 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) {
     }
     let chrome = s.settings.chrome.clone();
     configure(ui, chrome.property_label_width, chrome.row_tint);
-    let sets: Vec<(u32, String)> =
-        (1..).zip(&s.doc.results.sets).map(|(i, x)| (i, crate::entity::set_title(x, s.settings.post.value_format))).collect();
+    let sets: Vec<(u32, String)> = (1..)
+        .zip(&s.doc.results.sets)
+        .map(|(i, x)| (i, crate::entity::set_title(x, s.settings.post.value_format)))
+        .collect();
     let Some((id, _)) = current_set(s) else {
         ui.weak("The chosen output set no longer exists.");
         if ui.button("Show the first set").clicked() {
@@ -462,48 +567,69 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) {
     let view_before = s.settings.graphics.view.clone();
     let post_before = s.settings.post.clone();
     let mut action = None;
-    egui::ScrollArea::vertical().id_salt("post").auto_shrink([false, false]).show(ui, |ui| {
-        let i = s.active_view.min(s.views.len().saturating_sub(1));
-        let range_now = s.views.get(i).and_then(|v| v.viewport.contour_range());
-        let Some(viewport) = s.views.get_mut(i).map(|v| &mut v.viewport) else { return };
-        let Some(set) = s.doc.results.sets.get(id as usize - 1) else { return };
-        let shown = Shown { set, sets: &sets };
-        let mut picked = id;
-        grid(ui, "post-set", |ui| {
-            category(ui, "Output Set");
-            row(ui, "Set", |ui| id_picker(ui, "post-set-pick", &mut picked, shown.sets, "none"));
-            row(ui, "", |ui| {
-                ui.add_enabled_ui(shown.sets.len() > 1, |ui| {
-                    if icon_button(ui, Icon::PreviousSet, "Previous output set") {
-                        action = Some(Action::PreviousSet);
-                    }
-                    if icon_button(ui, Icon::NextSet, "Next output set") {
-                        action = Some(Action::NextSet);
+    egui::ScrollArea::vertical()
+        .id_salt("post")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            let i = s.active_view.min(s.views.len().saturating_sub(1));
+            let range_now = s.views.get(i).and_then(|v| v.viewport.contour_range());
+            let Some(viewport) = s.views.get_mut(i).map(|v| &mut v.viewport) else {
+                return;
+            };
+            let Some(set) = s.doc.results.sets.get(id as usize - 1) else {
+                return;
+            };
+            let shown = Shown { set, sets: &sets };
+            let mut picked = id;
+            grid(ui, "post-set", |ui| {
+                category(ui, "Output Set");
+                row(ui, "Set", |ui| {
+                    id_picker(ui, "post-set-pick", &mut picked, shown.sets, "none")
+                });
+                row(ui, "", |ui| {
+                    ui.add_enabled_ui(shown.sets.len() > 1, |ui| {
+                        if icon_button(ui, Icon::PreviousSet, "Previous output set") {
+                            action = Some(Action::PreviousSet);
+                        }
+                        if icon_button(ui, Icon::NextSet, "Next output set") {
+                            action = Some(Action::NextSet);
+                        }
+                    });
+                    if icon_button(ui, Icon::Summary, "Output summary") {
+                        action = Some(Action::Summary);
                     }
                 });
-                if icon_button(ui, Icon::Summary, "Output summary") {
-                    action = Some(Action::Summary);
-                }
             });
+            if picked != id && picked != 0 {
+                action = Some(Action::ShowSet(picked));
+            }
+            let view = &mut s.settings.graphics.view;
+            let post = &mut s.settings.post;
+            grid(ui, "post-deform", |ui| {
+                deform_section(ui, viewport, view, &shown)
+            });
+            grid(ui, "post-contour", |ui| {
+                contour_section(ui, viewport, view, post, &shown, range_now)
+            });
+            grid(ui, "post-animate", |ui| {
+                animation_section(ui, viewport, post, &shown, &s.doc.results, &mut action)
+            });
+            grid(ui, "post-numbers", |ui| {
+                category(ui, "Values and Tables");
+                format_rows(ui, "Value numbers", &mut post.value_format);
+                choose(
+                    ui,
+                    "CSV separator",
+                    &mut post.csv_separator,
+                    &Separator::ALL,
+                    Separator::label,
+                );
+            });
+            ui.add_space(6.0);
+            if ui.button("Restore defaults").clicked() {
+                restore_defaults(s);
+            }
         });
-        if picked != id && picked != 0 {
-            action = Some(Action::ShowSet(picked));
-        }
-        let view = &mut s.settings.graphics.view;
-        let post = &mut s.settings.post;
-        grid(ui, "post-deform", |ui| deform_section(ui, viewport, view, &shown));
-        grid(ui, "post-contour", |ui| contour_section(ui, viewport, view, post, &shown, range_now));
-        grid(ui, "post-animate", |ui| animation_section(ui, viewport, post, &shown, &s.doc.results, &mut action));
-        grid(ui, "post-numbers", |ui| {
-            category(ui, "Values and Tables");
-            format_rows(ui, "Value numbers", &mut post.value_format);
-            choose(ui, "CSV separator", &mut post.csv_separator, &Separator::ALL, Separator::label);
-        });
-        ui.add_space(6.0);
-        if ui.button("Restore defaults").clicked() {
-            restore_defaults(s);
-        }
-    });
     if let Some(a) = action {
         run(s, a);
     }
@@ -513,7 +639,9 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) {
         ui.data_mut(|d| d.insert_temp(egui::Id::unique("post-unsaved"), true));
     }
     // Written once the drag ends.
-    let unsaved: bool = ui.data(|d| d.get_temp(egui::Id::unique("post-unsaved"))).unwrap_or(false);
+    let unsaved: bool = ui
+        .data(|d| d.get_temp(egui::Id::unique("post-unsaved")))
+        .unwrap_or(false);
     if unsaved && !ui.input(|i| i.pointer.any_down()) {
         ui.data_mut(|d| d.remove::<bool>(egui::Id::unique("post-unsaved")));
         s.save_settings();
@@ -552,7 +680,12 @@ mod tests {
         run(&mut s, Action::Summary);
         assert!(s.log.entries.iter().any(|e| e.text.contains("max")));
         s.set_document(Default::default());
-        for a in [Action::NextSet, Action::ToggleContour, Action::Summary, Action::CopyResults] {
+        for a in [
+            Action::NextSet,
+            Action::ToggleContour,
+            Action::Summary,
+            Action::CopyResults,
+        ] {
             assert!(!enabled(&s, &a), "{a:?}");
             run(&mut s, a);
         }

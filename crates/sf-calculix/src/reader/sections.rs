@@ -9,7 +9,11 @@ use sf_model::*;
 use std::collections::BTreeSet;
 
 impl Reader {
-    pub(super) fn apply_sections(&mut self, deferred: &[&Block], all: &[&Block]) -> Result<(), Error> {
+    pub(super) fn apply_sections(
+        &mut self,
+        deferred: &[&Block],
+        all: &[&Block],
+    ) -> Result<(), Error> {
         let (frames, _) = Frames::new(&self.model);
         let mut i = 0;
         while i < deferred.len() {
@@ -24,17 +28,27 @@ impl Reader {
                 "RIGID BODY" => self.rigid_body(b)?,
                 "DISTRIBUTING COUPLING" => self.distributing_coupling(b)?,
                 "COUPLING" => {
-                    let next = deferred.get(i).filter(|n| matches!(n.keyword.as_str(), "KINEMATIC" | "DISTRIBUTING"));
+                    let next = deferred
+                        .get(i)
+                        .filter(|n| matches!(n.keyword.as_str(), "KINEMATIC" | "DISTRIBUTING"));
                     i += usize::from(next.is_some());
                     self.coupling(b, next.copied(), all)?;
                 }
                 _ => self.keep(b),
             }
         }
-        let loose: Vec<(Id, Id)> = self.dcoup.iter().map(|(a, b)| (*a, *b)).filter(|(id, _)| !self.model.elements.contains_key(id)).collect();
+        let loose: Vec<(Id, Id)> = self
+            .dcoup
+            .iter()
+            .map(|(a, b)| (*a, *b))
+            .filter(|(id, _)| !self.model.elements.contains_key(id))
+            .collect();
         for (id, node) in loose {
             self.foreign_elements.insert(id);
-            self.keep_text("ELEMENT", format!("*ELEMENT, TYPE=DCOUP3D, ELSET=SF_D{id}\n{id}, {node}"));
+            self.keep_text(
+                "ELEMENT",
+                format!("*ELEMENT, TYPE=DCOUP3D, ELSET=SF_D{id}\n{id}, {node}"),
+            );
         }
         Ok(())
     }
@@ -47,7 +61,12 @@ impl Reader {
             return Err(b.error(format!("unknown element set \"{name}\"")));
         };
         self.budget.charge(b, set.elements.len())?;
-        let ids: Vec<Id> = set.elements.iter().copied().filter(|e| self.model.elements.contains_key(e)).collect();
+        let ids: Vec<Id> = set
+            .elements
+            .iter()
+            .copied()
+            .filter(|e| self.model.elements.contains_key(e))
+            .collect();
         if ids.is_empty() {
             self.keep(b);
         }
@@ -76,7 +95,14 @@ impl Reader {
     fn property(&mut self, b: &Block, elements: &[Id], data: PropertyData) {
         let elset = b.param("ELSET").unwrap_or("");
         let id = free_id(&self.model.properties, id_in_name(elset, "P"));
-        self.model.properties.insert(id, Property { id, title: elset.to_string(), data });
+        self.model.properties.insert(
+            id,
+            Property {
+                id,
+                title: elset.to_string(),
+                data,
+            },
+        );
         for e in elements {
             if let Some(e) = self.model.elements.get_mut(e) {
                 e.pid = id;
@@ -85,12 +111,20 @@ impl Reader {
     }
 
     fn of_kind(&self, ids: &[Id], want: impl Fn(ElementKind) -> bool) -> Vec<Id> {
-        ids.iter().copied().filter(|id| self.model.elements.get(id).is_some_and(|e| want(e.kind))).collect()
+        ids.iter()
+            .copied()
+            .filter(|id| self.model.elements.get(id).is_some_and(|e| want(e.kind)))
+            .collect()
     }
 
     fn wrong_kind(&mut self, b: &Block, total: usize, used: usize) {
         if used < total {
-            self.warn(format!("line {}: *{} ignores {} element(s) of another type", b.line, b.keyword, total - used));
+            self.warn(format!(
+                "line {}: *{} ignores {} element(s) of another type",
+                b.line,
+                b.keyword,
+                total - used
+            ));
         }
     }
 
@@ -107,14 +141,26 @@ impl Reader {
             _ => None,
         };
         let rods = self.of_kind(&ids, |k| k == Rod);
-        let solids = self.of_kind(&ids, |k| matches!(k, Tetra4 | Tetra10 | Penta6 | Penta15 | Hexa8 | Hexa20));
+        let solids = self.of_kind(&ids, |k| {
+            matches!(k, Tetra4 | Tetra10 | Penta6 | Penta15 | Hexa8 | Hexa20)
+        });
         self.wrong_kind(b, ids.len(), rods.len() + solids.len());
         if !rods.is_empty() {
             let area = match b.lines().next() {
                 Some(ref d) => b.opt_real(d, 0)?.unwrap_or(1.0),
                 None => 1.0,
             };
-            self.property(b, &rods, PropertyData::Rod { mid, area, j: 0.0, c: 0.0, nsm: 0.0 });
+            self.property(
+                b,
+                &rods,
+                PropertyData::Rod {
+                    mid,
+                    area,
+                    j: 0.0,
+                    c: 0.0,
+                    nsm: 0.0,
+                },
+            );
         }
         if !solids.is_empty() {
             self.property(b, &solids, PropertyData::Solid { mid, material_cs });
@@ -129,7 +175,12 @@ impl Reader {
             ElementKind::Tria3 | ElementKind::Tria6 => 3,
             _ => 4,
         };
-        let corners: Vec<V3> = e.nodes.iter().take(n).map(|i| self.model.nodes.get(i).map(|n| n.xyz)).collect::<Option<_>>()?;
+        let corners: Vec<V3> = e
+            .nodes
+            .iter()
+            .take(n)
+            .map(|i| self.model.nodes.get(i).map(|n| n.xyz))
+            .collect::<Option<_>>()?;
         let (normal, e1) = order::shell_frame(&corners)?;
         let e2 = order::cross(normal, e1);
         let angle = order::dot(a, e2).atan2(order::dot(a, e1)).to_degrees();
@@ -138,7 +189,10 @@ impl Reader {
 
     fn shell_section(&mut self, b: &Block) -> Result<(), Error> {
         use ElementKind::*;
-        self.check_params(b, &["ELSET", "MATERIAL", "ORIENTATION", "COMPOSITE", "OFFSET"]);
+        self.check_params(
+            b,
+            &["ELSET", "MATERIAL", "ORIENTATION", "COMPOSITE", "OFFSET"],
+        );
         let all = self.section_elements(b)?;
         let ids = self.of_kind(&all, |k| matches!(k, Tria3 | Quad4 | Tria6 | Quad8));
         if all.is_empty() {
@@ -172,7 +226,12 @@ impl Reader {
                     .map(|m| m.id)
                     .ok_or_else(|| b.error_at(d, format!("unknown material \"{name}\"")))?;
                 let angle = self.ply_angle(b, d, &ids)?;
-                plies.push(Ply { mid, thickness, angle, output: true });
+                plies.push(Ply {
+                    mid,
+                    thickness,
+                    angle,
+                    output: true,
+                });
             }
             let total: f64 = plies.iter().map(|p| p.thickness).sum();
             PropertyData::Laminate {
@@ -220,7 +279,11 @@ impl Reader {
                 _ => MaterialAngle::Theta(0.0),
             };
             if let Some(e) = self.model.elements.get_mut(&id) {
-                e.extra = ElementExtra::Shell { material_angle: angle, z_offset, corner_thickness: None };
+                e.extra = ElementExtra::Shell {
+                    material_angle: angle,
+                    z_offset,
+                    corner_thickness: None,
+                };
             }
         }
         Ok(())
@@ -247,7 +310,10 @@ impl Reader {
                 Ok(first)
             }
             Some(Orientation::Cs(_)) => {
-                self.warn(format!("line {}: ply orientation \"{name}\" cannot be expressed as an angle; 0 used", d.line));
+                self.warn(format!(
+                    "line {}: ply orientation \"{name}\" cannot be expressed as an angle; 0 used",
+                    d.line
+                ));
                 Ok(0.0)
             }
             None => Err(b.error_at(d, format!("unknown orientation \"{name}\""))),
@@ -267,15 +333,23 @@ impl Reader {
         }
         let mid = self.material_id(b)?;
         let kind = b.req_param("SECTION")?.to_ascii_uppercase();
-        let lines: Vec<DataLine> = b.all_lines().skip_while(|d| d.fields.iter().all(|f| f.is_empty())).collect();
-        let first = lines.first().ok_or_else(|| b.error("a dimension line is required"))?;
+        let lines: Vec<DataLine> = b
+            .all_lines()
+            .skip_while(|d| d.fields.iter().all(|f| f.is_empty()))
+            .collect();
+        let first = lines
+            .first()
+            .ok_or_else(|| b.error("a dimension line is required"))?;
         let dim = |i: usize| b.real(first, i);
         let (constants, shape) = match kind.as_str() {
             "RECT" => section::rect(dim(0)?, dim(1)?),
             "CIRC" => match b.opt_real(first, 1)? {
                 Some(t2) => section::circ(dim(0)?, t2),
                 None => {
-                    self.warn(format!("line {}: one value for a CIRC section is read as the radius", first.line));
+                    self.warn(format!(
+                        "line {}: one value for a CIRC section is read as the radius",
+                        first.line
+                    ));
                     let r = dim(0)?;
                     section::circ(2.0 * r, 2.0 * r)
                 }
@@ -288,16 +362,33 @@ impl Reader {
             }
         };
         let direction = match lines.get(1) {
-            Some(d) if d.fields.iter().any(|f| !f.is_empty()) => [b.real(d, 0)?, b.real(d, 1)?, b.real(d, 2)?],
+            Some(d) if d.fields.iter().any(|f| !f.is_empty()) => {
+                [b.real(d, 0)?, b.real(d, 1)?, b.real(d, 2)?]
+            }
             _ => [0.0, 0.0, -1.0],
         };
         let c = &constants;
         finite(b, &[c.area, c.i1, c.i2, c.i12, c.j])?;
         finite(b, &c.stress_points.concat())?;
         finite(b, shape.as_ref().map_or(&[], |s| &s.dims))?;
-        self.property(b, &ids, PropertyData::Bar { mid, section: constants, k1: None, k2: None, shape });
+        self.property(
+            b,
+            &ids,
+            PropertyData::Bar {
+                mid,
+                section: constants,
+                k1: None,
+                k2: None,
+                shape,
+            },
+        );
         for id in ids {
-            let node = self.model.elements.get(&id).and_then(|e| e.nodes.first()).and_then(|n| self.model.nodes.get(n));
+            let node = self
+                .model
+                .elements
+                .get(&id)
+                .and_then(|e| e.nodes.first())
+                .and_then(|n| self.model.nodes.get(n));
             let local = match node {
                 Some(n) if n.out_cs != 0 => frames
                     .vector_from_basic(n.out_cs, n.xyz, direction)
@@ -326,10 +417,16 @@ impl Reader {
         }
         let ids = self.of_kind(&all, |k| k == ElementKind::Spring);
         self.wrong_kind(b, all.len(), ids.len());
-        let Some(first) = ids.first() else { return Ok(()) };
+        let Some(first) = ids.first() else {
+            return Ok(());
+        };
         let axial = self.spring_types.get(first).is_some_and(|t| t == "SPRINGA");
         let lines: Vec<DataLine> = b.lines().collect();
-        let (dof_line, k_line) = if axial { (None, lines.first()) } else { (lines.first(), lines.get(1)) };
+        let (dof_line, k_line) = if axial {
+            (None, lines.first())
+        } else {
+            (lines.first(), lines.get(1))
+        };
         let k_line = k_line.ok_or_else(|| b.error("a stiffness line is required"))?;
         let k = b.real(k_line, 0)?;
         let (mut dof_a, mut dof_b) = (0, 0);
@@ -343,13 +440,22 @@ impl Reader {
             }
         }
         if lines.len() > if axial { 1 } else { 2 } {
-            self.warn(format!("line {}: *SPRING table has several rows; only the first is used", b.line));
+            self.warn(format!(
+                "line {}: *SPRING table has several rows; only the first is used",
+                b.line
+            ));
         }
         self.property(b, &ids, PropertyData::Spring { k, ge: 0.0, s: 0.0 });
         for id in ids {
             if let Some(e) = self.model.elements.get_mut(&id) {
                 let dof_b = if e.nodes.len() > 1 { dof_b as u8 } else { 0 };
-                e.extra = ElementExtra::Spring { dof_a: dof_a as u8, dof_b, k: None, ge: 0.0, s: 0.0 };
+                e.extra = ElementExtra::Spring {
+                    dof_a: dof_a as u8,
+                    dof_b,
+                    k: None,
+                    ge: 0.0,
+                    s: 0.0,
+                };
             }
         }
         Ok(())
@@ -363,10 +469,15 @@ impl Reader {
         }
         let ids = self.of_kind(&all, |k| k == ElementKind::Mass);
         self.wrong_kind(b, all.len(), ids.len());
-        let d = &b.lines().next().ok_or_else(|| b.error("a mass line is required"))?;
+        let d = &b
+            .lines()
+            .next()
+            .ok_or_else(|| b.error("a mass line is required"))?;
         let value = b.real(d, 0)?;
         for id in ids {
-            if let Some(ElementExtra::Mass { mass, .. }) = self.model.elements.get_mut(&id).map(|e| &mut e.extra) {
+            if let Some(ElementExtra::Mass { mass, .. }) =
+                self.model.elements.get_mut(&id).map(|e| &mut e.extra)
+            {
                 *mass = value;
             }
         }
@@ -375,7 +486,9 @@ impl Reader {
 
     fn next_element_id(&self, preferred: Option<Id>) -> Id {
         let used = |id: Id| {
-            self.model.elements.contains_key(&id) || self.foreign_elements.contains(&id) || self.dcoup.contains_key(&id)
+            self.model.elements.contains_key(&id)
+                || self.foreign_elements.contains(&id)
+                || self.dcoup.contains_key(&id)
         };
         match preferred {
             Some(p) if !used(p) => p,
@@ -385,17 +498,40 @@ impl Reader {
                     self.foreign_elements.iter().next_back(),
                     self.dcoup.keys().next_back(),
                 ];
-                top.iter().flatten().map(|&&i| i).max().unwrap_or(0).saturating_add(1)
+                top.iter()
+                    .flatten()
+                    .map(|&&i| i)
+                    .max()
+                    .unwrap_or(0)
+                    .saturating_add(1)
             }
         }
     }
 
-    fn add_rigid(&mut self, preferred: Option<Id>, independent: Id, dependents: BTreeSet<Id>, dofs: Dofs) {
+    fn add_rigid(
+        &mut self,
+        preferred: Option<Id>,
+        independent: Id,
+        dependents: BTreeSet<Id>,
+        dofs: Dofs,
+    ) {
         let id = self.next_element_id(preferred);
         let mut nodes = vec![independent];
         nodes.extend(dependents.into_iter().filter(|&n| n != independent));
-        let extra = ElementExtra::Rigid { dependent_dofs: dofs, alpha: 0.0 };
-        self.model.elements.insert(id, Element { id, kind: ElementKind::Rigid, pid: 0, nodes, extra });
+        let extra = ElementExtra::Rigid {
+            dependent_dofs: dofs,
+            alpha: 0.0,
+        };
+        self.model.elements.insert(
+            id,
+            Element {
+                id,
+                kind: ElementKind::Rigid,
+                pid: 0,
+                nodes,
+                extra,
+            },
+        );
     }
 
     fn single_node(&self, b: &Block, name: &str) -> Result<Id, Error> {
@@ -403,7 +539,11 @@ impl Reader {
         if let Ok(n) = value.parse() {
             return Ok(n);
         }
-        match self.sets.get(&value.to_ascii_uppercase()).map(|s| (s.nodes.len(), s.nodes.first())) {
+        match self
+            .sets
+            .get(&value.to_ascii_uppercase())
+            .map(|s| (s.nodes.len(), s.nodes.first()))
+        {
             Some((1, Some(&n))) => Ok(n),
             _ => Err(b.error(format!("{name} should be a node or a one-node set"))),
         }
@@ -413,12 +553,18 @@ impl Reader {
         self.check_params(b, &["NSET", "ELSET", "REF NODE", "ROT NODE"]);
         let reference = self.single_node(b, "REF NODE")?;
         let (name, nodes) = if let Some(set) = b.param("NSET") {
-            let s = self.sets.get(&set.to_ascii_uppercase()).ok_or_else(|| b.error(format!("unknown node set \"{set}\"")))?;
+            let s = self
+                .sets
+                .get(&set.to_ascii_uppercase())
+                .ok_or_else(|| b.error(format!("unknown node set \"{set}\"")))?;
             self.budget.charge(b, s.nodes.len())?;
             (set, s.nodes.clone())
         } else {
             let set = b.req_param("ELSET")?;
-            let s = self.sets.get(&set.to_ascii_uppercase()).ok_or_else(|| b.error(format!("unknown element set \"{set}\"")))?;
+            let s = self
+                .sets
+                .get(&set.to_ascii_uppercase())
+                .ok_or_else(|| b.error(format!("unknown element set \"{set}\"")))?;
             let mut nodes = BTreeSet::new();
             for e in s.elements.iter().filter_map(|e| self.model.elements.get(e)) {
                 self.budget.charge(b, e.nodes.len())?;
@@ -436,13 +582,19 @@ impl Reader {
     }
 
     fn coupling(&mut self, b: &Block, kind: Option<&Block>, all: &[&Block]) -> Result<(), Error> {
-        let surface = b.param("SURFACE").map(str::to_ascii_uppercase).and_then(|n| self.surfaces.get(&n).map(|&i| (n, all[i])));
+        let surface = b
+            .param("SURFACE")
+            .map(str::to_ascii_uppercase)
+            .and_then(|n| self.surfaces.get(&n).map(|&i| (n, all[i])));
         let usable = match (&surface, kind) {
             (Some((_, s)), Some(_)) => self.is_node_surface(s) && !b.has("ORIENTATION"),
             _ => false,
         };
         let (Some((surface_name, s)), Some(kind), true) = (surface, kind, usable) else {
-            self.warn(format!("line {}: *COUPLING needs a nodal surface and no orientation; kept as passthrough", b.line));
+            self.warn(format!(
+                "line {}: *COUPLING needs a nodal surface and no orientation; kept as passthrough",
+                b.line
+            ));
             self.keep(b);
             if let Some(k) = kind {
                 self.keep(k);
@@ -458,22 +610,45 @@ impl Reader {
         let mut dofs = Dofs::NONE;
         for ref d in kind.lines() {
             let from = kind.int(d, 0)?;
-            let to = if d.fields.get(1).is_some_and(|f| !f.is_empty()) { kind.int(d, 1)? } else { from };
+            let to = if d.fields.get(1).is_some_and(|f| !f.is_empty()) {
+                kind.int(d, 1)?
+            } else {
+                from
+            };
             for dof in from.max(1)..=to.min(6) {
                 dofs = dofs.with(dof as u8);
             }
         }
-        let preferred = b.param("CONSTRAINT NAME").and_then(|n| id_in_name(n, "SF_C")).or_else(|| id_in_name(&surface_name, "SF_S"));
+        let preferred = b
+            .param("CONSTRAINT NAME")
+            .and_then(|n| id_in_name(n, "SF_C"))
+            .or_else(|| id_in_name(&surface_name, "SF_S"));
         if kind.keyword == "KINEMATIC" {
             self.add_rigid(preferred, reference, nodes, dofs);
         } else {
             let id = self.next_element_id(preferred);
             nodes.remove(&reference);
-            let terms = vec![InterpTerm { weight: 1.0, dofs: Dofs::TRANSLATIONS, nodes: nodes.iter().copied().collect() }];
+            let terms = vec![InterpTerm {
+                weight: 1.0,
+                dofs: Dofs::TRANSLATIONS,
+                nodes: nodes.iter().copied().collect(),
+            }];
             let mut list = vec![reference];
             list.extend(nodes);
-            let extra = ElementExtra::Interp { ref_dofs: dofs, terms };
-            self.model.elements.insert(id, Element { id, kind: ElementKind::Interp, pid: 0, nodes: list, extra });
+            let extra = ElementExtra::Interp {
+                ref_dofs: dofs,
+                terms,
+            };
+            self.model.elements.insert(
+                id,
+                Element {
+                    id,
+                    kind: ElementKind::Interp,
+                    pid: 0,
+                    nodes: list,
+                    extra,
+                },
+            );
         }
         Ok(())
     }
@@ -484,11 +659,20 @@ impl Reader {
         let found: Vec<(Id, Id)> = self
             .sets
             .get(&name)
-            .map(|s| s.elements.iter().filter_map(|e| self.dcoup.get(e).map(|&n| (*e, n))).collect())
+            .map(|s| {
+                s.elements
+                    .iter()
+                    .filter_map(|e| self.dcoup.get(e).map(|&n| (*e, n)))
+                    .collect()
+            })
             .unwrap_or_default();
-        self.budget.charge(b, self.sets.get(&name).map_or(0, |s| s.elements.len()))?;
+        self.budget
+            .charge(b, self.sets.get(&name).map_or(0, |s| s.elements.len()))?;
         let [(id, reference)] = found[..] else {
-            self.warn(format!("line {}: *DISTRIBUTING COUPLING needs one DCOUP3D element; kept as passthrough", b.line));
+            self.warn(format!(
+                "line {}: *DISTRIBUTING COUPLING needs one DCOUP3D element; kept as passthrough",
+                b.line
+            ));
             self.keep(b);
             return Ok(());
         };
@@ -498,13 +682,29 @@ impl Reader {
             let nodes = self.nodes_named(b, d, d.fields[0])?;
             match terms.iter_mut().find(|t| t.weight == weight) {
                 Some(t) => t.nodes.extend(nodes),
-                None => terms.push(InterpTerm { weight, dofs: Dofs::TRANSLATIONS, nodes }),
+                None => terms.push(InterpTerm {
+                    weight,
+                    dofs: Dofs::TRANSLATIONS,
+                    nodes,
+                }),
             }
         }
         let mut list = vec![reference];
         list.extend(terms.iter().flat_map(|t| t.nodes.iter().copied()));
-        let extra = ElementExtra::Interp { ref_dofs: Dofs::TRANSLATIONS, terms };
-        self.model.elements.insert(id, Element { id, kind: ElementKind::Interp, pid: 0, nodes: list, extra });
+        let extra = ElementExtra::Interp {
+            ref_dofs: Dofs::TRANSLATIONS,
+            terms,
+        };
+        self.model.elements.insert(
+            id,
+            Element {
+                id,
+                kind: ElementKind::Interp,
+                pid: 0,
+                nodes: list,
+                extra,
+            },
+        );
         Ok(())
     }
 }

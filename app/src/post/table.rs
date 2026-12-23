@@ -15,8 +15,17 @@ pub struct Data {
 
 /// Collects the values. `only` limits the rows; without it every id any of
 /// the vectors has is listed.
-pub fn build(set: &ResultSet, location: Location, names: &[String], only: Option<&BTreeSet<Id>>) -> Data {
-    let vectors: Vec<_> = names.iter().filter_map(|n| set.vector(n)).filter(|v| v.location == location).collect();
+pub fn build(
+    set: &ResultSet,
+    location: Location,
+    names: &[String],
+    only: Option<&BTreeSet<Id>>,
+) -> Data {
+    let vectors: Vec<_> = names
+        .iter()
+        .filter_map(|n| set.vector(n))
+        .filter(|v| v.location == location)
+        .collect();
     let ids: Vec<Id> = match only {
         Some(chosen) => chosen.iter().copied().collect(),
         None => {
@@ -24,30 +33,49 @@ pub fn build(set: &ResultSet, location: Location, names: &[String], only: Option
             all.into_iter().collect()
         }
     };
-    let columns = vectors.iter().map(|v| ids.iter().map(|id| v.get(*id).unwrap_or(f64::NAN)).collect()).collect();
+    let columns = vectors
+        .iter()
+        .map(|v| {
+            ids.iter()
+                .map(|id| v.get(*id).unwrap_or(f64::NAN))
+                .collect()
+        })
+        .collect();
     let first = match location {
         Location::Node => "Node",
         Location::Element => "Element",
     };
-    let headers = std::iter::once(first.to_string()).chain(vectors.iter().map(|v| v.name.clone())).collect();
-    Data { headers, ids, columns }
+    let headers = std::iter::once(first.to_string())
+        .chain(vectors.iter().map(|v| v.name.clone()))
+        .collect();
+    Data {
+        headers,
+        ids,
+        columns,
+    }
 }
 
 /// Row indices in display order. `sort` is (column, ascending), column 0 being
 /// the id. Rows without a value come last either way.
 pub fn order(data: &Data, sort: Option<(usize, bool)>) -> Vec<u32> {
     let mut rows: Vec<u32> = (0..u32::try_from(data.ids.len()).unwrap_or(u32::MAX)).collect();
-    let Some((column, up)) = sort else { return rows };
+    let Some((column, up)) = sort else {
+        return rows;
+    };
     if column == 0 {
         if !up {
             rows.reverse();
         }
         return rows;
     }
-    let Some(values) = data.columns.get(column - 1) else { return rows };
+    let Some(values) = data.columns.get(column - 1) else {
+        return rows;
+    };
     rows.sort_by(|&a, &b| {
         let (x, y) = (values[a as usize], values[b as usize]);
-        x.is_nan().cmp(&y.is_nan()).then_with(|| if up { x.total_cmp(&y) } else { y.total_cmp(&x) })
+        x.is_nan()
+            .cmp(&y.is_nan())
+            .then_with(|| if up { x.total_cmp(&y) } else { y.total_cmp(&x) })
     });
     rows
 }
@@ -63,7 +91,13 @@ pub struct Stats {
 
 /// Over the finite values; `None` when there are none.
 pub fn stats(values: &[f64]) -> Option<Stats> {
-    let mut s = Stats { count: 0, min: f64::INFINITY, max: f64::NEG_INFINITY, sum: 0.0, average: 0.0 };
+    let mut s = Stats {
+        count: 0,
+        min: f64::INFINITY,
+        max: f64::NEG_INFINITY,
+        sum: 0.0,
+        average: 0.0,
+    };
     for &v in values.iter().filter(|v| v.is_finite()) {
         s.count += 1;
         s.min = s.min.min(v);
@@ -88,7 +122,12 @@ fn field(text: &str, separator: char) -> String {
 /// empty fields.
 pub fn text(data: &Data, rows: &[u32], separator: char) -> String {
     let sep = separator.to_string();
-    let mut out = data.headers.iter().map(|h| field(h, separator)).collect::<Vec<_>>().join(&sep);
+    let mut out = data
+        .headers
+        .iter()
+        .map(|h| field(h, separator))
+        .collect::<Vec<_>>()
+        .join(&sep);
     out.push_str("\r\n");
     for &r in rows {
         let r = r as usize;
@@ -122,7 +161,10 @@ mod tests {
             title: "s".into(),
             subcase: 1,
             kind: ResultKind::Static,
-            vectors: vec![v("a,b", vec![1, 2, 3], vec![3.0, -1.0, 4.0]), v("c", vec![2], vec![f64::NAN])],
+            vectors: vec![
+                v("a,b", vec![1, 2, 3], vec![3.0, -1.0, 4.0]),
+                v("c", vec![2], vec![f64::NAN]),
+            ],
         }
     }
 
@@ -135,15 +177,32 @@ mod tests {
         assert_eq!(order(&d, Some((1, false))), [2, 0, 1]);
         assert_eq!(order(&d, Some((0, false))), [2, 1, 0]);
         let s = stats(&d.columns[0]);
-        assert_eq!(s, Some(Stats { count: 3, min: -1.0, max: 4.0, sum: 6.0, average: 2.0 }));
+        assert_eq!(
+            s,
+            Some(Stats {
+                count: 3,
+                min: -1.0,
+                max: 4.0,
+                sum: 6.0,
+                average: 2.0
+            })
+        );
         assert_eq!(stats(&d.columns[1]), None);
     }
 
     #[test]
     fn csv_text_quotes_headings_and_leaves_missing_values_empty() {
         let only = BTreeSet::from([2, 9]);
-        let d = build(&set(), Location::Node, &["a,b".into(), "c".into()], Some(&only));
-        assert_eq!(text(&d, &order(&d, None), ','), "Node,\"a,b\",c\r\n2,-1,\r\n9,,\r\n");
+        let d = build(
+            &set(),
+            Location::Node,
+            &["a,b".into(), "c".into()],
+            Some(&only),
+        );
+        assert_eq!(
+            text(&d, &order(&d, None), ','),
+            "Node,\"a,b\",c\r\n2,-1,\r\n9,,\r\n"
+        );
         assert_eq!(text(&d, &[0], '\t'), "Node\ta,b\tc\r\n2\t-1\t\r\n");
     }
 }

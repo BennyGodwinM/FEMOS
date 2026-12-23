@@ -75,7 +75,12 @@ fn write_record(folder: &Path, record: &Value) -> Result<(), String> {
 fn record(spec: &Spec, deck: &Path, started: log::Stamp) -> Value {
     let a = &spec.analysis;
     let inherited: BTreeMap<String, String> = std::env::vars_os()
-        .map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned()))
+        .map(|(k, v)| {
+            (
+                k.to_string_lossy().into_owned(),
+                v.to_string_lossy().into_owned(),
+            )
+        })
         .filter(|(k, _)| k.starts_with("OMP_") || k.starts_with("CCX_"))
         .collect();
     json!({
@@ -120,7 +125,13 @@ pub fn run(spec: Spec, cancel: &AtomicBool, send: &mut dyn FnMut(Msg)) {
     let mut config = spec.config.clone();
     // Run exactly the program that was checked and allowed.
     config.executable = Some(spec.program.path.clone());
-    let made = Job::new(&spec.registry, spec.model.clone(), spec.analysis.clone(), config, spec.settings.clone());
+    let made = Job::new(
+        &spec.registry,
+        spec.model.clone(),
+        spec.analysis.clone(),
+        config,
+        spec.settings.clone(),
+    );
     let mut job = match made {
         Ok(j) => j,
         Err(e) => return fail(e.to_string(), started, send),
@@ -159,8 +170,12 @@ pub fn run(spec: Spec, cancel: &AtomicBool, send: &mut dyn FnMut(Msg)) {
     kept["exit_code"] = json!(outcome.exit_code);
     kept["status"] = json!(status_word(&outcome));
     kept["errors"] = json!(outcome.status.errors);
-    let warnings: Vec<&String> =
-        outcome.deck_warnings.iter().chain(&outcome.status.warnings).chain(&outcome.reader_warnings).collect();
+    let warnings: Vec<&String> = outcome
+        .deck_warnings
+        .iter()
+        .chain(&outcome.status.warnings)
+        .chain(&outcome.reader_warnings)
+        .collect();
     kept["warnings"] = json!(warnings);
     if let Err(e) = write_record(&folder, &kept) {
         notes.push(format!("job.json was not written: {e}"));
@@ -168,7 +183,13 @@ pub fn run(spec: Spec, cancel: &AtomicBool, send: &mut dyn FnMut(Msg)) {
     if let Some(root) = folder.parent() {
         notes.extend(retain(root, spec.keep_jobs, &folder));
     }
-    send(Msg::Done(Box::new(Done { outcome, program: Some(spec.program.clone()), version, started, notes })));
+    send(Msg::Done(Box::new(Done {
+        outcome,
+        program: Some(spec.program.clone()),
+        version,
+        started,
+        notes,
+    })));
 }
 
 /// A job that could not be set up at all.
@@ -186,7 +207,13 @@ fn fail(why: String, started: log::Stamp, send: &mut dyn FnMut(Msg)) {
         exit_code: None,
     };
     outcome.status.errors.push(why);
-    send(Msg::Done(Box::new(Done { outcome, program: None, version: None, started, notes: Vec::new() })));
+    send(Msg::Done(Box::new(Done {
+        outcome,
+        program: None,
+        version: None,
+        started,
+        notes: Vec::new(),
+    })));
 }
 
 /// Removes the oldest finished job folders beyond `keep` (0 keeps all). Only
@@ -195,11 +222,21 @@ pub fn retain(root: &Path, keep: u32, current: &Path) -> Vec<String> {
     if keep == 0 {
         return Vec::new();
     }
-    let Ok(entries) = std::fs::read_dir(root) else { return Vec::new() };
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return Vec::new();
+    };
     let mut jobs: Vec<(bool, String, PathBuf)> = Vec::new();
-    for dir in entries.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.is_dir()) {
-        let Ok(text) = std::fs::read_to_string(dir.join(RECORD)) else { continue };
-        let Ok(v) = serde_json::from_str::<Value>(&text) else { continue };
+    for dir in entries
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.is_dir())
+    {
+        let Ok(text) = std::fs::read_to_string(dir.join(RECORD)) else {
+            continue;
+        };
+        let Ok(v) = serde_json::from_str::<Value>(&text) else {
+            continue;
+        };
         if v.get(MARK).is_none() || v["status"] == "running" {
             continue;
         }
@@ -211,8 +248,14 @@ pub fn retain(root: &Path, keep: u32, current: &Path) -> Vec<String> {
     let mut notes = Vec::new();
     for (_, _, dir) in jobs.into_iter().skip(keep as usize) {
         match std::fs::remove_dir_all(&dir) {
-            Ok(()) => notes.push(format!("Old job folder removed (retention setting): {}", dir.display())),
-            Err(e) => notes.push(format!("Old job folder {} was not removed: {e}", dir.display())),
+            Ok(()) => notes.push(format!(
+                "Old job folder removed (retention setting): {}",
+                dir.display()
+            )),
+            Err(e) => notes.push(format!(
+                "Old job folder {} was not removed: {e}",
+                dir.display()
+            )),
         }
     }
     notes
@@ -225,7 +268,10 @@ pub fn traced_title(set: &ResultSet, solver: &str, done: &Done) -> String {
     let when = done.started.long();
     let when = when.get(..16).unwrap_or(&when);
     let version = done.version.as_deref().unwrap_or("(version not reported)");
-    let trace = format!("[{solver} {version}, {when}, {:.1} s]", done.outcome.duration.as_secs_f64());
+    let trace = format!(
+        "[{solver} {version}, {when}, {:.1} s]",
+        done.outcome.duration.as_secs_f64()
+    );
     let title = set.title.trim();
     let cut = match set.kind {
         ResultKind::Mode { .. } => title.ends_with(" Hz").then(|| title.rfind(", ")).flatten(),

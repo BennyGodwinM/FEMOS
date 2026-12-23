@@ -76,7 +76,10 @@ fn parse_args(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args
             "--help" | "-h" => out.help = true,
             "--crash-test" => {
                 let kind = value()?.to_string_lossy().into_owned();
-                out.crash_test = Some(crash::Test::from_key(&kind).ok_or_else(|| format!("unknown crash test '{kind}'"))?);
+                out.crash_test = Some(
+                    crash::Test::from_key(&kind)
+                        .ok_or_else(|| format!("unknown crash test '{kind}'"))?,
+                );
             }
             "--results" => out.results.push(value()?.into()),
             "--solvers" => out.solvers.push(value()?.into()),
@@ -84,19 +87,25 @@ fn parse_args(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args
             "--allow" => out.allow.push(value()?.into()),
             "--arg" => {
                 let pair = value()?.to_string_lossy().into_owned();
-                let (name, v) = pair.split_once('=').ok_or_else(|| format!("--arg wants name=value, not '{pair}'"))?;
+                let (name, v) = pair
+                    .split_once('=')
+                    .ok_or_else(|| format!("--arg wants name=value, not '{pair}'"))?;
                 out.run_args.push((name.to_string(), v.to_string()));
             }
             "--analyze" => {
                 let which = value()?.to_string_lossy().into_owned();
                 out.analyze.push(match which.as_str() {
                     "all" => solve::Which::All,
-                    id => solve::Which::One(id.parse().map_err(|_| format!("--analyze wants an analysis id or all, not '{id}'"))?),
+                    id => solve::Which::One(id.parse().map_err(|_| {
+                        format!("--analyze wants an analysis id or all, not '{id}'")
+                    })?),
                 });
             }
             "--settings" => out.settings = Some(value()?.into()),
             "--shot" => out.shot = Some(value()?.into()),
-            "--show" => out.show.extend(shot::parse_show(&value()?.to_string_lossy())?),
+            "--show" => out
+                .show
+                .extend(shot::parse_show(&value()?.to_string_lossy())?),
             "--theme" => {
                 out.theme = Some(match value()?.to_string_lossy().as_ref() {
                     "dark" => ThemeChoice::Dark,
@@ -115,16 +124,28 @@ fn parse_args(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args
 /// The logo tile from `assets`, for the window and the taskbar.
 fn window_icon() -> eframe::egui::IconData {
     icons::logo(icons::LOGO_256)
-        .map(|(width, height, rgba)| eframe::egui::IconData { rgba, width, height })
+        .map(|(width, height, rgba)| eframe::egui::IconData {
+            rgba,
+            width,
+            height,
+        })
         .unwrap_or_default()
 }
 /// Settings come from `--settings`, else `%APPDATA%`. A picture run never
 /// writes them, and without `--settings` does not read the user's either.
 fn startup_state(args: &Args) -> state::AppState {
     let picture = args.shot.is_some();
-    let read_from = args.settings.clone().or_else(|| if picture { None } else { Settings::default_path() });
+    let read_from = args.settings.clone().or_else(|| {
+        if picture {
+            None
+        } else {
+            Settings::default_path()
+        }
+    });
     // A company's defaults file beside the program lies under the user's own.
-    let defaults = std::env::current_exe().ok().map(|p| p.with_file_name(settings::DEFAULTS_FILE));
+    let defaults = std::env::current_exe()
+        .ok()
+        .map(|p| p.with_file_name(settings::DEFAULTS_FILE));
     let defaults = defaults.filter(|_| !picture || read_from.is_some());
     let (settings, warning) = Settings::load_layered(defaults.as_deref(), read_from.as_deref());
     // A scripted run changes nothing of the user's.
@@ -132,9 +153,18 @@ fn startup_state(args: &Args) -> state::AppState {
     let write_to = if picture || scripted { None } else { read_from };
     let mut s = state::AppState::new(settings, write_to);
     s.theme_override = args.theme;
-    s.script.allow = args.allow.iter().map(|d| std::path::absolute(d).unwrap_or_else(|_| d.clone())).collect();
-    s.solve.solver_dirs = args.solvers.iter().map(|d| std::path::absolute(d).unwrap_or_else(|_| d.clone())).collect();
-    s.log.info(format!("Stressfield {} ready.", env!("CARGO_PKG_VERSION")));
+    s.script.allow = args
+        .allow
+        .iter()
+        .map(|d| std::path::absolute(d).unwrap_or_else(|_| d.clone()))
+        .collect();
+    s.solve.solver_dirs = args
+        .solvers
+        .iter()
+        .map(|d| std::path::absolute(d).unwrap_or_else(|_| d.clone()))
+        .collect();
+    s.log
+        .info(format!("Stressfield {} ready.", env!("CARGO_PKG_VERSION")));
     if let Some(w) = warning {
         s.log.warn(w);
     }
@@ -178,16 +208,27 @@ fn start_safety(s: &mut state::AppState, args: &Args) {
     let safety = &s.settings.safety;
     crash::set_folder(safety.crash_folder(), safety.crash_log_lines as usize);
     match safety.log_folder() {
-        Some(dir) => s.log.attach(log::LogFile::new(dir, u64::from(safety.log_max_kb) * 1024, safety.log_files)),
-        None => s.log.warn("LOCALAPPDATA is not set and no log folder is given; no log file is kept."),
+        Some(dir) => s.log.attach(log::LogFile::new(
+            dir,
+            u64::from(safety.log_max_kb) * 1024,
+            safety.log_files,
+        )),
+        None => s
+            .log
+            .warn("LOCALAPPDATA is not set and no log folder is given; no log file is kept."),
     }
-    match folder.ok_or_else(|| "LOCALAPPDATA is not set and no folder is given".into()).and_then(recovery::Recovery::start) {
+    match folder
+        .ok_or_else(|| "LOCALAPPDATA is not set and no folder is given".into())
+        .and_then(recovery::Recovery::start)
+    {
         Ok(mut r) => {
             r.scan();
             r.dialog = !r.orphans.is_empty();
             s.recovery = Some(Box::new(r));
         }
-        Err(e) => s.log.error(format!("Autosave and crash recovery are off: {e}")),
+        Err(e) => s
+            .log
+            .error(format!("Autosave and crash recovery are off: {e}")),
     }
 }
 
@@ -223,31 +264,56 @@ fn main() -> ExitCode {
     let mut analyzed = true;
     if !args.analyze.is_empty() {
         // On this thread, so the results are there for what follows.
-        let Some(ok) = crash::guard(|| solve::run_blocking(&mut state, &args.analyze)) else { crash::die(None) };
+        let Some(ok) = crash::guard(|| solve::run_blocking(&mut state, &args.analyze)) else {
+            crash::die(None)
+        };
         analyzed = ok;
         print_log(&state);
         if args.shot.is_none() && args.run.is_none() {
-            return if analyzed { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+            return if analyzed {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            };
         }
     }
     let mut scripted = true;
     if let Some(path) = &args.run {
         // A model that could not be read must not go unnoticed.
-        let unread = state.log.entries.iter().any(|e| e.level == log::Level::Error);
+        let unread = state
+            .log
+            .entries
+            .iter()
+            .any(|e| e.level == log::Level::Error);
         if unread {
             print_log(&state);
         }
-        let Some(ok) = crash::guard(|| !unread && script::cli::run(&mut state, path, &args.run_args)) else { crash::die(None) };
+        let Some(ok) =
+            crash::guard(|| !unread && script::cli::run(&mut state, path, &args.run_args))
+        else {
+            crash::die(None)
+        };
         scripted = ok;
         if args.shot.is_none() {
-            return if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+            return if ok {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            };
         }
     }
     let force_menu = shot::apply(&mut state, &args.show);
     let failed: Arc<Mutex<Option<String>>> = Arc::default();
-    let shot = args.shot.clone().map(|p| shot::Shot::new(p, failed.clone()));
+    let shot = args
+        .shot
+        .clone()
+        .map(|p| shot::Shot::new(p, failed.clone()));
 
-    let size = if shot.is_some() { [1440.0, 880.0] } else { state.settings.layout.window };
+    let size = if shot.is_some() {
+        [1440.0, 880.0]
+    } else {
+        state.settings.layout.window
+    };
     let viewport = eframe::egui::ViewportBuilder::default()
         .with_title("Stressfield")
         .with_app_id("stressfield")
@@ -307,7 +373,10 @@ mod tests {
     #[test]
     fn command_line() {
         let a = args(&["m.sfm", "--demo", "--theme", "light", "--shot", "x.png"]);
-        assert!(a.is_ok_and(|a| a.demo && a.theme == Some(ThemeChoice::Light) && a.file.is_some() && a.shot.is_some()));
+        assert!(a.is_ok_and(|a| a.demo
+            && a.theme == Some(ThemeChoice::Light)
+            && a.file.is_some()
+            && a.shot.is_some()));
         assert!(args(&["--theme", "blue"]).is_err());
         assert!(args(&["--shot"]).is_err());
         assert!(args(&["--nope"]).is_err());
@@ -315,8 +384,12 @@ mod tests {
 
     #[test]
     fn a_picture_run_never_writes_settings() {
-        let path = std::env::temp_dir().join(format!("stressfield-pic-{}.json", std::process::id()));
-        for a in [args(&["--shot", "x.png", "--demo"]), args(&["--shot", "x.png", "--settings", &path.to_string_lossy()])] {
+        let path =
+            std::env::temp_dir().join(format!("stressfield-pic-{}.json", std::process::id()));
+        for a in [
+            args(&["--shot", "x.png", "--demo"]),
+            args(&["--shot", "x.png", "--settings", &path.to_string_lossy()]),
+        ] {
             let s = startup_state(&a.unwrap_or_default());
             assert_eq!(s.settings_path, None);
         }
@@ -326,12 +399,24 @@ mod tests {
         let d = safeio::test_dir::TestDir::new("picture");
         let mut settings = Settings::default();
         let folder = |n: &str| d.path(n).display().to_string();
-        (settings.safety.recovery_dir, settings.safety.log_dir, settings.safety.crash_dir) =
-            (folder("recovery"), folder("logs"), folder("crashes"));
+        (
+            settings.safety.recovery_dir,
+            settings.safety.log_dir,
+            settings.safety.crash_dir,
+        ) = (folder("recovery"), folder("logs"), folder("crashes"));
         let file = d.path("settings.json");
         assert_eq!(settings.save(&file), Ok(()));
         for show in ["about", "recovery"] {
-            let a = args(&["--shot", "x.png", "--demo", "--show", show, "--settings", &file.to_string_lossy()]).unwrap_or_default();
+            let a = args(&[
+                "--shot",
+                "x.png",
+                "--demo",
+                "--show",
+                show,
+                "--settings",
+                &file.to_string_lossy(),
+            ])
+            .unwrap_or_default();
             let mut s = startup_state(&a);
             start_safety(&mut s, &a);
             s.log.info("in a picture run");
@@ -344,7 +429,8 @@ mod tests {
 
     #[test]
     fn an_empty_start_is_empty() {
-        let path = std::env::temp_dir().join(format!("stressfield-empty-{}.json", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("stressfield-empty-{}.json", std::process::id()));
         let s = startup_state(&args(&["--settings", &path.to_string_lossy()]).unwrap_or_default());
         assert!(s.doc.model.nodes.is_empty() && !s.doc.dirty());
     }

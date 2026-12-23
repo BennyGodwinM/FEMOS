@@ -21,14 +21,22 @@ fn buckling() -> Analysis {
 #[test]
 fn another_buckling_method_writes_eigr() {
     let (model, a, options) = (Model::default(), buckling(), Options::default());
-    let deck = write_bdf_solution(&model, Some(&a), &options, Some("MGIV")).unwrap().text;
-    assert!(deck.lines().any(|l| l.starts_with("EIGR ") && l.contains("MGIV")), "{deck}");
+    let deck = write_bdf_solution(&model, Some(&a), &options, Some("MGIV"))
+        .unwrap()
+        .text;
+    assert!(
+        deck.lines()
+            .any(|l| l.starts_with("EIGR ") && l.contains("MGIV")),
+        "{deck}"
+    );
 }
 
 #[test]
 fn no_method_leaves_the_deck_as_before() {
     let (model, a, options) = (Model::default(), buckling(), Options::default());
-    let deck = write_bdf_solution(&model, Some(&a), &options, None).unwrap().text;
+    let deck = write_bdf_solution(&model, Some(&a), &options, None)
+        .unwrap()
+        .text;
     assert_eq!(deck, write_bdf(&model, Some(&a), &options).unwrap());
     assert!(!deck.contains("MGIV"));
 }

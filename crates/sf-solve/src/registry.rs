@@ -122,7 +122,9 @@ impl RunFiles {
 }
 
 fn read_lossy(path: &Path) -> Option<String> {
-    std::fs::read(path).ok().map(|b| String::from_utf8_lossy(&b).into_owned())
+    std::fs::read(path)
+        .ok()
+        .map(|b| String::from_utf8_lossy(&b).into_owned())
 }
 
 /// A solver. Adding one means one module with one implementation of this.
@@ -134,7 +136,12 @@ pub trait Solver: Send + Sync {
     /// [`SolverDef`] are checked by the caller.
     fn check(&self, model: &Model, analysis: &Analysis, settings: &JobSettings) -> Vec<Issue>;
 
-    fn write_deck(&self, model: &Model, analysis: &Analysis, settings: &JobSettings) -> Result<DeckText, Error>;
+    fn write_deck(
+        &self,
+        model: &Model,
+        analysis: &Analysis,
+        settings: &JobSettings,
+    ) -> Result<DeckText, Error>;
 
     /// Environment variables set unless the user's configuration says otherwise.
     fn default_environment(&self) -> Vec<(String, String)> {
@@ -148,7 +155,11 @@ pub trait Solver: Send + Sync {
     fn status(&self, files: &RunFiles, stdout: &str, exit_code: Option<i32>) -> JobStatus;
 
     /// Results on the model's ids, in the basic system, with reader warnings.
-    fn read_results(&self, files: &RunFiles, model: &Model) -> Result<(Results, Vec<String>), String>;
+    fn read_results(
+        &self,
+        files: &RunFiles,
+        model: &Model,
+    ) -> Result<(Results, Vec<String>), String>;
 }
 
 /// The solvers on offer.
@@ -160,7 +171,9 @@ pub struct Registry {
 impl Registry {
     /// MYSTRAN and CalculiX.
     pub fn builtin() -> Registry {
-        Registry { solvers: vec![Arc::new(Mystran), Arc::new(CalculiX)] }
+        Registry {
+            solvers: vec![Arc::new(Mystran), Arc::new(CalculiX)],
+        }
     }
 
     /// Adds a solver, replacing one with the same key.

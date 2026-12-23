@@ -23,9 +23,11 @@ impl Canvas<'_> {
             return c;
         }
         let k = self.strength.clamp(0.0, 1.0);
-        let luma = (0.3 * f32::from(c.r()) + 0.59 * f32::from(c.g()) + 0.11 * f32::from(c.b())) as u8;
+        let luma =
+            (0.3 * f32::from(c.r()) + 0.59 * f32::from(c.g()) + 0.11 * f32::from(c.b())) as u8;
         // Keep some hue, then sink the result towards the background.
-        c.lerp_to_gamma(Color32::from_gray(luma), 1.0 - k).lerp_to_gamma(self.ground, (1.0 - k) * 0.55)
+        c.lerp_to_gamma(Color32::from_gray(luma), 1.0 - k)
+            .lerp_to_gamma(self.ground, (1.0 - k) * 0.55)
     }
 
     fn width_px(&self, w: f32) -> f32 {
@@ -40,7 +42,10 @@ impl Canvas<'_> {
             let px = if centre { px.floor() + 0.5 } else { px.round() };
             px / self.ppp
         };
-        pos2(snap(self.min.x + p.0 * self.unit), snap(self.min.y + p.1 * self.unit))
+        pos2(
+            snap(self.min.x + p.0 * self.unit),
+            snap(self.min.y + p.1 * self.unit),
+        )
     }
 
     fn points(&self, pts: &[P], centre: bool) -> Vec<Pos2> {
@@ -49,7 +54,10 @@ impl Canvas<'_> {
 
     fn stroke(&self, c: Color32, w: f32) -> (Stroke, bool) {
         let px = self.width_px(w);
-        (Stroke::new(px / self.ppp, self.colour(c)), px as i32 % 2 == 1)
+        (
+            Stroke::new(px / self.ppp, self.colour(c)),
+            px as i32 % 2 == 1,
+        )
     }
 
     pub fn line(&self, pts: &[P], c: Color32, w: f32) {
@@ -59,18 +67,27 @@ impl Canvas<'_> {
 
     pub fn closed(&self, pts: &[P], c: Color32, w: f32) {
         let (s, centre) = self.stroke(c, w);
-        self.painter.add(Shape::closed_line(self.points(pts, centre), s));
+        self.painter
+            .add(Shape::closed_line(self.points(pts, centre), s));
     }
 
     /// Fills a convex outline given clockwise or anticlockwise.
     pub fn fill(&self, pts: &[P], c: Color32) {
-        self.painter.add(Shape::convex_polygon(self.points(pts, false), self.colour(c), Stroke::NONE));
+        self.painter.add(Shape::convex_polygon(
+            self.points(pts, false),
+            self.colour(c),
+            Stroke::NONE,
+        ));
     }
 
     /// A filled convex outline with an edge.
     pub fn poly(&self, pts: &[P], fill: Color32, edge: Color32) {
         let (s, centre) = self.stroke(edge, 1.0);
-        self.painter.add(Shape::convex_polygon(self.points(pts, centre), self.colour(fill), s));
+        self.painter.add(Shape::convex_polygon(
+            self.points(pts, centre),
+            self.colour(fill),
+            s,
+        ));
     }
 
     pub fn rect(&self, x0: f32, y0: f32, x1: f32, y1: f32, fill: Color32) {
@@ -83,7 +100,8 @@ impl Canvas<'_> {
 
     pub fn disc(&self, c: P, r: f32, fill: Color32) {
         let centre = self.min + egui::vec2(c.0 * self.unit, c.1 * self.unit);
-        self.painter.circle_filled(centre, r * self.unit, self.colour(fill));
+        self.painter
+            .circle_filled(centre, r * self.unit, self.colour(fill));
     }
 
     pub fn ring(&self, c: P, r: f32, col: Color32, w: f32) {
@@ -120,7 +138,14 @@ impl Canvas<'_> {
         let (ux, uy) = (dx / len, dy / len);
         let base = (tip.0 - ux * size, tip.1 - uy * size);
         let half = size * 0.62;
-        self.fill(&[tip, (base.0 - uy * half, base.1 + ux * half), (base.0 + uy * half, base.1 - ux * half)], c);
+        self.fill(
+            &[
+                tip,
+                (base.0 - uy * half, base.1 + ux * half),
+                (base.0 + uy * half, base.1 - ux * half),
+            ],
+            c,
+        );
     }
 
     pub fn arrow(&self, from: P, tip: P, c: Color32, w: f32, size: f32) {

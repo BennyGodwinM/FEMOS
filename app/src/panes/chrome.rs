@@ -67,7 +67,8 @@ impl ChromeSettings {
         }
     }
     pub fn sanitise(&mut self) {
-        let clamp = |v: f32, lo: f32, hi: f32, d: f32| if v.is_finite() { v.clamp(lo, hi) } else { d };
+        let clamp =
+            |v: f32, lo: f32, hi: f32, d: f32| if v.is_finite() { v.clamp(lo, hi) } else { d };
         self.caption_height = clamp(self.caption_height, 18.0, 40.0, 22.0);
         self.splitter_width = clamp(self.splitter_width, 0.0, 12.0, 4.0);
         self.tree_icon_size = clamp(self.tree_icon_size, 12.0, 28.0, 16.0);
@@ -76,33 +77,40 @@ impl ChromeSettings {
 }
 
 pub fn preferences(ui: &mut egui::Ui, c: &mut ChromeSettings) {
-    egui::Grid::new("chrome").num_columns(2).spacing([12.0, 4.0]).show(ui, |ui| {
-        for (label, v, range) in [
-            ("Caption bar height", &mut c.caption_height, 18.0..=40.0),
-            ("Splitter width", &mut c.splitter_width, 0.0..=12.0),
-            ("Tree icon size", &mut c.tree_icon_size, 12.0..=28.0),
-            ("Property name column", &mut c.property_label_width, 90.0..=320.0),
-        ] {
-            ui.label(label);
-            ui.add(egui::Slider::new(v, range).step_by(1.0));
+    egui::Grid::new("chrome")
+        .num_columns(2)
+        .spacing([12.0, 4.0])
+        .show(ui, |ui| {
+            for (label, v, range) in [
+                ("Caption bar height", &mut c.caption_height, 18.0..=40.0),
+                ("Splitter width", &mut c.splitter_width, 0.0..=12.0),
+                ("Tree icon size", &mut c.tree_icon_size, 12.0..=28.0),
+                (
+                    "Property name column",
+                    &mut c.property_label_width,
+                    90.0..=320.0,
+                ),
+            ] {
+                ui.label(label);
+                ui.add(egui::Slider::new(v, range).step_by(1.0));
+                ui.end_row();
+            }
+            ui.label("Model Info tree lines");
+            ui.checkbox(&mut c.tree_lines, "");
             ui.end_row();
-        }
-        ui.label("Model Info tree lines");
-        ui.checkbox(&mut c.tree_lines, "");
-        ui.end_row();
-        ui.label("Alternate row tint");
-        ui.checkbox(&mut c.row_tint, "");
-        ui.end_row();
-        for (label, v) in [
-            ("Model Info pinned", &mut c.pinned_left),
-            ("Right panes pinned", &mut c.pinned_right),
-            ("Bottom panes pinned", &mut c.pinned_bottom),
-        ] {
-            ui.label(label);
-            ui.checkbox(v, "");
+            ui.label("Alternate row tint");
+            ui.checkbox(&mut c.row_tint, "");
             ui.end_row();
-        }
-    });
+            for (label, v) in [
+                ("Model Info pinned", &mut c.pinned_left),
+                ("Right panes pinned", &mut c.pinned_right),
+                ("Bottom panes pinned", &mut c.pinned_bottom),
+            ] {
+                ui.label(label);
+                ui.checkbox(v, "");
+                ui.end_row();
+            }
+        });
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         if ui.button("Restore layout defaults").clicked() {
@@ -130,7 +138,8 @@ fn active_id() -> egui::Id {
 
 /// The pane last clicked in; its caption takes the accent colour.
 pub fn active_pane(ctx: &egui::Context) -> Pane {
-    ctx.data(|d| d.get_temp(active_id())).unwrap_or(Pane::ModelInfo)
+    ctx.data(|d| d.get_temp(active_id()))
+        .unwrap_or(Pane::ModelInfo)
 }
 
 /// Marks `pane` active when the pointer was pressed inside `rect`.
@@ -147,7 +156,8 @@ fn caption_button(ui: &mut egui::Ui, rect: egui::Rect, icon: Icon, label: &str) 
     let r = ui.interact(rect, ui.scope_id().with(label), Sense::click());
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     if r.hovered() {
-        ui.painter().rect_filled(rect, 2.0, ui.visuals().widgets.hovered.weak_bg_fill);
+        ui.painter()
+            .rect_filled(rect, 2.0, ui.visuals().widgets.hovered.weak_bg_fill);
     }
     icons::paint(ui.painter(), rect.shrink(2.0), icon, true);
     r.on_hover_text(label).clicked()
@@ -160,23 +170,42 @@ pub struct CaptionClick {
 }
 
 /// A pane's caption bar: icon, title, pin and close.
-pub fn caption(ui: &mut egui::Ui, p: &Palette, pane: Pane, height: f32, active: bool, pinned: bool) -> CaptionClick {
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height), Sense::hover());
-    let (fill, text) = if active { (p.caption_active, p.caption_active_text) } else { (p.caption, p.caption_text) };
+pub fn caption(
+    ui: &mut egui::Ui,
+    p: &Palette,
+    pane: Pane,
+    height: f32,
+    active: bool,
+    pinned: bool,
+) -> CaptionClick {
+    let (rect, _) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), height), Sense::hover());
+    let (fill, text) = if active {
+        (p.caption_active, p.caption_active_text)
+    } else {
+        (p.caption, p.caption_text)
+    };
     ui.painter().rect_filled(rect, 0.0, rgb(fill));
-    let icon = egui::Rect::from_center_size(egui::pos2(rect.left() + 13.0, rect.center().y), egui::Vec2::splat(16.0));
+    let icon = egui::Rect::from_center_size(
+        egui::pos2(rect.left() + 13.0, rect.center().y),
+        egui::Vec2::splat(16.0),
+    );
     icons::paint(ui.painter(), icon, pane_icon(pane), true);
     let size = egui::TextStyle::Body.resolve(ui.style()).size;
-    ui.painter_at(rect.with_max_x(rect.right() - 2.0 * height)).text(
-        egui::pos2(rect.left() + 25.0, rect.center().y),
-        Align2::LEFT_CENTER,
-        pane.label(),
-        FontId::proportional(size),
-        rgb(text),
-    );
+    ui.painter_at(rect.with_max_x(rect.right() - 2.0 * height))
+        .text(
+            egui::pos2(rect.left() + 25.0, rect.center().y),
+            Align2::LEFT_CENTER,
+            pane.label(),
+            FontId::proportional(size),
+            rgb(text),
+        );
     let side = (height - 4.0).min(20.0);
     let button = |slot: f32| {
-        let c = egui::pos2(rect.right() - 3.0 - side / 2.0 - slot * (side + 2.0), rect.center().y);
+        let c = egui::pos2(
+            rect.right() - 3.0 - side / 2.0 - slot * (side + 2.0),
+            rect.center().y,
+        );
         egui::Rect::from_center_size(c, egui::Vec2::splat(side))
     };
     // On the accent bar the pale outline icons stay readable in both themes.
@@ -189,36 +218,95 @@ pub fn caption(ui: &mut egui::Ui, p: &Palette, pane: Pane, height: f32, active: 
     let pin_label = format!("{} {}", if pinned { "Unpin" } else { "Pin" }, pane.label());
     CaptionClick {
         pin: caption_button(ui, button(1.0), pin_icon, &pin_label),
-        close: caption_button(ui, button(0.0), Icon::Close, &format!("Close {}", pane.label())),
+        close: caption_button(
+            ui,
+            button(0.0),
+            Icon::Close,
+            &format!("Close {}", pane.label()),
+        ),
     }
 }
 
 /// One tab: icon and name. Returns its response.
-fn tab(ui: &mut egui::Ui, p: &Palette, icon: Icon, label: &str, on: bool, from_bottom: bool) -> egui::Response {
+fn tab(
+    ui: &mut egui::Ui,
+    p: &Palette,
+    icon: Icon,
+    label: &str,
+    on: bool,
+    from_bottom: bool,
+) -> egui::Response {
     let size = egui::TextStyle::Body.resolve(ui.style()).size;
     let color = if on { rgb(p.text) } else { rgb(p.weak) };
-    let galley = ui.painter().layout_no_wrap(label.to_string(), FontId::proportional(size), color);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_string(), FontId::proportional(size), color);
     let width = galley.size().x + 34.0;
     let height = (size + 9.0).round();
     let (rect, r) = ui.allocate_exact_size(egui::vec2(width, height), Sense::click());
     r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, label));
     // The active tab is open towards its pane.
     let radius = if from_bottom {
-        egui::CornerRadius { nw: 0, ne: 0, sw: 4, se: 4 }
+        egui::CornerRadius {
+            nw: 0,
+            ne: 0,
+            sw: 4,
+            se: 4,
+        }
     } else {
-        egui::CornerRadius { nw: 4, ne: 4, sw: 0, se: 0 }
+        egui::CornerRadius {
+            nw: 4,
+            ne: 4,
+            sw: 0,
+            se: 0,
+        }
     };
-    let fill = if on { rgb(p.panel) } else if r.hovered() { rgb(p.hover) } else { rgb(p.tab_strip) };
-    ui.painter().rect(rect, radius, fill, Stroke::new(1.0, rgb(p.border)), egui::StrokeKind::Inside);
+    let fill = if on {
+        rgb(p.panel)
+    } else if r.hovered() {
+        rgb(p.hover)
+    } else {
+        rgb(p.tab_strip)
+    };
+    ui.painter().rect(
+        rect,
+        radius,
+        fill,
+        Stroke::new(1.0, rgb(p.border)),
+        egui::StrokeKind::Inside,
+    );
     if on {
-        let y = if from_bottom { rect.bottom() - 1.5 } else { rect.top() + 1.5 };
-        ui.painter().hline(rect.x_range().shrink(3.0), y, Stroke::new(2.0, rgb(p.accent)));
-        let join = if from_bottom { rect.top() + 0.5 } else { rect.bottom() - 0.5 };
-        ui.painter().hline(rect.x_range().shrink(1.0), join, Stroke::new(1.0, rgb(p.panel)));
+        let y = if from_bottom {
+            rect.bottom() - 1.5
+        } else {
+            rect.top() + 1.5
+        };
+        ui.painter().hline(
+            rect.x_range().shrink(3.0),
+            y,
+            Stroke::new(2.0, rgb(p.accent)),
+        );
+        let join = if from_bottom {
+            rect.top() + 0.5
+        } else {
+            rect.bottom() - 0.5
+        };
+        ui.painter().hline(
+            rect.x_range().shrink(1.0),
+            join,
+            Stroke::new(1.0, rgb(p.panel)),
+        );
     }
-    let at = egui::Rect::from_center_size(egui::pos2(rect.left() + 14.0, rect.center().y), egui::Vec2::splat(16.0));
+    let at = egui::Rect::from_center_size(
+        egui::pos2(rect.left() + 14.0, rect.center().y),
+        egui::Vec2::splat(16.0),
+    );
     icons::paint(ui.painter(), at, icon, true);
-    ui.painter().galley(egui::pos2(rect.left() + 26.0, rect.center().y - galley.size().y / 2.0), galley, color);
+    ui.painter().galley(
+        egui::pos2(rect.left() + 26.0, rect.center().y - galley.size().y / 2.0),
+        galley,
+        color,
+    );
     r
 }
 
@@ -245,26 +333,50 @@ pub const STRIP: f32 = 24.0;
 pub fn strip(ui: &mut egui::Ui, p: &Palette, panes: &[Pane], upright: bool) -> Option<Pane> {
     let mut picked = None;
     let size = egui::TextStyle::Body.resolve(ui.style()).size;
-    let layout = if upright { egui::Layout::top_down(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Min) };
+    let layout = if upright {
+        egui::Layout::top_down(egui::Align::Min)
+    } else {
+        egui::Layout::left_to_right(egui::Align::Min)
+    };
     ui.with_layout(layout, |ui| {
         for &pane in panes {
-            let galley = ui.painter().layout_no_wrap(pane.label().to_string(), FontId::proportional(size), rgb(p.caption_text));
+            let galley = ui.painter().layout_no_wrap(
+                pane.label().to_string(),
+                FontId::proportional(size),
+                rgb(p.caption_text),
+            );
             let long = galley.size().x + 34.0;
-            let extent = if upright { egui::vec2(STRIP, long) } else { egui::vec2(long, STRIP) };
+            let extent = if upright {
+                egui::vec2(STRIP, long)
+            } else {
+                egui::vec2(long, STRIP)
+            };
             let (rect, r) = ui.allocate_exact_size(extent, Sense::click());
             let label = format!("Pin {}", pane.label());
             r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
             let fill = if r.hovered() { p.hover } else { p.caption };
-            ui.painter().rect(rect.shrink(1.0), 3.0, rgb(fill), Stroke::new(1.0, rgb(p.border)), egui::StrokeKind::Inside);
+            ui.painter().rect(
+                rect.shrink(1.0),
+                3.0,
+                rgb(fill),
+                Stroke::new(1.0, rgb(p.border)),
+                egui::StrokeKind::Inside,
+            );
             let centre = if upright {
                 egui::pos2(rect.center().x, rect.top() + 13.0)
             } else {
                 egui::pos2(rect.left() + 13.0, rect.center().y)
             };
-            icons::paint(ui.painter(), egui::Rect::from_center_size(centre, egui::Vec2::splat(16.0)), pane_icon(pane), true);
+            icons::paint(
+                ui.painter(),
+                egui::Rect::from_center_size(centre, egui::Vec2::splat(16.0)),
+                pane_icon(pane),
+                true,
+            );
             if upright {
                 let at = egui::pos2(rect.center().x + galley.size().y / 2.0, rect.top() + 26.0);
-                let text = egui::epaint::TextShape::new(at, galley, rgb(p.caption_text)).with_angle(std::f32::consts::FRAC_PI_2);
+                let text = egui::epaint::TextShape::new(at, galley, rgb(p.caption_text))
+                    .with_angle(std::f32::consts::FRAC_PI_2);
                 ui.painter().add(text);
             } else {
                 let at = egui::pos2(rect.left() + 26.0, rect.center().y - galley.size().y / 2.0);
@@ -282,46 +394,90 @@ pub fn strip(ui: &mut egui::Ui, p: &Palette, panes: &[Pane], upright: bool) -> O
 pub fn view_tabs(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
     let p = s.palette();
     let mut command = None;
-    let title = if s.doc.model.title.is_empty() { s.doc.file_name() } else { s.doc.model.title.clone() };
+    let title = if s.doc.model.title.is_empty() {
+        s.doc.file_name()
+    } else {
+        s.doc.model.title.clone()
+    };
     let short: String = title.chars().take(30).collect();
     let cut = if short.len() < title.len() { "..." } else { "" };
-    egui::Frame::new().fill(rgb(p.tab_strip)).inner_margin(egui::Margin { left: 3, right: 3, top: 2, bottom: 0 }).show(ui, |ui| {
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 1.0;
-            for i in 0..s.views.len() {
-                let label = format!("{} - {short}{cut}", s.views[i].number);
-                if tab(ui, &p, Icon::View, &label, i == s.active_view, false).clicked() {
-                    s.active_view = i;
-                }
-            }
-            ui.add_space(4.0);
-            if icons::small_button(ui, Icon::NewView, "New View").on_hover_text("New View").clicked() {
-                command = Some(Command::NewView);
-            }
-            if s.views.len() > 1 {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if icons::small_button(ui, Icon::Close, "Close View").on_hover_text("Close View").clicked() {
-                        command = Some(Command::CloseView);
+    egui::Frame::new()
+        .fill(rgb(p.tab_strip))
+        .inner_margin(egui::Margin {
+            left: 3,
+            right: 3,
+            top: 2,
+            bottom: 0,
+        })
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 1.0;
+                for i in 0..s.views.len() {
+                    let label = format!("{} - {short}{cut}", s.views[i].number);
+                    if tab(ui, &p, Icon::View, &label, i == s.active_view, false).clicked() {
+                        s.active_view = i;
                     }
-                });
-            }
+                }
+                ui.add_space(4.0);
+                if icons::small_button(ui, Icon::NewView, "New View")
+                    .on_hover_text("New View")
+                    .clicked()
+                {
+                    command = Some(Command::NewView);
+                }
+                if s.views.len() > 1 {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if icons::small_button(ui, Icon::Close, "Close View")
+                            .on_hover_text("Close View")
+                            .clicked()
+                        {
+                            command = Some(Command::CloseView);
+                        }
+                    });
+                }
+            });
         });
-    });
     command
 }
 
 /// A sunken status-bar field: icon and text.
 fn cell(ui: &mut egui::Ui, p: &Palette, icon: Icon, text: &str, clickable: bool) -> egui::Response {
     let size = egui::TextStyle::Body.resolve(ui.style()).size;
-    let galley = ui.painter().layout_no_wrap(text.to_string(), FontId::proportional(size), rgb(p.text));
+    let galley =
+        ui.painter()
+            .layout_no_wrap(text.to_string(), FontId::proportional(size), rgb(p.text));
     let extent = egui::vec2(galley.size().x + 30.0, (size + 8.0).round());
-    let (rect, r) = ui.allocate_exact_size(extent, if clickable { Sense::click() } else { Sense::hover() });
+    let (rect, r) = ui.allocate_exact_size(
+        extent,
+        if clickable {
+            Sense::click()
+        } else {
+            Sense::hover()
+        },
+    );
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, clickable, text));
-    let fill = if clickable && r.hovered() { p.hover } else { p.toolbar };
-    ui.painter().rect(rect, 2.0, rgb(fill), Stroke::new(1.0, rgb(p.toolbar_edge)), egui::StrokeKind::Inside);
-    let at = egui::Rect::from_center_size(egui::pos2(rect.left() + 12.0, rect.center().y), egui::Vec2::splat(16.0));
+    let fill = if clickable && r.hovered() {
+        p.hover
+    } else {
+        p.toolbar
+    };
+    ui.painter().rect(
+        rect,
+        2.0,
+        rgb(fill),
+        Stroke::new(1.0, rgb(p.toolbar_edge)),
+        egui::StrokeKind::Inside,
+    );
+    let at = egui::Rect::from_center_size(
+        egui::pos2(rect.left() + 12.0, rect.center().y),
+        egui::Vec2::splat(16.0),
+    );
     icons::paint(ui.painter(), at, icon, true);
-    ui.painter().galley(egui::pos2(rect.left() + 23.0, rect.center().y - galley.size().y / 2.0), galley, rgb(p.text));
+    ui.painter().galley(
+        egui::pos2(rect.left() + 23.0, rect.center().y - galley.size().y / 2.0),
+        galley,
+        rgb(p.text),
+    );
     r
 }
 
@@ -332,23 +488,49 @@ pub fn status_bar(ui: &mut egui::Ui, s: &AppState) -> Option<Command> {
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         let m = &s.doc.model;
-        cell(ui, &p, Icon::Node, &format!("Nodes: {}", m.nodes.len()), false);
-        cell(ui, &p, Icon::Element, &format!("Elements: {}", m.elements.len()), false);
+        cell(
+            ui,
+            &p,
+            Icon::Node,
+            &format!("Nodes: {}", m.nodes.len()),
+            false,
+        );
+        cell(
+            ui,
+            &p,
+            Icon::Element,
+            &format!("Elements: {}", m.elements.len()),
+            false,
+        );
         ui.add_space(10.0);
         let a = s.doc.active;
         let trays = [
             ("Prop", "Active property", Kind::Property, a.property),
             ("Ld", "Active load set", Kind::LoadSet, a.load_set),
-            ("Con", "Active constraint set", Kind::ConstraintSet, a.constraint_set),
+            (
+                "Con",
+                "Active constraint set",
+                Kind::ConstraintSet,
+                a.constraint_set,
+            ),
             ("Grp", "Active group", Kind::Group, a.group),
             ("Out", "Active output set", Kind::OutputSet, a.output_set),
         ];
         for (name, hint, kind, active) in trays {
             // The "Out" cell names what the window shows, animation included.
-            let animated = s.views.get(s.active_view).and_then(|v| v.viewport.animated_set());
-            let active = if kind == Kind::OutputSet { animated.or(active) } else { active };
+            let animated = s
+                .views
+                .get(s.active_view)
+                .and_then(|v| v.viewport.animated_set());
+            let active = if kind == Kind::OutputSet {
+                animated.or(active)
+            } else {
+                active
+            };
             let title_of = |r: entity::EntityRef| match entity::result_set(&s.doc, r.id) {
-                Some(set) if r.kind == Kind::OutputSet => entity::set_title(set, s.settings.post.value_format),
+                Some(set) if r.kind == Kind::OutputSet => {
+                    entity::set_title(set, s.settings.post.value_format)
+                }
                 _ => entity::title(&s.doc, r),
             };
             let shown = match active {
@@ -369,38 +551,56 @@ pub fn status_bar(ui: &mut egui::Ui, s: &AppState) -> Option<Command> {
                 if all.is_empty() {
                     ui.weak("None in the model");
                 }
-                egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-                    for r in all {
-                        let text = format!("{}..{}", r.id, title_of(r));
-                        let item = crate::toolbars::menu_item(ui, None, &text, true, Some(active == Some(r.id)));
-                        if item.clicked() {
-                            command = Some(Command::Activate(r));
-                            ui.close();
+                egui::ScrollArea::vertical()
+                    .max_height(320.0)
+                    .show(ui, |ui| {
+                        for r in all {
+                            let text = format!("{}..{}", r.id, title_of(r));
+                            let item = crate::toolbars::menu_item(
+                                ui,
+                                None,
+                                &text,
+                                true,
+                                Some(active == Some(r.id)),
+                            );
+                            if item.clicked() {
+                                command = Some(Command::Activate(r));
+                                ui.close();
+                            }
                         }
-                    }
-                });
+                    });
             });
         }
         // The contoured vector of the active window, beside its output set.
         if let Some((_, set)) = crate::panes::postprocessing::current_set(s) {
-            let view = s.views.get(s.active_view.min(s.views.len().saturating_sub(1)));
+            let view = s
+                .views
+                .get(s.active_view.min(s.views.len().saturating_sub(1)));
             let chosen = view.filter(|v| v.viewport.display.contour).and_then(|v| {
-                v.viewport.display.vector.clone().or_else(|| set.vectors.first().map(|x| x.name.clone()))
+                v.viewport
+                    .display
+                    .vector
+                    .clone()
+                    .or_else(|| set.vectors.first().map(|x| x.name.clone()))
             });
             let shown = format!("Vec: {}", chosen.as_deref().unwrap_or("none"));
-            let r = cell(ui, &p, Icon::Vector, &shown, true).on_hover_text("Contoured output vector");
+            let r =
+                cell(ui, &p, Icon::Vector, &shown, true).on_hover_text("Contoured output vector");
             egui::Popup::menu(&r).show(|ui| {
                 ui.set_min_width(220.0);
-                egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-                    let mut picked = chosen.clone();
-                    crate::panes::postprocessing::vector_menu(ui, set, &mut picked);
-                    if picked != chosen {
-                        if let Some(name) = picked {
-                            command = Some(Command::Post(crate::post::Action::ShowVector(name)));
-                            ui.close();
+                egui::ScrollArea::vertical()
+                    .max_height(320.0)
+                    .show(ui, |ui| {
+                        let mut picked = chosen.clone();
+                        crate::panes::postprocessing::vector_menu(ui, set, &mut picked);
+                        if picked != chosen {
+                            if let Some(name) = picked {
+                                command =
+                                    Some(Command::Post(crate::post::Action::ShowVector(name)));
+                                ui.close();
+                            }
                         }
-                    }
-                });
+                    });
             });
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

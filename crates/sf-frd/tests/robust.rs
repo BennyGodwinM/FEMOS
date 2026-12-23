@@ -14,7 +14,11 @@ use std::sync::Arc;
 fn finite(results: &Results) -> Result<(), String> {
     for set in &results.sets {
         let numbers = match set.kind {
-            ResultKind::Mode { frequency_hz, eigenvalue, .. } => [frequency_hz, eigenvalue],
+            ResultKind::Mode {
+                frequency_hz,
+                eigenvalue,
+                ..
+            } => [frequency_hz, eigenvalue],
             ResultKind::Buckling { factor, .. } => [factor, 0.0],
             ResultKind::Step { time } => [time, 0.0],
             ResultKind::Static => [0.0; 2],
@@ -33,10 +37,20 @@ fn finite(results: &Results) -> Result<(), String> {
 
 fn finite_dat(d: &Dat) -> bool {
     let tables = d.displacements.iter().chain(&d.forces);
-    tables.flat_map(|t| t.rows.iter().flat_map(|r| r.1).chain([t.stamp.time])).all(f64::is_finite)
-        && d.total_forces.iter().flat_map(|t| t.force).all(f64::is_finite)
-        && d.stresses.iter().flat_map(|t| t.rows.iter().flat_map(|r| r.values)).all(f64::is_finite)
-        && d.eigenfrequencies.iter().all(|e| e.eigenvalue.is_finite() && e.frequency_hz.is_finite())
+    tables
+        .flat_map(|t| t.rows.iter().flat_map(|r| r.1).chain([t.stamp.time]))
+        .all(f64::is_finite)
+        && d.total_forces
+            .iter()
+            .flat_map(|t| t.force)
+            .all(f64::is_finite)
+        && d.stresses
+            .iter()
+            .flat_map(|t| t.rows.iter().flat_map(|r| r.values))
+            .all(f64::is_finite)
+        && d.eigenfrequencies
+            .iter()
+            .all(|e| e.eigenvalue.is_finite() && e.frequency_hz.is_finite())
         && d.buckling_factors.iter().all(|b| b.factor.is_finite())
 }
 
@@ -49,7 +63,11 @@ fn cases<R>(extension: &str, read: impl Fn(&str, &str) -> R) -> Vec<(String, Mut
             let baseline = Arc::new(read(&name, text));
             let seed = hash(&name) ^ u64::from(full);
             for m in mutations(text, seed, full) {
-                out.push((format!("{name} (seed {seed:#x}): {}", m.what), m, baseline.clone()));
+                out.push((
+                    format!("{name} (seed {seed:#x}): {}", m.what),
+                    m,
+                    baseline.clone(),
+                ));
             }
         }
     }
@@ -58,20 +76,35 @@ fn cases<R>(extension: &str, read: impl Fn(&str, &str) -> R) -> Vec<(String, Mut
 }
 
 fn report(failures: Vec<String>) {
-    assert!(failures.is_empty(), "{} failures:\n{}", failures.len(), failures[..failures.len().min(40)].join("\n"));
+    assert!(
+        failures.is_empty(),
+        "{} failures:\n{}",
+        failures.len(),
+        failures[..failures.len().min(40)].join("\n")
+    );
 }
 
 #[test]
 fn mutated_frd_files_never_panic() {
     let logs = fixtures("12d");
-    let log = |name: &str| logs.iter().find(|l| l.0 == name.replace(".frd", ".12d")).map(|l| l.1.as_str());
+    let log = |name: &str| {
+        logs.iter()
+            .find(|l| l.0 == name.replace(".frd", ".12d"))
+            .map(|l| l.1.as_str())
+    };
     let cases = cases("frd", |name, text| {
-        let ctx = Context { model: None, expansion_log: log(name) };
+        let ctx = Context {
+            model: None,
+            expansion_log: log(name),
+        };
         (name.to_string(), read_frd(text, &ctx).unwrap().0)
     });
     report(run_all(&cases, |(what, m, baseline)| {
         let fail = |e: String| format!("{what}: {e}");
-        let ctx = Context { model: None, expansion_log: log(&baseline.0) };
+        let ctx = Context {
+            model: None,
+            expansion_log: log(&baseline.0),
+        };
         match read_frd(&String::from_utf8_lossy(&m.bytes), &ctx) {
             Ok((results, warnings)) => {
                 finite(&results).map_err(fail)?;
@@ -80,12 +113,16 @@ fn mutated_frd_files_never_panic() {
                 }
                 if let Some(line) = m.garbled_line {
                     if results != baseline.1 && !names_line(&warnings, line) {
-                        return Err(fail(format!("results changed without naming the line: {warnings:?}")));
+                        return Err(fail(format!(
+                            "results changed without naming the line: {warnings:?}"
+                        )));
                     }
                 }
                 Ok(())
             }
-            Err(e) if m.same_results || e.to_string().is_empty() => Err(fail(format!("unexpected error: {e}"))),
+            Err(e) if m.same_results || e.to_string().is_empty() => {
+                Err(fail(format!("unexpected error: {e}")))
+            }
             Err(_) => Ok(()),
         }
     }));
@@ -100,7 +137,8 @@ fn mutated_dat_files_never_panic() {
     let cases = cases("dat", |_, text| tables(read_dat(text).unwrap()).0);
     report(run_all(&cases, |(what, m, baseline)| {
         let fail = |e: String| format!("{what}: {e}");
-        let (dat, warnings) = tables(read_dat(&String::from_utf8_lossy(&m.bytes)).map_err(|e| fail(e.to_string()))?);
+        let (dat, warnings) =
+            tables(read_dat(&String::from_utf8_lossy(&m.bytes)).map_err(|e| fail(e.to_string()))?);
         if !finite_dat(&dat) {
             return Err(fail("non-finite number".into()));
         }
@@ -112,7 +150,9 @@ fn mutated_dat_files_never_panic() {
         }
         if let Some(line) = m.garbled_line {
             if &dat != baseline.as_ref() && !names_line(&warnings, line) {
-                return Err(fail(format!("tables changed without naming the line: {warnings:?}")));
+                return Err(fail(format!(
+                    "tables changed without naming the line: {warnings:?}"
+                )));
             }
         }
         Ok(())
@@ -124,20 +164,35 @@ fn mutated_expansion_logs_never_panic() {
     let frds = fixtures("frd");
     let mut cases = Vec::new();
     for (name, text) in fixtures("12d") {
-        let Some(frd) = frds.iter().find(|f| f.0 == name.replace(".12d", ".frd")) else { continue };
+        let Some(frd) = frds.iter().find(|f| f.0 == name.replace(".12d", ".frd")) else {
+            continue;
+        };
         if text.is_empty() {
             continue;
         }
         let frd = Arc::new(condense(&frd.1));
         let seed = hash(&name);
-        for m in mutations(&condense(&text), seed, false).into_iter().step_by(4) {
-            cases.push((format!("{name} (seed {seed:#x}): {}", m.what), m, frd.clone()));
+        for m in mutations(&condense(&text), seed, false)
+            .into_iter()
+            .step_by(4)
+        {
+            cases.push((
+                format!("{name} (seed {seed:#x}): {}", m.what),
+                m,
+                frd.clone(),
+            ));
         }
     }
     println!("sf-frd: {} mutated .12d inputs", cases.len());
     report(run_all(&cases, |(what, m, frd)| {
         let log = String::from_utf8_lossy(&m.bytes);
-        match read_frd(frd, &Context { model: None, expansion_log: Some(&log) }) {
+        match read_frd(
+            frd,
+            &Context {
+                model: None,
+                expansion_log: Some(&log),
+            },
+        ) {
             Ok((results, _)) => finite(&results).map_err(|e| format!("{what}: {e}")),
             Err(e) => Err(format!("{what}: {e}")),
         }
@@ -152,23 +207,36 @@ fn mutated_jobs_never_panic() {
     let mut cases = Vec::new();
     for (name, frd) in &all[0] {
         let job = name.trim_end_matches(".frd");
-        let Some(dat) = all[1].iter().find(|d| d.0.trim_end_matches(".dat") == job) else { continue };
+        let Some(dat) = all[1].iter().find(|d| d.0.trim_end_matches(".dat") == job) else {
+            continue;
+        };
         let (frd, dat) = (condense(frd), condense(&dat.1));
         let seed = hash(job);
         for (extension, damaged, whole) in [("frd", &frd, &dat), ("dat", &dat, &frd)] {
-            for (k, m) in mutations(damaged, seed, false).into_iter().enumerate().step_by(97) {
+            for (k, m) in mutations(damaged, seed, false)
+                .into_iter()
+                .enumerate()
+                .step_by(97)
+            {
                 let other = if extension == "frd" { "dat" } else { "frd" };
                 let folder = dir.join(format!("{job}-{extension}-{k}"));
                 std::fs::create_dir_all(&folder).unwrap();
                 std::fs::write(folder.join(format!("{job}.{extension}")), &m.bytes).unwrap();
                 std::fs::write(folder.join(format!("{job}.{other}")), whole).unwrap();
-                cases.push((format!("{job}.{extension} (seed {seed:#x}): {}", m.what), folder, job.to_string()));
+                cases.push((
+                    format!("{job}.{extension} (seed {seed:#x}): {}", m.what),
+                    folder,
+                    job.to_string(),
+                ));
             }
         }
     }
     println!("sf-frd: {} mutated jobs", cases.len());
     let failures = run_all(&cases, |(what, folder, job)| {
-        job_status(&String::from_utf8_lossy(&std::fs::read(folder.join(format!("{job}.frd"))).unwrap()), None);
+        job_status(
+            &String::from_utf8_lossy(&std::fs::read(folder.join(format!("{job}.frd"))).unwrap()),
+            None,
+        );
         match read_job(folder, job, None) {
             Ok((results, _)) => finite(&results).map_err(|e| format!("{what}: {e}")),
             Err(e) if e.to_string().is_empty() => Err(format!("{what}: empty error")),
@@ -195,7 +263,9 @@ impl Rng {
 }
 
 fn hash(text: &str) -> u64 {
-    text.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3))
+    text.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)
+    })
 }
 
 /// The fixture outputs with one of the extensions.
@@ -204,11 +274,19 @@ fn fixtures(extension: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();
     for case in std::fs::read_dir(&root).unwrap().flatten() {
         for solver in ["mystran", "calculix"] {
-            let Ok(files) = std::fs::read_dir(case.path().join(solver)) else { continue };
+            let Ok(files) = std::fs::read_dir(case.path().join(solver)) else {
+                continue;
+            };
             for file in files.flatten().map(|f| f.path()) {
-                if file.extension().is_some_and(|e| e.eq_ignore_ascii_case(extension)) {
+                if file
+                    .extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case(extension))
+                {
                     let name = file.file_name().unwrap().to_string_lossy().into_owned();
-                    out.push((name, String::from_utf8_lossy(&std::fs::read(&file).unwrap()).into_owned()));
+                    out.push((
+                        name,
+                        String::from_utf8_lossy(&std::fs::read(&file).unwrap()).into_owned(),
+                    ));
                 }
             }
         }
@@ -226,7 +304,9 @@ fn condense(text: &str) -> String {
     let is_row = |l: &str| {
         let t = l.trim_start();
         t.is_empty() || t.starts_with("-1 ") || t.starts_with("-2 ") || t.starts_with("GRD") || {
-            t.starts_with(|c: char| c.is_ascii_digit() || c == '-') && !l.starts_with("    1") && !t.starts_with("-3")
+            t.starts_with(|c: char| c.is_ascii_digit() || c == '-')
+                && !l.starts_with("    1")
+                && !t.starts_with("-3")
         }
     };
     if text.len() < 30_000 {
@@ -293,7 +373,12 @@ struct Mutation {
 }
 
 fn mutation(what: impl Into<String>, bytes: impl Into<Vec<u8>>) -> Mutation {
-    Mutation { what: what.into(), bytes: bytes.into(), garbled_line: None, same_results: false }
+    Mutation {
+        what: what.into(),
+        bytes: bytes.into(),
+        garbled_line: None,
+        same_results: false,
+    }
 }
 
 fn join(lines: &[String]) -> String {
@@ -314,7 +399,10 @@ fn mutations(text: &str, seed: u64, full: bool) -> Vec<Mutation> {
     }
     for _ in 0..count(500) {
         let cut = rng.below(bytes.len());
-        out.push(mutation(format!("truncated at random {cut}"), &bytes[..cut]));
+        out.push(mutation(
+            format!("truncated at random {cut}"),
+            &bytes[..cut],
+        ));
     }
     for k in 0..count(30) {
         let (mut fewer, mut more) = (lines.clone(), lines.clone());
@@ -335,7 +423,11 @@ fn mutations(text: &str, seed: u64, full: bool) -> Vec<Mutation> {
         ("minus doubled", |c| c == '-', "--"),
     ];
     for (name, wanted, with) in edits {
-        let places: Vec<usize> = text.char_indices().filter(|&(_, c)| wanted(c)).map(|(i, _)| i).collect();
+        let places: Vec<usize> = text
+            .char_indices()
+            .filter(|&(_, c)| wanted(c))
+            .map(|(i, _)| i)
+            .collect();
         for _ in 0..count(25).min(places.len()) {
             let at = places[rng.below(places.len())];
             let mut t = text.to_string();
@@ -343,8 +435,17 @@ fn mutations(text: &str, seed: u64, full: bool) -> Vec<Mutation> {
             out.push(mutation(format!("{name} at {at}"), t));
         }
     }
-    let with_numbers: Vec<usize> = (0..lines.len()).filter(|&i| !numbers(&lines[i]).is_empty()).collect();
-    for bad in ["NaN", "Infinity", "1.0E+999", "********", "", "99999999999999999999"] {
+    let with_numbers: Vec<usize> = (0..lines.len())
+        .filter(|&i| !numbers(&lines[i]).is_empty())
+        .collect();
+    for bad in [
+        "NaN",
+        "Infinity",
+        "1.0E+999",
+        "********",
+        "",
+        "99999999999999999999",
+    ] {
         // The last is an id beyond u64; as a value it would simply be a big number.
         let ids_only = bad.starts_with("999");
         for _ in 0..count(60).min(with_numbers.len()) {
@@ -357,7 +458,15 @@ fn mutations(text: &str, seed: u64, full: bool) -> Vec<Mutation> {
             let mut changed = lines.clone();
             // Right-justified in the old width, so fixed columns stay put.
             changed[i].replace_range(a..b, &format!("{bad:>width$}", width = b - a));
-            let mut m = mutation(format!("line {}: '{}' replaced by '{bad}' in {:?}", i + 1, &lines[i][a..b], lines[i].trim()), join(&changed));
+            let mut m = mutation(
+                format!(
+                    "line {}: '{}' replaced by '{bad}' in {:?}",
+                    i + 1,
+                    &lines[i][a..b],
+                    lines[i].trim()
+                ),
+                join(&changed),
+            );
             m.garbled_line = Some(i + 1);
             out.push(m);
         }
@@ -367,7 +476,10 @@ fn mutations(text: &str, seed: u64, full: bool) -> Vec<Mutation> {
         let mut changed = lines.clone();
         let filler = [" ", "x", "9", " 1.0E+00", "*", "A "][k % 6];
         changed[i].push_str(&filler.repeat(10_000 / filler.len()));
-        out.push(mutation(format!("line {} made long with '{filler}'", i + 1), join(&changed)));
+        out.push(mutation(
+            format!("line {} made long with '{filler}'", i + 1),
+            join(&changed),
+        ));
     }
     for k in 0..count(40) {
         let mut b = bytes.to_vec();
@@ -384,12 +496,19 @@ fn mutations(text: &str, seed: u64, full: bool) -> Vec<Mutation> {
     }
     out.push(mutation("empty file", Vec::new()));
     out.push(mutation("whitespace only", " \t \r\n\n   \r".repeat(50)));
-    let headings: Vec<String> = lines.iter().filter(|l| numbers(l).len() < 3).cloned().collect();
+    let headings: Vec<String> = lines
+        .iter()
+        .filter(|l| numbers(l).len() < 3)
+        .cloned()
+        .collect();
     out.push(mutation("headings without data", join(&headings)));
     for k in 0..count(20) {
         let i = rng.below(lines.len());
         let mut changed = lines.clone();
-        changed.splice(i..i, std::iter::repeat_n(lines[i].clone(), if k % 2 == 0 { 2 } else { 2000 }));
+        changed.splice(
+            i..i,
+            std::iter::repeat_n(lines[i].clone(), if k % 2 == 0 { 2 } else { 2000 }),
+        );
         out.push(mutation(format!("line {} repeated", i + 1), join(&changed)));
     }
     let huge: Vec<String> = lines
@@ -403,7 +522,10 @@ fn mutations(text: &str, seed: u64, full: bool) -> Vec<Mutation> {
         })
         .collect();
     out.push(mutation("every first id beyond u32", join(&huge)));
-    out.push(mutation("concatenated with itself", [bytes, bytes].concat()));
+    out.push(mutation(
+        "concatenated with itself",
+        [bytes, bytes].concat(),
+    ));
     out
 }
 
@@ -429,10 +551,15 @@ fn run_all<T: Sync>(cases: &[T], check: impl Fn(&T) -> Result<(), String> + Sync
             scope.spawn(|| {
                 while let Some(case) = cases.get(next.fetch_add(1, Ordering::Relaxed)) {
                     let started = Instant::now();
-                    let outcome = catch_unwind(AssertUnwindSafe(|| check(case))).unwrap_or_else(|p| {
-                        let text = p.downcast_ref::<String>().map(String::as_str);
-                        Err(format!("PANIC: {}", text.or_else(|| p.downcast_ref::<&str>().copied()).unwrap_or("?")))
-                    });
+                    let outcome =
+                        catch_unwind(AssertUnwindSafe(|| check(case))).unwrap_or_else(|p| {
+                            let text = p.downcast_ref::<String>().map(String::as_str);
+                            Err(format!(
+                                "PANIC: {}",
+                                text.or_else(|| p.downcast_ref::<&str>().copied())
+                                    .unwrap_or("?")
+                            ))
+                        });
                     let slow = started.elapsed().as_secs() >= 20;
                     let mut failures = failures.lock().unwrap();
                     if let Err(e) = outcome {

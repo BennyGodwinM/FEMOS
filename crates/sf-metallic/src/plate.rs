@@ -42,7 +42,12 @@ pub fn compression_coefficient(
     positive("plate width b", b)?;
     poisson("Poisson ratio", nu)?;
     let r = a / b;
-    check("aspect ratio a/b", r, (0.05..=50.0).contains(&r), "from 0.05 to 50")?;
+    check(
+        "aspect ratio a/b",
+        r,
+        (0.05..=50.0).contains(&r),
+        "from 0.05 to 50",
+    )?;
     let ss = unloaded == [Edge::SimplySupported; 2];
     let top = (2.0 * r).ceil() as u32 + 3;
     let mut best = (f64::INFINITY, 0);

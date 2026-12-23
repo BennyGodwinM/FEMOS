@@ -1,5 +1,5 @@
-use super::*;
 use super::run::Outcome;
+use super::*;
 use crate::commands::{self, Command};
 use crate::document::Document;
 use crate::safeio::test_dir::TestDir;
@@ -12,8 +12,16 @@ fn state() -> AppState {
     s
 }
 
-fn run_with(s: &mut AppState, source: &str, file: Option<PathBuf>, args: &[(&str, &str)]) -> (Outcome, Vec<String>) {
-    let args: BTreeMap<String, String> = args.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
+fn run_with(
+    s: &mut AppState,
+    source: &str,
+    file: Option<PathBuf>,
+    args: &[(&str, &str)],
+) -> (Outcome, Vec<String>) {
+    let args: BTreeMap<String, String> = args
+        .iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect();
     let mut out = Vec::new();
     let mut take = |_: Level, text: &str| out.push(text.to_string());
     let r = run_blocking(s, source.to_string(), file, args, &mut take);
@@ -83,7 +91,9 @@ fn the_app_functions_reach_the_window() {
     );
     assert_eq!(out, ["2", "true", "true"]);
     assert!(!s.settings.graphics.view.show_loads);
-    assert!(s.viewport_mut().is_some_and(|v| v.display.contour && v.display.deform));
+    assert!(s
+        .viewport_mut()
+        .is_some_and(|v| v.display.contour && v.display.deform));
     assert_eq!(s.doc.selection.items.len(), s.doc.model.nodes.len());
 }
 
@@ -110,7 +120,10 @@ fn a_new_model_from_a_script_can_be_undone_and_is_not_saved_over_the_old_file() 
     let file = dir.path("kept.sfm");
     commands::dispatch(&mut s, Command::SaveAsPath(file.clone()));
     let before = s.doc.model.clone();
-    ok(&mut s, "app.command(\"new\"); model.add_node(0.0, 0.0, 0.0);");
+    ok(
+        &mut s,
+        "app.command(\"new\"); model.add_node(0.0, 0.0, 0.0);",
+    );
     assert_eq!(s.doc.model.nodes.len(), 1);
     assert_eq!(s.doc.path, None);
     commands::dispatch(&mut s, Command::Undo);
@@ -122,17 +135,32 @@ fn files_outside_the_granted_folders_are_refused() {
     let mut s = state();
     let dir = TestDir::new("script-sandbox");
     let script = dir.path("s.rhai");
-    let (r, _) = run_with(&mut s, "file.write_text(\"in.txt\", \"ok\");", Some(script.clone()), &[]);
+    let (r, _) = run_with(
+        &mut s,
+        "file.write_text(\"in.txt\", \"ok\");",
+        Some(script.clone()),
+        &[],
+    );
     assert!(r.is_ok(), "{r:?}");
     assert!(dir.path("in.txt").is_file());
     for path in ["../out.txt", "C:/Windows/out.txt", "//server/share/out.txt"] {
-        let (r, _) = run_with(&mut s, &format!("file.write_text(\"{path}\", \"no\");"), Some(script.clone()), &[]);
+        let (r, _) = run_with(
+            &mut s,
+            &format!("file.write_text(\"{path}\", \"no\");"),
+            Some(script.clone()),
+            &[],
+        );
         let message = r.err().map(|e| e.message).unwrap_or_default();
         assert!(message.contains("refused"), "{path}: {message}");
     }
     // Granted folders are the user's choice.
     s.settings.script.grant_script_folder = false;
-    let (r, _) = run_with(&mut s, "file.write_text(\"again.txt\", \"no\");", Some(script), &[]);
+    let (r, _) = run_with(
+        &mut s,
+        "file.write_text(\"again.txt\", \"no\");",
+        Some(script),
+        &[],
+    );
     assert!(r.is_err());
 }
 
@@ -144,7 +172,16 @@ fn recording_replays_to_the_same_model() {
     // Edits through the document, as the editors and tools make them.
     s.doc.edit("add", None, |m| {
         let id = m.nodes.keys().next_back().copied().unwrap_or(0) + 1;
-        m.nodes.insert(id, sf_model::Node { id, cs: 0, xyz: [1.0, 2.0, 3.0], out_cs: 0, permanent_spc: Default::default() });
+        m.nodes.insert(
+            id,
+            sf_model::Node {
+                id,
+                cs: 0,
+                xyz: [1.0, 2.0, 3.0],
+                out_cs: 0,
+                permanent_spc: Default::default(),
+            },
+        );
         m.title = "recorded".into();
     });
     s.doc.end_group();
@@ -191,7 +228,11 @@ fn every_command_name_is_unique() {
 
 #[test]
 fn settings_are_kept_and_made_sane() {
-    let mut c = ScriptSettings { editor_font_size: f32::NAN, output_lines: 1, ..Default::default() };
+    let mut c = ScriptSettings {
+        editor_font_size: f32::NAN,
+        output_lines: 1,
+        ..Default::default()
+    };
     c.sanitise();
     assert_eq!((c.editor_font_size, c.output_lines), (12.0, 100));
     let text = serde_json::to_string(&c).unwrap_or_default();
@@ -200,7 +241,9 @@ fn settings_are_kept_and_made_sane() {
 
 #[test]
 fn show_specs() {
-    let v = crate::shot::parse_show("pane:script,script:load:C:/a/b.rhai,script:run,script:record,script:width:500");
+    let v = crate::shot::parse_show(
+        "pane:script,script:load:C:/a/b.rhai,script:run,script:record,script:width:500",
+    );
     assert_eq!(v.map(|v| v.len()), Ok(5));
     assert!(crate::shot::parse_show("script:nothing").is_err());
 }
@@ -218,12 +261,18 @@ mod examples {
     use super::*;
 
     fn folder() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("examples").join("scripts")
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("examples")
+            .join("scripts")
     }
 
     fn copy(from: &Path, to: &Path) {
         std::fs::create_dir_all(to).unwrap_or_else(|e| panic!("{e}"));
-        for entry in std::fs::read_dir(from).unwrap_or_else(|e| panic!("{e}")).filter_map(Result::ok) {
+        for entry in std::fs::read_dir(from)
+            .unwrap_or_else(|e| panic!("{e}"))
+            .filter_map(Result::ok)
+        {
             let target = to.join(entry.file_name());
             if entry.path().is_dir() {
                 if entry.file_name() != "output" {
@@ -250,32 +299,52 @@ mod examples {
     #[test]
     fn build_a_plate() {
         let (dir, out) = example("build_plate");
-        assert!(dir.path("scripts").join("output").join("plate.sfm").is_file(), "{out:?}");
+        assert!(
+            dir.path("scripts")
+                .join("output")
+                .join("plate.sfm")
+                .is_file(),
+            "{out:?}"
+        );
     }
 
     #[test]
     fn report_maximum_displacement() {
         let (_dir, out) = example("max_displacement");
-        assert!(out.iter().any(|l| l.contains("node 22") && l.contains("4.67")), "{out:?}");
+        assert!(
+            out.iter()
+                .any(|l| l.contains("node 22") && l.contains("4.67")),
+            "{out:?}"
+        );
     }
 
     #[test]
     fn batch_margins() {
         let (dir, out) = example("batch_margins");
-        assert!(dir.path("scripts").join("output").join("margins.csv").is_file(), "{out:?}");
+        assert!(
+            dir.path("scripts")
+                .join("output")
+                .join("margins.csv")
+                .is_file(),
+            "{out:?}"
+        );
     }
 
     #[test]
     fn panel_study() {
         let (dir, out) = example("panel_study");
-        let csv = std::fs::read_to_string(dir.path("scripts").join("output").join("panel_study.csv")).unwrap_or_default();
+        let csv =
+            std::fs::read_to_string(dir.path("scripts").join("output").join("panel_study.csv"))
+                .unwrap_or_default();
         assert!(csv.lines().count() > 3, "{out:?}");
     }
 
     #[test]
     fn every_example_is_tested() {
         let found = std::fs::read_dir(folder()).map(|d| {
-            d.filter_map(Result::ok).filter(|e| e.path().extension().is_some_and(|x| x == EXTENSION)).count()
+            d.filter_map(Result::ok)
+                .filter(|e| e.path().extension().is_some_and(|x| x == EXTENSION))
+                .count()
         });
         assert_eq!(found.ok(), Some(4));
     }

@@ -29,7 +29,11 @@ fn compression_simply_supported_series_and_cusps() {
     }
     close(k(2f64.sqrt(), [E_SS; 2], 0.3), 4.5, 1e-12);
     for a in [0.6, 1.0, 1.7, 2.45] {
-        close(k(a, [E_SS; 2], 0.3), Plate::isotropic(a, 1.0, [SS, SS], 0.3).k(), 1e-6);
+        close(
+            k(a, [E_SS; 2], 0.3),
+            Plate::isotropic(a, 1.0, [SS, SS], 0.3).k(),
+            1e-6,
+        );
     }
 }
 
@@ -70,7 +74,10 @@ fn compression_long_plate_published_values() {
     // One free edge: k = 0.425 + (b/a)^2 approximately, for nu = 0.3.
     for a in [2.0, 5.0, 20.0] {
         let got = k(a, [E_SS, E_F], 0.3);
-        println!("SS-free a/b {a}: k = {got:.4}, formula {:.4}", 0.425 + 1.0 / (a * a));
+        println!(
+            "SS-free a/b {a}: k = {got:.4}, formula {:.4}",
+            0.425 + 1.0 / (a * a)
+        );
         close(got, 0.425 + 1.0 / (a * a), 0.02);
     }
 }
@@ -100,7 +107,10 @@ fn shear_formulas_against_ritz() {
 
 #[test]
 fn bending_constants_against_ritz() {
-    for (value, edge, xe) in [(BENDING_K_SIMPLY_SUPPORTED, SS, SS), (BENDING_K_CLAMPED, CL, SS)] {
+    for (value, edge, xe) in [
+        (BENDING_K_SIMPLY_SUPPORTED, SS, SS),
+        (BENDING_K_CLAMPED, CL, SS),
+    ] {
         let at = |a: f64| {
             let mut p = Plate::isotropic(a, 1.0, [edge, edge], 0.3);
             p.x_edges = [xe, xe];
@@ -138,9 +148,21 @@ fn combined_ratios(a: f64, load: [f64; 3]) -> [f64; 3] {
 #[test]
 fn interaction_forms_against_ritz() {
     let cases: [(&str, [f64; 3], PlateInteraction); 4] = [
-        ("compression + shear", [1.0, 0.0, 1.0], PlateInteraction::default()),
-        ("compression + bending", [1.0, 1.0, 0.0], PlateInteraction::default()),
-        ("bending + shear", [0.0, 1.0, 1.0], PlateInteraction::bending_shear()),
+        (
+            "compression + shear",
+            [1.0, 0.0, 1.0],
+            PlateInteraction::default(),
+        ),
+        (
+            "compression + bending",
+            [1.0, 1.0, 0.0],
+            PlateInteraction::default(),
+        ),
+        (
+            "bending + shear",
+            [0.0, 1.0, 1.0],
+            PlateInteraction::bending_shear(),
+        ),
         ("all three", [1.0, 1.0, 1.0], PlateInteraction::default()),
     ];
     for (name, mix, exps) in cases {
@@ -164,9 +186,17 @@ fn interaction_strength_ratio_lands_on_curve() {
     let e = PlateInteraction::default();
     let r = combined(0.3, 0.4, 0.5, e).unwrap();
     let s = r.strength_ratio.unwrap();
-    close(s * 0.3 + (s * 0.4_f64).powf(1.75) + (s * 0.5_f64).powi(2), 1.0, 1e-12);
+    close(
+        s * 0.3 + (s * 0.4_f64).powf(1.75) + (s * 0.5_f64).powi(2),
+        1.0,
+        1e-12,
+    );
     close(r.margin.unwrap(), s - 1.0, 1e-15);
-    close(combined(0.0, 0.0, 0.5, e).unwrap().strength_ratio.unwrap(), 2.0, 1e-12);
+    close(
+        combined(0.0, 0.0, 0.5, e).unwrap().strength_ratio.unwrap(),
+        2.0,
+        1e-12,
+    );
     assert!(combined(0.0, 0.0, 0.0, e).unwrap().strength_ratio.is_none());
     assert!(combined(-0.1, 0.0, 0.0, e).is_err());
 }
@@ -181,9 +211,24 @@ fn alum() -> RambergOsgood {
 #[test]
 fn plasticity_plate_forms_against_orthotropic_solution() {
     let cases = [
-        (PlasticityReduction::LongPlateSimplySupported, [SS, SS], 1e-3, (0.5, 1.3)),
-        (PlasticityReduction::LongPlateClamped, [CL, CL], 0.01, (0.35, 0.95)),
-        (PlasticityReduction::LongFlangeClamped, [CL, FREE], 0.06, (0.8, 2.6)),
+        (
+            PlasticityReduction::LongPlateSimplySupported,
+            [SS, SS],
+            1e-3,
+            (0.5, 1.3),
+        ),
+        (
+            PlasticityReduction::LongPlateClamped,
+            [CL, CL],
+            0.01,
+            (0.35, 0.95),
+        ),
+        (
+            PlasticityReduction::LongFlangeClamped,
+            [CL, FREE],
+            0.06,
+            (0.8, 2.6),
+        ),
     ];
     // The last entry is the range of one half-wave length holding the minimum.
     for (reduction, edges, tol, range) in cases {
@@ -214,18 +259,33 @@ fn plasticity_plate_forms_against_orthotropic_solution() {
 fn plasticity_factors_and_plate_stress() {
     use PlasticityReduction as R;
     let all = [
-        R::Elastic, R::TangentRatio, R::SecantRatio, R::SqrtTangentRatio,
-        R::LongFlangeSimplySupported, R::LongFlangeClamped, R::LongPlateSimplySupported,
-        R::LongPlateClamped, R::ShortPlateColumn, R::SquarePlateColumn, R::Shear,
+        R::Elastic,
+        R::TangentRatio,
+        R::SecantRatio,
+        R::SqrtTangentRatio,
+        R::LongFlangeSimplySupported,
+        R::LongFlangeClamped,
+        R::LongPlateSimplySupported,
+        R::LongPlateClamped,
+        R::ShortPlateColumn,
+        R::SquarePlateColumn,
+        R::Shear,
         R::CylinderCompression,
     ];
-    let mat = PlateMaterial { e: 72_000.0, nu: 0.33 };
+    let mat = PlateMaterial {
+        e: 72_000.0,
+        nu: 0.33,
+    };
     for red in all {
         let p = Plasticity::new(alum(), red);
         close(p.factor(0.0, 0.33).unwrap().eta, 1.0, 1e-9);
         // The solved stress satisfies s = eta(s) * elastic.
         let r = buckling_stress(4.0, 40.0, 1.6, mat, Some(&p), None).unwrap();
-        close(r.stress, p.factor(r.stress, 0.33).unwrap().eta * r.elastic_stress, 1e-9);
+        close(
+            r.stress,
+            p.factor(r.stress, 0.33).unwrap().eta * r.elastic_stress,
+            1e-9,
+        );
         assert!(r.stress <= r.elastic_stress * (1.0 + 1e-9));
         let s = shear_buckling_stress(5.34, 40.0, 1.6, mat, Some(&p), None).unwrap();
         let eta = p.factor(3f64.sqrt() * s.stress, 0.33).unwrap().eta;
@@ -233,7 +293,11 @@ fn plasticity_factors_and_plate_stress() {
     }
     // Hand value: 4 pi^2 72000 / (12 (1 - 0.33^2)) (1.6/80)^2.
     let r = buckling_stress(4.0, 80.0, 1.6, mat, None, None).unwrap();
-    close(r.stress, 4.0 * PI * PI * 72_000.0 / (12.0 * 0.8911) * 0.0004, 1e-12);
+    close(
+        r.stress,
+        4.0 * PI * PI * 72_000.0 / (12.0 * 0.8911) * 0.0004,
+        1e-12,
+    );
     close(r.stress, 106.3279, 1e-4);
     let c = buckling_stress(4.0, 20.0, 1.6, mat, None, Some(300.0)).unwrap();
     assert!(c.cutoff_applied && c.stress == 300.0);
@@ -244,7 +308,10 @@ fn plate_invalid_input() {
     assert!(compression_coefficient(0.0, 1.0, [E_SS; 2], 0.3).is_err());
     assert!(compression_coefficient(1.0, 1.0, [E_SS; 2], 0.7).is_err());
     assert!(compression_coefficient(1000.0, 1.0, [E_SS; 2], 0.3).is_err());
-    let mat = PlateMaterial { e: 72_000.0, nu: 0.3 };
+    let mat = PlateMaterial {
+        e: 72_000.0,
+        nu: 0.3,
+    };
     let e = buckling_stress(4.0, 10.0, 0.0, mat, None, None).unwrap_err();
     assert!(e.to_string().contains("thickness"));
 }

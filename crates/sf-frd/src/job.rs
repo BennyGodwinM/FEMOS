@@ -36,24 +36,40 @@ pub(crate) fn convert(
             "2D output: shell and beam stresses are averaged through the thickness, so bending stresses are missing".into(),
         );
         if frd.elements.iter().any(|e| e.kind >= 11) && !section_forces {
-            warnings.push("if the deck asked for SECTION FORCES, the beam 'stresses' are section forces".into());
+            warnings.push(
+                "if the deck asked for SECTION FORCES, the beam 'stresses' are section forces"
+                    .into(),
+            );
         }
     }
     let mut builder = Builder::new(&frd, ctx.model, map, forces, section_forces);
     let sets = build::result_sets(&mut builder);
     if !builder.dropped.is_empty() {
-        warnings.push(format!("{} result nodes are not in the model and were left out", builder.dropped.len()));
+        warnings.push(format!(
+            "{} result nodes are not in the model and were left out",
+            builder.dropped.len()
+        ));
     }
     if let Some(model) = ctx.model {
         if let Some(t1) = sets.first().and_then(|b| b.set.vector(names::T1)) {
-            let used: BTreeSet<Id> = model.elements.values().flat_map(|e| e.nodes.iter().copied()).collect();
+            let used: BTreeSet<Id> = model
+                .elements
+                .values()
+                .flat_map(|e| e.nodes.iter().copied())
+                .collect();
             let missing = used.iter().filter(|&&n| t1.get(n).is_none()).count();
             if missing > 0 {
-                warnings.push(format!("{missing} model nodes have no displacement in the .frd file"));
+                warnings.push(format!(
+                    "{missing} model nodes have no displacement in the .frd file"
+                ));
             }
         }
     }
-    Ok(Converted { sets, frd_nodes: frd.nodes.keys().copied().collect(), mapped })
+    Ok(Converted {
+        sets,
+        frd_nodes: frd.nodes.keys().copied().collect(),
+        mapped,
+    })
 }
 
 fn optional(path: &Path, warnings: &mut Vec<String>) -> Result<Option<String>, Error> {
@@ -63,12 +79,17 @@ fn optional(path: &Path, warnings: &mut Vec<String>) -> Result<Option<String>, E
             let text = String::from_utf8_lossy(&bytes);
             if matches!(text, std::borrow::Cow::Owned(_)) {
                 let name = path.file_name().unwrap_or_default().to_string_lossy();
-                warnings.push(format!("{name} holds bytes that are not UTF-8; they were replaced before reading"));
+                warnings.push(format!(
+                    "{name} holds bytes that are not UTF-8; they were replaced before reading"
+                ));
             }
             Ok(Some(text.into_owned()))
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(source) => Err(Error::Io { path: path.to_path_buf(), source }),
+        Err(source) => Err(Error::Io {
+            path: path.to_path_buf(),
+            source,
+        }),
     }
 }
 
@@ -79,7 +100,11 @@ fn asks_for_section_forces(deck: &str) -> bool {
     })
 }
 
-pub(crate) fn read_job(dir: &Path, job: &str, model: Option<&Model>) -> Result<(Results, Vec<String>), Error> {
+pub(crate) fn read_job(
+    dir: &Path,
+    job: &str,
+    model: Option<&Model>,
+) -> Result<(Results, Vec<String>), Error> {
     let file = |ext: &str| dir.join(format!("{job}.{ext}"));
     let mut warnings = Vec::new();
     let frd_text = optional(&file("frd"), &mut warnings)?;
@@ -96,15 +121,23 @@ pub(crate) fn read_job(dir: &Path, job: &str, model: Option<&Model>) -> Result<(
         None => None,
     };
     let log = optional(&file("12d"), &mut warnings)?;
-    let section_forces = optional(&file("inp"), &mut warnings)?.is_some_and(|d| asks_for_section_forces(&d));
+    let section_forces =
+        optional(&file("inp"), &mut warnings)?.is_some_and(|d| asks_for_section_forces(&d));
     let forces = Forces::new(model);
 
     let mut sets = match &frd_text {
         Some(text) => {
-            let ctx = Context { model, expansion_log: log.as_deref() };
+            let ctx = Context {
+                model,
+                expansion_log: log.as_deref(),
+            };
             let mut read = convert(text, &ctx, &forces, section_forces, &mut warnings)?;
             if let (Some(dat), None, false) = (&dat, model, read.mapped) {
-                let mut ids = dat.displacements.iter().flat_map(|t| t.rows.iter().map(|r| r.0)).peekable();
+                let mut ids = dat
+                    .displacements
+                    .iter()
+                    .flat_map(|t| t.rows.iter().map(|r| r.0))
+                    .peekable();
                 if ids.peek().is_some() && !ids.any(|i| read.frd_nodes.contains(&i)) {
                     warnings.push("the .frd mesh cannot be mapped to the deck (no .12d or model); using the .dat only".into());
                     read.sets.iter_mut().for_each(|b| b.set.vectors.clear());
@@ -114,8 +147,12 @@ pub(crate) fn read_job(dir: &Path, job: &str, model: Option<&Model>) -> Result<(
         }
         None => {
             let Some(dat) = &dat else {
-                let source = std::io::Error::new(std::io::ErrorKind::NotFound, "no .frd or .dat file");
-                return Err(Error::Io { path: file("frd"), source });
+                let source =
+                    std::io::Error::new(std::io::ErrorKind::NotFound, "no .frd or .dat file");
+                return Err(Error::Io {
+                    path: file("frd"),
+                    source,
+                });
             };
             warnings.push("no .frd file; only the .dat tables are available".into());
             sets_from_dat(dat)
@@ -139,21 +176,51 @@ fn sets_from_dat(dat: &Dat) -> Vec<Built> {
     let mut sets: Vec<Built> = Vec::new();
     let mut seen = BTreeSet::new();
     let mut push = |title: String, step: u32, kind: ResultKind, value: f64| {
-        sets.push(Built { set: ResultSet { title, subcase: step, kind, vectors: Vec::new() }, value });
+        sets.push(Built {
+            set: ResultSet {
+                title,
+                subcase: step,
+                kind,
+                vectors: Vec::new(),
+            },
+            value,
+        });
     };
     for table in dat.displacements.iter().chain(&dat.forces) {
         let s = &table.stamp;
         if s.mode.is_none() && seen.insert((s.step, s.time.to_bits())) {
-            push(format!("Step {}, time {}", s.step, s.time), s.step, ResultKind::Static, s.time);
+            push(
+                format!("Step {}, time {}", s.step, s.time),
+                s.step,
+                ResultKind::Static,
+                s.time,
+            );
         }
     }
     for e in &dat.eigenfrequencies {
-        let kind = ResultKind::Mode { index: e.index, frequency_hz: e.frequency_hz, eigenvalue: e.eigenvalue };
-        push(format!("Step {} mode {}", e.step, e.index), e.step, kind, e.frequency_hz);
+        let kind = ResultKind::Mode {
+            index: e.index,
+            frequency_hz: e.frequency_hz,
+            eigenvalue: e.eigenvalue,
+        };
+        push(
+            format!("Step {} mode {}", e.step, e.index),
+            e.step,
+            kind,
+            e.frequency_hz,
+        );
     }
     for b in &dat.buckling_factors {
-        let kind = ResultKind::Buckling { index: b.index, factor: b.factor };
-        push(format!("Step {} buckling factor {}", b.step, b.index), b.step, kind, b.factor);
+        let kind = ResultKind::Buckling {
+            index: b.index,
+            factor: b.factor,
+        };
+        push(
+            format!("Step {} buckling factor {}", b.step, b.index),
+            b.step,
+            kind,
+            b.factor,
+        );
     }
     sets
 }
@@ -163,7 +230,12 @@ fn close(a: f64, b: f64, tolerance: f64) -> bool {
 }
 
 /// Printed rows belonging to one result set, on deck node numbers.
-fn rows(tables: &[NodeTable], set: &ResultSet, value: f64, model: Option<&Model>) -> BTreeMap<Id, V3> {
+fn rows(
+    tables: &[NodeTable],
+    set: &ResultSet,
+    value: f64,
+    model: Option<&Model>,
+) -> BTreeMap<Id, V3> {
     let mode = match set.kind {
         ResultKind::Mode { index, .. } | ResultKind::Buckling { index, .. } => Some(index),
         ResultKind::Static | ResultKind::Step { .. } => None,
@@ -186,7 +258,14 @@ fn overlay(set: &mut ResultSet, printed: BTreeMap<Id, V3>, labels: [&str; 4], qu
     let part = |k: usize| set.vector(labels[k]);
     if let (Some(x), Some(y), Some(z)) = (part(0), part(1), part(2)) {
         for (i, &id) in x.ids.iter().enumerate() {
-            all.insert(id, [x.values[i], y.get(id).unwrap_or(0.0), z.get(id).unwrap_or(0.0)]);
+            all.insert(
+                id,
+                [
+                    x.values[i],
+                    y.get(id).unwrap_or(0.0),
+                    z.get(id).unwrap_or(0.0),
+                ],
+            );
         }
     }
     all.extend(printed);
@@ -199,23 +278,47 @@ fn overlay(set: &mut ResultSet, printed: BTreeMap<Id, V3>, labels: [&str; 4], qu
     }
 }
 
-fn merge(built: &mut Built, dat: &Dat, model: Option<&Model>, forces: &Forces, warnings: &mut Vec<String>) {
+fn merge(
+    built: &mut Built,
+    dat: &Dat,
+    model: Option<&Model>,
+    forces: &Forces,
+    warnings: &mut Vec<String>,
+) {
     let value = built.value;
     let set = &mut built.set;
     let step = set.subcase;
     match &mut set.kind {
-        ResultKind::Mode { index, frequency_hz, eigenvalue } => {
-            if let Some(e) = dat.eigenfrequencies.iter().find(|e| e.step == step && e.index == *index) {
+        ResultKind::Mode {
+            index,
+            frequency_hz,
+            eigenvalue,
+        } => {
+            if let Some(e) = dat
+                .eigenfrequencies
+                .iter()
+                .find(|e| e.step == step && e.index == *index)
+            {
                 if !close(e.frequency_hz, *frequency_hz, 1e-5) {
-                    warnings.push(format!("mode {index}: .frd says {frequency_hz} Hz, .dat says {} Hz", e.frequency_hz));
+                    warnings.push(format!(
+                        "mode {index}: .frd says {frequency_hz} Hz, .dat says {} Hz",
+                        e.frequency_hz
+                    ));
                 }
                 *eigenvalue = e.eigenvalue;
             }
         }
         ResultKind::Buckling { index, factor } => {
-            if let Some(b) = dat.buckling_factors.iter().find(|b| b.step == step && b.index == *index) {
+            if let Some(b) = dat
+                .buckling_factors
+                .iter()
+                .find(|b| b.step == step && b.index == *index)
+            {
                 if !close(b.factor, *factor, 1e-5) {
-                    warnings.push(format!("buckling factor {index}: .frd says {factor}, .dat says {}", b.factor));
+                    warnings.push(format!(
+                        "buckling factor {index}: .frd says {factor}, .dat says {}",
+                        b.factor
+                    ));
                 }
             }
         }
@@ -225,7 +328,9 @@ fn merge(built: &mut Built, dat: &Dat, model: Option<&Model>, forces: &Forces, w
     let labels = [names::T1, names::T2, names::T3, names::T_TOTAL];
     overlay(set, displacements, labels, Quantity::Displacement);
     let mut reactions = rows(&dat.forces, set, value, model);
-    reactions.iter_mut().for_each(|(&id, f)| *f = forces.mask(id, *f));
+    reactions
+        .iter_mut()
+        .for_each(|(&id, f)| *f = forces.mask(id, *f));
     let (labels, quantity) = forces.names();
     overlay(set, reactions, labels, quantity);
 }

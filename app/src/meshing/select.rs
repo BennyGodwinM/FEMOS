@@ -8,8 +8,15 @@ const LIMIT: u64 = 10_000_000;
 /// may run downwards.
 pub fn parse(text: &str) -> Result<Vec<u32>, String> {
     let mut out: Vec<u32> = Vec::new();
-    let joined = text.replace(" :", ":").replace(": ", ":").replace(" -", "-").replace("- ", "-");
-    for item in joined.split([',', ';', ' ', '\t', '\n', '\r']).filter(|t| !t.is_empty()) {
+    let joined = text
+        .replace(" :", ":")
+        .replace(": ", ":")
+        .replace(" -", "-")
+        .replace("- ", "-");
+    for item in joined
+        .split([',', ';', ' ', '\t', '\n', '\r'])
+        .filter(|t| !t.is_empty())
+    {
         let bad = || format!("'{item}' is not an id or a range such as 10:20:2");
         let parts: Vec<&str> = item.split([':', '-']).map(str::trim).collect();
         let number = |t: &str| t.parse::<u32>().ok().filter(|v| *v > 0).ok_or_else(bad);
@@ -48,7 +55,10 @@ pub fn format(ids: &[u32]) -> String {
     let mut i = 0;
     while let Some(&first) = ids.get(i) {
         let mut j = i;
-        while ids.get(j + 1).is_some_and(|&n| Some(n) == ids.get(j).and_then(|p| p.checked_add(1))) {
+        while ids
+            .get(j + 1)
+            .is_some_and(|&n| Some(n) == ids.get(j).and_then(|p| p.checked_add(1)))
+        {
             j += 1;
         }
         if !out.is_empty() {
@@ -78,15 +88,33 @@ mod tests {
         assert_eq!(parse("1:10:4"), Ok(vec![1, 5, 9]));
         assert_eq!(parse(""), Ok(Vec::new()));
         assert_eq!(parse("4294967295"), Ok(vec![u32::MAX]));
-        assert_eq!(parse("4294967294:4294967295"), Ok(vec![u32::MAX - 1, u32::MAX]));
-        for bad in ["0", "a", "1:", ":3", "1:5:0", "1:2:3:4", "-4", "4294967296", "1:4000000000"] {
+        assert_eq!(
+            parse("4294967294:4294967295"),
+            Ok(vec![u32::MAX - 1, u32::MAX])
+        );
+        for bad in [
+            "0",
+            "a",
+            "1:",
+            ":3",
+            "1:5:0",
+            "1:2:3:4",
+            "-4",
+            "4294967296",
+            "1:4000000000",
+        ] {
             assert!(parse(bad).is_err(), "{bad}");
         }
     }
 
     #[test]
     fn id_lists_format_and_read_back() {
-        for (ids, text) in [(vec![1, 2, 3, 4, 7], "1:4,7"), (vec![4, 3, 2], "4,3,2"), (vec![5, 6], "5,6"), (vec![], "")] {
+        for (ids, text) in [
+            (vec![1, 2, 3, 4, 7], "1:4,7"),
+            (vec![4, 3, 2], "4,3,2"),
+            (vec![5, 6], "5,6"),
+            (vec![], ""),
+        ] {
             assert_eq!(format(&ids), text);
             assert_eq!(parse(text), Ok(ids));
         }

@@ -29,8 +29,19 @@ pub enum Kind {
 
 impl Kind {
     pub const ALL: [Kind; 13] = [
-        Kind::CoordSys, Kind::Node, Kind::Element, Kind::Material, Kind::Property, Kind::LoadSet, Kind::LoadCombination,
-        Kind::Load, Kind::ConstraintSet, Kind::Group, Kind::Analysis, Kind::OutputSet, Kind::OutputVector,
+        Kind::CoordSys,
+        Kind::Node,
+        Kind::Element,
+        Kind::Material,
+        Kind::Property,
+        Kind::LoadSet,
+        Kind::LoadCombination,
+        Kind::Load,
+        Kind::ConstraintSet,
+        Kind::Group,
+        Kind::Analysis,
+        Kind::OutputSet,
+        Kind::OutputVector,
     ];
 
     pub fn label(self) -> &'static str {
@@ -177,14 +188,26 @@ pub fn load_description(l: &Load) -> String {
     match l {
         Load::Force { node, vector, .. } => format!("Force on node {node} {}", v(vector)),
         Load::Moment { node, vector, .. } => format!("Moment on node {node} {}", v(vector)),
-        Load::Pressure { element, pressure, .. } => format!("Pressure on element {element} = {}", num(*pressure)),
+        Load::Pressure {
+            element, pressure, ..
+        } => format!("Pressure on element {element} = {}", num(*pressure)),
         Load::Gravity { accel, .. } => format!("Gravity {}", v(accel)),
-        Load::NodalTemperature { node, temperature } => format!("Temperature on node {node} = {}", num(*temperature)),
-        Load::DefaultTemperature { temperature } => format!("Default temperature = {}", num(*temperature)),
-        Load::EnforcedDisplacement { node, dofs, value } => {
-            format!("Enforced motion of node {node} dof {} = {}", dofs.digits(), num(*value))
+        Load::NodalTemperature { node, temperature } => {
+            format!("Temperature on node {node} = {}", num(*temperature))
         }
-        Load::RotationalVelocity { node, omega, .. } => format!("Spin through node {node} = {}", num(*omega)),
+        Load::DefaultTemperature { temperature } => {
+            format!("Default temperature = {}", num(*temperature))
+        }
+        Load::EnforcedDisplacement { node, dofs, value } => {
+            format!(
+                "Enforced motion of node {node} dof {} = {}",
+                dofs.digits(),
+                num(*value)
+            )
+        }
+        Load::RotationalVelocity { node, omega, .. } => {
+            format!("Spin through node {node} = {}", num(*omega))
+        }
     }
 }
 
@@ -215,10 +238,14 @@ pub fn set_title(set: &sf_model::ResultSet, format: NumberFormat) -> String {
         number(tail.strip_suffix(unit)?).then_some(head)
     };
     let (base, value) = match set.kind {
-        ResultKind::Mode { frequency_hz, .. } => (without(", ", " Hz"), format!("{} Hz", format.value(frequency_hz))),
-        ResultKind::Buckling { factor, .. } => {
-            (without(", factor ", "").or_else(|| without(" = ", "")), format!("factor {}", format.value(factor)))
-        }
+        ResultKind::Mode { frequency_hz, .. } => (
+            without(", ", " Hz"),
+            format!("{} Hz", format.value(frequency_hz)),
+        ),
+        ResultKind::Buckling { factor, .. } => (
+            without(", factor ", "").or_else(|| without(" = ", "")),
+            format!("factor {}", format.value(factor)),
+        ),
         ResultKind::Static | ResultKind::Step { .. } => return set.title.clone(),
     };
     let base = base.unwrap_or(title);
@@ -229,48 +256,32 @@ pub fn set_title(set: &sf_model::ResultSet, format: NumberFormat) -> String {
     }
 }
 
-#[cfg(test)]
-mod title_tests {
-    use super::*;
-    use sf_model::{ResultKind, ResultSet};
-
-    #[test]
-    fn a_mode_title_shows_its_frequency_once() {
-        let format = NumberFormat::default();
-        let hz = 42.108_67;
-        let shown = format!("{} Hz", format.value(hz));
-        let set = |title: &str, kind| ResultSet { title: title.into(), kind, subcase: 1, vectors: Vec::new() };
-        let mode = ResultKind::Mode { index: 1, frequency_hz: hz, eigenvalue: 0.0 };
-        for title in ["Mode 1, 42.11 Hz", "Mode 1, 42.108670 Hz", "Mode 1"] {
-            assert_eq!(set_title(&set(title, mode.clone()), format), format!("Mode 1, {shown}"), "{title}");
-        }
-        assert_eq!(set_title(&set("", mode), format), shown);
-        let buckling = ResultKind::Buckling { index: 1, factor: 2.5 };
-        let shown = format!("factor {}", format.value(2.5));
-        for title in ["Buckling 1, factor 2.5", "Buckling 1 = 2.500000", "Buckling 1"] {
-            assert_eq!(set_title(&set(title, buckling.clone()), format), format!("Buckling 1, {shown}"), "{title}");
-        }
-        assert_eq!(set_title(&set("Gravity, 1 g", ResultKind::Static), format), "Gravity, 1 g");
-    }
-}
-
 /// The entity's own title, or "" when it has none or does not exist.
 pub fn title(doc: &Document, r: EntityRef) -> String {
     let m = &doc.model;
     let t = match r.kind {
         Kind::CoordSys => m.coord_systems.get(&r.id).map(|e| e.title.clone()),
         Kind::Node => None,
-        Kind::Element => m.elements.get(&r.id).map(|e| element_kind_name(e.kind).to_string()),
+        Kind::Element => m
+            .elements
+            .get(&r.id)
+            .map(|e| element_kind_name(e.kind).to_string()),
         Kind::Material => m.materials.get(&r.id).map(|e| e.title.clone()),
         Kind::Property => m.properties.get(&r.id).map(|e| e.title.clone()),
         Kind::LoadSet => m.load_sets.get(&r.id).map(|e| e.title.clone()),
         Kind::LoadCombination => m.load_combinations.get(&r.id).map(|e| e.title.clone()),
-        Kind::Load => m.load_sets.get(&r.id).and_then(|s| s.loads.get(r.sub as usize)).map(load_description),
+        Kind::Load => m
+            .load_sets
+            .get(&r.id)
+            .and_then(|s| s.loads.get(r.sub as usize))
+            .map(load_description),
         Kind::ConstraintSet => m.constraint_sets.get(&r.id).map(|e| e.title.clone()),
         Kind::Group => m.groups.get(&r.id).map(|e| e.title.clone()),
         Kind::Analysis => m.analyses.get(&r.id).map(|e| e.title.clone()),
         Kind::OutputSet => result_set(doc, r.id).map(|s| s.title.clone()),
-        Kind::OutputVector => result_set(doc, r.id).and_then(|s| s.vectors.get(r.sub as usize)).map(|v| v.name.clone()),
+        Kind::OutputVector => result_set(doc, r.id)
+            .and_then(|s| s.vectors.get(r.sub as usize))
+            .map(|v| v.name.clone()),
     };
     t.unwrap_or_default()
 }
@@ -282,7 +293,11 @@ pub fn result_set(doc: &Document, id: u32) -> Option<&sf_model::ResultSet> {
 /// Every existing entity of one kind, in id order.
 pub fn all_of(doc: &Document, kind: Kind) -> Vec<EntityRef> {
     let m = &doc.model;
-    let of = |it: Vec<u32>| it.into_iter().map(|id| EntityRef::new(kind, id)).collect::<Vec<_>>();
+    let of = |it: Vec<u32>| {
+        it.into_iter()
+            .map(|id| EntityRef::new(kind, id))
+            .collect::<Vec<_>>()
+    };
     match kind {
         Kind::CoordSys => of(m.coord_systems.keys().copied().collect()),
         Kind::Node => of(m.nodes.keys().copied().collect()),
@@ -305,7 +320,9 @@ pub fn all_of(doc: &Document, kind: Kind) -> Vec<EntityRef> {
             .sets
             .iter()
             .enumerate()
-            .flat_map(|(s, set)| (0..set.vectors.len() as u32).map(move |i| EntityRef::sub(kind, s as u32 + 1, i)))
+            .flat_map(|(s, set)| {
+                (0..set.vectors.len() as u32).map(move |i| EntityRef::sub(kind, s as u32 + 1, i))
+            })
             .collect(),
     }
 }
@@ -320,11 +337,68 @@ pub fn exists(doc: &Document, r: EntityRef) -> bool {
         Kind::Property => m.properties.contains_key(&r.id),
         Kind::LoadSet => m.load_sets.contains_key(&r.id),
         Kind::LoadCombination => m.load_combinations.contains_key(&r.id),
-        Kind::Load => m.load_sets.get(&r.id).is_some_and(|s| (r.sub as usize) < s.loads.len()),
+        Kind::Load => m
+            .load_sets
+            .get(&r.id)
+            .is_some_and(|s| (r.sub as usize) < s.loads.len()),
         Kind::ConstraintSet => m.constraint_sets.contains_key(&r.id),
         Kind::Group => m.groups.contains_key(&r.id),
         Kind::Analysis => m.analyses.contains_key(&r.id),
         Kind::OutputSet => result_set(doc, r.id).is_some(),
-        Kind::OutputVector => result_set(doc, r.id).is_some_and(|s| (r.sub as usize) < s.vectors.len()),
+        Kind::OutputVector => {
+            result_set(doc, r.id).is_some_and(|s| (r.sub as usize) < s.vectors.len())
+        }
+    }
+}
+
+#[cfg(test)]
+mod title_tests {
+    use super::*;
+    use sf_model::{ResultKind, ResultSet};
+
+    #[test]
+    fn a_mode_title_shows_its_frequency_once() {
+        let format = NumberFormat::default();
+        let hz = 42.108_67;
+        let shown = format!("{} Hz", format.value(hz));
+        let set = |title: &str, kind| ResultSet {
+            title: title.into(),
+            kind,
+            subcase: 1,
+            vectors: Vec::new(),
+        };
+        let mode = ResultKind::Mode {
+            index: 1,
+            frequency_hz: hz,
+            eigenvalue: 0.0,
+        };
+        for title in ["Mode 1, 42.11 Hz", "Mode 1, 42.108670 Hz", "Mode 1"] {
+            assert_eq!(
+                set_title(&set(title, mode.clone()), format),
+                format!("Mode 1, {shown}"),
+                "{title}"
+            );
+        }
+        assert_eq!(set_title(&set("", mode), format), shown);
+        let buckling = ResultKind::Buckling {
+            index: 1,
+            factor: 2.5,
+        };
+        let shown = format!("factor {}", format.value(2.5));
+        for title in [
+            "Buckling 1, factor 2.5",
+            "Buckling 1 = 2.500000",
+            "Buckling 1",
+        ] {
+            assert_eq!(
+                set_title(&set(title, buckling.clone()), format),
+                format!("Buckling 1, {shown}"),
+                "{title}"
+            );
+        }
+        assert_eq!(
+            set_title(&set("Gravity, 1 g", ResultKind::Static), format),
+            "Gravity, 1 g"
+        );
     }
 }

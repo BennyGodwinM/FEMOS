@@ -51,7 +51,12 @@ pub struct Written {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Error {
     /// A deck error. `line` is 1-based in `file` (`None` for in-memory text).
-    Parse { file: Option<PathBuf>, line: usize, card: String, message: String },
+    Parse {
+        file: Option<PathBuf>,
+        line: usize,
+        card: String,
+        message: String,
+    },
     /// A file could not be read.
     Io { path: PathBuf, message: String },
     /// The model cannot be written.
@@ -61,7 +66,12 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::Parse { file, line, card, message } => {
+            Error::Parse {
+                file,
+                line,
+                card,
+                message,
+            } => {
                 if let Some(file) = file {
                     write!(f, "{}: ", file.display())?;
                 }
@@ -155,12 +165,20 @@ pub fn read_bdf_file_with(path: impl AsRef<Path>, opts: &ReadOptions) -> Result<
 }
 
 /// Writes a deck. With `analysis = None` only bulk data is written.
-pub fn write_bdf(model: &Model, analysis: Option<&Analysis>, opts: &Options) -> Result<String, Error> {
+pub fn write_bdf(
+    model: &Model,
+    analysis: Option<&Analysis>,
+    opts: &Options,
+) -> Result<String, Error> {
     write::write(model, analysis, opts).map(|w| w.text)
 }
 
 /// As [`write_bdf`], also returning what could not be expressed faithfully.
-pub fn write_bdf_with_warnings(model: &Model, analysis: Option<&Analysis>, opts: &Options) -> Result<Written, Error> {
+pub fn write_bdf_with_warnings(
+    model: &Model,
+    analysis: Option<&Analysis>,
+    opts: &Options,
+) -> Result<Written, Error> {
     write::write(model, analysis, opts)
 }
 
@@ -204,7 +222,13 @@ impl Warnings {
     pub(crate) fn finish(self) -> Vec<String> {
         self.list
             .into_iter()
-            .map(|(m, n)| if n == 1 { m } else { format!("{m} ({n} times)") })
+            .map(|(m, n)| {
+                if n == 1 {
+                    m
+                } else {
+                    format!("{m} ({n} times)")
+                }
+            })
             .collect()
     }
 }

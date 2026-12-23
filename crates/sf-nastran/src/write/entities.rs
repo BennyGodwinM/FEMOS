@@ -32,17 +32,30 @@ impl Writer<'_> {
                 CoordKind::Cylindrical => "CORD2C",
                 CoordKind::Spherical => "CORD2S",
             });
-            e.id(cs.id).opt_id(cs.ref_cs).vector(cs.origin).vector(cs.z_point).vector(cs.xz_point);
+            e.id(cs.id)
+                .opt_id(cs.ref_cs)
+                .vector(cs.origin)
+                .vector(cs.z_point)
+                .vector(cs.xz_point);
             self.emit(&e)?;
         }
         for n in model.nodes.values() {
             let mut e = Entry::new("GRID");
-            e.id(n.id).opt_id(n.cs).vector(n.xyz).opt_id(n.out_cs).dofs(n.permanent_spc);
+            e.id(n.id)
+                .opt_id(n.cs)
+                .vector(n.xyz)
+                .opt_id(n.out_cs)
+                .dofs(n.permanent_spc);
             self.emit(&e)?;
         }
         for element in model.elements.values() {
-            if self.traits.mystran_quirks && element.kind == ElementKind::Spring && element.nodes.len() == 1 {
-                self.warnings.add("MYSTRAN does not accept a grounded spring: tie it to a fully constrained grid");
+            if self.traits.mystran_quirks
+                && element.kind == ElementKind::Spring
+                && element.nodes.len() == 1
+            {
+                self.warnings.add(
+                    "MYSTRAN does not accept a grounded spring: tie it to a fully constrained grid",
+                );
             }
             let e = element_entry(element)?;
             self.emit(&e)?;
@@ -92,7 +105,10 @@ impl Writer<'_> {
             let first = &set.spcs[i];
             if first.value != 0.0 {
                 let mut e = Entry::new("SPC");
-                e.id(set.id).id(first.node).dofs(first.dofs).real(first.value);
+                e.id(set.id)
+                    .id(first.node)
+                    .dofs(first.dofs)
+                    .real(first.value);
                 self.emit(&e)?;
                 i += 1;
                 continue;
@@ -100,7 +116,11 @@ impl Writer<'_> {
             // Neighbouring zero constraints on the same dofs share one SPC1.
             let mut e = Entry::new("SPC1");
             e.id(set.id).dofs(first.dofs);
-            while let Some(s) = set.spcs.get(i).filter(|s| s.value == 0.0 && s.dofs == first.dofs) {
+            while let Some(s) = set
+                .spcs
+                .get(i)
+                .filter(|s| s.value == 0.0 && s.dofs == first.dofs)
+            {
                 e.id(s.node);
                 i += 1;
             }
@@ -124,11 +144,20 @@ impl Writer<'_> {
     fn load_entry(&self, sid: Id, load: &Load) -> Entry {
         match load {
             Load::Force { node, cs, vector } | Load::Moment { node, cs, vector } => {
-                let mut e = Entry::new(if matches!(load, Load::Force { .. }) { "FORCE" } else { "MOMENT" });
+                let mut e = Entry::new(if matches!(load, Load::Force { .. }) {
+                    "FORCE"
+                } else {
+                    "MOMENT"
+                });
                 e.id(sid).id(*node).id(*cs).real(1.0).vector(*vector);
                 e
             }
-            Load::Pressure { element, pressure, face, direction } => {
+            Load::Pressure {
+                element,
+                pressure,
+                face,
+                direction,
+            } => {
                 if self.traits.pload2 && face.is_none() && direction.is_none() {
                     let mut e = Entry::new("PLOAD2");
                     e.id(sid).real(*pressure).id(*element);
@@ -165,7 +194,12 @@ impl Writer<'_> {
                 e.id(sid).id(*node).dofs(*dofs).real(*value);
                 e
             }
-            Load::RotationalVelocity { node, cs, omega, axis } => {
+            Load::RotationalVelocity {
+                node,
+                cs,
+                omega,
+                axis,
+            } => {
                 let mut e = Entry::new("RFORCE");
                 e.id(sid).opt_id(*node).id(*cs).real(*omega).vector(*axis);
                 e
@@ -175,58 +209,103 @@ impl Writer<'_> {
 
     /// PSOLID `IN` for MYSTRAN: required by Hexa8 / Penta6, refused by Tetra10.
     fn solid_integration(&mut self, pid: Id) -> Option<u32> {
-        let order = self.opts.mystran_solid_in.filter(|_| self.traits.mystran_quirks)?;
-        let used = |kinds: &[ElementKind]| self.model.elements.values().any(|e| e.pid == pid && kinds.contains(&e.kind));
+        let order = self
+            .opts
+            .mystran_solid_in
+            .filter(|_| self.traits.mystran_quirks)?;
+        let used = |kinds: &[ElementKind]| {
+            self.model
+                .elements
+                .values()
+                .any(|e| e.pid == pid && kinds.contains(&e.kind))
+        };
         if !used(&[ElementKind::Hexa8, ElementKind::Penta6]) {
             return None;
         }
         if used(&[ElementKind::Tetra10]) {
-            self.warnings.add("MYSTRAN needs separate PSOLIDs for 10-node tetra and 8-node hexa / 6-node penta");
+            self.warnings.add(
+                "MYSTRAN needs separate PSOLIDs for 10-node tetra and 8-node hexa / 6-node penta",
+            );
         }
         Some(order)
     }
 
     fn property(&mut self, p: &Property) -> Result<(), Error> {
         let e = match &p.data {
-            PropertyData::Rod { mid, area, j, c, nsm } => {
+            PropertyData::Rod {
+                mid,
+                area,
+                j,
+                c,
+                nsm,
+            } => {
                 let mut e = Entry::new("PROD");
-                e.id(p.id).id(*mid).real(*area).real(*j).real_unless(*c, 0.0).real_unless(*nsm, 0.0);
+                e.id(p.id)
+                    .id(*mid)
+                    .real(*area)
+                    .real(*j)
+                    .real_unless(*c, 0.0)
+                    .real_unless(*nsm, 0.0);
                 e
             }
-            PropertyData::Bar { mid, section, k1, k2, shape } => match shape {
+            PropertyData::Bar {
+                mid,
+                section,
+                k1,
+                k2,
+                shape,
+            } => match shape {
                 Some(shape) if self.traits.library_sections => {
                     if k1.is_some() || k2.is_some() {
-                        self.warnings.add("PBARL takes no shear factors: K1 / K2 not written");
+                        self.warnings
+                            .add("PBARL takes no shear factors: K1 / K2 not written");
                     }
                     library_entry("PBARL", p.id, *mid, shape, section.nsm)
                 }
                 _ => {
                     if shape.is_some() {
-                        self.warnings.add("PBARL is not available: PBAR written with the section constants");
+                        self.warnings
+                            .add("PBARL is not available: PBAR written with the section constants");
                         if section.area == 0.0 {
-                            self.warnings.add("a section shape without computed constants was written as zeros");
+                            self.warnings.add(
+                                "a section shape without computed constants was written as zeros",
+                            );
                         }
                     }
                     let mut e = Entry::new("PBAR");
-                    e.id(p.id).id(*mid).reals(&[section.area, section.i1, section.i2, section.j]);
+                    e.id(p.id)
+                        .id(*mid)
+                        .reals(&[section.area, section.i1, section.i2, section.j]);
                     e.real_unless(section.nsm, 0.0).new_line();
                     e.reals_if_any(&flat(&section.stress_points));
                     if k1.is_some() || k2.is_some() || section.i12 != 0.0 {
-                        e.new_line().maybe_real(*k1).maybe_real(*k2).real_unless(section.i12, 0.0);
+                        e.new_line()
+                            .maybe_real(*k1)
+                            .maybe_real(*k2)
+                            .real_unless(section.i12, 0.0);
                     }
                     e
                 }
             },
-            PropertyData::Beam { mid, a, b, k1, k2, shape } => match shape {
+            PropertyData::Beam {
+                mid,
+                a,
+                b,
+                k1,
+                k2,
+                shape,
+            } => match shape {
                 Some(shape) if self.traits.library_sections && b.is_none() => {
                     if k1.is_some() || k2.is_some() {
-                        self.warnings.add("PBEAML takes no shear factors: K1 / K2 not written");
+                        self.warnings
+                            .add("PBEAML takes no shear factors: K1 / K2 not written");
                     }
                     library_entry("PBEAML", p.id, *mid, shape, a.nsm)
                 }
                 _ => {
                     if shape.is_some() {
-                        self.warnings.add("PBEAML not used: PBEAM written with the section constants");
+                        self.warnings
+                            .add("PBEAML not used: PBEAM written with the section constants");
                     }
                     let mut e = Entry::new("PBEAM");
                     let values = |s: &BarSection| [s.area, s.i1, s.i2, s.i12, s.j, s.nsm];
@@ -235,7 +314,10 @@ impl Writer<'_> {
                     if let Some(b) = b {
                         let points = flat(&b.stress_points);
                         let recover = points.iter().any(|&v| v != 0.0);
-                        e.text(if recover { "YES" } else { "NO" }).real(1.0).reals(&values(b)).new_line();
+                        e.text(if recover { "YES" } else { "NO" })
+                            .real(1.0)
+                            .reals(&values(b))
+                            .new_line();
                         if recover {
                             e.reals(&points).new_line();
                         }
@@ -257,17 +339,42 @@ impl Writer<'_> {
                 mid_coupling,
             } => {
                 let mut e = Entry::new("PSHELL");
-                e.id(p.id).opt_id(*mid).real(*thickness).maybe_id(*mid_bend).real_unless(*bend_ratio, 1.0);
-                e.maybe_id(*mid_shear).real_unless(*shear_ratio, 0.833333).real_unless(*nsm, 0.0);
+                e.id(p.id)
+                    .opt_id(*mid)
+                    .real(*thickness)
+                    .maybe_id(*mid_bend)
+                    .real_unless(*bend_ratio, 1.0);
+                e.maybe_id(*mid_shear)
+                    .real_unless(*shear_ratio, 0.833333)
+                    .real_unless(*nsm, 0.0);
                 e.maybe_real(*z1).maybe_real(*z2).maybe_id(*mid_coupling);
                 e
             }
-            PropertyData::Laminate { plies, z0, nsm, allowable_shear, failure_theory, tref, ge, layup } => {
+            PropertyData::Laminate {
+                plies,
+                z0,
+                nsm,
+                allowable_shear,
+                failure_theory,
+                tref,
+                ge,
+                layup,
+            } => {
                 let mut e = Entry::new("PCOMP");
-                e.id(p.id).maybe_real(*z0).real_unless(*nsm, 0.0).real_unless(*allowable_shear, 0.0);
-                e.text(failure_theory).real_unless(*tref, 0.0).real_unless(*ge, 0.0).text(layup).new_line();
+                e.id(p.id)
+                    .maybe_real(*z0)
+                    .real_unless(*nsm, 0.0)
+                    .real_unless(*allowable_shear, 0.0);
+                e.text(failure_theory)
+                    .real_unless(*tref, 0.0)
+                    .real_unless(*ge, 0.0)
+                    .text(layup)
+                    .new_line();
                 for ply in plies {
-                    e.id(ply.mid).real(ply.thickness).real(ply.angle).text(if ply.output { "YES" } else { "NO" });
+                    e.id(ply.mid)
+                        .real(ply.thickness)
+                        .real(ply.angle)
+                        .text(if ply.output { "YES" } else { "NO" });
                 }
                 e
             }
@@ -279,14 +386,21 @@ impl Writer<'_> {
                 }
                 e
             }
-            PropertyData::Shear { mid, thickness, nsm } => {
+            PropertyData::Shear {
+                mid,
+                thickness,
+                nsm,
+            } => {
                 let mut e = Entry::new("PSHEAR");
                 e.id(p.id).id(*mid).real(*thickness).real_unless(*nsm, 0.0);
                 e
             }
             PropertyData::Spring { k, ge, s } => {
                 let mut e = Entry::new("PELAS");
-                e.id(p.id).real(*k).real_unless(*ge, 0.0).real_unless(*s, 0.0);
+                e.id(p.id)
+                    .real(*k)
+                    .real_unless(*ge, 0.0)
+                    .real_unless(*s, 0.0);
                 e
             }
             PropertyData::Bush { k, b, ge } => {
@@ -306,7 +420,16 @@ impl Writer<'_> {
 
     fn material(&mut self, m: &Material) -> Result<(), Error> {
         let e = match &m.data {
-            MaterialData::Isotropic { e: young, g, nu, rho, alpha, tref, ge, allowables } => {
+            MaterialData::Isotropic {
+                e: young,
+                g,
+                nu,
+                rho,
+                alpha,
+                tref,
+                ge,
+                allowables,
+            } => {
                 if young.is_none() && g.is_none() {
                     return Err(bad("material", m.id, "neither E nor G is given"));
                 }
@@ -318,22 +441,57 @@ impl Writer<'_> {
                 e.new_line().reals_if_any(allowables);
                 e
             }
-            MaterialData::Orthotropic2d { e1, e2, nu12, g12, g1z, g2z, rho, alpha, tref, allowables, ge } => {
+            MaterialData::Orthotropic2d {
+                e1,
+                e2,
+                nu12,
+                g12,
+                g1z,
+                g2z,
+                rho,
+                alpha,
+                tref,
+                allowables,
+                ge,
+            } => {
                 let mut e = Entry::new("MAT8");
                 e.id(m.id).reals(&[*e1, *e2, *nu12, *g12]);
-                e.real_unless(*g1z, 0.0).real_unless(*g2z, 0.0).real_unless(*rho, 0.0);
-                e.new_line().reals_if_any(alpha).real_unless(*tref, 0.0).reals_if_any(allowables);
+                e.real_unless(*g1z, 0.0)
+                    .real_unless(*g2z, 0.0)
+                    .real_unless(*rho, 0.0);
+                e.new_line()
+                    .reals_if_any(alpha)
+                    .real_unless(*tref, 0.0)
+                    .reals_if_any(allowables);
                 e.new_line().real_unless(*ge, 0.0);
                 e
             }
-            MaterialData::Anisotropic2d { g, rho, alpha, tref, ge, allowables } => {
+            MaterialData::Anisotropic2d {
+                g,
+                rho,
+                alpha,
+                tref,
+                ge,
+                allowables,
+            } => {
                 let mut e = Entry::new("MAT2");
                 e.id(m.id).reals(g).real_unless(*rho, 0.0);
-                e.new_line().reals_if_any(alpha).real_unless(*tref, 0.0).real_unless(*ge, 0.0);
+                e.new_line()
+                    .reals_if_any(alpha)
+                    .real_unless(*tref, 0.0)
+                    .real_unless(*ge, 0.0);
                 e.reals_if_any(allowables);
                 e
             }
-            MaterialData::Orthotropic3d { e: young, nu, g, rho, alpha, tref, ge } => {
+            MaterialData::Orthotropic3d {
+                e: young,
+                nu,
+                g,
+                rho,
+                alpha,
+                tref,
+                ge,
+            } => {
                 let [e1, e2, e3] = *young;
                 let compliance = [
                     [1.0 / e1, -nu[0] / e1, -nu[2] / e3],
@@ -342,13 +500,23 @@ impl Writer<'_> {
                 ];
                 let c = invert3(compliance)
                     .filter(|c| c.iter().flatten().all(|v| v.is_finite()))
-                    .ok_or_else(|| bad("material", m.id, "engineering constants give no stiffness matrix"))?;
+                    .ok_or_else(|| {
+                        bad(
+                            "material",
+                            m.id,
+                            "engineering constants give no stiffness matrix",
+                        )
+                    })?;
                 let mut t = [0.0; 21];
                 (t[0], t[1], t[2]) = (c[0][0], c[0][1], c[0][2]);
                 (t[6], t[7], t[11]) = (c[1][1], c[1][2], c[2][2]);
                 (t[15], t[18], t[20]) = (g[0], g[1], g[2]);
                 let mut e = Entry::new("MAT9");
-                e.id(m.id).reals(&t).real_unless(*rho, 0.0).reals_if_any(alpha).blanks(3);
+                e.id(m.id)
+                    .reals(&t)
+                    .real_unless(*rho, 0.0)
+                    .reals_if_any(alpha)
+                    .blanks(3);
                 e.real_unless(*tref, 0.0).real_unless(*ge, 0.0);
                 e
             }
@@ -365,7 +533,11 @@ impl Writer<'_> {
 
 fn library_entry(card: &'static str, pid: Id, mid: Id, shape: &SectionShape, nsm: f64) -> Entry {
     let mut e = Entry::new(card);
-    e.id(pid).id(mid).text("MSCBML0").text(&shape.kind).new_line();
+    e.id(pid)
+        .id(mid)
+        .text("MSCBML0")
+        .text(&shape.kind)
+        .new_line();
     e.reals(&shape.dims).real_unless(nsm, 0.0);
     e
 }
@@ -412,10 +584,19 @@ fn element_entry(element: &Element) -> Result<Entry, Error> {
     e.id(id);
     match element.kind {
         K::Bar | K::Beam | K::Bush => {
-            let ElementExtra::Line { orient, offset_a, offset_b, pins_a, pins_b } = &element.extra else {
+            let ElementExtra::Line {
+                orient,
+                offset_a,
+                offset_b,
+                pins_a,
+                pins_b,
+            } = &element.extra
+            else {
                 return Err(err("line element without orientation data"));
             };
-            e.id(pid).opt_id(nodes[0]).opt_id(nodes.get(1).copied().unwrap_or(0));
+            e.id(pid)
+                .opt_id(nodes[0])
+                .opt_id(nodes.get(1).copied().unwrap_or(0));
             match orient {
                 Orient::Node(n) => e.id(*n),
                 Orient::Vector(v) if element.kind == K::Bush && *v == [0.0; 3] => &mut e,
@@ -424,12 +605,22 @@ fn element_entry(element: &Element) -> Result<Entry, Error> {
             if element.kind != K::Bush {
                 let offsets = [*offset_a, *offset_b].concat();
                 if !pins_a.is_empty() || !pins_b.is_empty() || offsets.iter().any(|&v| v != 0.0) {
-                    e.new_line().dofs(*pins_a).dofs(*pins_b).reals_if_any(&offsets);
+                    e.new_line()
+                        .dofs(*pins_a)
+                        .dofs(*pins_b)
+                        .reals_if_any(&offsets);
                 }
             }
         }
         K::Spring => {
-            let ElementExtra::Spring { dof_a, dof_b, k, ge, s } = element.extra else {
+            let ElementExtra::Spring {
+                dof_a,
+                dof_b,
+                k,
+                ge,
+                s,
+            } = element.extra
+            else {
                 return Err(err("spring without spring data"));
             };
             match k {
@@ -446,7 +637,13 @@ fn element_entry(element: &Element) -> Result<Entry, Error> {
             }
         }
         K::Mass => {
-            let ElementExtra::Mass { cs, mass, offset, inertia } = element.extra else {
+            let ElementExtra::Mass {
+                cs,
+                mass,
+                offset,
+                inertia,
+            } = element.extra
+            else {
                 return Err(err("mass without mass data"));
             };
             e.id(nodes[0]).id(cs).real(mass).vector(offset);
@@ -454,9 +651,11 @@ fn element_entry(element: &Element) -> Result<Entry, Error> {
         }
         K::Tria3 | K::Quad4 | K::Tria6 | K::Quad8 => {
             let (angle, z_offset, thickness) = match &element.extra {
-                ElementExtra::Shell { material_angle, z_offset, corner_thickness } => {
-                    (material_angle.clone(), *z_offset, *corner_thickness)
-                }
+                ElementExtra::Shell {
+                    material_angle,
+                    z_offset,
+                    corner_thickness,
+                } => (material_angle.clone(), *z_offset, *corner_thickness),
                 _ => (MaterialAngle::Theta(0.0), 0.0, None),
             };
             let angle = match angle {
@@ -464,14 +663,24 @@ fn element_entry(element: &Element) -> Result<Entry, Error> {
                 MaterialAngle::Theta(t) => F::R(t),
                 MaterialAngle::Cs(cs) => F::I(i64::from(cs)),
             };
-            let z = if z_offset == 0.0 { F::Blank } else { F::R(z_offset) };
+            let z = if z_offset == 0.0 {
+                F::Blank
+            } else {
+                F::R(z_offset)
+            };
             let corners = element.kind.corner_count();
             // A blank corner means "as the property"; keep one value so an
             // all-zero set is still read back.
             let thick: Vec<F> = thickness.map_or_else(Vec::new, |t| {
                 let all_zero = t.iter().all(|&v| v == 0.0);
                 (0..corners)
-                    .map(|i| if t[i] != 0.0 || all_zero { F::R(t[i]) } else { F::Blank })
+                    .map(|i| {
+                        if t[i] != 0.0 || all_zero {
+                            F::R(t[i])
+                        } else {
+                            F::Blank
+                        }
+                    })
                     .collect()
             });
             e.id(pid);
@@ -499,7 +708,10 @@ fn element_entry(element: &Element) -> Result<Entry, Error> {
         }
         K::Rigid => {
             let (dofs, alpha) = match element.extra {
-                ElementExtra::Rigid { dependent_dofs, alpha } => (dependent_dofs, alpha),
+                ElementExtra::Rigid {
+                    dependent_dofs,
+                    alpha,
+                } => (dependent_dofs, alpha),
                 _ => (Dofs::ALL, 0.0),
             };
             e.id(nodes[0]).dofs(dofs);

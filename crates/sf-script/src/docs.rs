@@ -37,8 +37,15 @@ pub fn markdown() -> String {
         out.push_str(&format!("\n## {title}\n\n{about}\n"));
         let mine: Vec<&FnDoc> = docs.iter().filter(|d| d.object == object).collect();
         for d in mine {
-            let prefix = if object.is_empty() { String::new() } else { format!("{object}.") };
-            out.push_str(&format!("\n### `{prefix}{}`\n\n{}\n\n    {}\n", d.signature, d.about, d.example));
+            let prefix = if object.is_empty() {
+                String::new()
+            } else {
+                format!("{object}.")
+            };
+            out.push_str(&format!(
+                "\n### `{prefix}{}`\n\n{}\n\n    {}\n",
+                d.signature, d.about, d.example
+            ));
         }
     }
     out.push('\n');

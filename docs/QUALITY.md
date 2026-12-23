@@ -20,11 +20,11 @@ agreement with a solver.
 
 | Tests | Without the solver |
 |---|---|
-| `crates/sf-solve/tests/benchmarks.rs`, `runner.rs` | pass, print `SKIPPED: no <key> executable` (visible with `--nocapture`) |
-| `crates/sf-calculix/tests/solver.rs`: `ccx_accepts_the_full_deck`, `shell_conventions_match_nastran`, `solid_face_pressure_acts_on_the_named_face`, `rewritten_fixtures_solve_the_same` | pass silently |
+| `crates/sf-solve/tests/*.rs`, `crates/sf-calculix/tests/solver.rs`, `crates/sf-mesh/tests/solve.rs`, `app/src/solve/tests.rs` | pass, print `SKIPPED: ...` to the test log |
 
-The workflow prints a `skipped: solver not installed` notice for each missing
-solver. The four CalculiX tests should print their own message as well.
+`STRESSFIELD_SOLVERS` names another `solvers` folder for all of them. The
+workflow also prints a `skipped: solver not installed` notice for each missing
+solver.
 
 ## Rules
 
@@ -59,44 +59,23 @@ cargo deny --locked check                       # needs cargo-deny
 ```
 
 While other people are building in the same folder, use `-p <crate>` instead of
-`--workspace`. To see solver skip messages, add `-- --nocapture` to the test
-command.
+`--workspace`. Solver skip messages show without `--nocapture`.
 
 `cargo install cargo-deny` does not work with this toolchain on a PC without a
 C compiler (its `ring` and `zstd-sys` dependencies need one). Use a prebuilt
 cargo-deny, or rely on CI.
 
-## Lint findings (2026-12-22)
+## Lint and format state (2026-12-23)
 
-`cargo clippy -p <crate> --all-targets` (rustc 1.100.1) and
-`cargo fmt --check -p <crate>`. Each warning is counted once, against the crate
-that owns the file. The tree had uncommitted work in `sf-calculix` and
-`sf-scene` at the time.
+The tree is clean under `cargo fmt --all --check` and
+`cargo clippy --workspace --all-targets -- -D warnings` (rustc 1.100.1).
+Default `rustfmt` options; there is no `rustfmt.toml`. The only new `allow`
+attributes are on the negated comparisons that reject NaN
+(`neg_cmp_op_on_partial_ord`) and on `Document::revision`
+(`misnamed_getters`), each with its reason.
 
-| Crate | Clippy warnings | Categories | Format hunks |
-|---|---|---|---|
-| sf-model | 3 | negated float comparison (2, `validate.rs:226`, `:320`), index loop (`mass.rs:185`) | 195 |
-| sf-nastran | 13 | `assert!(false)` in tests (9, `sections.rs:167-203`), `is_multiple_of` (3), late initialisation (`deck.rs:238`) | 270 |
-| sf-calculix | 1 | complex type (`writer/mesh.rs:29`) | 336 |
-| sf-f06 | 1 | `is_multiple_of` (`parse.rs:404`) | 59 |
-| sf-frd | 0 | | 121 |
-| sf-scene | 5 | `chunks_exact` with a constant size (`pick.rs`) | 106 |
-| sf-laminate | 1 | `iter().any` for `contains` (`material.rs:163`) | 139 |
-| sf-joints | 0 | | 61 |
-| sf-metallic | 0 | | 96 |
-| sf-fatigue | 0 | | 0 |
-| sf-panels | 0 | | 0 |
-
-None of the 24 warnings is a bug. The negated comparisons are how NaN gets
-rejected, so do not "simplify" them; silence them with a commented `allow`.
-
-**The clippy and format steps in CI fail until these are cleared.** The format
-differences come from long hand-written lines. No `rustfmt.toml` setting tried
-(widths 120 to 200) makes the tree clean, so the fix is one `cargo fmt --all`
-commit, made when no one else is editing.
-
-Cargo also warns that several `[workspace.dependencies]` entries are not used
-yet. That goes away as the app takes them on.
+`rust-toolchain.toml` says `stable`, so CI may run a newer clippy than a
+developer's PC and report lints that do not show locally.
 
 ## Panic-site scan (2026-12-22)
 
@@ -181,5 +160,5 @@ As of 2026-12-22. "Partial" means some of the item exists.
 | Traceable numbers | partial | `docs/BENCHMARKS.md`; run identity on every result; solver cross-checks do not run in CI |
 | Scale | open | large-model generator, time budgets, cancel and progress for long operations |
 | Diagnosable | open | log file with levels, "collect diagnostics" |
-| Engineering process | partial | CI is new and fails on format and clippy; no release build, version tags or signing; actions are pinned by tag, not commit |
+| Engineering process | partial | CI is new; no release build, version tags or signing; actions are pinned by tag, not commit |
 | Usable in a company | partial | machine-wide settings, silent install, user guide, accessibility review |

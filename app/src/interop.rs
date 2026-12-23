@@ -59,7 +59,9 @@ pub enum FileType {
 }
 
 fn extension(path: &Path) -> String {
-    path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default()
+    path.extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default()
 }
 
 pub fn file_type(path: &Path) -> FileType {
@@ -75,7 +77,9 @@ pub fn file_type(path: &Path) -> FileType {
 
 /// `.dat` is both a Nastran deck and CalculiX's printed results.
 fn holds_calculix_tables(path: &Path) -> bool {
-    let Ok(bytes) = std::fs::read(path) else { return false };
+    let Ok(bytes) = std::fs::read(path) else {
+        return false;
+    };
     sf_frd::read_dat(&String::from_utf8_lossy(&bytes)).is_ok_and(|d| {
         !(d.displacements.is_empty()
             && d.forces.is_empty()
@@ -93,35 +97,57 @@ pub struct DeckImport {
 /// Reads a deck and describes what was read.
 pub fn import_deck(path: &Path, format: Format) -> Result<DeckImport, String> {
     let (model, warnings) = match format {
-        Format::Nastran => sf_nastran::read_bdf_file(path).map(|i| (i.model, i.warnings)).map_err(|e| e.to_string())?,
-        Format::CalculiX => sf_calculix::read_inp_file(path).map(|i| (i.model, i.warnings)).map_err(|e| e.to_string())?,
+        Format::Nastran => sf_nastran::read_bdf_file(path)
+            .map(|i| (i.model, i.warnings))
+            .map_err(|e| e.to_string())?,
+        Format::CalculiX => sf_calculix::read_inp_file(path)
+            .map(|i| (i.model, i.warnings))
+            .map_err(|e| e.to_string())?,
     };
     if model == Model::default() {
         return Err("the file holds nothing that could be read".into());
     }
-    let mut log: Messages = vec![(Level::Info, format!("Importing {} ({}).", path.display(), format.label()))];
-    log.extend(warnings.into_iter().map(|w| (Level::Warning, format!("Import: {w}"))));
+    let mut log: Messages = vec![(
+        Level::Info,
+        format!("Importing {} ({}).", path.display(), format.label()),
+    )];
+    log.extend(
+        warnings
+            .into_iter()
+            .map(|w| (Level::Warning, format!("Import: {w}"))),
+    );
     log.extend(passthrough_report(&model));
     log.extend(findings(&model));
     // Several short lines, so none runs off the Messages pane.
     let [mesh, kinds, data, sets] = counts(&model);
-    log.push((Level::Info, format!("Imported {}: {mesh}.", file_name(path))));
+    log.push((
+        Level::Info,
+        format!("Imported {}: {mesh}.", file_name(path)),
+    ));
     log.extend([kinds, data, sets].map(|line| (Level::Info, format!("    {line}."))));
     Ok(DeckImport { model, log })
 }
 
 fn file_name(path: &Path) -> String {
-    path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string())
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.display().to_string())
 }
 
 /// Entity counts in four lines: mesh, element types, definitions, sets.
 fn counts(m: &Model) -> [String; 4] {
     let mut kinds: BTreeMap<&str, usize> = BTreeMap::new();
     for e in m.elements.values() {
-        *kinds.entry(crate::entity::element_kind_name(e.kind)).or_default() += 1;
+        *kinds
+            .entry(crate::entity::element_kind_name(e.kind))
+            .or_default() += 1;
     }
     let kinds: Vec<String> = kinds.into_iter().map(|(k, n)| format!("{k} {n}")).collect();
-    let kinds = if kinds.is_empty() { "no elements".to_string() } else { kinds.join(", ") };
+    let kinds = if kinds.is_empty() {
+        "no elements".to_string()
+    } else {
+        kinds.join(", ")
+    };
     let loads: usize = m.load_sets.values().map(|s| s.loads.len()).sum();
     let spcs: usize = m.constraint_sets.values().map(|s| s.spcs.len()).sum();
     let equations: usize = m.constraint_sets.values().map(|s| s.equations.len()).sum();
@@ -149,9 +175,18 @@ fn card_name(p: &Passthrough) -> String {
         Dialect::Nastran => l.starts_with('$'),
         Dialect::CalculiX => l.starts_with("**"),
     };
-    let line = p.text.lines().map(str::trim).find(|l| !l.is_empty() && !comment(l)).unwrap_or("");
+    let line = p
+        .text
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty() && !comment(l))
+        .unwrap_or("");
     let name = match p.dialect {
-        Dialect::Nastran => line.split([',', ' ', '\t', '=', '(']).next().unwrap_or("").trim_end_matches('*'),
+        Dialect::Nastran => line
+            .split([',', ' ', '\t', '=', '('])
+            .next()
+            .unwrap_or("")
+            .trim_end_matches('*'),
         Dialect::CalculiX => line.split(',').next().unwrap_or("").trim(),
     };
     if name.is_empty() {
@@ -172,13 +207,27 @@ fn passthrough_report(m: &Model) -> Messages {
         let list: Vec<String> = names.iter().map(|(n, c)| format!("{n} x{c}")).collect();
         out.push((
             Level::Warning,
-            format!("Import: kept as text, written back on export to the same format: {}.", list.join(", ")),
+            format!(
+                "Import: kept as text, written back on export to the same format: {}.",
+                list.join(", ")
+            ),
         ));
     }
     for a in m.analyses.values() {
         if !a.extra_lines.is_empty() {
-            out.push((Level::Info, format!("Import: {} deck line(s) kept verbatim on analysis {}:", a.extra_lines.len(), a.id)));
-            out.extend(a.extra_lines.iter().map(|l| (Level::Info, format!("{VERBATIM}{l}"))));
+            out.push((
+                Level::Info,
+                format!(
+                    "Import: {} deck line(s) kept verbatim on analysis {}:",
+                    a.extra_lines.len(),
+                    a.id
+                ),
+            ));
+            out.extend(
+                a.extra_lines
+                    .iter()
+                    .map(|l| (Level::Info, format!("{VERBATIM}{l}"))),
+            );
         }
     }
     out
@@ -198,7 +247,13 @@ fn findings(m: &Model) -> Messages {
         })
         .collect();
     if issues.len() > MOST_FINDINGS {
-        out.push((Level::Warning, format!("Check: {} more findings not listed.", issues.len() - MOST_FINDINGS)));
+        out.push((
+            Level::Warning,
+            format!(
+                "Check: {} more findings not listed.",
+                issues.len() - MOST_FINDINGS
+            ),
+        ));
     }
     out
 }
@@ -206,7 +261,9 @@ fn findings(m: &Model) -> Messages {
 /// Reads an F06, FRD or DAT file and checks that it belongs to `model`.
 pub fn load_results(path: &Path, model: &Model) -> Result<(Results, Messages), String> {
     if model.nodes.is_empty() {
-        return Err("the model has no nodes; open or import the model the results belong to first".into());
+        return Err(
+            "the model has no nodes; open or import the model the results belong to first".into(),
+        );
     }
     let (results, warnings) = if extension(path) == "f06" {
         sf_f06::read_f06_file(path, Some(model)).map_err(|e| e.to_string())?
@@ -214,11 +271,20 @@ pub fn load_results(path: &Path, model: &Model) -> Result<(Results, Messages), S
         if !path.is_file() {
             return Err("the file does not exist".into());
         }
-        let dir = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
-        let job = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        let dir = path
+            .parent()
+            .filter(|d| !d.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        let job = path
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
         sf_frd::read_job(dir, &job, Some(model)).map_err(|e| e.to_string())?
     };
-    let mut log: Messages = warnings.into_iter().map(|w| (Level::Warning, format!("Results: {w}"))).collect();
+    let mut log: Messages = warnings
+        .into_iter()
+        .map(|w| (Level::Warning, format!("Results: {w}")))
+        .collect();
 
     let (mut nodes, mut elements) = (BTreeSet::<Id>::new(), BTreeSet::<Id>::new());
     for v in results.sets.iter().flat_map(|s| &s.vectors) {
@@ -228,22 +294,38 @@ pub fn load_results(path: &Path, model: &Model) -> Result<(Results, Messages), S
         }
     }
     let known_nodes = nodes.iter().filter(|i| model.nodes.contains_key(i)).count();
-    let known_elements = elements.iter().filter(|i| model.elements.contains_key(i)).count();
+    let known_elements = elements
+        .iter()
+        .filter(|i| model.elements.contains_key(i))
+        .count();
     if results.sets.is_empty() {
         return Err(with_warnings("the file holds no result sets", &log));
     }
     if known_nodes == 0 && known_elements == 0 {
         return Err(with_warnings("no node or element id in the results exists in this model; they belong to another model", &log));
     }
-    for (what, known, all) in [("node", known_nodes, nodes.len()), ("element", known_elements, elements.len())] {
+    for (what, known, all) in [
+        ("node", known_nodes, nodes.len()),
+        ("element", known_elements, elements.len()),
+    ] {
         if known < all {
-            log.push((Level::Warning, format!("Results: {} {what} id(s) are not in the model.", all - known)));
+            log.push((
+                Level::Warning,
+                format!(
+                    "Results: {} {what} id(s) are not in the model.",
+                    all - known
+                ),
+            ));
         }
     }
     let vectors: usize = results.sets.iter().map(|s| s.vectors.len()).sum();
     log.push((
         Level::Info,
-        format!("Loaded results from {}: {} output set(s), {vectors} vectors.", file_name(path), results.sets.len()),
+        format!(
+            "Loaded results from {}: {} output set(s), {vectors} vectors.",
+            file_name(path),
+            results.sets.len()
+        ),
     ));
     Ok((results, log))
 }
@@ -422,13 +504,21 @@ pub struct ExportSettings {
 
 impl Default for ExportSettings {
     fn default() -> Self {
-        ExportSettings { nastran: NastranExport::default(), calculix: CalculixExport::default(), include_analysis: true }
+        ExportSettings {
+            nastran: NastranExport::default(),
+            calculix: CalculixExport::default(),
+            include_analysis: true,
+        }
     }
 }
 
 /// Kept text blocks that will and will not be written in `format`.
 pub fn passthrough_split(m: &Model, format: Format) -> (usize, usize) {
-    let same = m.passthrough.iter().filter(|p| p.dialect == format.dialect()).count();
+    let same = m
+        .passthrough
+        .iter()
+        .filter(|p| p.dialect == format.dialect())
+        .count();
     (same, m.passthrough.len() - same)
 }
 
@@ -440,7 +530,12 @@ pub fn deck_text(
     settings: &ExportSettings,
 ) -> Result<(String, Vec<String>), String> {
     let analysis = match analysis {
-        Some(id) => Some(model.analyses.get(&id).ok_or_else(|| format!("analysis {id} does not exist"))?),
+        Some(id) => Some(
+            model
+                .analyses
+                .get(&id)
+                .ok_or_else(|| format!("analysis {id} does not exist"))?,
+        ),
         None => None,
     };
     // Lines a Nastran import tagged as executive or case control mean nothing in
@@ -453,7 +548,9 @@ pub fn deck_text(
             a.extra_lines.retain(|l| {
                 let control = l.starts_with("EXEC:") || l.starts_with("CASE:");
                 if control {
-                    left_out.push(format!("Nastran control line not written to a CalculiX deck: {l}"));
+                    left_out.push(format!(
+                        "Nastran control line not written to a CalculiX deck: {l}"
+                    ));
                 }
                 !control
             });
@@ -463,9 +560,11 @@ pub fn deck_text(
         (a, _) => a,
     };
     match format {
-        Format::Nastran => sf_nastran::write_bdf_with_warnings(model, analysis, &settings.nastran.options())
-            .map(|w| (w.text, w.warnings))
-            .map_err(|e| e.to_string()),
+        Format::Nastran => {
+            sf_nastran::write_bdf_with_warnings(model, analysis, &settings.nastran.options())
+                .map(|w| (w.text, w.warnings))
+                .map_err(|e| e.to_string())
+        }
         Format::CalculiX => sf_calculix::write_inp(model, analysis, &settings.calculix.options())
             .map(|w| (w.text, left_out.into_iter().chain(w.warnings).collect()))
             .map_err(|e| e.to_string()),
@@ -482,9 +581,15 @@ pub fn export(
 ) -> Result<Messages, String> {
     let (text, warnings) = deck_text(model, analysis, format, settings)?;
     crate::safeio::write_atomic(path, text.as_bytes())?;
-    let mut log: Messages = warnings.into_iter().map(|w| (Level::Warning, format!("Export: {w}"))).collect();
+    let mut log: Messages = warnings
+        .into_iter()
+        .map(|w| (Level::Warning, format!("Export: {w}")))
+        .collect();
     let what = analysis.map_or_else(|| "no analysis".to_string(), |id| format!("analysis {id}"));
-    log.push((Level::Info, format!("Exported {} ({}, {what}).", path.display(), format.label())));
+    log.push((
+        Level::Info,
+        format!("Exported {} ({}, {what}).", path.display(), format.label()),
+    ));
     Ok(log)
 }
 
@@ -506,13 +611,17 @@ pub fn start_job(s: &mut AppState, label: String, work: impl FnOnce() -> Finish 
         return;
     }
     let (send, done) = mpsc::channel();
-    let spawned = std::thread::Builder::new().name("file-read".into()).spawn(move || {
-        // The receiver is gone only if the window closed meanwhile.
-        let _ = send.send(work());
-    });
+    let spawned = std::thread::Builder::new()
+        .name("file-read".into())
+        .spawn(move || {
+            // The receiver is gone only if the window closed meanwhile.
+            let _ = send.send(work());
+        });
     match spawned {
         Ok(_) => s.job = Some(Job { label, done }),
-        Err(e) => s.log.error(format!("{label} failed: cannot start a thread: {e}")),
+        Err(e) => s
+            .log
+            .error(format!("{label} failed: cannot start a thread: {e}")),
     }
 }
 
@@ -522,7 +631,9 @@ pub fn poll_job(s: &mut AppState) {
     match job.done.try_recv() {
         Ok(finish) => finish(s),
         Err(mpsc::TryRecvError::Empty) => s.job = Some(job),
-        Err(mpsc::TryRecvError::Disconnected) => s.log.error(format!("{} failed unexpectedly.", job.label)),
+        Err(mpsc::TryRecvError::Disconnected) => {
+            s.log.error(format!("{} failed unexpectedly.", job.label))
+        }
     }
 }
 

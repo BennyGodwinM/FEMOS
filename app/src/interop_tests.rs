@@ -23,7 +23,9 @@ fn decks() -> Vec<(PathBuf, Format)> {
         }
     }
     out.sort_by(|a, b| a.0.cmp(&b.0));
-    assert!(out.iter().any(|d| d.1 == Format::Nastran) && out.iter().any(|d| d.1 == Format::CalculiX));
+    assert!(
+        out.iter().any(|d| d.1 == Format::Nastran) && out.iter().any(|d| d.1 == Format::CalculiX)
+    );
     out
 }
 
@@ -39,8 +41,18 @@ fn state() -> AppState {
 fn every_fixture_deck_imports() {
     for (path, format) in decks() {
         let d = import_deck(&path, format).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-        assert!(!d.model.nodes.is_empty() && !d.model.elements.is_empty(), "{}", path.display());
-        assert!(d.log.iter().any(|l| l.1.starts_with("Imported ") && l.1.contains("nodes")), "{}", path.display());
+        assert!(
+            !d.model.nodes.is_empty() && !d.model.elements.is_empty(),
+            "{}",
+            path.display()
+        );
+        assert!(
+            d.log
+                .iter()
+                .any(|l| l.1.starts_with("Imported ") && l.1.contains("nodes")),
+            "{}",
+            path.display()
+        );
     }
 }
 
@@ -48,7 +60,11 @@ fn every_fixture_deck_imports() {
 fn fixture_results_attach_to_their_decks() {
     let mut attached = [0, 0];
     for (deck, format) in decks() {
-        let stem = deck.file_stem().expect("stem").to_string_lossy().into_owned();
+        let stem = deck
+            .file_stem()
+            .expect("stem")
+            .to_string_lossy()
+            .into_owned();
         let case = deck.parent().expect("case folder");
         let output = match format {
             Format::Nastran => case.join("mystran").join(format!("{stem}.F06")),
@@ -57,10 +73,14 @@ fn fixture_results_attach_to_their_decks() {
         if !output.exists() {
             continue;
         }
-        let model = import_deck(&deck, format).unwrap_or_else(|e| panic!("{e}")).model;
-        let (results, _) = load_results(&output, &model).unwrap_or_else(|e| panic!("{}: {e}", output.display()));
+        let model = import_deck(&deck, format)
+            .unwrap_or_else(|e| panic!("{e}"))
+            .model;
+        let (results, _) =
+            load_results(&output, &model).unwrap_or_else(|e| panic!("{}: {e}", output.display()));
         let found = results.sets.iter().any(|s| {
-            s.vector(names::T3).is_some_and(|v| v.ids.iter().any(|i| model.nodes.contains_key(i)))
+            s.vector(names::T3)
+                .is_some_and(|v| v.ids.iter().any(|i| model.nodes.contains_key(i)))
         });
         assert!(found, "{}: no displacement vector", output.display());
         attached[usize::from(format == Format::CalculiX)] += 1;
@@ -76,7 +96,13 @@ fn results_of_another_model_or_a_bad_file_are_refused() {
     assert!(s.doc.results.sets.is_empty());
 
     let mut other = Model::default();
-    other.nodes.insert(9999, sf_model::Node { id: 9999, ..Default::default() });
+    other.nodes.insert(
+        9999,
+        sf_model::Node {
+            id: 9999,
+            ..Default::default()
+        },
+    );
     assert!(load_results(&output, &other).is_err_and(|e| e.contains("another model")));
     assert!(load_results(&fixtures().join("README.md"), &other).is_err());
     assert!(load_results(Path::new("no-such.frd"), &other).is_err());
@@ -97,7 +123,8 @@ fn tally(m: &Model) -> [usize; 6] {
 /// Every constrained (node, dof), however the records are grouped.
 fn held(m: &Model) -> BTreeSet<(Id, u8)> {
     let spcs = m.constraint_sets.values().flat_map(|s| &s.spcs);
-    spcs.flat_map(|c| (1..=6).filter(|&d| c.dofs.has(d)).map(|d| (c.node, d))).collect()
+    spcs.flat_map(|c| (1..=6).filter(|&d| c.dofs.has(d)).map(|d| (c.node, d)))
+        .collect()
 }
 
 /// Exceptions allowed when changing format: CalculiX may need one more property
@@ -107,17 +134,30 @@ fn held(m: &Model) -> BTreeSet<(Id, u8)> {
 fn export_and_import_again_in_both_formats() {
     let settings = ExportSettings::default();
     for (deck, from) in decks() {
-        let model = import_deck(&deck, from).unwrap_or_else(|e| panic!("{e}")).model;
+        let model = import_deck(&deck, from)
+            .unwrap_or_else(|e| panic!("{e}"))
+            .model;
         let analysis = model.analyses.keys().next().copied();
         for to in [Format::Nastran, Format::CalculiX] {
-            let name = deck.file_name().expect("name").to_string_lossy().into_owned();
+            let name = deck
+                .file_name()
+                .expect("name")
+                .to_string_lossy()
+                .into_owned();
             let out = temp(&format!("{name}.{}", to.extensions()[0]));
-            let log = export(&out, &model, analysis, to, &settings).unwrap_or_else(|e| panic!("{name} to {to:?}: {e}"));
-            let back = import_deck(&out, to).unwrap_or_else(|e| panic!("{name} to {to:?}: {e}")).model;
+            let log = export(&out, &model, analysis, to, &settings)
+                .unwrap_or_else(|e| panic!("{name} to {to:?}: {e}"));
+            let back = import_deck(&out, to)
+                .unwrap_or_else(|e| panic!("{name} to {to:?}: {e}"))
+                .model;
             std::fs::remove_file(&out).ok();
             let (a, b) = (tally(&model), tally(&back));
             let context = format!("{name} -> {to:?}: {a:?} became {b:?}; {log:?}");
-            assert_eq!([a[0], a[1], a[2], a[4]], [b[0], b[1], b[2], b[4]], "{context}");
+            assert_eq!(
+                [a[0], a[1], a[2], a[4]],
+                [b[0], b[1], b[2], b[4]],
+                "{context}"
+            );
             assert_eq!(held(&model), held(&back), "{context}");
             if from == to {
                 assert_eq!(a, b, "{context}");
@@ -137,11 +177,27 @@ fn an_unknown_card_is_written_back_byte_for_byte() {
     let (input, output) = (temp("unknown.bdf"), temp("unknown-out.bdf"));
     std::fs::write(&input, deck).expect("write");
     let d = import_deck(&input, Format::Nastran).unwrap_or_else(|e| panic!("{e}"));
-    assert!(d.log.iter().any(|l| l.1.contains("XYZZY x1") && l.1.contains("PLUGH x1")), "{:?}", d.log);
-    export(&output, &d.model, None, Format::Nastran, &ExportSettings::default()).unwrap_or_else(|e| panic!("{e}"));
+    assert!(
+        d.log
+            .iter()
+            .any(|l| l.1.contains("XYZZY x1") && l.1.contains("PLUGH x1")),
+        "{:?}",
+        d.log
+    );
+    export(
+        &output,
+        &d.model,
+        None,
+        Format::Nastran,
+        &ExportSettings::default(),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
     let text = std::fs::read_to_string(&output).expect("read");
     for line in [card, fixed] {
-        assert!(text.lines().any(|l| l == line), "{line} missing from:\n{text}");
+        assert!(
+            text.lines().any(|l| l == line),
+            "{line} missing from:\n{text}"
+        );
     }
     std::fs::remove_file(input).ok();
     std::fs::remove_file(output).ok();
@@ -150,12 +206,20 @@ fn an_unknown_card_is_written_back_byte_for_byte() {
 #[test]
 fn a_bad_deck_is_reported_with_its_line() {
     let input = temp("bad.bdf");
-    std::fs::write(&input, "BEGIN BULK\nGRID,1,,0.,0.,0.\nGRID,two,,0.,0.,0.\nENDDATA\n").expect("write");
+    std::fs::write(
+        &input,
+        "BEGIN BULK\nGRID,1,,0.,0.,0.\nGRID,two,,0.,0.,0.\nENDDATA\n",
+    )
+    .expect("write");
     let mut s = state();
     commands::dispatch(&mut s, Command::OpenExample);
     let before = s.doc.model.clone();
     commands::dispatch(&mut s, Command::OpenPath(input.clone()));
-    assert!(s.log.entries.iter().any(|e| e.level == Level::Error && e.text.contains("line 3")));
+    assert!(s
+        .log
+        .entries
+        .iter()
+        .any(|e| e.level == Level::Error && e.text.contains("line 3")));
     assert_eq!(s.doc.model, before);
     std::fs::remove_file(input).ok();
 }
@@ -175,7 +239,11 @@ fn import_results_save_and_open() {
 
     let (model, results) = (s.doc.model.clone(), s.doc.results.clone());
     commands::dispatch(&mut s, Command::SaveAsPath(saved.clone()));
-    assert!(!s.doc.dirty(), "{:?}", s.log.entries.last().map(|e| &e.text));
+    assert!(
+        !s.doc.dirty(),
+        "{:?}",
+        s.log.entries.last().map(|e| &e.text)
+    );
     commands::run(&mut s, Command::New);
     commands::dispatch(&mut s, Command::OpenPath(saved.clone()));
     assert_eq!((&s.doc.model, &s.doc.results), (&model, &results));
@@ -186,7 +254,11 @@ fn import_results_save_and_open() {
 #[test]
 fn an_old_model_file_is_refused_with_a_reason() {
     let path = temp("old.sfm");
-    std::fs::write(&path, serde_json::to_string(&Model::default()).expect("json")).expect("write");
+    std::fs::write(
+        &path,
+        serde_json::to_string(&Model::default()).expect("json"),
+    )
+    .expect("write");
     assert!(document::read_model(&path).is_err_and(|e| e.contains("early development builds")));
     std::fs::remove_file(path).ok();
 }

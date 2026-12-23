@@ -9,7 +9,10 @@ pub enum Error {
     /// The deck cannot be written.
     Deck(String),
     /// A file or folder operation failed.
-    Io { path: PathBuf, source: std::io::Error },
+    Io {
+        path: PathBuf,
+        source: std::io::Error,
+    },
 }
 
 impl fmt::Display for Error {

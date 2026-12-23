@@ -74,11 +74,18 @@ fn matches_finite_difference_of_ply_stresses() {
             let h = p.z_top - p.z_bottom;
             for i in 0..3 {
                 let w = h / 6.0 * [1.0, 4.0, 1.0][i];
-                let (sx, sy) = (dx.plies[k].points[i].stress_xy, dy.plies[k].points[i].stress_xy);
+                let (sx, sy) = (
+                    dx.plies[k].points[i].stress_xy,
+                    dy.plies[k].points[i].stress_xy,
+                );
                 tau[0] -= w * (sx[0] + sy[2]);
                 tau[1] -= w * (sx[2] + sy[1]);
             }
-            let s = r.stations.iter().find(|s| s.ply == k && (s.z - p.z_top).abs() < 1e-12).unwrap();
+            let s = r
+                .stations
+                .iter()
+                .find(|s| s.ply == k && (s.z - p.z_top).abs() < 1e-12)
+                .unwrap();
             near(s.tau_xz, tau[0], 1e-6);
             near(s.tau_yz, tau[1], 1e-6);
         }
@@ -92,7 +99,10 @@ fn cross_ply_matches_layered_beam_formula() {
     let mut m = carbon();
     m.nu12 = 0.0;
     let h = 0.25;
-    let plies: Vec<PlyDef> = [0.0, 90.0, 90.0, 0.0].iter().map(|&a| ply(m, h, a)).collect();
+    let plies: Vec<PlyDef> = [0.0, 90.0, 90.0, 0.0]
+        .iter()
+        .map(|&a| ply(m, h, a))
+        .collect();
     let lam = Laminate::new(&plies, None).unwrap();
     let q = 50.0;
     let (e1, e2) = (m.e1, m.e2);
@@ -102,7 +112,11 @@ fn cross_ply_matches_layered_beam_formula() {
     let r = interlaminar_shear(&lam, q, 0.0, None, 1.0).unwrap();
     close(r.peak.tau_xz, at_middle, 1e-12);
     near(r.peak.z, 0.0, 1e-12);
-    let first = r.stations.iter().find(|s| s.kind == StationKind::Interface).unwrap();
+    let first = r
+        .stations
+        .iter()
+        .find(|s| s.kind == StationKind::Interface)
+        .unwrap();
     close(first.tau_xz, at_interface, 1e-12);
 }
 

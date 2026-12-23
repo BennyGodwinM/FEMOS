@@ -4,9 +4,7 @@
 //! All loads are per unit width. The coordinate `x` runs along the overlap with
 //! `x = 0` at its middle.
 
-use crate::{
-    finite, margin, non_negative, poisson, positive, strength_ratio, Factors, JointError,
-};
+use crate::{finite, margin, non_negative, poisson, positive, strength_ratio, Factors, JointError};
 use serde::{Deserialize, Serialize};
 use std::f64::consts::SQRT_2;
 
@@ -142,10 +140,14 @@ pub fn volkersen(i: &VolkersenInput) -> Result<Volkersen, JointError> {
         peak: 0.0,
         peak_x: h,
         concentration: None,
-        adherend_stress: [i.load / (match i.kind {
-            LapKind::Single => 1.0,
-            LapKind::Double => 2.0,
-        } * i.adherend1.t), i.load / i.adherend2.t],
+        adherend_stress: [
+            i.load
+                / (match i.kind {
+                    LapKind::Single => 1.0,
+                    LapKind::Double => 2.0,
+                } * i.adherend1.t),
+            i.load / i.adherend2.t,
+        ],
     };
     r.tau_start = r.tau(-h);
     r.tau_end = r.tau(h);

@@ -53,8 +53,16 @@ pub struct Written {
 pub enum Error {
     /// A deck line could not be read. `line` is 1-based within `file`
     /// (`None`: the text or main file handed to the reader).
-    Parse { file: Option<String>, line: usize, keyword: String, message: String },
-    Io { path: String, message: String },
+    Parse {
+        file: Option<String>,
+        line: usize,
+        keyword: String,
+        message: String,
+    },
+    Io {
+        path: String,
+        message: String,
+    },
     /// The dialect cannot express this (for example an analysis kind).
     Unsupported(String),
 }
@@ -62,7 +70,12 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::Parse { file, line, keyword, message } => {
+            Error::Parse {
+                file,
+                line,
+                keyword,
+                message,
+            } => {
                 if let Some(file) = file {
                     write!(f, "{file}: ")?;
                 }

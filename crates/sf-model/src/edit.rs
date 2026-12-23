@@ -63,19 +63,31 @@ pub fn next_analysis_id(model: &Model) -> Id {
 /// Every node an element refers to, including its orientation and interpolation nodes.
 fn element_node_refs(e: &Element) -> impl Iterator<Item = Id> + '_ {
     let orient = match &e.extra {
-        ElementExtra::Line { orient: Orient::Node(n), .. } => Some(*n),
+        ElementExtra::Line {
+            orient: Orient::Node(n),
+            ..
+        } => Some(*n),
         _ => None,
     };
     let terms = match &e.extra {
         ElementExtra::Interp { terms, .. } => terms.as_slice(),
         _ => &[],
     };
-    e.nodes.iter().copied().chain(orient).chain(terms.iter().flat_map(|t| t.nodes.iter().copied()))
+    e.nodes
+        .iter()
+        .copied()
+        .chain(orient)
+        .chain(terms.iter().flat_map(|t| t.nodes.iter().copied()))
 }
 
 /// Elements that refer to `node`, in id order.
 pub fn node_users(model: &Model, node: Id) -> Vec<Id> {
-    model.elements.iter().filter(|(_, e)| element_node_refs(e).any(|n| n == node)).map(|(&id, _)| id).collect()
+    model
+        .elements
+        .iter()
+        .filter(|(_, e)| element_node_refs(e).any(|n| n == node))
+        .map(|(&id, _)| id)
+        .collect()
 }
 
 /// The node a load acts on, if it acts on one.
@@ -92,16 +104,27 @@ fn load_node(load: &Load) -> Option<Id> {
 
 /// Every node id referred to anywhere in the model.
 fn all_node_refs(model: &Model) -> BTreeSet<Id> {
-    let mut out: BTreeSet<Id> = model.elements.values().flat_map(element_node_refs).collect();
+    let mut out: BTreeSet<Id> = model
+        .elements
+        .values()
+        .flat_map(element_node_refs)
+        .collect();
     for load in model.load_sets.values().flat_map(|s| &s.loads) {
         out.extend(load_node(load));
-        if let Load::Pressure { face: Some((a, b)), .. } = load {
+        if let Load::Pressure {
+            face: Some((a, b)), ..
+        } = load
+        {
             out.extend([*a, *b]);
         }
     }
     for set in model.constraint_sets.values() {
         out.extend(set.spcs.iter().map(|s| s.node));
-        out.extend(set.equations.iter().flat_map(|e| e.terms.iter().map(|t| t.0)));
+        out.extend(
+            set.equations
+                .iter()
+                .flat_map(|e| e.terms.iter().map(|t| t.0)),
+        );
     }
     out.extend(model.groups.values().flat_map(|g| g.nodes.iter().copied()));
     out.remove(&0);
@@ -136,7 +159,9 @@ fn refuse(users: BTreeSet<EntityRef>, force: bool) -> Result<(), InUse> {
     if force || users.is_empty() {
         Ok(())
     } else {
-        Err(InUse { users: users.into_iter().collect() })
+        Err(InUse {
+            users: users.into_iter().collect(),
+        })
     }
 }
 
@@ -145,7 +170,9 @@ fn users_of<'a, T: 'a>(
     map: &'a BTreeMap<Id, T>,
     uses: impl Fn(&T) -> bool + 'a,
 ) -> impl Iterator<Item = EntityRef> + 'a {
-    map.iter().filter(move |(_, v)| uses(v)).map(move |(&id, _)| EntityRef::new(kind, id))
+    map.iter()
+        .filter(move |(_, v)| uses(v))
+        .map(move |(&id, _)| EntityRef::new(kind, id))
 }
 
 /// Deletes nodes. Refused, naming the users, while any element, load set or
@@ -158,16 +185,30 @@ fn users_of<'a, T: 'a>(
 /// equivalent vector; loads, constraints and whole equations on deleted nodes
 /// are removed.
 pub fn delete_nodes(model: &mut Model, ids: &[Id], force: bool) -> Result<(), InUse> {
-    let gone: BTreeSet<Id> = ids.iter().copied().filter(|id| model.nodes.contains_key(id)).collect();
-    let mut users: BTreeSet<EntityRef> =
-        users_of(EntityKind::Element, &model.elements, |e| element_node_refs(e).any(|n| gone.contains(&n))).collect();
+    let gone: BTreeSet<Id> = ids
+        .iter()
+        .copied()
+        .filter(|id| model.nodes.contains_key(id))
+        .collect();
+    let mut users: BTreeSet<EntityRef> = users_of(EntityKind::Element, &model.elements, |e| {
+        element_node_refs(e).any(|n| gone.contains(&n))
+    })
+    .collect();
     users.extend(users_of(EntityKind::LoadSet, &model.load_sets, |s| {
-        s.loads.iter().any(|l| load_node(l).is_some_and(|n| gone.contains(&n)))
+        s.loads
+            .iter()
+            .any(|l| load_node(l).is_some_and(|n| gone.contains(&n)))
     }));
-    users.extend(users_of(EntityKind::ConstraintSet, &model.constraint_sets, |s| {
-        s.spcs.iter().any(|c| gone.contains(&c.node))
-            || s.equations.iter().any(|e| e.terms.iter().any(|t| gone.contains(&t.0)))
-    }));
+    users.extend(users_of(
+        EntityKind::ConstraintSet,
+        &model.constraint_sets,
+        |s| {
+            s.spcs.iter().any(|c| gone.contains(&c.node))
+                || s.equations
+                    .iter()
+                    .any(|e| e.terms.iter().any(|t| gone.contains(&t.0)))
+        },
+    ));
     refuse(users, force)?;
 
     let (frames, _) = Frames::new(model);
@@ -189,7 +230,8 @@ pub fn delete_nodes(model: &mut Model, ids: &[Id], force: bool) -> Result<(), In
                 }
                 terms.retain(|t| !t.nodes.is_empty());
                 e.nodes.truncate(1);
-                e.nodes.extend(terms.iter().flat_map(|t| t.nodes.iter().copied()));
+                e.nodes
+                    .extend(terms.iter().flat_map(|t| t.nodes.iter().copied()));
                 !first_gone && !terms.is_empty()
             }
             (_, ElementExtra::Line { orient, .. }) if !e.nodes.iter().any(|n| gone.contains(n)) => {
@@ -212,11 +254,13 @@ pub fn delete_nodes(model: &mut Model, ids: &[Id], force: bool) -> Result<(), In
     }
     remove_elements(model, &dead);
     for set in model.load_sets.values_mut() {
-        set.loads.retain(|l| !load_node(l).is_some_and(|n| gone.contains(&n)));
+        set.loads
+            .retain(|l| !load_node(l).is_some_and(|n| gone.contains(&n)));
     }
     for set in model.constraint_sets.values_mut() {
         set.spcs.retain(|c| !gone.contains(&c.node));
-        set.equations.retain(|e| !e.terms.iter().any(|t| gone.contains(&t.0)));
+        set.equations
+            .retain(|e| !e.terms.iter().any(|t| gone.contains(&t.0)));
     }
     for g in model.groups.values_mut() {
         g.nodes.retain(|n| !gone.contains(n));
@@ -229,7 +273,8 @@ pub fn delete_nodes(model: &mut Model, ids: &[Id], force: bool) -> Result<(), In
 fn remove_elements(model: &mut Model, gone: &BTreeSet<Id>) {
     model.elements.retain(|id, _| !gone.contains(id));
     for set in model.load_sets.values_mut() {
-        set.loads.retain(|l| !matches!(l, Load::Pressure { element, .. } if gone.contains(element)));
+        set.loads
+            .retain(|l| !matches!(l, Load::Pressure { element, .. } if gone.contains(element)));
     }
     for g in model.groups.values_mut() {
         g.elements.retain(|e| !gone.contains(e));
@@ -241,7 +286,9 @@ fn remove_elements(model: &mut Model, gone: &BTreeSet<Id>) {
 pub fn delete_elements(model: &mut Model, ids: &[Id], force: bool) -> Result<(), InUse> {
     let gone: BTreeSet<Id> = ids.iter().copied().collect();
     let users = users_of(EntityKind::LoadSet, &model.load_sets, |s| {
-        s.loads.iter().any(|l| matches!(l, Load::Pressure { element, .. } if gone.contains(element)))
+        s.loads
+            .iter()
+            .any(|l| matches!(l, Load::Pressure { element, .. } if gone.contains(element)))
     })
     .collect();
     refuse(users, force)?;
@@ -252,7 +299,10 @@ pub fn delete_elements(model: &mut Model, ids: &[Id], force: bool) -> Result<(),
 /// Deletes a property. Refused while elements use it, unless `force`, which
 /// leaves those elements with property 0.
 pub fn delete_property(model: &mut Model, id: Id, force: bool) -> Result<(), InUse> {
-    refuse(users_of(EntityKind::Element, &model.elements, |e| e.pid == id).collect(), force)?;
+    refuse(
+        users_of(EntityKind::Element, &model.elements, |e| e.pid == id).collect(),
+        force,
+    )?;
     for e in model.elements.values_mut().filter(|e| e.pid == id) {
         e.pid = 0;
     }
@@ -268,9 +318,15 @@ fn material_slots(data: &mut PropertyData) -> Vec<&mut Id> {
         | PropertyData::Beam { mid, .. }
         | PropertyData::Solid { mid, .. }
         | PropertyData::Shear { mid, .. } => vec![mid],
-        PropertyData::Shell { mid, mid_bend, mid_shear, mid_coupling, .. } => {
-            std::iter::once(mid).chain([mid_bend, mid_shear, mid_coupling].into_iter().flatten()).collect()
-        }
+        PropertyData::Shell {
+            mid,
+            mid_bend,
+            mid_shear,
+            mid_coupling,
+            ..
+        } => std::iter::once(mid)
+            .chain([mid_bend, mid_shear, mid_coupling].into_iter().flatten())
+            .collect(),
         PropertyData::Laminate { plies, .. } => plies.iter_mut().map(|p| &mut p.mid).collect(),
         PropertyData::Spring { .. } | PropertyData::Bush { .. } => Vec::new(),
     }
@@ -280,7 +336,9 @@ fn material_slots(data: &mut PropertyData) -> Vec<&mut Id> {
 /// leaves those references at 0.
 pub fn delete_material(model: &mut Model, id: Id, force: bool) -> Result<(), InUse> {
     let users = users_of(EntityKind::Property, &model.properties, |p| {
-        material_slots(&mut p.data.clone()).iter().any(|m| **m == id)
+        material_slots(&mut p.data.clone())
+            .iter()
+            .any(|m| **m == id)
     })
     .collect();
     refuse(users, force)?;
@@ -341,7 +399,10 @@ fn numbering(
         next = new.checked_add(step);
     }
     let new_ids: BTreeSet<Id> = map.values().copied().collect();
-    match referred.iter().find(|id| !map.contains_key(id) && new_ids.contains(id)) {
+    match referred
+        .iter()
+        .find(|id| !map.contains_key(id) && new_ids.contains(id))
+    {
         Some(&id) => Err(RenumberError::DanglingReference(id)),
         None => Ok(map),
     }
@@ -368,8 +429,13 @@ fn remap_node_refs(model: &mut Model, map: &BTreeMap<Id, Id>) {
     for e in model.elements.values_mut() {
         e.nodes.iter_mut().for_each(fix);
         match &mut e.extra {
-            ElementExtra::Line { orient: Orient::Node(n), .. } => fix(n),
-            ElementExtra::Interp { terms, .. } => terms.iter_mut().flat_map(|t| &mut t.nodes).for_each(fix),
+            ElementExtra::Line {
+                orient: Orient::Node(n),
+                ..
+            } => fix(n),
+            ElementExtra::Interp { terms, .. } => {
+                terms.iter_mut().flat_map(|t| &mut t.nodes).for_each(fix)
+            }
             _ => {}
         }
     }
@@ -380,38 +446,71 @@ fn remap_node_refs(model: &mut Model, map: &BTreeMap<Id, Id>) {
             | Load::NodalTemperature { node, .. }
             | Load::EnforcedDisplacement { node, .. }
             | Load::RotationalVelocity { node, .. } => fix(node),
-            Load::Pressure { face: Some((a, b)), .. } => {
+            Load::Pressure {
+                face: Some((a, b)), ..
+            } => {
                 fix(a);
                 fix(b);
             }
-            Load::Pressure { face: None, .. } | Load::Gravity { .. } | Load::DefaultTemperature { .. } => {}
+            Load::Pressure { face: None, .. }
+            | Load::Gravity { .. }
+            | Load::DefaultTemperature { .. } => {}
         }
     }
     for set in model.constraint_sets.values_mut() {
         set.spcs.iter_mut().for_each(|s| fix(&mut s.node));
-        set.equations.iter_mut().flat_map(|e| &mut e.terms).for_each(|t| fix(&mut t.0));
+        set.equations
+            .iter_mut()
+            .flat_map(|e| &mut e.terms)
+            .for_each(|t| fix(&mut t.0));
     }
     for g in model.groups.values_mut() {
-        g.nodes = std::mem::take(&mut g.nodes).into_iter().map(|n| map.get(&n).copied().unwrap_or(n)).collect();
+        g.nodes = std::mem::take(&mut g.nodes)
+            .into_iter()
+            .map(|n| map.get(&n).copied().unwrap_or(n))
+            .collect();
     }
 }
 
 /// Renumbers all nodes `start`, `start + step`, ... in their present order and
 /// updates every reference. Returns old id to new id, for updating results.
-pub fn renumber_nodes(model: &mut Model, start: Id, step: Id) -> Result<BTreeMap<Id, Id>, RenumberError> {
-    let map = numbering(model.nodes.keys().copied(), start, step, &all_node_refs(model))?;
+pub fn renumber_nodes(
+    model: &mut Model,
+    start: Id,
+    step: Id,
+) -> Result<BTreeMap<Id, Id>, RenumberError> {
+    let map = numbering(
+        model.nodes.keys().copied(),
+        start,
+        step,
+        &all_node_refs(model),
+    )?;
     rekey(&mut model.nodes, &map, |n, id| n.id = id);
     remap_node_refs(model, &map);
     Ok(map)
 }
 
 /// Renumbers all elements like [`renumber_nodes`], updating pressures and groups.
-pub fn renumber_elements(model: &mut Model, start: Id, step: Id) -> Result<BTreeMap<Id, Id>, RenumberError> {
-    let mut referred: BTreeSet<Id> = model.groups.values().flat_map(|g| g.elements.iter().copied()).collect();
-    referred.extend(model.load_sets.values().flat_map(|s| &s.loads).filter_map(|l| match l {
-        Load::Pressure { element, .. } => Some(*element),
-        _ => None,
-    }));
+pub fn renumber_elements(
+    model: &mut Model,
+    start: Id,
+    step: Id,
+) -> Result<BTreeMap<Id, Id>, RenumberError> {
+    let mut referred: BTreeSet<Id> = model
+        .groups
+        .values()
+        .flat_map(|g| g.elements.iter().copied())
+        .collect();
+    referred.extend(
+        model
+            .load_sets
+            .values()
+            .flat_map(|s| &s.loads)
+            .filter_map(|l| match l {
+                Load::Pressure { element, .. } => Some(*element),
+                _ => None,
+            }),
+    );
     let map = numbering(model.elements.keys().copied(), start, step, &referred)?;
     let new = |id: Id| map.get(&id).copied().unwrap_or(id);
     rekey(&mut model.elements, &map, |e, id| e.id = id);
@@ -421,7 +520,10 @@ pub fn renumber_elements(model: &mut Model, start: Id, step: Id) -> Result<BTree
         }
     }
     for g in model.groups.values_mut() {
-        g.elements = std::mem::take(&mut g.elements).into_iter().map(new).collect();
+        g.elements = std::mem::take(&mut g.elements)
+            .into_iter()
+            .map(new)
+            .collect();
     }
     Ok(map)
 }
@@ -438,11 +540,18 @@ pub(crate) struct Grid {
 impl Grid {
     pub(crate) fn new(positions: &BTreeMap<Id, V3>, tol: f64) -> Grid {
         let tol = if tol > 0.0 { tol } else { 0.0 };
-        let extent = positions.values().flatten().fold(0.0_f64, |m, v| m.max(v.abs()));
+        let extent = positions
+            .values()
+            .flatten()
+            .fold(0.0_f64, |m, v| m.max(v.abs()));
         // Cells no smaller than the tolerance, so neighbours are at most one cell away.
         let size = tol.max(extent * 1e-6);
         let size = if size > 0.0 { size } else { 1.0 };
-        let mut grid = Grid { tol, size, cells: HashMap::new() };
+        let mut grid = Grid {
+            tol,
+            size,
+            cells: HashMap::new(),
+        };
         for (&id, &p) in positions {
             grid.cells.entry(grid.cell(p)).or_default().push(id);
         }
@@ -460,8 +569,16 @@ impl Grid {
         for dx in -1..=1 {
             for dy in -1..=1 {
                 for dz in -1..=1 {
-                    let key = [c[0].saturating_add(dx), c[1].saturating_add(dy), c[2].saturating_add(dz)];
-                    let close = |id: &&Id| positions.get(id).is_some_and(|&q| norm(sub(q, p)) <= self.tol);
+                    let key = [
+                        c[0].saturating_add(dx),
+                        c[1].saturating_add(dy),
+                        c[2].saturating_add(dz),
+                    ];
+                    let close = |id: &&Id| {
+                        positions
+                            .get(id)
+                            .is_some_and(|&q| norm(sub(q, p)) <= self.tol)
+                    };
                     out.extend(self.cells.get(&key).into_iter().flatten().filter(close));
                 }
             }
@@ -492,7 +609,10 @@ pub fn merge_coincident_nodes(model: &mut Model, tol: f64, keep_lower_id: bool) 
             continue;
         }
         kept.insert(keeper);
-        let (Some(&p), Some(out_cs)) = (positions.get(&keeper), model.nodes.get(&keeper).map(|n| n.out_cs)) else {
+        let (Some(&p), Some(out_cs)) = (
+            positions.get(&keeper),
+            model.nodes.get(&keeper).map(|n| n.out_cs),
+        ) else {
             continue;
         };
         for other in grid.near(p, &positions) {
@@ -540,7 +660,8 @@ fn tidy_after_merge(model: &mut Model, touched: &BTreeSet<Id>) {
                     t.nodes.retain(|n| seen.insert(*n));
                 }
                 e.nodes.truncate(1);
-                e.nodes.extend(terms.iter().flat_map(|t| t.nodes.iter().copied()));
+                e.nodes
+                    .extend(terms.iter().flat_map(|t| t.nodes.iter().copied()));
             }
             _ => {}
         }
@@ -609,7 +730,11 @@ mod tests {
         for (old, e) in &original.elements {
             let new = &m.elements[&elements[old]];
             assert_eq!(new.id, elements[old]);
-            assert!(e.nodes.iter().map(|n| nodes[n]).eq(new.nodes.iter().copied()));
+            assert!(e
+                .nodes
+                .iter()
+                .map(|n| nodes[n])
+                .eq(new.nodes.iter().copied()));
         }
         // Renumbering back restores the original when it was consecutive.
         let first = *original.nodes.keys().next().unwrap();
@@ -621,11 +746,27 @@ mod tests {
     #[test]
     fn renumbering_refuses_bad_input_without_changes() {
         let mut m = block([1, 1, 1], [1.0; 3]);
-        assert_eq!(renumber_nodes(&mut m, 0, 1), Err(RenumberError::ZeroStartOrStep));
-        assert_eq!(renumber_nodes(&mut m, Id::MAX, 1), Err(RenumberError::Overflow));
-        m.groups.insert(1, Group { id: 1, nodes: [100].into(), ..Default::default() });
+        assert_eq!(
+            renumber_nodes(&mut m, 0, 1),
+            Err(RenumberError::ZeroStartOrStep)
+        );
+        assert_eq!(
+            renumber_nodes(&mut m, Id::MAX, 1),
+            Err(RenumberError::Overflow)
+        );
+        m.groups.insert(
+            1,
+            Group {
+                id: 1,
+                nodes: [100].into(),
+                ..Default::default()
+            },
+        );
         let before = m.clone();
-        assert_eq!(renumber_nodes(&mut m, 100, 1), Err(RenumberError::DanglingReference(100)));
+        assert_eq!(
+            renumber_nodes(&mut m, 100, 1),
+            Err(RenumberError::DanglingReference(100))
+        );
         assert_eq!(m, before);
     }
 
@@ -637,7 +778,12 @@ mod tests {
         let users = node_users(&m, node);
         assert!(users.contains(&1));
         let refused = delete_nodes(&mut m, &[node], false).unwrap_err();
-        assert!(refused.users.contains(&EntityRef::new(EntityKind::Element, 1)), "{refused}");
+        assert!(
+            refused
+                .users
+                .contains(&EntityRef::new(EntityKind::Element, 1)),
+            "{refused}"
+        );
         assert_eq!(m, original);
         delete_nodes(&mut m, &[node], true).unwrap();
         assert!(!m.nodes.contains_key(&node));
@@ -662,7 +808,14 @@ mod tests {
     fn a_deleted_orientation_node_becomes_a_vector() {
         let mut m = Model::default();
         for (id, xyz) in [(1, [0.0; 3]), (2, [1.0, 0.0, 0.0]), (3, [0.0, 2.0, 0.0])] {
-            m.nodes.insert(id, Node { id, xyz, ..Default::default() });
+            m.nodes.insert(
+                id,
+                Node {
+                    id,
+                    xyz,
+                    ..Default::default()
+                },
+            );
         }
         let mut bar = element(1, ElementKind::Bar, &[1, 2]);
         bar.extra = ElementExtra::Line {
@@ -675,7 +828,9 @@ mod tests {
         m.elements.insert(1, bar);
         assert!(delete_nodes(&mut m, &[3], false).is_err());
         delete_nodes(&mut m, &[3], true).unwrap();
-        assert!(matches!(&m.elements[&1].extra, ElementExtra::Line { orient: Orient::Vector(v), .. } if *v == [0.0, 2.0, 0.0]));
+        assert!(
+            matches!(&m.elements[&1].extra, ElementExtra::Line { orient: Orient::Vector(v), .. } if *v == [0.0, 2.0, 0.0])
+        );
     }
 
     #[test]
@@ -686,7 +841,10 @@ mod tests {
         let e = delete_property(&mut m, 1, false).unwrap_err();
         assert_eq!(e.users, vec![EntityRef::new(EntityKind::Element, 1)]);
         delete_material(&mut m, 1, true).unwrap();
-        assert!(matches!(m.properties[&1].data, PropertyData::Solid { mid: 0, .. }));
+        assert!(matches!(
+            m.properties[&1].data,
+            PropertyData::Solid { mid: 0, .. }
+        ));
         delete_property(&mut m, 1, true).unwrap();
         assert_eq!(m.elements[&1].pid, 0);
         assert!(m.properties.is_empty() && m.materials.is_empty());
@@ -710,7 +868,10 @@ mod tests {
         let shared = m.elements[&2].nodes[0];
         m.nodes.get_mut(&shared).unwrap().permanent_spc = Dofs::TRANSLATIONS;
         let mut tie = element(3, ElementKind::Rigid, &[m.elements[&1].nodes[1], shared]);
-        tie.extra = ElementExtra::Rigid { dependent_dofs: Dofs::ALL, alpha: 0.0 };
+        tie.extra = ElementExtra::Rigid {
+            dependent_dofs: Dofs::ALL,
+            alpha: 0.0,
+        };
         m.elements.insert(3, tie);
 
         let mut high = m.clone();
@@ -718,7 +879,10 @@ mod tests {
         assert_eq!(merge_coincident_nodes(&mut m, 1e-6, true), 4);
         assert_eq!(m.nodes.len(), 12);
         assert!(!m.nodes.contains_key(&shared));
-        assert_eq!(m.nodes[&m.elements[&1].nodes[1]].permanent_spc, Dofs::TRANSLATIONS);
+        assert_eq!(
+            m.nodes[&m.elements[&1].nodes[1]].permanent_spc,
+            Dofs::TRANSLATIONS
+        );
         // The rigid tie between the two merged nodes has nothing left to do.
         assert!(!m.elements.contains_key(&3));
         assert_eq!(errors(&m), vec![]);
@@ -733,7 +897,14 @@ mod tests {
     fn merging_does_not_chain() {
         let mut m = Model::default();
         for (id, x) in [(1, 0.0), (2, 0.9), (3, 1.8)] {
-            m.nodes.insert(id, Node { id, xyz: [x, 0.0, 0.0], ..Default::default() });
+            m.nodes.insert(
+                id,
+                Node {
+                    id,
+                    xyz: [x, 0.0, 0.0],
+                    ..Default::default()
+                },
+            );
         }
         assert_eq!(merge_coincident_nodes(&mut m, 1.0, true), 1);
         assert_eq!(m.nodes.keys().copied().collect::<Vec<_>>(), vec![1, 3]);

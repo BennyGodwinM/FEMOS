@@ -15,7 +15,11 @@ pub fn dot(a: V3, b: V3) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 pub fn cross(a: V3, b: V3) -> V3 {
-    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
 }
 pub fn norm(a: V3) -> f64 {
     a[0].hypot(a[1]).hypot(a[2])
@@ -56,5 +60,8 @@ pub fn angle(a: V3, b: V3) -> f64 {
 /// `v` turned by `angle` degrees about the unit axis `k` (Rodrigues).
 pub fn rotate(v: V3, k: V3, angle: f64) -> V3 {
     let (s, c) = angle.to_radians().sin_cos();
-    add(add(scale(v, c), scale(cross(k, v), s)), scale(k, dot(k, v) * (1.0 - c)))
+    add(
+        add(scale(v, c), scale(cross(k, v), s)),
+        scale(k, dot(k, v) * (1.0 - c)),
+    )
 }

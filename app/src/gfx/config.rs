@@ -131,7 +131,6 @@ choice!(MapChoice {
     CoolWarm = "coolwarm", "Cool to warm";
 });
 
-
 impl MapChoice {
     pub fn map(self) -> ColorMap {
         match self {
@@ -221,7 +220,12 @@ pub struct Chord {
 
 impl Chord {
     pub const fn new(button: Button) -> Chord {
-        Chord { button, shift: false, ctrl: false, alt: false }
+        Chord {
+            button,
+            shift: false,
+            ctrl: false,
+            alt: false,
+        }
     }
     const fn shift(mut self) -> Chord {
         self.shift = true;
@@ -239,7 +243,11 @@ impl Chord {
         if self.button == Button::None {
             return self.button.label().into();
         }
-        let mods = [(self.ctrl, "Ctrl+"), (self.shift, "Shift+"), (self.alt, "Alt+")];
+        let mods = [
+            (self.ctrl, "Ctrl+"),
+            (self.shift, "Shift+"),
+            (self.alt, "Alt+"),
+        ];
         let mut s: String = mods.iter().filter(|m| m.0).map(|m| m.1).collect();
         s.push_str(self.button.label());
         s.push_str(" drag");
@@ -315,7 +323,10 @@ impl Mouse {
         if let Some((_, a)) = camera.iter().find(|(c, _)| *c == pressed) {
             return Some(*a);
         }
-        let without_ctrl = Chord { ctrl: self.select.ctrl, ..pressed };
+        let without_ctrl = Chord {
+            ctrl: self.select.ctrl,
+            ..pressed
+        };
         (without_ctrl == self.select).then_some(Action::Select)
     }
 }
@@ -587,7 +598,9 @@ impl ViewConfig {
     /// Keeps a hand-edited file from breaking the view.
     pub fn sanitise(&mut self) {
         let d = ViewConfig::default();
-        let fix = |v: &mut f32, lo: f32, hi: f32, d: f32| *v = if v.is_finite() { v.clamp(lo, hi) } else { d };
+        let fix = |v: &mut f32, lo: f32, hi: f32, d: f32| {
+            *v = if v.is_finite() { v.clamp(lo, hi) } else { d }
+        };
         fix(&mut self.fov_deg, 5.0, 120.0, d.fov_deg);
         fix(&mut self.rotate_speed, 0.0005, 0.1, d.rotate_speed);
         fix(&mut self.zoom_step, 1.01, 3.0, d.zoom_step);
@@ -608,7 +621,12 @@ impl ViewConfig {
             fix(v, 0.5, 12.0, default);
         }
         fix(&mut self.node_size, 1.0, 30.0, d.node_size);
-        fix(&mut self.selected_node_size, 1.0, 40.0, d.selected_node_size);
+        fix(
+            &mut self.selected_node_size,
+            1.0,
+            40.0,
+            d.selected_node_size,
+        );
         fix(&mut self.mass_size, 1.0, 40.0, d.mass_size);
         fix(&mut self.highlight_fill, 0.0, 1.0, d.highlight_fill);
         fix(&mut self.ambient, 0.0, 1.0, d.ambient);
@@ -642,9 +660,12 @@ pub fn colors(g: &Graphics, theme: ThemeChoice) -> Colors {
             },
             extra: g.view.dark,
         },
-        ThemeChoice::Light => {
-            Colors { top: g.light_top, bottom: g.light_bottom, element: g.view.light_elements, extra: g.view.light }
-        }
+        ThemeChoice::Light => Colors {
+            top: g.light_top,
+            bottom: g.light_bottom,
+            element: g.view.light_elements,
+            extra: g.view.light,
+        },
     }
 }
 
@@ -656,11 +677,23 @@ mod tests {
     fn default_bindings_resolve() {
         let m = Mouse::default();
         assert_eq!(m.action(Chord::new(Button::Middle)), Some(Action::Rotate));
-        assert_eq!(m.action(Chord::new(Button::Middle).shift()), Some(Action::Pan));
-        assert_eq!(m.action(Chord::new(Button::Middle).ctrl()), Some(Action::Zoom));
+        assert_eq!(
+            m.action(Chord::new(Button::Middle).shift()),
+            Some(Action::Pan)
+        );
+        assert_eq!(
+            m.action(Chord::new(Button::Middle).ctrl()),
+            Some(Action::Zoom)
+        );
         assert_eq!(m.action(Chord::new(Button::Left)), Some(Action::Select));
-        assert_eq!(m.action(Chord::new(Button::Left).ctrl()), Some(Action::Select));
-        assert_eq!(m.action(Chord::new(Button::Left).alt()), Some(Action::Rotate));
+        assert_eq!(
+            m.action(Chord::new(Button::Left).ctrl()),
+            Some(Action::Select)
+        );
+        assert_eq!(
+            m.action(Chord::new(Button::Left).alt()),
+            Some(Action::Rotate)
+        );
         assert_eq!(m.action(Chord::new(Button::Left).shift()), None);
         assert_eq!(m.action(Chord::new(Button::None)), None);
     }
@@ -675,14 +708,24 @@ mod tests {
         // A file written before `view` existed, and one with a partial view.
         let old: Option<Graphics> = serde_json::from_str(r#"{"node":[1,2,3]}"#).ok();
         assert!(old.is_some_and(|g| g.node == [1, 2, 3] && g.view == ViewConfig::default()));
-        let part: Option<Graphics> = serde_json::from_str(r#"{"view":{"mouse":{"wheel_reverse":true}}}"#).ok();
-        assert!(part.is_some_and(|g| g.view.mouse.wheel_reverse && g.view.mouse.pan == Mouse::default().pan));
+        let part: Option<Graphics> =
+            serde_json::from_str(r#"{"view":{"mouse":{"wheel_reverse":true}}}"#).ok();
+        assert!(part.is_some_and(
+            |g| g.view.mouse.wheel_reverse && g.view.mouse.pan == Mouse::default().pan
+        ));
     }
 
     #[test]
     fn sanitise_repairs_nonsense() {
-        let mut v = ViewConfig { zoom_step: f32::NAN, node_size: -4.0, ..ViewConfig::default() };
+        let mut v = ViewConfig {
+            zoom_step: f32::NAN,
+            node_size: -4.0,
+            ..ViewConfig::default()
+        };
         v.sanitise();
-        assert_eq!((v.zoom_step, v.node_size), (ViewConfig::default().zoom_step, 1.0));
+        assert_eq!(
+            (v.zoom_step, v.node_size),
+            (ViewConfig::default().zoom_step, 1.0)
+        );
     }
 }

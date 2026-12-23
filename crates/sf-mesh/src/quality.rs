@@ -90,7 +90,15 @@ pub struct Thresholds {
 
 impl Default for Thresholds {
     fn default() -> Self {
-        Thresholds { aspect: 5.0, skew: 60.0, taper: 0.5, warp: 10.0, jacobian: 0.5, min_angle: 30.0, max_angle: 150.0 }
+        Thresholds {
+            aspect: 5.0,
+            skew: 60.0,
+            taper: 0.5,
+            warp: 10.0,
+            jacobian: 0.5,
+            min_angle: 30.0,
+            max_angle: 150.0,
+        }
     }
 }
 
@@ -120,15 +128,36 @@ impl Thresholds {
 // ----------------------------------------------------------- shape functions
 
 /// Natural coordinates of the corners of the square and the cube.
-const SQUARE: [V3; 4] = [[-1.0, -1.0, 0.0], [1.0, -1.0, 0.0], [1.0, 1.0, 0.0], [-1.0, 1.0, 0.0]];
+const SQUARE: [V3; 4] = [
+    [-1.0, -1.0, 0.0],
+    [1.0, -1.0, 0.0],
+    [1.0, 1.0, 0.0],
+    [-1.0, 1.0, 0.0],
+];
 const CUBE: [V3; 8] = [
-    [-1.0, -1.0, -1.0], [1.0, -1.0, -1.0], [1.0, 1.0, -1.0], [-1.0, 1.0, -1.0],
-    [-1.0, -1.0, 1.0], [1.0, -1.0, 1.0], [1.0, 1.0, 1.0], [-1.0, 1.0, 1.0],
+    [-1.0, -1.0, -1.0],
+    [1.0, -1.0, -1.0],
+    [1.0, 1.0, -1.0],
+    [-1.0, 1.0, -1.0],
+    [-1.0, -1.0, 1.0],
+    [1.0, -1.0, 1.0],
+    [1.0, 1.0, 1.0],
+    [-1.0, 1.0, 1.0],
 ];
 const TRI: [V3; 3] = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
-const TET: [V3; 4] = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+const TET: [V3; 4] = [
+    [0.0, 0.0, 0.0],
+    [1.0, 0.0, 0.0],
+    [0.0, 1.0, 0.0],
+    [0.0, 0.0, 1.0],
+];
 const PENTA: [V3; 6] = [
-    [0.0, 0.0, -1.0], [1.0, 0.0, -1.0], [0.0, 1.0, -1.0], [0.0, 0.0, 1.0], [1.0, 0.0, 1.0], [0.0, 1.0, 1.0],
+    [0.0, 0.0, -1.0],
+    [1.0, 0.0, -1.0],
+    [0.0, 1.0, -1.0],
+    [0.0, 0.0, 1.0],
+    [1.0, 0.0, 1.0],
+    [0.0, 1.0, 1.0],
 ];
 
 fn natural(kind: ElementKind) -> &'static [V3] {
@@ -150,27 +179,48 @@ fn shape_functions(kind: ElementKind, x: V3, out: &mut Vec<f64>) {
     match kind {
         K::Tria3 => out.extend([1.0 - r - s, r, s]),
         K::Tria6 | K::Tetra10 => {
-            let l = if kind == K::Tria6 { [1.0 - r - s, r, s, 0.0] } else { [1.0 - r - s - t, r, s, t] };
+            let l = if kind == K::Tria6 {
+                [1.0 - r - s, r, s, 0.0]
+            } else {
+                [1.0 - r - s - t, r, s, t]
+            };
             let n = kind.corner_count();
             out.extend(l.iter().take(n).map(|&l| l * (2.0 * l - 1.0)));
             out.extend(edges.iter().map(|&[a, b]| 4.0 * l[a] * l[b]));
         }
         K::Tetra4 => out.extend([1.0 - r - s - t, r, s, t]),
-        K::Quad4 | K::Shear => out.extend(SQUARE.iter().map(|c| 0.25 * (1.0 + r * c[0]) * (1.0 + s * c[1]))),
-        K::Hexa8 => out.extend(CUBE.iter().map(|c| 0.125 * (1.0 + r * c[0]) * (1.0 + s * c[1]) * (1.0 + t * c[2]))),
+        K::Quad4 | K::Shear => out.extend(
+            SQUARE
+                .iter()
+                .map(|c| 0.25 * (1.0 + r * c[0]) * (1.0 + s * c[1])),
+        ),
+        K::Hexa8 => out.extend(
+            CUBE.iter()
+                .map(|c| 0.125 * (1.0 + r * c[0]) * (1.0 + s * c[1]) * (1.0 + t * c[2])),
+        ),
         K::Quad8 | K::Hexa20 => {
             let corners = natural(kind);
             let solid = kind == K::Hexa20;
             let factor = |p: V3, c: V3| -> f64 {
                 let axes = if solid { 3 } else { 2 };
-                (0..axes).map(|a| if c[a] == 0.0 { 1.0 - p[a] * p[a] } else { 1.0 + p[a] * c[a] }).product()
+                (0..axes)
+                    .map(|a| {
+                        if c[a] == 0.0 {
+                            1.0 - p[a] * p[a]
+                        } else {
+                            1.0 + p[a] * c[a]
+                        }
+                    })
+                    .product()
             };
             for c in corners {
                 let sum = r * c[0] + s * c[1] + if solid { t * c[2] - 2.0 } else { -1.0 };
                 out.push(factor(x, *c) * sum * if solid { 0.125 } else { 0.25 });
             }
             for &[a, b] in edges {
-                let (Some(&pa), Some(&pb)) = (corners.get(a), corners.get(b)) else { continue };
+                let (Some(&pa), Some(&pb)) = (corners.get(a), corners.get(b)) else {
+                    continue;
+                };
                 out.push(factor(x, mid(pa, pb)) * if solid { 0.25 } else { 0.5 });
             }
         }
@@ -182,7 +232,9 @@ fn shape_functions(kind: ElementKind, x: V3, out: &mut Vec<f64>) {
         K::Penta15 => {
             let l = [1.0 - r - s, r, s];
             for z in [-1.0, 1.0] {
-                out.extend(l.map(|l| 0.5 * l * (2.0 * l - 1.0) * (1.0 + z * t) - 0.5 * l * (1.0 - t * t)));
+                out.extend(
+                    l.map(|l| 0.5 * l * (2.0 * l - 1.0) * (1.0 + z * t) - 0.5 * l * (1.0 - t * t)),
+                );
             }
             for &[a, b] in edges {
                 out.push(if b == a + 3 {
@@ -223,16 +275,27 @@ fn jacobian_ratio(kind: ElementKind, points: &[V3]) -> Option<f64> {
         return None;
     }
     let solid = kind.shape() == Shape::Solid;
-    let normal = if solid { [0.0; 3] } else { unit(area_vector(points.get(..corners.len())?))? };
+    let normal = if solid {
+        [0.0; 3]
+    } else {
+        unit(area_vector(points.get(..corners.len())?))?
+    };
     let mut low = f64::INFINITY;
     let mut largest = 0.0_f64;
     for x in corners.iter().copied().chain([mean(corners)]) {
         let [a, b, c] = tangents(kind, points, x);
-        let j = if solid { dot(cross(a, b), c) } else { dot(cross(a, b), normal) };
+        let j = if solid {
+            dot(cross(a, b), c)
+        } else {
+            dot(cross(a, b), normal)
+        };
         low = low.min(j);
         largest = largest.max(j.abs());
     }
-    let size = points.iter().map(|p| dist(*p, points[0])).fold(0.0, f64::max);
+    let size = points
+        .iter()
+        .map(|p| dist(*p, points[0]))
+        .fold(0.0, f64::max);
     if largest <= 1e-12 * size.powi(if solid { 3 } else { 2 }) || !largest.is_finite() {
         return Some(0.0);
     }
@@ -319,8 +382,13 @@ fn aspect(kind: ElementKind, c: &[V3]) -> Option<f64> {
             _ => None,
         },
         _ => {
-            let lengths = kind.edges().iter().filter_map(|&[a, b]| Some(dist(*c.get(a)?, *c.get(b)?)));
-            let (lo, hi) = lengths.fold((f64::INFINITY, 0.0_f64), |(lo, hi), l| (lo.min(l), hi.max(l)));
+            let lengths = kind
+                .edges()
+                .iter()
+                .filter_map(|&[a, b]| Some(dist(*c.get(a)?, *c.get(b)?)));
+            let (lo, hi) = lengths.fold((f64::INFINITY, 0.0_f64), |(lo, hi), l| {
+                (lo.min(l), hi.max(l))
+            });
             (lo > 0.0 && lo.is_finite()).then(|| hi / lo)
         }
     }
@@ -329,17 +397,26 @@ fn aspect(kind: ElementKind, c: &[V3]) -> Option<f64> {
 /// The metrics of one shell, shear panel or solid from its node positions in
 /// element order. `None` for other kinds or a wrong number of points.
 pub fn element_quality(kind: ElementKind, points: &[V3]) -> Option<Quality> {
-    if !matches!(kind.shape(), Shape::Surface | Shape::Solid) || Some(points.len()) != kind.node_count() {
+    if !matches!(kind.shape(), Shape::Surface | Shape::Solid)
+        || Some(points.len()) != kind.node_count()
+    {
         return None;
     }
     let corners = points.get(..kind.corner_count())?;
-    let mut q = Quality { aspect: aspect(kind, corners), jacobian: jacobian_ratio(kind, points), ..Quality::default() };
+    let mut q = Quality {
+        aspect: aspect(kind, corners),
+        jacobian: jacobian_ratio(kind, points),
+        ..Quality::default()
+    };
     let worst = |a: Option<f64>, b: Option<f64>| match (a, b) {
         (Some(a), Some(b)) => Some(a.max(b)),
         (a, b) => a.or(b),
     };
     for face in kind.faces() {
-        let p: Vec<V3> = face.iter().filter_map(|&i| corners.get(i).copied()).collect();
+        let p: Vec<V3> = face
+            .iter()
+            .filter_map(|&i| corners.get(i).copied())
+            .collect();
         q.skew = worst(q.skew, face_skew(&p));
         q.taper = worst(q.taper, face_taper(&p));
         q.warp = worst(q.warp, face_warp(&p));
@@ -388,11 +465,17 @@ pub fn check(model: &Model, elements: Option<&[Id]>, limits: &Thresholds) -> Res
     let geo = Geo::new(model);
     let mut out = QualityReport::default();
     for id in elements_in(model, elements)? {
-        let Some(e) = model.elements.get(&id) else { continue };
+        let Some(e) = model.elements.get(&id) else {
+            continue;
+        };
         if !matches!(e.kind.shape(), Shape::Surface | Shape::Solid) {
             continue;
         }
-        let Some(q) = geo.points(model, &e.nodes).ok().and_then(|p| element_quality(e.kind, &p)) else {
+        let Some(q) = geo
+            .points(model, &e.nodes)
+            .ok()
+            .and_then(|p| element_quality(e.kind, &p))
+        else {
             out.unreadable.push(id);
             continue;
         };

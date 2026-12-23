@@ -34,7 +34,15 @@ pub fn table() -> Vec<(String, Command)> {
     let mut add = |name: &str, c: Command| out.push((name.to_string(), c));
     add("new", C::New);
     add("open_example", C::OpenExample);
-    for k in [Kind::CoordSys, Kind::Node, Kind::Material, Kind::LoadSet, Kind::LoadCombination, Kind::ConstraintSet, Kind::Group] {
+    for k in [
+        Kind::CoordSys,
+        Kind::Node,
+        Kind::Material,
+        Kind::LoadSet,
+        Kind::LoadCombination,
+        Kind::ConstraintSet,
+        Kind::Group,
+    ] {
         add(&format!("new_{}", k.key()), C::Create(k));
     }
     for p in PropKind::ALL {
@@ -100,7 +108,8 @@ pub fn name_of(cmd: &Command) -> Option<String> {
 }
 
 fn view(s: &mut AppState) -> Result<&mut Viewport, String> {
-    s.viewport_mut().ok_or_else(|| "there is no graphics window".into())
+    s.viewport_mut()
+        .ok_or_else(|| "there is no graphics window".into())
 }
 
 fn text(args: &[Value], i: usize) -> &str {
@@ -112,12 +121,22 @@ fn set_number(s: &AppState, args: &[Value]) -> Result<u32, String> {
     u32::try_from(n)
         .ok()
         .filter(|n| *n >= 1 && (*n as usize) <= s.doc.results.sets.len())
-        .ok_or_else(|| format!("there is no output set {n}; there are {}", s.doc.results.sets.len()))
+        .ok_or_else(|| {
+            format!(
+                "there is no output set {n}; there are {}",
+                s.doc.results.sets.len()
+            )
+        })
 }
 
 /// Runs a function on the application. `s.doc` is the script's document.
 /// `replaced` is set when a command throws the model away.
-pub fn call(s: &mut AppState, name: &str, args: &[Value], replaced: &mut bool) -> Result<Value, String> {
+pub fn call(
+    s: &mut AppState,
+    name: &str,
+    args: &[Value],
+    replaced: &mut bool,
+) -> Result<Value, String> {
     match name {
         "command" => {
             let wanted = text(args, 0);
@@ -125,9 +144,14 @@ pub fn call(s: &mut AppState, name: &str, args: &[Value], replaced: &mut bool) -
                 .into_iter()
                 .find(|t| t.0 == wanted)
                 .map(|t| t.1)
-                .ok_or_else(|| format!("there is no command '{wanted}' (app.commands() lists them)"))?;
+                .ok_or_else(|| {
+                    format!("there is no command '{wanted}' (app.commands() lists them)")
+                })?;
             if !cmd.enabled(s) {
-                return Err(format!("'{wanted}' cannot run now: {}", cmd.disabled_note()));
+                return Err(format!(
+                    "'{wanted}' cannot run now: {}",
+                    cmd.disabled_note()
+                ));
             }
             let discards = matches!(cmd, Command::New | Command::OpenExample);
             let before = s.log.entries.len();
@@ -147,18 +171,22 @@ pub fn call(s: &mut AppState, name: &str, args: &[Value], replaced: &mut bool) -
             }
         }
         "view" => {
-            let v = View::from_key(text(args, 0)).ok_or_else(|| format!("there is no view '{}'", text(args, 0)))?;
+            let v = View::from_key(text(args, 0))
+                .ok_or_else(|| format!("there is no view '{}'", text(args, 0)))?;
             view(s)?.set_view(v);
             Ok(Value::Null)
         }
         "style" => {
-            let m = DisplayMode::from_key(text(args, 0)).ok_or_else(|| format!("there is no style '{}'", text(args, 0)))?;
+            let m = DisplayMode::from_key(text(args, 0))
+                .ok_or_else(|| format!("there is no style '{}'", text(args, 0)))?;
             s.settings.graphics.view.display_mode = m;
             Ok(Value::Null)
         }
         "show" => {
-            let item = ViewItem::from_key(text(args, 0)).ok_or_else(|| format!("there is no item '{}'", text(args, 0)))?;
-            *item.flag(&mut s.settings.graphics.view) = args.get(1).and_then(Value::as_bool).unwrap_or(true);
+            let item = ViewItem::from_key(text(args, 0))
+                .ok_or_else(|| format!("there is no item '{}'", text(args, 0)))?;
+            *item.flag(&mut s.settings.graphics.view) =
+                args.get(1).and_then(Value::as_bool).unwrap_or(true);
             Ok(Value::Null)
         }
         "fit" => {
@@ -174,7 +202,13 @@ pub fn call(s: &mut AppState, name: &str, args: &[Value], replaced: &mut bool) -
         "contour" => {
             let n = set_number(s, args)?;
             let vector = text(args, 1).to_string();
-            if s.doc.results.sets.get(n as usize - 1).and_then(|r| r.vector(&vector)).is_none() {
+            if s.doc
+                .results
+                .sets
+                .get(n as usize - 1)
+                .and_then(|r| r.vector(&vector))
+                .is_none()
+            {
                 return Err(format!("output set {n} has no vector '{vector}'"));
             }
             let v = view(s)?;
@@ -191,7 +225,11 @@ pub fn call(s: &mut AppState, name: &str, args: &[Value], replaced: &mut bool) -
             let scale = args.first().and_then(Value::as_f64).unwrap_or(0.0) as f32;
             let v = view(s)?;
             v.display.deform = true;
-            v.display.deform_scale = if scale == 0.0 { DeformScale::Auto } else { DeformScale::Factor(scale) };
+            v.display.deform_scale = if scale == 0.0 {
+                DeformScale::Auto
+            } else {
+                DeformScale::Factor(scale)
+            };
             Ok(Value::Null)
         }
         "deform_off" => {

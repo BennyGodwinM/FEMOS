@@ -62,7 +62,10 @@ impl AppState {
             settings_path,
             theme_override: None,
             log: MessageLog::default(),
-            views: vec![View { number: 1, viewport: Viewport::default() }],
+            views: vec![View {
+                number: 1,
+                viewport: Viewport::default(),
+            }],
             active_view: 0,
             tree: Default::default(),
             table: Default::default(),
@@ -115,7 +118,11 @@ impl AppState {
         let safety = &self.settings.safety;
         crate::crash::set_folder(safety.crash_folder(), safety.crash_log_lines as usize);
         if let Some(dir) = safety.log_folder() {
-            self.log.reconfigure(crate::log::LogFile::new(dir, u64::from(safety.log_max_kb) * 1024, safety.log_files));
+            self.log.reconfigure(crate::log::LogFile::new(
+                dir,
+                u64::from(safety.log_max_kb) * 1024,
+                safety.log_files,
+            ));
         }
     }
 
@@ -139,7 +146,9 @@ impl AppState {
         self.editor = Default::default();
         self.table = Default::default();
         self.tree.reset();
-        self.views.iter_mut().for_each(|v| v.viewport.document_replaced());
+        self.views
+            .iter_mut()
+            .for_each(|v| v.viewport.document_replaced());
     }
 
     /// The graphics window that view commands act on.

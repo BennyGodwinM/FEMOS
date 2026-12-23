@@ -24,7 +24,8 @@ fn main() {
     }
     let msvc = std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc");
     if gnullvm || msvc {
-        if let Err(why) = icon_resource(&manifest.join("..").join("assets").join("stressfield.ico")) {
+        if let Err(why) = icon_resource(&manifest.join("..").join("assets").join("stressfield.ico"))
+        {
             println!("cargo:warning=the executable has no icon: {why}");
         }
     }
@@ -34,7 +35,8 @@ fn icon_resource(ico: &Path) -> Result<(), String> {
     println!("cargo:rerun-if-changed={}", ico.display());
     let bytes = std::fs::read(ico).map_err(|e| e.to_string())?;
     let res = resource(&bytes).ok_or("assets\\stressfield.ico is not an icon file")?;
-    let out = PathBuf::from(std::env::var_os("OUT_DIR").ok_or("OUT_DIR is not set")?).join("icon.res");
+    let out =
+        PathBuf::from(std::env::var_os("OUT_DIR").ok_or("OUT_DIR is not set")?).join("icon.res");
     std::fs::write(&out, res).map_err(|e| e.to_string())?;
     println!("cargo:rustc-link-arg-bins={}", out.display());
     Ok(())
@@ -59,7 +61,7 @@ fn entry(out: &mut Vec<u8>, kind: u16, name: u16, data: &[u8]) {
     dword(out, 0); // version
     dword(out, 0); // characteristics
     out.extend_from_slice(data);
-    while out.len() % 4 != 0 {
+    while !out.len().is_multiple_of(4) {
         out.push(0);
     }
 }
@@ -81,7 +83,12 @@ fn resource(ico: &[u8]) -> Option<Vec<u8>> {
         let at = 6 + usize::from(i) * 16;
         let (size, offset) = (dword(at + 8)? as usize, dword(at + 12)? as usize);
         let id = i + 1;
-        entry(&mut out, RT_ICON, id, ico.get(offset..offset.checked_add(size)?)?);
+        entry(
+            &mut out,
+            RT_ICON,
+            id,
+            ico.get(offset..offset.checked_add(size)?)?,
+        );
         group.extend_from_slice(ico.get(at..at + 12)?);
         group.extend_from_slice(&id.to_le_bytes());
     }

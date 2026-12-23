@@ -25,10 +25,20 @@ const DISPLACEMENT: Nodal = Nodal {
 
 pub const NODAL: &[Nodal] = &[
     DISPLACEMENT,
-    Nodal { title: "EIGENVECTOR", ..DISPLACEMENT },
+    Nodal {
+        title: "EIGENVECTOR",
+        ..DISPLACEMENT
+    },
     Nodal {
         title: "APPLIEDFORCES",
-        names: ["T1 Applied Force", "T2 Applied Force", "T3 Applied Force", "R1 Applied Moment", "R2 Applied Moment", "R3 Applied Moment"],
+        names: [
+            "T1 Applied Force",
+            "T2 Applied Force",
+            "T3 Applied Force",
+            "R1 Applied Moment",
+            "R2 Applied Moment",
+            "R3 Applied Moment",
+        ],
         totals: ["Total Applied Force", "Total Applied Moment"],
         quantities: [AppliedForce, AppliedMoment],
     },
@@ -40,7 +50,14 @@ pub const NODAL: &[Nodal] = &[
     },
     Nodal {
         title: "MPCFORCES",
-        names: ["T1 MPC Force", "T2 MPC Force", "T3 MPC Force", "R1 MPC Moment", "R2 MPC Moment", "R3 MPC Moment"],
+        names: [
+            "T1 MPC Force",
+            "T2 MPC Force",
+            "T3 MPC Force",
+            "R1 MPC Moment",
+            "R2 MPC Moment",
+            "R3 MPC Moment",
+        ],
         totals: ["Total MPC Force", "Total MPC Moment"],
         quantities: [ConstraintForce, ConstraintMoment],
     },
@@ -75,7 +92,9 @@ pub struct ElementTable {
 
 const SPRINGS: &[&str] = &["ELAS1", "ELAS2", "ELAS3", "ELAS4"];
 const SHELLS: &[&str] = &["QUAD4", "QUAD4K", "TRIA3", "TRIA3K"];
-const SOLIDS: &[&str] = &["HEXA8", "HEXA20", "PENTA", "PENTA6", "PENTA15", "TETRA", "TETRA4", "TETRA10"];
+const SOLIDS: &[&str] = &[
+    "HEXA8", "HEXA20", "PENTA", "PENTA6", "PENTA15", "TETRA", "TETRA4", "TETRA10",
+];
 
 pub const ELEMENT: &[ElementTable] = &[
     ElementTable {
@@ -97,7 +116,11 @@ pub const ELEMENT: &[ElementTable] = &[
         types: &["ROD"],
         layout: Layout::Packed(&[(n::ROD_AXIAL_FORCE, Force), (n::ROD_TORQUE, Moment)]),
     },
-    ElementTable { kind: Kind::Force, types: SPRINGS, layout: Layout::Packed(&[(n::SPRING_FORCE, Force)]) },
+    ElementTable {
+        kind: Kind::Force,
+        types: SPRINGS,
+        layout: Layout::Packed(&[(n::SPRING_FORCE, Force)]),
+    },
     ElementTable {
         kind: Kind::Force,
         types: &["BUSH"],
@@ -133,13 +156,24 @@ pub const ELEMENT: &[ElementTable] = &[
             ("Plate XY Membrane Force", Force),
         ]),
     },
-    ElementTable { kind: Kind::Stress, types: &["BAR"], layout: Layout::BarStress },
+    ElementTable {
+        kind: Kind::Stress,
+        types: &["BAR"],
+        layout: Layout::BarStress,
+    },
     ElementTable {
         kind: Kind::Stress,
         types: &["ROD"],
-        layout: Layout::Packed(&[(n::ROD_AXIAL_STRESS, Stress), ("Rod Torsional Stress", Stress)]),
+        layout: Layout::Packed(&[
+            (n::ROD_AXIAL_STRESS, Stress),
+            ("Rod Torsional Stress", Stress),
+        ]),
     },
-    ElementTable { kind: Kind::Stress, types: SPRINGS, layout: Layout::Packed(&[("Spring Stress", Stress)]) },
+    ElementTable {
+        kind: Kind::Stress,
+        types: SPRINGS,
+        layout: Layout::Packed(&[("Spring Stress", Stress)]),
+    },
     ElementTable {
         kind: Kind::Stress,
         types: &["BUSH"],
@@ -152,16 +186,42 @@ pub const ELEMENT: &[ElementTable] = &[
             ("Bush RZ Stress", Stress),
         ]),
     },
-    ElementTable { kind: Kind::Stress, types: &["SHEAR"], layout: Layout::ShearStress },
-    ElementTable { kind: Kind::Stress, types: SHELLS, layout: Layout::ShellStress },
-    ElementTable { kind: Kind::Stress, types: SOLIDS, layout: Layout::SolidStress },
+    ElementTable {
+        kind: Kind::Stress,
+        types: &["SHEAR"],
+        layout: Layout::ShearStress,
+    },
+    ElementTable {
+        kind: Kind::Stress,
+        types: SHELLS,
+        layout: Layout::ShellStress,
+    },
+    ElementTable {
+        kind: Kind::Stress,
+        types: SOLIDS,
+        layout: Layout::SolidStress,
+    },
 ];
 
-pub const SHEAR_COLUMNS: [&str; 3] = ["Shear Panel X Normal Stress", "Shear Panel Y Normal Stress", "Shear Panel XY Shear Stress"];
+pub const SHEAR_COLUMNS: [&str; 3] = [
+    "Shear Panel X Normal Stress",
+    "Shear Panel Y Normal Stress",
+    "Shear Panel XY Shear Stress",
+];
 pub const SHEAR_VON_MISES: &str = "Shear Panel VonMises Stress";
 
 /// Stress recovery points 1..4 of a bar (PBAR C, D, E, F) at each end.
 pub const BAR_POINTS: [[&str; 4]; 2] = [
-    ["Bar EndA Point C Stress", "Bar EndA Point D Stress", "Bar EndA Point E Stress", "Bar EndA Point F Stress"],
-    ["Bar EndB Point C Stress", "Bar EndB Point D Stress", "Bar EndB Point E Stress", "Bar EndB Point F Stress"],
+    [
+        "Bar EndA Point C Stress",
+        "Bar EndA Point D Stress",
+        "Bar EndA Point E Stress",
+        "Bar EndA Point F Stress",
+    ],
+    [
+        "Bar EndB Point C Stress",
+        "Bar EndB Point D Stress",
+        "Bar EndB Point E Stress",
+        "Bar EndB Point F Stress",
+    ],
 ];

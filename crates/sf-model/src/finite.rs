@@ -71,7 +71,11 @@ impl Serializer for Check {
     fn serialize_unit_variant(self, _: &'static str, _: u32, _: &'static str) -> Result<(), Bad> {
         Ok(())
     }
-    fn serialize_newtype_struct<T: Serialize + ?Sized>(self, _: &'static str, v: &T) -> Result<(), Bad> {
+    fn serialize_newtype_struct<T: Serialize + ?Sized>(
+        self,
+        _: &'static str,
+        v: &T,
+    ) -> Result<(), Bad> {
         v.serialize(self)
     }
     fn serialize_newtype_variant<T: Serialize + ?Sized>(
@@ -92,7 +96,13 @@ impl Serializer for Check {
     fn serialize_tuple_struct(self, _: &'static str, _: usize) -> Result<Check, Bad> {
         Ok(Check)
     }
-    fn serialize_tuple_variant(self, _: &'static str, _: u32, _: &'static str, _: usize) -> Result<Check, Bad> {
+    fn serialize_tuple_variant(
+        self,
+        _: &'static str,
+        _: u32,
+        _: &'static str,
+        _: usize,
+    ) -> Result<Check, Bad> {
         Ok(Check)
     }
     fn serialize_map(self, _: Option<usize>) -> Result<Check, Bad> {
@@ -101,7 +111,13 @@ impl Serializer for Check {
     fn serialize_struct(self, _: &'static str, _: usize) -> Result<Check, Bad> {
         Ok(Check)
     }
-    fn serialize_struct_variant(self, _: &'static str, _: u32, _: &'static str, _: usize) -> Result<Check, Bad> {
+    fn serialize_struct_variant(
+        self,
+        _: &'static str,
+        _: u32,
+        _: &'static str,
+        _: usize,
+    ) -> Result<Check, Bad> {
         Ok(Check)
     }
 }
@@ -126,7 +142,11 @@ macro_rules! fields {
         impl ser::$trait for Check {
             type Ok = ();
             type Error = Bad;
-            fn serialize_field<T: Serialize + ?Sized>(&mut self, _: &'static str, v: &T) -> Result<(), Bad> {
+            fn serialize_field<T: Serialize + ?Sized>(
+                &mut self,
+                _: &'static str,
+                v: &T,
+            ) -> Result<(), Bad> {
                 v.serialize(Check)
             }
             fn end(self) -> Result<(), Bad> {

@@ -5,14 +5,14 @@ use crate::commands::{self, Command};
 use crate::dialogs::preferences::{Preferences, Tab};
 use crate::entity::{EntityRef, Kind};
 use crate::gfx::config::{ConversionChoice, DisplayMode, MapChoice, SelectMode, View, ViewItem};
+use crate::interop::Format;
+use crate::panes::analysis_manager::Tab as Tab2;
 use crate::panes::entity_editor::draft::DraftKind;
 use crate::post::anim::Mode;
 use crate::post::Action;
-use crate::viewport::Range;
-use crate::panes::analysis_manager::Tab as Tab2;
-use crate::interop::Format;
 use crate::settings::Pane;
 use crate::state::AppState;
+use crate::viewport::Range;
 use crate::viewport::{DeformScale, Scripted};
 use eframe::egui;
 use std::path::{Path, PathBuf};
@@ -61,7 +61,9 @@ pub enum PostShow {
     /// Paused at this frame (from 1) of a single-set or multi-set animation.
     Frame(Mode, usize),
     /// The Data Table's results mode, listing all nodes or all elements.
-    Table { elements: bool },
+    Table {
+        elements: bool,
+    },
     Summary,
     /// Height of the bottom panes in points.
     Bottom(f32),
@@ -122,13 +124,18 @@ fn apply_post(s: &mut AppState, what: &PostShow) {
         }
         PostShow::Summary => commands::dispatch(s, Command::Post(Action::Summary)),
         PostShow::Bottom(h) => s.settings.layout.bottom_height = *h,
-        PostShow::Csv(path) => commands::dispatch(s, Command::Post(Action::SaveResultsCsvPath(path.clone()))),
+        PostShow::Csv(path) => {
+            commands::dispatch(s, Command::Post(Action::SaveResultsCsvPath(path.clone())))
+        }
     }
 }
 
 /// Parses a comma-separated `--show` list.
 pub fn parse_show(list: &str) -> Result<Vec<Show>, String> {
-    list.split(',').filter(|s| !s.trim().is_empty()).map(|s| parse_one(s.trim())).collect()
+    list.split(',')
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| parse_one(s.trim()))
+        .collect()
 }
 
 fn strength_script(parts: &[&str]) -> Option<crate::panes::strength::Script> {
@@ -150,7 +157,9 @@ fn parse_one(spec: &str) -> Result<Show, String> {
         ["prefs"] => Ok(Show::Prefs(Tab::Appearance)),
         ["prefs", tab] => Tab::from_key(tab).map(Show::Prefs).ok_or_else(bad),
         ["menu", name] => {
-            let found = crate::menus::MENUS.iter().find(|m| m.eq_ignore_ascii_case(name));
+            let found = crate::menus::MENUS
+                .iter()
+                .find(|m| m.eq_ignore_ascii_case(name));
             found.map(|m| Show::Menu((*m).to_string())).ok_or_else(bad)
         }
         ["select", kind, id] => match (Kind::from_key(kind), id.parse()) {
@@ -158,12 +167,20 @@ fn parse_one(spec: &str) -> Result<Show, String> {
             _ => Err(bad()),
         },
         ["pane", name] => Pane::from_key(name).map(Show::Pane).ok_or_else(bad),
-        ["checks", path] => Ok(Show::Strength(crate::panes::strength::Script::Load((*path).to_string()))),
+        ["checks", path] => Ok(Show::Strength(crate::panes::strength::Script::Load(
+            (*path).to_string(),
+        ))),
         ["strength", rest @ ..] => strength_script(rest).map(Show::Strength).ok_or_else(bad),
-        ["draft", key] => DraftKind::ALL.into_iter().find(|k| k.key() == *key).map(Show::Draft).ok_or_else(bad),
-        ["bands" | "map" | "convert" | "markers" | "range" | "anim" | "anim-sets" | "table" | "summary" | "bottom"
-        | "csv", ..] => parse_post(&parts).map(Show::Post).ok_or_else(bad),
-        ["script", rest @ ..] => crate::script::Show::parse(rest).map(Show::Script).ok_or_else(bad),
+        ["draft", key] => DraftKind::ALL
+            .into_iter()
+            .find(|k| k.key() == *key)
+            .map(Show::Draft)
+            .ok_or_else(bad),
+        ["bands" | "map" | "convert" | "markers" | "range" | "anim" | "anim-sets" | "table"
+        | "summary" | "bottom" | "csv", ..] => parse_post(&parts).map(Show::Post).ok_or_else(bad),
+        ["script", rest @ ..] => crate::script::Show::parse(rest)
+            .map(Show::Script)
+            .ok_or_else(bad),
         ["about"] => Ok(Show::About),
         ["view", key] => View::from_key(key).map(Show::Orient).ok_or_else(bad),
         ["mode", key] => DisplayMode::from_key(key).map(Show::Mode).ok_or_else(bad),
@@ -178,8 +195,12 @@ fn parse_one(spec: &str) -> Result<Show, String> {
         },
         ["labels", "nodes"] => Ok(Show::Set(ViewItem::NodeLabels, true)),
         ["labels", "elements"] => Ok(Show::Set(ViewItem::ElementLabels, true)),
-        ["on", key] => ViewItem::from_key(key).map(|i| Show::Set(i, true)).ok_or_else(bad),
-        ["off", key] => ViewItem::from_key(key).map(|i| Show::Set(i, false)).ok_or_else(bad),
+        ["on", key] => ViewItem::from_key(key)
+            .map(|i| Show::Set(i, true))
+            .ok_or_else(bad),
+        ["off", key] => ViewItem::from_key(key)
+            .map(|i| Show::Set(i, false))
+            .ok_or_else(bad),
         ["pick", key] => SelectMode::from_key(key).map(Show::Pick).ok_or_else(bad),
         ["add", kind, id] => match (Kind::from_key(kind), id.parse()) {
             (Some(k), Ok(id)) => Ok(Show::Add(k, id)),
@@ -189,15 +210,30 @@ fn parse_one(spec: &str) -> Result<Show, String> {
             (Some(k), Ok(id)) => Ok(Show::Hide(k, id)),
             _ => Err(bad()),
         },
-        ["click", x, y] => fractions([x, y]).map(|p| Show::Mouse(Scripted::Click(p))).ok_or_else(bad),
-        ["box", x0, y0, x1, y1] => fractions([x0, y0, x1, y1]).map(|p| Show::Mouse(Scripted::Box(p))).ok_or_else(bad),
+        ["click", x, y] => fractions([x, y])
+            .map(|p| Show::Mouse(Scripted::Click(p)))
+            .ok_or_else(bad),
+        ["box", x0, y0, x1, y1] => fractions([x0, y0, x1, y1])
+            .map(|p| Show::Mouse(Scripted::Box(p)))
+            .ok_or_else(bad),
         ["viewselect"] => Ok(Show::ViewSelect),
         ["analysis-manager"] => Ok(Show::Analyses(Tab2::Setup, None)),
-        ["analysis-manager", id] => id.parse().map(|id| Show::Analyses(Tab2::Setup, Some(id))).map_err(|_| bad()),
-        ["deck-text", id] => id.parse().map(|id| Show::Analyses(Tab2::Text, Some(id))).map_err(|_| bad()),
-        ["preview", id] => id.parse().map(|id| Show::Analyses(Tab2::Preview, Some(id))).map_err(|_| bad()),
+        ["analysis-manager", id] => id
+            .parse()
+            .map(|id| Show::Analyses(Tab2::Setup, Some(id)))
+            .map_err(|_| bad()),
+        ["deck-text", id] => id
+            .parse()
+            .map(|id| Show::Analyses(Tab2::Text, Some(id)))
+            .map_err(|_| bad()),
+        ["preview", id] => id
+            .parse()
+            .map(|id| Show::Analyses(Tab2::Preview, Some(id)))
+            .map_err(|_| bad()),
         ["jobs"] => Ok(Show::Analyses(Tab2::Jobs, None)),
-        ["mesh", name] if crate::meshing::shot::SCENARIOS.contains(name) => Ok(Show::Mesh((*name).to_string())),
+        ["mesh", name] if crate::meshing::shot::SCENARIOS.contains(name) => {
+            Ok(Show::Mesh((*name).to_string()))
+        }
         ["recovery"] => Ok(Show::Recovery),
         // Held open like a menu: the toolbar show/hide list, and the icon sheet.
         ["toolbars"] => Ok(Show::Menu("toolbars".into())),
@@ -237,9 +273,13 @@ pub fn apply(s: &mut AppState, shows: &[Show]) -> Option<String> {
             Show::Set(item, on) => *item.flag(&mut s.settings.graphics.view) = *on,
             Show::Pick(k) => s.settings.graphics.view.select_mode = *k,
             Show::Contour(set, vector) => {
-                let found = (*set as usize).checked_sub(1).and_then(|i| s.doc.results.sets.get(i));
+                let found = (*set as usize)
+                    .checked_sub(1)
+                    .and_then(|i| s.doc.results.sets.get(i));
                 if found.and_then(|r| r.vector(vector)).is_none() {
-                    s.log.error(format!("--show: output set {set} has no vector '{vector}'."));
+                    s.log.error(format!(
+                        "--show: output set {set} has no vector '{vector}'."
+                    ));
                 } else if let Some(v) = s.viewport_mut() {
                     v.display.output_set = Some(*set);
                     v.display.vector = Some(vector.clone());
@@ -276,7 +316,8 @@ pub fn apply(s: &mut AppState, shows: &[Show]) -> Option<String> {
                 s.solve.pane.tab = *tab;
                 match id {
                     Some(id) if !s.doc.model.analyses.contains_key(id) => {
-                        s.log.error(format!("--show: analysis {id} does not exist."));
+                        s.log
+                            .error(format!("--show: analysis {id} does not exist."));
                     }
                     Some(id) => s.solve.pane.selected = Some(*id),
                     None => {}
@@ -318,7 +359,14 @@ pub struct Shot {
 
 impl Shot {
     pub fn new(path: PathBuf, failed: Arc<Mutex<Option<String>>>) -> Self {
-        Shot { path, frames: 0, started: None, requested: false, image: Arc::default(), failed }
+        Shot {
+            path,
+            frames: 0,
+            started: None,
+            requested: false,
+            image: Arc::default(),
+            failed,
+        }
     }
 
     /// Call once per frame. Returns true when finished and the window should close.
@@ -367,7 +415,11 @@ pub(crate) fn write_png(path: &Path, image: &egui::ColorImage) -> Result<(), Str
     let mut enc = png::Encoder::new(&mut bytes, w as u32, h as u32);
     enc.set_color(png::ColorType::Rgb);
     enc.set_depth(png::BitDepth::Eight);
-    let data: Vec<u8> = image.pixels().iter().flat_map(|p| [p.r(), p.g(), p.b()]).collect();
+    let data: Vec<u8> = image
+        .pixels()
+        .iter()
+        .flat_map(|p| [p.r(), p.g(), p.b()])
+        .collect();
     let mut writer = enc.write_header().map_err(|e| e.to_string())?;
     writer.write_image_data(&data).map_err(|e| e.to_string())?;
     writer.finish().map_err(|e| e.to_string())?;
@@ -408,7 +460,14 @@ mod viewport_specs {
         apply(&mut s, &shows);
         assert_eq!(s.settings.graphics.view.contour_levels, 8);
         assert!(s.table.results.on && !s.settings.post.show_markers);
-        for bad in ["bands:x", "map:none", "anim:0", "range:1", "draft:x", "table:nope"] {
+        for bad in [
+            "bands:x",
+            "map:none",
+            "anim:0",
+            "range:1",
+            "draft:x",
+            "table:nope",
+        ] {
             assert!(parse_show(bad).is_err(), "{bad}");
         }
     }
@@ -428,7 +487,15 @@ mod viewport_specs {
                 Show::Mouse(Scripted::Click([0.5, 0.5])),
             ])
         );
-        for bad in ["view:up", "mode:solid", "contour:x:y", "deform:lots", "click:2:0", "box:0:0:1", "off:nothing"] {
+        for bad in [
+            "view:up",
+            "mode:solid",
+            "contour:x:y",
+            "deform:lots",
+            "click:2:0",
+            "box:0:0:1",
+            "off:nothing",
+        ] {
             assert!(parse_show(bad).is_err(), "{bad}");
         }
     }
@@ -442,6 +509,8 @@ mod viewport_specs {
         assert!(!s.settings.graphics.view.show_loads);
         assert_eq!(s.doc.selection.items.len(), 2);
         assert_eq!(s.doc.hidden.len(), 1);
-        assert!(s.viewport_mut().is_some_and(|v| v.display.contour && v.display.deform));
+        assert!(s
+            .viewport_mut()
+            .is_some_and(|v| v.display.contour && v.display.deform));
     }
 }

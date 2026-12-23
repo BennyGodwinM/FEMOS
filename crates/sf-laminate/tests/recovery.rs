@@ -29,12 +29,18 @@ fn isotropic_plate_under_mx_gives_6m_over_t2_tension_on_plus_z() {
 #[test]
 fn material_axes_at_90_and_45_degrees() {
     let lam = stack(&[90.0], 1.0);
-    let p = recover_from_resultants(&lam, [10.0, 0.0, 0.0], [0.0; 3], 0.0).unwrap().plies[0].points[1];
+    let p = recover_from_resultants(&lam, [10.0, 0.0, 0.0], [0.0; 3], 0.0)
+        .unwrap()
+        .plies[0]
+        .points[1];
     close(p.stress_12[1], 10.0, 1e-12);
     near(p.stress_12[0], 0.0, 1e-10);
     // Mohr's circle: uniaxial stress on a 45 degree ply.
     let lam = stack(&[45.0], 1.0);
-    let p = recover_from_resultants(&lam, [10.0, 0.0, 0.0], [0.0; 3], 0.0).unwrap().plies[0].points[1];
+    let p = recover_from_resultants(&lam, [10.0, 0.0, 0.0], [0.0; 3], 0.0)
+        .unwrap()
+        .plies[0]
+        .points[1];
     close(p.stress_12[0], 5.0, 1e-12);
     close(p.stress_12[1], 5.0, 1e-12);
     close(p.stress_12[2], -5.0, 1e-12);
@@ -52,9 +58,17 @@ fn material_axes_at_90_and_45_degrees() {
 fn equilibrium_for_random_stacks() {
     let mut rng = Rng(12345);
     for case in 0..300 {
-        let lam = if case == 0 { stack(&[0.0, 90.0, 90.0, 0.0], 0.2) } else { rng.laminate() };
+        let lam = if case == 0 {
+            stack(&[0.0, 90.0, 90.0, 0.0], 0.2)
+        } else {
+            rng.laminate()
+        };
         let (n, m) = (rng.three(200.0), rng.three(200.0));
-        let dt = if case % 2 == 0 { 0.0 } else { rng.range(-150.0, 80.0) };
+        let dt = if case % 2 == 0 {
+            0.0
+        } else {
+            rng.range(-150.0, 80.0)
+        };
         let r = recover_from_resultants(&lam, n, m, dt).unwrap();
         let (mut sn, mut sm) = ([0.0; 3], [0.0; 3]);
         for s in &r.plies {
@@ -62,12 +76,18 @@ fn equilibrium_for_random_stacks() {
             let h = c.z - a.z;
             for i in 0..3 {
                 sn[i] += h / 6.0 * (a.stress_xy[i] + 4.0 * b.stress_xy[i] + c.stress_xy[i]);
-                sm[i] += h / 6.0 * (a.stress_xy[i] * a.z + 4.0 * b.stress_xy[i] * b.z + c.stress_xy[i] * c.z);
+                sm[i] += h / 6.0
+                    * (a.stress_xy[i] * a.z + 4.0 * b.stress_xy[i] * b.z + c.stress_xy[i] * c.z);
             }
         }
         // A reference plane far outside a thin stack makes large stresses that
         // cancel, so the round-off allowance follows the stress level.
-        let peak = r.plies.iter().flat_map(|p| p.points).flat_map(|p| p.stress_xy).fold(0.0, |a: f64, s| a.max(s.abs()));
+        let peak = r
+            .plies
+            .iter()
+            .flat_map(|p| p.points)
+            .flat_map(|p| p.stress_xy)
+            .fold(0.0, |a: f64, s| a.max(s.abs()));
         let tol = 1e-6 + 1e-9 * peak * lam.thickness;
         for i in 0..3 {
             near(sn[i], n[i], tol);
@@ -92,7 +112,11 @@ fn strain_input_agrees_with_resultant_input() {
             for (x, y) in p.points.iter().zip(&q.points) {
                 for i in 0..3 {
                     near(x.stress_12[i], y.stress_12[i], 1e-6);
-                    near(x.load_stress_12[i] + x.residual_stress_12[i], x.stress_12[i], 1e-7);
+                    near(
+                        x.load_stress_12[i] + x.residual_stress_12[i],
+                        x.stress_12[i],
+                        1e-7,
+                    );
                 }
             }
         }

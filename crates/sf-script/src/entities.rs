@@ -38,16 +38,46 @@ pub const KINDS: [Kind; 10] = [
 macro_rules! with_map {
     ($model:expr, $kind:expr, $map:ident => $body:expr) => {
         match $kind {
-            Kind::CoordSys => { let $map = &$model.coord_systems; $body }
-            Kind::Node => { let $map = &$model.nodes; $body }
-            Kind::Element => { let $map = &$model.elements; $body }
-            Kind::Material => { let $map = &$model.materials; $body }
-            Kind::Property => { let $map = &$model.properties; $body }
-            Kind::LoadSet => { let $map = &$model.load_sets; $body }
-            Kind::LoadCombination => { let $map = &$model.load_combinations; $body }
-            Kind::ConstraintSet => { let $map = &$model.constraint_sets; $body }
-            Kind::Group => { let $map = &$model.groups; $body }
-            Kind::Analysis => { let $map = &$model.analyses; $body }
+            Kind::CoordSys => {
+                let $map = &$model.coord_systems;
+                $body
+            }
+            Kind::Node => {
+                let $map = &$model.nodes;
+                $body
+            }
+            Kind::Element => {
+                let $map = &$model.elements;
+                $body
+            }
+            Kind::Material => {
+                let $map = &$model.materials;
+                $body
+            }
+            Kind::Property => {
+                let $map = &$model.properties;
+                $body
+            }
+            Kind::LoadSet => {
+                let $map = &$model.load_sets;
+                $body
+            }
+            Kind::LoadCombination => {
+                let $map = &$model.load_combinations;
+                $body
+            }
+            Kind::ConstraintSet => {
+                let $map = &$model.constraint_sets;
+                $body
+            }
+            Kind::Group => {
+                let $map = &$model.groups;
+                $body
+            }
+            Kind::Analysis => {
+                let $map = &$model.analyses;
+                $body
+            }
         }
     };
 }
@@ -55,16 +85,46 @@ macro_rules! with_map {
 macro_rules! with_map_mut {
     ($model:expr, $kind:expr, $map:ident => $body:expr) => {
         match $kind {
-            Kind::CoordSys => { let $map = &mut $model.coord_systems; $body }
-            Kind::Node => { let $map = &mut $model.nodes; $body }
-            Kind::Element => { let $map = &mut $model.elements; $body }
-            Kind::Material => { let $map = &mut $model.materials; $body }
-            Kind::Property => { let $map = &mut $model.properties; $body }
-            Kind::LoadSet => { let $map = &mut $model.load_sets; $body }
-            Kind::LoadCombination => { let $map = &mut $model.load_combinations; $body }
-            Kind::ConstraintSet => { let $map = &mut $model.constraint_sets; $body }
-            Kind::Group => { let $map = &mut $model.groups; $body }
-            Kind::Analysis => { let $map = &mut $model.analyses; $body }
+            Kind::CoordSys => {
+                let $map = &mut $model.coord_systems;
+                $body
+            }
+            Kind::Node => {
+                let $map = &mut $model.nodes;
+                $body
+            }
+            Kind::Element => {
+                let $map = &mut $model.elements;
+                $body
+            }
+            Kind::Material => {
+                let $map = &mut $model.materials;
+                $body
+            }
+            Kind::Property => {
+                let $map = &mut $model.properties;
+                $body
+            }
+            Kind::LoadSet => {
+                let $map = &mut $model.load_sets;
+                $body
+            }
+            Kind::LoadCombination => {
+                let $map = &mut $model.load_combinations;
+                $body
+            }
+            Kind::ConstraintSet => {
+                let $map = &mut $model.constraint_sets;
+                $body
+            }
+            Kind::Group => {
+                let $map = &mut $model.groups;
+                $body
+            }
+            Kind::Analysis => {
+                let $map = &mut $model.analyses;
+                $body
+            }
         }
     };
 }
@@ -88,7 +148,10 @@ impl Kind {
 
     pub fn from_name(s: &str) -> Result<Kind, String> {
         KINDS.into_iter().find(|k| k.name() == s).ok_or_else(|| {
-            format!("there is no kind '{s}'; kinds are {}", KINDS.map(Kind::name).join(", "))
+            format!(
+                "there is no kind '{s}'; kinds are {}",
+                KINDS.map(Kind::name).join(", ")
+            )
         })
     }
 
@@ -124,13 +187,19 @@ pub fn get(m: &Model, kind: Kind, id: Id) -> Result<Option<Value>, String> {
 fn unknown_field(given: &Value, kept: &Value, at: &str) -> Option<String> {
     match (given, kept) {
         (Value::Object(g), Value::Object(k)) => g.iter().find_map(|(name, v)| {
-            let path = if at.is_empty() { name.clone() } else { format!("{at}.{name}") };
+            let path = if at.is_empty() {
+                name.clone()
+            } else {
+                format!("{at}.{name}")
+            };
             match k.get(name) {
                 Some(other) => unknown_field(v, other, &path),
                 None => Some(path),
             }
         }),
-        (Value::Array(g), Value::Array(k)) => g.iter().zip(k).find_map(|(a, b)| unknown_field(a, b, at)),
+        (Value::Array(g), Value::Array(k)) => {
+            g.iter().zip(k).find_map(|(a, b)| unknown_field(a, b, at))
+        }
         _ => None,
     }
 }
@@ -138,7 +207,8 @@ fn unknown_field(given: &Value, kept: &Value, at: &str) -> Option<String> {
 fn read<T: DeserializeOwned + Serialize>(kind: Kind, data: &Value) -> Result<T, String> {
     let mut raw = data.clone();
     convert::stored(&mut raw)?;
-    let entity: T = serde_json::from_value(raw.clone()).map_err(|e| format!("{}: {e}", kind.name()))?;
+    let entity: T =
+        serde_json::from_value(raw.clone()).map_err(|e| format!("{}: {e}", kind.name()))?;
     let kept = serde_json::to_value(&entity).map_err(|e| e.to_string())?;
     match unknown_field(&raw, &kept, "") {
         Some(field) => Err(format!("{}: there is no field '{field}'", kind.name())),
@@ -146,7 +216,12 @@ fn read<T: DeserializeOwned + Serialize>(kind: Kind, data: &Value) -> Result<T, 
     }
 }
 
-fn insert<T: DeserializeOwned + Serialize>(map: &mut BTreeMap<Id, T>, kind: Kind, id: Id, data: &Value) -> Result<(), String> {
+fn insert<T: DeserializeOwned + Serialize>(
+    map: &mut BTreeMap<Id, T>,
+    kind: Kind,
+    id: Id,
+    data: &Value,
+) -> Result<(), String> {
     let entity = read(kind, data)?;
     map.insert(id, entity);
     Ok(())
@@ -166,7 +241,9 @@ pub fn id_of(data: &Value) -> Result<Option<Id>, String> {
 
 /// Creates or replaces the entity with the id in `data`.
 pub fn put(m: &mut Model, kind: Kind, data: &Value) -> Result<Id, String> {
-    let id = id_of(data)?.filter(|i| *i > 0).ok_or_else(|| format!("{}: an id above 0 is needed", kind.name()))?;
+    let id = id_of(data)?
+        .filter(|i| *i > 0)
+        .ok_or_else(|| format!("{}: an id above 0 is needed", kind.name()))?;
     // Load sets and combinations share their ids.
     let clash = match kind {
         Kind::LoadSet => m.load_combinations.contains_key(&id),
@@ -174,7 +251,9 @@ pub fn put(m: &mut Model, kind: Kind, data: &Value) -> Result<Id, String> {
         _ => false,
     };
     if clash {
-        return Err(format!("id {id} is already used (load sets and combinations share their ids)"));
+        return Err(format!(
+            "id {id} is already used (load sets and combinations share their ids)"
+        ));
     }
     with_map_mut!(m, kind, map => insert(map, kind, id, data))?;
     Ok(id)
@@ -187,12 +266,17 @@ pub fn remove(m: &mut Model, kind: Kind, id: Id) -> bool {
 
 pub fn next_id(m: &Model, kind: Kind) -> Result<Id, String> {
     let last = match kind {
-        Kind::LoadSet | Kind::LoadCombination => {
-            m.load_sets.keys().next_back().copied().max(m.load_combinations.keys().next_back().copied())
-        }
+        Kind::LoadSet | Kind::LoadCombination => m
+            .load_sets
+            .keys()
+            .next_back()
+            .copied()
+            .max(m.load_combinations.keys().next_back().copied()),
         _ => with_map!(m, kind, map => map.keys().next_back().copied()),
     };
-    last.unwrap_or(0).checked_add(1).ok_or_else(|| "no id is left above the highest one".into())
+    last.unwrap_or(0)
+        .checked_add(1)
+        .ok_or_else(|| "no id is left above the highest one".into())
 }
 
 /// First entity of the kind with exactly this title.
@@ -201,7 +285,10 @@ pub fn find(m: &Model, kind: Kind, title: &str) -> Result<Option<Id>, String> {
         return Err(format!("{}s have no title", kind.name()));
     }
     for id in ids(m, kind) {
-        if get(m, kind, id)?.and_then(|v| v.get("title").and_then(Value::as_str).map(|t| t == title)) == Some(true) {
+        if get(m, kind, id)?
+            .and_then(|v| v.get("title").and_then(Value::as_str).map(|t| t == title))
+            == Some(true)
+        {
             return Ok(Some(id));
         }
     }
@@ -212,7 +299,10 @@ pub fn find(m: &Model, kind: Kind, title: &str) -> Result<Option<Id>, String> {
 /// replaces. Changing an enum variant ("Shell" to "Laminate") replaces.
 pub fn merge(base: &mut Value, patch: &Value) {
     let variant = |o: &serde_json::Map<String, Value>| {
-        (o.len() == 1).then(|| o.keys().next().cloned()).flatten().filter(|k| k.starts_with(|c: char| c.is_ascii_uppercase()))
+        (o.len() == 1)
+            .then(|| o.keys().next().cloned())
+            .flatten()
+            .filter(|k| k.starts_with(|c: char| c.is_ascii_uppercase()))
     };
     match (base, patch) {
         (Value::Object(b), Value::Object(p)) => {

@@ -16,9 +16,18 @@ pub struct Results {
 pub enum ResultKind {
     Static,
     /// `index` starts at 1.
-    Mode { index: u32, frequency_hz: f64, eigenvalue: f64 },
-    Buckling { index: u32, factor: f64 },
-    Step { time: f64 },
+    Mode {
+        index: u32,
+        frequency_hz: f64,
+        eigenvalue: f64,
+    },
+    Buckling {
+        index: u32,
+        factor: f64,
+    },
+    Step {
+        time: f64,
+    },
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -84,7 +93,11 @@ impl ResultSet {
     }
     /// Translation of a node in the basic system, from the T1/T2/T3 vectors.
     pub fn translation(&self, node: Id) -> Option<V3> {
-        Some([self.vector(names::T1)?.get(node)?, self.vector(names::T2)?.get(node)?, self.vector(names::T3)?.get(node)?])
+        Some([
+            self.vector(names::T1)?.get(node)?,
+            self.vector(names::T2)?.get(node)?,
+            self.vector(names::T3)?.get(node)?,
+        ])
     }
 }
 

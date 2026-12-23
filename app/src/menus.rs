@@ -1,13 +1,13 @@
 //! The menu bar, laid out like FEMAP's. Menus are data, drawn in one place.
 
 use crate::commands::{Command, Stage};
-use crate::meshing::{form::Motion, Action as Mesh, CheckKind, Preset, Tool};
-use crate::panes::entity_editor::draft::DraftKind;
-use crate::post;
 use crate::entity::Kind;
 use crate::icons::Icon;
 use crate::interop::Format;
+use crate::meshing::{form::Motion, Action as Mesh, CheckKind, Preset, Tool};
 use crate::model_ops::PropKind;
+use crate::panes::entity_editor::draft::DraftKind;
+use crate::post;
 use crate::settings::Pane;
 use crate::state::AppState;
 use eframe::egui::{self, text::LayoutJob};
@@ -23,18 +23,32 @@ pub enum Item {
     Sep,
 }
 
-pub const MENUS: [&str; 13] =
-    ["File", "Tools", "Geometry", "Connect", "Model", "Mesh", "Modify", "List", "Delete", "Group", "View", "Window", "Help"];
+pub const MENUS: [&str; 13] = [
+    "File", "Tools", "Geometry", "Connect", "Model", "Mesh", "Modify", "List", "Delete", "Group",
+    "View", "Window", "Help",
+];
 
 fn planned(stage: Stage, names: &[&'static str]) -> Vec<Item> {
-    names.iter().map(|n| Item::Do(Command::Planned(n, stage))).collect()
+    names
+        .iter()
+        .map(|n| Item::Do(Command::Planned(n, stage)))
+        .collect()
 }
 
 fn per_entity(make: fn(Kind) -> Command) -> Vec<Item> {
     use Kind::*;
     [
-        ("Coord Sys", CoordSys), ("Node", Node), ("Element", Element), ("Material", Material), ("Property", Property),
-        ("Load Set", LoadSet), ("Load Combination", LoadCombination), ("Load", Load), ("Constraint Set", ConstraintSet), ("Group", Group), ("Analysis", Analysis),
+        ("Coord Sys", CoordSys),
+        ("Node", Node),
+        ("Element", Element),
+        ("Material", Material),
+        ("Property", Property),
+        ("Load Set", LoadSet),
+        ("Load Combination", LoadCombination),
+        ("Load", Load),
+        ("Constraint Set", ConstraintSet),
+        ("Group", Group),
+        ("Analysis", Analysis),
     ]
     .into_iter()
     .map(|(label, k)| Item::As(label, make(k)))
@@ -42,75 +56,206 @@ fn per_entity(make: fn(Kind) -> Command) -> Vec<Item> {
 }
 
 pub fn items(name: &str, s: &AppState) -> Vec<Item> {
-    use Command as C;
     use crate::solve::Action as Analyses;
+    use Command as C;
     use Item::{Do, Sep, Sub};
     let plan = |n: &'static str, st: Stage| Do(C::Planned(n, st));
     match name {
         "File" => {
-            let mut recent: Vec<Item> = s.settings.recent.iter().map(|p| Do(C::OpenPath(p.clone()))).collect();
+            let mut recent: Vec<Item> = s
+                .settings
+                .recent
+                .iter()
+                .map(|p| Do(C::OpenPath(p.clone())))
+                .collect();
             recent.push(Sep);
             recent.push(Do(C::ClearRecent));
             vec![
-                Do(C::New), Do(C::Open), Do(C::Save), Do(C::SaveAs), Do(C::RecoverWork), Sep,
-                Sub("Import", vec![
-                    Do(C::ImportDeck(Format::Nastran)),
-                    Do(C::ImportDeck(Format::CalculiX)),
-                    Do(C::ImportResults),
-                    Sep,
-                    plan("Geometry...", Stage::Cad),
-                ]),
-                Sub("Export", vec![Do(C::Export(Format::Nastran)), Do(C::Export(Format::CalculiX))]),
-                Sep, Do(C::Analysis(Analyses::Analyze)), Do(C::Analysis(Analyses::Manager)),
-                Sep, Do(C::Preferences), Sub("Recent", recent), Sep, Do(C::Exit),
+                Do(C::New),
+                Do(C::Open),
+                Do(C::Save),
+                Do(C::SaveAs),
+                Do(C::RecoverWork),
+                Sep,
+                Sub(
+                    "Import",
+                    vec![
+                        Do(C::ImportDeck(Format::Nastran)),
+                        Do(C::ImportDeck(Format::CalculiX)),
+                        Do(C::ImportResults),
+                        Sep,
+                        plan("Geometry...", Stage::Cad),
+                    ],
+                ),
+                Sub(
+                    "Export",
+                    vec![
+                        Do(C::Export(Format::Nastran)),
+                        Do(C::Export(Format::CalculiX)),
+                    ],
+                ),
+                Sep,
+                Do(C::Analysis(Analyses::Analyze)),
+                Do(C::Analysis(Analyses::Manager)),
+                Sep,
+                Do(C::Preferences),
+                Sub("Recent", recent),
+                Sep,
+                Do(C::Exit),
             ]
         }
         "Tools" => {
             let mut v = vec![Do(C::Undo), Do(C::Redo), Sep];
             v.extend(Pane::ALL.map(|p| Item::Check(C::TogglePane(p), s.settings.layout.shows(p))));
             let bars = crate::toolbars::bars();
-            let mut toolbars: Vec<Item> = bars.iter().map(|b| Item::CheckAs(b.title, C::ToggleToolbar(b.id), s.settings.toolbars.shows(b.id))).collect();
+            let mut toolbars: Vec<Item> = bars
+                .iter()
+                .map(|b| {
+                    Item::CheckAs(
+                        b.title,
+                        C::ToggleToolbar(b.id),
+                        s.settings.toolbars.shows(b.id),
+                    )
+                })
+                .collect();
             toolbars.extend([Sep, Do(C::ResetToolbars)]);
             v.push(Sub("Toolbars", toolbars));
             v.extend([Do(C::ResetLayout), Do(C::SwitchTheme), Sep]);
             use crate::script::Action as Scripts;
-            v.push(Sub("Script", vec![
-                Item::As("Editor", C::Script(Scripts::OpenPane)),
-                Do(C::Script(Scripts::RunChosen)),
-                Do(C::Script(Scripts::Stop)),
-                Item::Check(C::Script(Scripts::ToggleRecord), s.script.recording()),
-            ]));
+            v.push(Sub(
+                "Script",
+                vec![
+                    Item::As("Editor", C::Script(Scripts::OpenPane)),
+                    Do(C::Script(Scripts::RunChosen)),
+                    Do(C::Script(Scripts::Stop)),
+                    Item::Check(C::Script(Scripts::ToggleRecord), s.script.recording()),
+                ],
+            ));
             v.push(Sep);
             v.extend(planned(Stage::Later, &["Measure..."]));
-            v.push(Item::As("Mass Properties...", C::Mesh(Mesh::Check(CheckKind::Mass))));
-            v.push(Item::As("Check Model...", C::Mesh(Mesh::Open(Tool::Check, Preset::Keep))));
+            v.push(Item::As(
+                "Mass Properties...",
+                C::Mesh(Mesh::Check(CheckKind::Mass)),
+            ));
+            v.push(Item::As(
+                "Check Model...",
+                C::Mesh(Mesh::Open(Tool::Check, Preset::Keep)),
+            ));
             v
         }
-        "Geometry" => planned(Stage::Geometry, &["Point...", "Curve - Line", "Curve - Arc", "Curve - Circle", "Curve - Spline", "Surface", "Volume", "Solid"]),
-        "Connect" => planned(Stage::Editors, &["Automatic...", "Connection Property...", "Connection Region...", "Connector..."]),
+        "Geometry" => planned(
+            Stage::Geometry,
+            &[
+                "Point...",
+                "Curve - Line",
+                "Curve - Arc",
+                "Curve - Circle",
+                "Curve - Spline",
+                "Surface",
+                "Volume",
+                "Solid",
+            ],
+        ),
+        "Connect" => planned(
+            Stage::Editors,
+            &[
+                "Automatic...",
+                "Connection Property...",
+                "Connection Region...",
+                "Connector...",
+            ],
+        ),
         "Model" => vec![
-            Sub("Coord Sys", vec![Item::As("New...", C::Create(Kind::CoordSys)), Item::As("Edit Selected", C::EditSelected)]),
-            Sub("Node", vec![Item::As("New...", C::Create(Kind::Node)), Item::As("Edit Selected", C::EditSelected)]),
-            Sub("Element", vec![Item::As("New...", C::NewDraft(DraftKind::Element)), Item::As("Edit Selected", C::EditSelected)]),
-            Sub("Material", vec![Item::As("New...", C::Create(Kind::Material)), Item::As("Edit Selected", C::EditSelected)]),
-            Sub("Property", PropKind::ALL.map(|p| Do(C::NewProperty(p))).into_iter().collect()),
+            Sub(
+                "Coord Sys",
+                vec![
+                    Item::As("New...", C::Create(Kind::CoordSys)),
+                    Item::As("Edit Selected", C::EditSelected),
+                ],
+            ),
+            Sub(
+                "Node",
+                vec![
+                    Item::As("New...", C::Create(Kind::Node)),
+                    Item::As("Edit Selected", C::EditSelected),
+                ],
+            ),
+            Sub(
+                "Element",
+                vec![
+                    Item::As("New...", C::NewDraft(DraftKind::Element)),
+                    Item::As("Edit Selected", C::EditSelected),
+                ],
+            ),
+            Sub(
+                "Material",
+                vec![
+                    Item::As("New...", C::Create(Kind::Material)),
+                    Item::As("Edit Selected", C::EditSelected),
+                ],
+            ),
+            Sub(
+                "Property",
+                PropKind::ALL
+                    .map(|p| Do(C::NewProperty(p)))
+                    .into_iter()
+                    .collect(),
+            ),
             Sep,
-            Sub("Load", vec![Item::As("New Load Set", C::Create(Kind::LoadSet)), Item::As("New Combination", C::Create(Kind::LoadCombination)), Item::As("Nodal...", C::NewDraft(DraftKind::NodalLoad)), Item::As("Elemental...", C::NewDraft(DraftKind::ElementLoad)), Item::As("Body...", C::NewDraft(DraftKind::BodyLoad))]),
-            Sub("Constraint", vec![Item::As("New Constraint Set", C::Create(Kind::ConstraintSet)), Item::As("Nodal...", C::NewDraft(DraftKind::NodalConstraint)), Item::As("Equation...", C::NewDraft(DraftKind::Equation))]),
+            Sub(
+                "Load",
+                vec![
+                    Item::As("New Load Set", C::Create(Kind::LoadSet)),
+                    Item::As("New Combination", C::Create(Kind::LoadCombination)),
+                    Item::As("Nodal...", C::NewDraft(DraftKind::NodalLoad)),
+                    Item::As("Elemental...", C::NewDraft(DraftKind::ElementLoad)),
+                    Item::As("Body...", C::NewDraft(DraftKind::BodyLoad)),
+                ],
+            ),
+            Sub(
+                "Constraint",
+                vec![
+                    Item::As("New Constraint Set", C::Create(Kind::ConstraintSet)),
+                    Item::As("Nodal...", C::NewDraft(DraftKind::NodalConstraint)),
+                    Item::As("Equation...", C::NewDraft(DraftKind::Equation)),
+                ],
+            ),
             Sep,
-            Sub("Analysis", vec![Do(C::Analysis(Analyses::Manager)), Item::As("New...", C::Analysis(Analyses::New)), Do(C::Analysis(Analyses::Analyze))]),
-            Sub("Output", vec![plan("Vector...", Stage::Results), plan("Set...", Stage::Results), plan("Calculate...", Stage::Later), Item::As("Summary", C::Post(post::Action::Summary))]),
+            Sub(
+                "Analysis",
+                vec![
+                    Do(C::Analysis(Analyses::Manager)),
+                    Item::As("New...", C::Analysis(Analyses::New)),
+                    Do(C::Analysis(Analyses::Analyze)),
+                ],
+            ),
+            Sub(
+                "Output",
+                vec![
+                    plan("Vector...", Stage::Results),
+                    plan("Set...", Stage::Results),
+                    plan("Calculate...", Stage::Later),
+                    Item::As("Summary", C::Post(post::Action::Summary)),
+                ],
+            ),
         ],
         "Mesh" => {
             let open = |label, tool, preset| Item::As(label, C::Mesh(Mesh::Open(tool, preset)));
-            let mut v = planned(Stage::Geometry, &["Mesh Control...", "Geometry...", "Region..."]);
+            let mut v = planned(
+                Stage::Geometry,
+                &["Mesh Control...", "Geometry...", "Region..."],
+            );
             v.extend([
                 Sep,
                 open("Between...", Tool::Between, Preset::Keep),
                 open("Extrude...", Tool::Sweep, Preset::Extrude),
                 open("Revolve...", Tool::Sweep, Preset::Revolve),
                 open("Copy...", Tool::Transform, Preset::Copy(Motion::Translate)),
-                open("Radial Copy...", Tool::Transform, Preset::Copy(Motion::Rotate)),
+                open(
+                    "Radial Copy...",
+                    Tool::Transform,
+                    Preset::Copy(Motion::Rotate),
+                ),
                 open("Scale...", Tool::Transform, Preset::Copy(Motion::Scale)),
                 open("Rotate...", Tool::Transform, Preset::Copy(Motion::Rotate)),
                 open("Reflect...", Tool::Transform, Preset::Copy(Motion::Reflect)),
@@ -118,12 +263,27 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
             v
         }
         "Modify" => {
-            let mut v = vec![Item::As("Edit Selected", C::EditSelected), Item::As("Copy Selected", C::CopySelected), Sep];
+            let mut v = vec![
+                Item::As("Edit Selected", C::EditSelected),
+                Item::As("Copy Selected", C::CopySelected),
+                Sep,
+            ];
             let open = |label, tool, preset| Item::As(label, C::Mesh(Mesh::Open(tool, preset)));
-            v.extend(planned(Stage::Mesh, &["Move To...", "Rotate To...", "Project...", "Color..."]));
+            v.extend(planned(
+                Stage::Mesh,
+                &["Move To...", "Rotate To...", "Project...", "Color..."],
+            ));
             v.extend([
-                open("Move By...", Tool::Transform, Preset::Move(Motion::Translate)),
-                open("Rotate By...", Tool::Transform, Preset::Move(Motion::Rotate)),
+                open(
+                    "Move By...",
+                    Tool::Transform,
+                    Preset::Move(Motion::Translate),
+                ),
+                open(
+                    "Rotate By...",
+                    Tool::Transform,
+                    Preset::Move(Motion::Rotate),
+                ),
                 open("Merge Nodes...", Tool::Merge, Preset::Keep),
                 open("Split / Convert...", Tool::Edit, Preset::Keep),
                 open("Update Elements...", Tool::Update, Preset::Keep),
@@ -133,7 +293,13 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
         }
         "List" => {
             let mut v = per_entity(C::List);
-            v.extend([Sep, Sub("Output", vec![Item::As("Summary", C::Post(post::Action::Summary))])]);
+            v.extend([
+                Sep,
+                Sub(
+                    "Output",
+                    vec![Item::As("Summary", C::Post(post::Action::Summary))],
+                ),
+            ]);
             v
         }
         "Delete" => {
@@ -151,27 +317,54 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
         "View" => {
             use crate::gfx::config::{DisplayMode, SelectMode, View, ViewItem};
             let v = &s.settings.graphics.view;
-            let styles = DisplayMode::ALL.iter().map(|m| Item::Check(C::RenderStyle(*m), v.display_mode == *m)).collect();
-            let shown = ViewItem::ALL.iter().map(|i| Item::CheckAs(i.label(), C::ToggleView(*i), i.is_on(v))).collect();
-            let picking = SelectMode::ALL.iter().map(|k| Item::CheckAs(k.label(), C::PickKind(*k), v.select_mode == *k)).collect();
+            let styles = DisplayMode::ALL
+                .iter()
+                .map(|m| Item::Check(C::RenderStyle(*m), v.display_mode == *m))
+                .collect();
+            let shown = ViewItem::ALL
+                .iter()
+                .map(|i| Item::CheckAs(i.label(), C::ToggleView(*i), i.is_on(v)))
+                .collect();
+            let picking = SelectMode::ALL
+                .iter()
+                .map(|k| Item::CheckAs(k.label(), C::PickKind(*k), v.select_mode == *k))
+                .collect();
             vec![
-                Do(C::RotateView), Do(C::Autoscale), Do(C::ViewSelect), Do(C::ViewOptions), Do(C::Redraw), Sep,
-                Sub("Orientation", View::ALL.iter().map(|o| Do(C::Orient(*o))).collect()),
+                Do(C::RotateView),
+                Do(C::Autoscale),
+                Do(C::ViewSelect),
+                Do(C::ViewOptions),
+                Do(C::Redraw),
+                Sep,
+                Sub(
+                    "Orientation",
+                    View::ALL.iter().map(|o| Do(C::Orient(*o))).collect(),
+                ),
                 Sub("Render Style", styles),
                 Sub("Show", shown),
                 Sub("Pick", picking),
                 Sep,
-                Do(C::ToggleVisibility), Do(C::ShowAll), Do(C::ClearSelection),
+                Do(C::ToggleVisibility),
+                Do(C::ShowAll),
+                Do(C::ClearSelection),
             ]
         }
         "Window" => {
             let mut v = vec![Do(C::NewView), Do(C::CloseView), Sep];
-            v.extend(planned(Stage::Viewport, &["Tile Horizontally", "Tile Vertically", "Cascade"]));
+            v.extend(planned(
+                Stage::Viewport,
+                &["Tile Horizontally", "Tile Vertically", "Cascade"],
+            ));
             v
         }
         "Help" => vec![
-            plan("User Guide", Stage::Release), Do(C::OpenExample), Sep,
-            Do(C::OpenLogFolder), Do(C::CollectDiagnostics), Sep, Do(C::About),
+            plan("User Guide", Stage::Release),
+            Do(C::OpenExample),
+            Sep,
+            Do(C::OpenLogFolder),
+            Do(C::CollectDiagnostics),
+            Sep,
+            Do(C::About),
         ],
         _ => Vec::new(),
     }
@@ -182,14 +375,36 @@ fn checked(ui: &egui::Ui, icons: bool, on: bool, label: &str) -> LayoutJob {
     let body = egui::TextStyle::Button.resolve(ui.style());
     let color = ui.visuals().text_color();
     let (tick, font) = if icons {
-        ("\u{E73E}", egui::FontId::new(body.size * 0.9, egui::FontFamily::Name(crate::theme::ICONS.into())))
+        (
+            "\u{E73E}",
+            egui::FontId::new(
+                body.size * 0.9,
+                egui::FontFamily::Name(crate::theme::ICONS.into()),
+            ),
+        )
     } else {
         ("x", body.clone())
     };
     let mut job = LayoutJob::default();
-    let format = |font_id, color| egui::TextFormat { font_id, color, valign: egui::Align::Center, ..Default::default() };
+    let format = |font_id, color| egui::TextFormat {
+        font_id,
+        color,
+        valign: egui::Align::Center,
+        ..Default::default()
+    };
     // An unticked entry keeps the same width, drawn invisibly, so labels line up.
-    job.append(tick, 0.0, format(font, if on { color } else { egui::Color32::TRANSPARENT }));
+    job.append(
+        tick,
+        0.0,
+        format(
+            font,
+            if on {
+                color
+            } else {
+                egui::Color32::TRANSPARENT
+            },
+        ),
+    );
     job.append(label, 7.0, format(body, color));
     job
 }
@@ -211,12 +426,27 @@ fn indented(ui: &egui::Ui, label: &str) -> LayoutJob {
 
 fn gutter_icon(ui: &egui::Ui, r: &egui::Response, icon: Option<Icon>, enabled: bool) {
     if let Some(icon) = icon {
-        let at = egui::pos2(r.rect.left() + ui.spacing().button_padding.x + 8.0, r.rect.center().y);
-        crate::icons::paint(ui.painter(), egui::Rect::from_center_size(at, egui::Vec2::splat(16.0)), icon, enabled);
+        let at = egui::pos2(
+            r.rect.left() + ui.spacing().button_padding.x + 8.0,
+            r.rect.center().y,
+        );
+        crate::icons::paint(
+            ui.painter(),
+            egui::Rect::from_center_size(at, egui::Vec2::splat(16.0)),
+            icon,
+            enabled,
+        );
     }
 }
 
-fn entry(ui: &mut egui::Ui, s: &AppState, label: String, cmd: &Command, check: Option<bool>, out: &mut Option<Command>) {
+fn entry(
+    ui: &mut egui::Ui,
+    s: &AppState,
+    label: String,
+    cmd: &Command,
+    check: Option<bool>,
+    out: &mut Option<Command>,
+) {
     let mut button = match check {
         Some(on) => egui::Button::new(checked(ui, s.icons, on, &label)),
         None => egui::Button::new(indented(ui, &label)),

@@ -1,9 +1,14 @@
 //! MYSTRAN 19: `SOL 101`, `103` and `105`.
 
 use sf_model::validate::EntityKind;
-use sf_model::{Analysis, AnalysisKind, Dialect, ElementKind, JobStatus, Model, PropertyData, Results};
+use sf_model::{
+    Analysis, AnalysisKind, Dialect, ElementKind, JobStatus, Model, PropertyData, Results,
+};
 
-use crate::{AnalysisFamily, Availability, DeckText, Error, Issue, JobSettings, MassFormulation, MethodField, MethodOption, RunFiles, Solver, SolverDef};
+use crate::{
+    AnalysisFamily, Availability, DeckText, Error, Issue, JobSettings, MassFormulation,
+    MethodField, MethodOption, RunFiles, Solver, SolverDef,
+};
 
 /// The MYSTRAN solver.
 #[derive(Clone, Copy, Debug, Default)]
@@ -21,7 +26,14 @@ const fn option(
     availability: Availability,
     description: &'static str,
 ) -> MethodOption {
-    MethodOption { field, value, label, description, families, availability }
+    MethodOption {
+        field,
+        value,
+        label,
+        description,
+        families,
+        availability,
+    }
 }
 
 const YES: Availability = Availability::Available;
@@ -66,7 +78,13 @@ fn eigen_method(analysis: &Analysis, settings: &JobSettings) -> Option<String> {
         AnalysisKind::Modes { method, .. } if !method.is_empty() => Some(method.as_str()),
         _ => None,
     };
-    settings.solution.eigen_method.as_deref().filter(|m| !m.is_empty()).or(own).map(str::to_ascii_uppercase)
+    settings
+        .solution
+        .eigen_method
+        .as_deref()
+        .filter(|m| !m.is_empty())
+        .or(own)
+        .map(str::to_ascii_uppercase)
 }
 
 fn has_param(analysis: &Analysis, name: &str) -> bool {
@@ -82,12 +100,26 @@ impl Solver for Mystran {
         let mut out = Vec::new();
         for e in model.elements.values() {
             if e.kind == ElementKind::Spring && e.nodes.len() == 1 {
-                out.push(Issue::error("MYSTRAN rejects a grounded spring: connect it to a fully constrained node").on(EntityKind::Element, e.id));
+                out.push(
+                    Issue::error(
+                        "MYSTRAN rejects a grounded spring: connect it to a fully constrained node",
+                    )
+                    .on(EntityKind::Element, e.id),
+                );
             }
         }
         // MYSTRAN wants PSOLID IN for linear hexa / penta and refuses it for TET10.
-        for p in model.properties.values().filter(|p| matches!(p.data, PropertyData::Solid { .. })) {
-            let used = |kinds: &[ElementKind]| model.elements.values().any(|e| e.pid == p.id && kinds.contains(&e.kind));
+        for p in model
+            .properties
+            .values()
+            .filter(|p| matches!(p.data, PropertyData::Solid { .. }))
+        {
+            let used = |kinds: &[ElementKind]| {
+                model
+                    .elements
+                    .values()
+                    .any(|e| e.pid == p.id && kinds.contains(&e.kind))
+            };
             if used(&[ElementKind::Tetra10]) && used(&[ElementKind::Hexa8, ElementKind::Penta6]) {
                 out.push(Issue::error("MYSTRAN needs separate solid properties for 10-node tetrahedra and 8-node hexahedra / 6-node wedges").on(EntityKind::Property, p.id));
             }
@@ -95,32 +127,58 @@ impl Solver for Mystran {
         let solution = &settings.solution;
         if let Some(solver) = &solution.equation_solver {
             if !["sparse", "banded"].contains(&solver.as_str()) {
-                out.push(Issue::error(format!("MYSTRAN has no equation solver \"{solver}\" (sparse, banded)")));
+                out.push(Issue::error(format!(
+                    "MYSTRAN has no equation solver \"{solver}\" (sparse, banded)"
+                )));
             }
         }
         let param = |name: &str| {
-            analysis.params.iter().chain(&solution.extra).find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.trim().to_ascii_uppercase())
+            analysis
+                .params
+                .iter()
+                .chain(&solution.extra)
+                .find(|(k, _)| k.eq_ignore_ascii_case(name))
+                .map(|(_, v)| v.trim().to_ascii_uppercase())
         };
-        let banded = param("SOLLIB").map_or_else(|| solution.equation_solver.as_deref() == Some("banded"), |v| v == "BANDED");
-        if param("SPARSTOR").as_deref() == Some("SYM") && !(banded && analysis.kind == AnalysisKind::Static) {
-            out.push(Issue::error("MYSTRAN 19 runs PARAM SPARSTOR SYM only for statics with the banded solver"));
+        let banded = param("SOLLIB").map_or_else(
+            || solution.equation_solver.as_deref() == Some("banded"),
+            |v| v == "BANDED",
+        );
+        if param("SPARSTOR").as_deref() == Some("SYM")
+            && !(banded && analysis.kind == AnalysisKind::Static)
+        {
+            out.push(Issue::error(
+                "MYSTRAN 19 runs PARAM SPARSTOR SYM only for statics with the banded solver",
+            ));
         }
         if let Some(method) = eigen_method(analysis, settings) {
             let family = AnalysisFamily::of(&analysis.kind);
             if matches!(family, Modes | Buckling) && !EIGEN.contains(&method.as_str()) {
-                out.push(Issue::error(format!("MYSTRAN has no eigenvalue method \"{method}\" ({})", EIGEN.join(", "))));
+                out.push(Issue::error(format!(
+                    "MYSTRAN has no eigenvalue method \"{method}\" ({})",
+                    EIGEN.join(", ")
+                )));
             }
         }
         if solution.threads.is_some_and(|n| n > 1) {
-            out.push(Issue::warning("the thread count is ignored: this MYSTRAN build is single-threaded"));
+            out.push(Issue::warning(
+                "the thread count is ignored: this MYSTRAN build is single-threaded",
+            ));
         }
         if solution.mass == Some(MassFormulation::Coupled) {
-            out.push(Issue::warning("MYSTRAN has no coupled mass: lumped mass is used"));
+            out.push(Issue::warning(
+                "MYSTRAN has no coupled mass: lumped mass is used",
+            ));
         }
         out
     }
 
-    fn write_deck(&self, model: &Model, analysis: &Analysis, settings: &JobSettings) -> Result<DeckText, Error> {
+    fn write_deck(
+        &self,
+        model: &Model,
+        analysis: &Analysis,
+        settings: &JobSettings,
+    ) -> Result<DeckText, Error> {
         let mut a = analysis.clone();
         let mut warnings = Vec::new();
         let solution = &settings.solution;
@@ -128,10 +186,17 @@ impl Solver for Mystran {
         if let Some(solver) = &solution.equation_solver {
             params.push(("SOLLIB".to_string(), solver.to_ascii_uppercase()));
         }
-        params.extend(solution.extra.iter().map(|(k, v)| (k.to_ascii_uppercase(), v.clone())));
+        params.extend(
+            solution
+                .extra
+                .iter()
+                .map(|(k, v)| (k.to_ascii_uppercase(), v.clone())),
+        );
         for (name, value) in params {
             if has_param(analysis, &name) {
-                warnings.push(format!("PARAM {name} is set on the analysis; that value is used"));
+                warnings.push(format!(
+                    "PARAM {name} is set on the analysis; that value is used"
+                ));
             } else {
                 a.params.insert(name, value);
             }
@@ -144,14 +209,23 @@ impl Solver for Mystran {
         let lines = a.extra_lines.len();
         a.extra_lines.retain(|l| !l.starts_with("MODEL:"));
         if a.extra_lines.len() < lines {
-            warnings.push(format!("{} CalculiX model line(s) are not written to a MYSTRAN deck", lines - a.extra_lines.len()));
+            warnings.push(format!(
+                "{} CalculiX model line(s) are not written to a MYSTRAN deck",
+                lines - a.extra_lines.len()
+            ));
         }
         let mut options = settings.nastran.clone();
         options.flavor = sf_nastran::Flavor::Mystran;
-        let buckling = matches!(a.kind, AnalysisKind::Buckling { .. }).then_some(method.as_deref()).flatten();
-        let written = sf_nastran::write_bdf_solution(model, Some(&a), &options, buckling).map_err(|e| Error::Deck(e.to_string()))?;
+        let buckling = matches!(a.kind, AnalysisKind::Buckling { .. })
+            .then_some(method.as_deref())
+            .flatten();
+        let written = sf_nastran::write_bdf_solution(model, Some(&a), &options, buckling)
+            .map_err(|e| Error::Deck(e.to_string()))?;
         warnings.extend(written.warnings);
-        Ok(DeckText { text: written.text, warnings })
+        Ok(DeckText {
+            text: written.text,
+            warnings,
+        })
     }
 
     fn environment(&self, _settings: &JobSettings) -> Vec<(String, String)> {
@@ -162,7 +236,11 @@ impl Solver for Mystran {
         sf_f06::job_status(stdout, files.read("F06").as_deref())
     }
 
-    fn read_results(&self, files: &RunFiles, model: &Model) -> Result<(Results, Vec<String>), String> {
+    fn read_results(
+        &self,
+        files: &RunFiles,
+        model: &Model,
+    ) -> Result<(Results, Vec<String>), String> {
         sf_f06::read_f06_file(files.file("F06"), Some(model)).map_err(|e| e.to_string())
     }
 }

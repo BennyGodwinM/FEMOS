@@ -19,24 +19,55 @@ fn main_constants(d: &MaterialData) -> (f64, f64, f64) {
 /// A starting point for a type, built from the constants of the current one.
 fn convert(from: &MaterialData, to: &str) -> MaterialData {
     let (e, nu, rho) = main_constants(from);
-    let g = if nu > -1.0 { e / (2.0 * (1.0 + nu)) } else { 0.0 };
+    let g = if nu > -1.0 {
+        e / (2.0 * (1.0 + nu))
+    } else {
+        0.0
+    };
     match to {
         "2D Orthotropic" => MaterialData::Orthotropic2d {
-            e1: e, e2: e, nu12: nu, g12: g, g1z: g, g2z: g, rho, alpha: [0.0; 2], tref: 0.0, allowables: [0.0; 5], ge: 0.0,
+            e1: e,
+            e2: e,
+            nu12: nu,
+            g12: g,
+            g1z: g,
+            g2z: g,
+            rho,
+            alpha: [0.0; 2],
+            tref: 0.0,
+            allowables: [0.0; 5],
+            ge: 0.0,
         },
         "2D Anisotropic" => {
             let q = 1.0 - nu * nu;
             let q11 = if q > 0.0 { e / q } else { 0.0 };
             MaterialData::Anisotropic2d {
-                g: [q11, nu * q11, 0.0, q11, 0.0, g], rho, alpha: [0.0; 3], tref: 0.0, ge: 0.0, allowables: [0.0; 3],
+                g: [q11, nu * q11, 0.0, q11, 0.0, g],
+                rho,
+                alpha: [0.0; 3],
+                tref: 0.0,
+                ge: 0.0,
+                allowables: [0.0; 3],
             }
         }
         "3D Orthotropic" => MaterialData::Orthotropic3d {
-            e: [e; 3], nu: [nu; 3], g: [g; 3], rho, alpha: [0.0; 3], tref: 0.0, ge: 0.0,
+            e: [e; 3],
+            nu: [nu; 3],
+            g: [g; 3],
+            rho,
+            alpha: [0.0; 3],
+            tref: 0.0,
+            ge: 0.0,
         },
         _ => {
             let mut d = default_isotropic();
-            if let MaterialData::Isotropic { e: a, nu: b, rho: c, .. } = &mut d {
+            if let MaterialData::Isotropic {
+                e: a,
+                nu: b,
+                rho: c,
+                ..
+            } = &mut d
+            {
                 (*a, *b, *c) = (Some(e), Some(nu), rho);
             }
             d
@@ -52,7 +83,12 @@ pub fn show(ui: &mut egui::Ui, x: &mut Material) {
         let current = material_type_name(&x.data);
         row(ui, "Type", |ui| {
             combo(ui, "type", current.to_string(), |ui| {
-                for t in ["Isotropic", "2D Orthotropic", "2D Anisotropic", "3D Orthotropic"] {
+                for t in [
+                    "Isotropic",
+                    "2D Orthotropic",
+                    "2D Anisotropic",
+                    "3D Orthotropic",
+                ] {
                     if ui.selectable_label(t == current, t).clicked() && t != current {
                         x.data = convert(&x.data, t);
                     }
@@ -61,7 +97,16 @@ pub fn show(ui: &mut egui::Ui, x: &mut Material) {
         });
         category(ui, "Material constants");
         match &mut x.data {
-            MaterialData::Isotropic { e, g, nu, rho, alpha, tref, ge, allowables } => {
+            MaterialData::Isotropic {
+                e,
+                g,
+                nu,
+                rho,
+                alpha,
+                tref,
+                ge,
+                allowables,
+            } => {
                 optional(ui, "Young's modulus E", e, 0.0, "from G and nu");
                 optional(ui, "Shear modulus G", g, 0.0, "from E and nu");
                 optional(ui, "Poisson's ratio nu", nu, 0.0, "from E and G");
@@ -69,9 +114,29 @@ pub fn show(ui: &mut egui::Ui, x: &mut Material) {
                 number(ui, "Expansion coeff.", alpha);
                 number(ui, "Reference temp.", tref);
                 number(ui, "Damping GE", ge);
-                several(ui, &["Tension allowable", "Compression allowable", "Shear allowable"], allowables);
+                several(
+                    ui,
+                    &[
+                        "Tension allowable",
+                        "Compression allowable",
+                        "Shear allowable",
+                    ],
+                    allowables,
+                );
             }
-            MaterialData::Orthotropic2d { e1, e2, nu12, g12, g1z, g2z, rho, alpha, tref, allowables, ge } => {
+            MaterialData::Orthotropic2d {
+                e1,
+                e2,
+                nu12,
+                g12,
+                g1z,
+                g2z,
+                rho,
+                alpha,
+                tref,
+                allowables,
+                ge,
+            } => {
                 number(ui, "E1", e1);
                 number(ui, "E2", e2);
                 number(ui, "nu12", nu12);
@@ -84,15 +149,38 @@ pub fn show(ui: &mut egui::Ui, x: &mut Material) {
                 several(ui, &["Xt", "Xc", "Yt", "Yc", "S"], allowables);
                 number(ui, "Damping GE", ge);
             }
-            MaterialData::Anisotropic2d { g, rho, alpha, tref, ge, allowables } => {
+            MaterialData::Anisotropic2d {
+                g,
+                rho,
+                alpha,
+                tref,
+                ge,
+                allowables,
+            } => {
                 several(ui, &["G11", "G12", "G13", "G22", "G23", "G33"], g);
                 number(ui, "Mass density", rho);
                 several(ui, &["Expansion 1", "Expansion 2", "Expansion 12"], alpha);
                 number(ui, "Reference temp.", tref);
                 number(ui, "Damping GE", ge);
-                several(ui, &["Tension allowable", "Compression allowable", "Shear allowable"], allowables);
+                several(
+                    ui,
+                    &[
+                        "Tension allowable",
+                        "Compression allowable",
+                        "Shear allowable",
+                    ],
+                    allowables,
+                );
             }
-            MaterialData::Orthotropic3d { e, nu, g, rho, alpha, tref, ge } => {
+            MaterialData::Orthotropic3d {
+                e,
+                nu,
+                g,
+                rho,
+                alpha,
+                tref,
+                ge,
+            } => {
                 several(ui, &["E1", "E2", "E3"], e);
                 several(ui, &["nu12", "nu23", "nu31"], nu);
                 several(ui, &["G12", "G23", "G31"], g);
@@ -116,7 +204,10 @@ pub fn show(ui: &mut egui::Ui, x: &mut Material) {
     });
     if let MaterialData::Isotropic { e, g, nu, .. } = &x.data {
         if [e, g, nu].iter().filter(|v| v.is_some()).count() < 2 {
-            ui.colored_label(ui.visuals().warn_fg_color, "▲ Give at least two of E, G and nu.");
+            ui.colored_label(
+                ui.visuals().warn_fg_color,
+                "▲ Give at least two of E, G and nu.",
+            );
         }
     }
 }

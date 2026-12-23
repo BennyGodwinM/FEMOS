@@ -29,7 +29,12 @@ impl Knockdown {
         };
         match *self {
             Knockdown::Factor(g) => {
-                check("knock-down factor", g, g > 0.0 && g <= 1.0, "above 0 and at most 1")?;
+                check(
+                    "knock-down factor",
+                    g,
+                    g > 0.0 && g <= 1.0,
+                    "above 0 and at most 1",
+                )?;
                 Ok(g)
             }
             Knockdown::Sp8007Axial => empirical(0.901),

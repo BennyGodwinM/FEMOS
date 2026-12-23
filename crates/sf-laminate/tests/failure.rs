@@ -51,8 +51,16 @@ fn tsai_hill_equals_tsai_wu_for_equal_strengths() {
     wu.f12 = Some(-0.5 / (x * x));
     let mut rng = Rng(5);
     for _ in 0..200 {
-        let load = [rng.range(-1500.0, 1500.0), rng.range(-80.0, 80.0), rng.range(-90.0, 90.0)];
-        let res = [rng.range(-200.0, 200.0), rng.range(-20.0, 20.0), rng.range(-10.0, 10.0)];
+        let load = [
+            rng.range(-1500.0, 1500.0),
+            rng.range(-80.0, 80.0),
+            rng.range(-90.0, 90.0),
+        ];
+        let res = [
+            rng.range(-200.0, 200.0),
+            rng.range(-20.0, 20.0),
+            rng.range(-10.0, 10.0),
+        ];
         let a = evaluate(&carbon(), &st, &hill, load, res).unwrap();
         let b = evaluate(&carbon(), &st, &wu, load, res).unwrap();
         close(a.failure_index, b.failure_index, 1e-9);
@@ -68,11 +76,19 @@ fn strength_ratio_reaches_index_one() {
     for c in ALL {
         let mut checked = 0;
         for k in 0..600 {
-            let load = [rng.range(-900.0, 900.0), rng.range(-120.0, 90.0), rng.range(-60.0, 60.0)];
+            let load = [
+                rng.range(-900.0, 900.0),
+                rng.range(-120.0, 90.0),
+                rng.range(-60.0, 60.0),
+            ];
             let res = if k % 3 == 0 {
                 [0.0; 3]
             } else {
-                [rng.range(-300.0, 300.0), rng.range(-30.0, 30.0), rng.range(-20.0, 20.0)]
+                [
+                    rng.range(-300.0, 300.0),
+                    rng.range(-30.0, 30.0),
+                    rng.range(-20.0, 20.0),
+                ]
             };
             if run(c, [0.0; 3], res).failure_index >= 1.0 {
                 continue;
@@ -128,11 +144,14 @@ fn hoffman_and_hashin_match_their_formulas() {
     let set = FailureSettings::new(Criterion::Hashin);
     let r = evaluate(&carbon(), &st, &set, [s1, s2, t], [0.0; 3]).unwrap();
     let ft = (s1 / s.xt).powi(2) + (t / s.s).powi(2);
-    let mc = (s2 / 140.0_f64).powi(2) + ((s.yc / 140.0).powi(2) - 1.0) * s2 / s.yc + (t / s.s).powi(2);
+    let mc =
+        (s2 / 140.0_f64).powi(2) + ((s.yc / 140.0).powi(2) - 1.0) * s2 / s.yc + (t / s.s).powi(2);
     let get = |m: FailureMode| r.modes.iter().find(|x| x.mode == m).unwrap().index;
     close(get(FailureMode::FibreTension).unwrap(), ft, 1e-12);
     close(get(FailureMode::MatrixCompression).unwrap(), mc, 1e-12);
-    assert!(get(FailureMode::FibreCompression).is_none() && get(FailureMode::MatrixTension).is_none());
+    assert!(
+        get(FailureMode::FibreCompression).is_none() && get(FailureMode::MatrixTension).is_none()
+    );
     close(r.failure_index, ft.max(mc), 1e-12);
 }
 
@@ -166,15 +185,37 @@ fn laminate_first_ply_failure_and_envelope() {
     let lam = stack(&[0.0, 90.0, 90.0, 0.0], 0.25);
     let set = FailureSettings::new(Criterion::MaxStress);
     let cases = [
-        LoadCase { id: 10, n: [100.0, 0.0, 0.0], ..Default::default() },
-        LoadCase { id: 20, n: [0.0, 40.0, 0.0], ..Default::default() },
-        LoadCase { id: 30, m: [0.0, 0.0, 1.0], ..Default::default() },
+        LoadCase {
+            id: 10,
+            n: [100.0, 0.0, 0.0],
+            ..Default::default()
+        },
+        LoadCase {
+            id: 20,
+            n: [0.0, 40.0, 0.0],
+            ..Default::default()
+        },
+        LoadCase {
+            id: 30,
+            m: [0.0, 0.0, 1.0],
+            ..Default::default()
+        },
     ];
-    let single: Vec<_> = cases.iter().map(|c| check_laminate(&lam, c, &set).unwrap()).collect();
+    let single: Vec<_> = cases
+        .iter()
+        .map(|c| check_laminate(&lam, c, &set).unwrap())
+        .collect();
     // Under Nx the 90 degree plies crack first.
     assert!(single[0].critical_ply == 1 || single[0].critical_ply == 2);
-    let scaled = LoadCase { n: [100.0 * single[0].load_factor, 0.0, 0.0], ..cases[0] };
-    close(check_laminate(&lam, &scaled, &set).unwrap().load_factor, 1.0, 1e-12);
+    let scaled = LoadCase {
+        n: [100.0 * single[0].load_factor, 0.0, 0.0],
+        ..cases[0]
+    };
+    close(
+        check_laminate(&lam, &scaled, &set).unwrap().load_factor,
+        1.0,
+        1e-12,
+    );
 
     let env = envelope(&lam, &cases, &set).unwrap();
     for (i, p) in env.plies.iter().enumerate() {
@@ -187,7 +228,10 @@ fn laminate_first_ply_failure_and_envelope() {
         assert_eq!(p.strength.result.margin, best);
         assert_eq!(p.case_id, id);
     }
-    let min = single.iter().map(|r| r.margin).fold(f64::INFINITY, f64::min);
+    let min = single
+        .iter()
+        .map(|r| r.margin)
+        .fold(f64::INFINITY, f64::min);
     assert_eq!(env.margin, min);
     assert!(envelope(&lam, &[], &set).is_err());
 }
@@ -197,10 +241,19 @@ fn thermal_part_does_not_scale_in_laminate_check() {
     let lam = stack(&[0.0, 90.0, 90.0, 0.0], 0.25);
     for c in ALL {
         let set = FailureSettings::new(c);
-        let case = LoadCase { id: 1, n: [60.0, 10.0, 5.0], m: [2.0, 0.0, 0.0], delta_t: -120.0 };
+        let case = LoadCase {
+            id: 1,
+            n: [60.0, 10.0, 5.0],
+            m: [2.0, 0.0, 0.0],
+            delta_t: -120.0,
+        };
         let r = check_laminate(&lam, &case, &set).unwrap();
         let f = r.load_factor;
-        let scaled = LoadCase { n: case.n.map(|v| v * f), m: case.m.map(|v| v * f), ..case };
+        let scaled = LoadCase {
+            n: case.n.map(|v| v * f),
+            m: case.m.map(|v| v * f),
+            ..case
+        };
         let again = check_laminate(&lam, &scaled, &set).unwrap();
         near(again.plies[r.critical_ply].result.failure_index, 1.0, 1e-9);
     }

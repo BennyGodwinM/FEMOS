@@ -25,7 +25,11 @@ pub fn path_for(model: &Path) -> PathBuf {
 
 /// The text of a checks file.
 pub fn text(checks: &[CheckDef]) -> Result<String, String> {
-    let file = File { format: FORMAT.into(), version: VERSION, checks: checks.to_vec() };
+    let file = File {
+        format: FORMAT.into(),
+        version: VERSION,
+        checks: checks.to_vec(),
+    };
     serde_json::to_string_pretty(&file).map_err(|e| e.to_string())
 }
 
@@ -45,7 +49,10 @@ pub fn parse(text: &str) -> Result<Vec<CheckDef>, String> {
         return Err("not a checks file".into());
     }
     if file.version > VERSION {
-        return Err(format!("written by a newer version of Stressfield (checks version {})", file.version));
+        return Err(format!(
+            "written by a newer version of Stressfield (checks version {})",
+            file.version
+        ));
     }
     Ok(file.checks)
 }

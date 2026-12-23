@@ -81,13 +81,23 @@ struct Grid {
 
 impl Grid {
     fn new(points: &[(Id, V3)], tol: f64) -> Grid {
-        let extent = points.iter().flat_map(|(_, p)| p).fold(0.0_f64, |m, v| m.max(v.abs()));
+        let extent = points
+            .iter()
+            .flat_map(|(_, p)| p)
+            .fold(0.0_f64, |m, v| m.max(v.abs()));
         // Cells at least twice the tolerance, so only the nearer neighbour in
         // each direction can hold a match.
         let size = (2.0 * tol).max(extent * 1e-7);
-        let size = if size > 0.0 && size.is_finite() { size } else { 1.0 };
-        let mut items: Vec<(Cell, u32)> =
-            points.iter().zip(0u32..).map(|((_, p), i)| (p.map(|v| (v / size).floor() as i64), i)).collect();
+        let size = if size > 0.0 && size.is_finite() {
+            size
+        } else {
+            1.0
+        };
+        let mut items: Vec<(Cell, u32)> = points
+            .iter()
+            .zip(0u32..)
+            .map(|((_, p), i)| (p.map(|v| (v / size).floor() as i64), i))
+            .collect();
         items.sort_unstable();
         let mut runs = HashMap::with_capacity(items.len());
         let mut start = 0u32;
@@ -109,7 +119,11 @@ impl Grid {
         for dx in [0, step[0]] {
             for dy in [0, step[1]] {
                 for dz in [0, step[2]] {
-                    let key = [c[0].saturating_add(dx), c[1].saturating_add(dy), c[2].saturating_add(dz)];
+                    let key = [
+                        c[0].saturating_add(dx),
+                        c[1].saturating_add(dy),
+                        c[2].saturating_add(dz),
+                    ];
                     if let Some(&(a, b)) = self.runs.get(&key) {
                         for &(_, i) in self.items.get(a as usize..b as usize).unwrap_or(&[]) {
                             f(i as usize);
@@ -123,14 +137,21 @@ impl Grid {
 
 fn element_refs(e: &Element) -> impl Iterator<Item = Id> + '_ {
     let orient = match &e.extra {
-        ElementExtra::Line { orient: Orient::Node(n), .. } => Some(*n),
+        ElementExtra::Line {
+            orient: Orient::Node(n),
+            ..
+        } => Some(*n),
         _ => None,
     };
     let terms = match &e.extra {
         ElementExtra::Interp { terms, .. } => terms.as_slice(),
         _ => &[],
     };
-    e.nodes.iter().copied().chain(orient).chain(terms.iter().flat_map(|t| t.nodes.iter().copied()))
+    e.nodes
+        .iter()
+        .copied()
+        .chain(orient)
+        .chain(terms.iter().flat_map(|t| t.nodes.iter().copied()))
 }
 
 /// Which nodes would merge. The model is not touched.
@@ -144,7 +165,11 @@ pub fn plan(model: &Model, opts: &MergeOptions) -> Result<MergePlan> {
     match &opts.nodes {
         None => {
             for (&id, n) in &model.nodes {
-                if let Some(p) = geo.frames.point_to_basic(n.cs, n.xyz).filter(|p| p.iter().all(|v| v.is_finite())) {
+                if let Some(p) = geo
+                    .frames
+                    .point_to_basic(n.cs, n.xyz)
+                    .filter(|p| p.iter().all(|v| v.is_finite()))
+                {
                     points.push((id, p));
                 }
             }
@@ -178,7 +203,10 @@ pub fn plan(model: &Model, opts: &MergeOptions) -> Result<MergePlan> {
     if close.is_empty() {
         return Ok(out);
     }
-    let involved: HashSet<Id> = close.iter().filter_map(|(i, _)| points.get(*i).map(|p| p.0)).collect();
+    let involved: HashSet<Id> = close
+        .iter()
+        .filter_map(|(i, _)| points.get(*i).map(|p| p.0))
+        .collect();
     let mut owners: HashMap<Id, Vec<Id>> = HashMap::new();
     if opts.keep_element_pairs {
         for (&eid, e) in &model.elements {
@@ -204,7 +232,9 @@ pub fn plan(model: &Model, opts: &MergeOptions) -> Result<MergePlan> {
         if opts.constraints == ConstraintRule::KeepApart {
             for c in &set.spcs {
                 if involved.contains(&c.node) {
-                    spcs.entry(c.node).or_default().push((sid, c.dofs.0, c.value.to_bits()));
+                    spcs.entry(c.node)
+                        .or_default()
+                        .push((sid, c.dofs.0, c.value.to_bits()));
                 }
             }
         }
@@ -231,7 +261,10 @@ pub fn plan(model: &Model, opts: &MergeOptions) -> Result<MergePlan> {
         }
         if opts.constraints == ConstraintRule::KeepApart {
             let empty = Vec::new();
-            let (x, y) = (spcs.get(&a).unwrap_or(&empty), spcs.get(&b).unwrap_or(&empty));
+            let (x, y) = (
+                spcs.get(&a).unwrap_or(&empty),
+                spcs.get(&b).unwrap_or(&empty),
+            );
             if x != y || na.permanent_spc != nb.permanent_spc {
                 return Some("constrained differently");
             }
@@ -250,14 +283,18 @@ pub fn plan(model: &Model, opts: &MergeOptions) -> Result<MergePlan> {
         if removed.contains(i) {
             continue;
         }
-        let Some(&(keeper, p)) = points.get(*i) else { continue };
+        let Some(&(keeper, p)) = points.get(*i) else {
+            continue;
+        };
         kept.insert(*i);
         let mut cluster = vec![keeper];
         for j in near {
             if removed.contains(j) || kept.contains(j) {
                 continue;
             }
-            let Some(&(other, q)) = points.get(*j) else { continue };
+            let Some(&(other, q)) = points.get(*j) else {
+                continue;
+            };
             match cluster.iter().find_map(|&m| why_not(m, other)) {
                 Some(reason) => {
                     out.skipped_count += 1;
@@ -268,7 +305,11 @@ pub fn plan(model: &Model, opts: &MergeOptions) -> Result<MergePlan> {
                 None => {
                     removed.insert(*j);
                     cluster.push(other);
-                    out.pairs.push(MergePair { keep: keeper, remove: other, distance: dist(p, q) });
+                    out.pairs.push(MergePair {
+                        keep: keeper,
+                        remove: other,
+                        distance: dist(p, q),
+                    });
                 }
             }
         }
@@ -281,7 +322,10 @@ pub fn plan(model: &Model, opts: &MergeOptions) -> Result<MergePlan> {
 pub fn apply(model: &mut Model, plan: &MergePlan) -> Result<Report> {
     let mut map: HashMap<Id, Id> = HashMap::with_capacity(plan.pairs.len());
     for p in &plan.pairs {
-        if p.keep != p.remove && model.nodes.contains_key(&p.keep) && model.nodes.contains_key(&p.remove) {
+        if p.keep != p.remove
+            && model.nodes.contains_key(&p.keep)
+            && model.nodes.contains_key(&p.remove)
+        {
             map.insert(p.remove, p.keep);
         }
     }
@@ -316,8 +360,13 @@ pub fn apply(model: &mut Model, plan: &MergePlan) -> Result<Report> {
         report.changed_elements.push(id);
         e.nodes.iter_mut().for_each(fix);
         match &mut e.extra {
-            ElementExtra::Line { orient: Orient::Node(n), .. } => fix(n),
-            ElementExtra::Interp { terms, .. } => terms.iter_mut().flat_map(|t| &mut t.nodes).for_each(fix),
+            ElementExtra::Line {
+                orient: Orient::Node(n),
+                ..
+            } => fix(n),
+            ElementExtra::Interp { terms, .. } => {
+                terms.iter_mut().flat_map(|t| &mut t.nodes).for_each(fix)
+            }
             _ => {}
         }
     }
@@ -326,7 +375,9 @@ pub fn apply(model: &mut Model, plan: &MergePlan) -> Result<Report> {
         let mut conflicting = false;
         set.loads.retain_mut(|l| {
             match l {
-                Load::Force { node, .. } | Load::Moment { node, .. } | Load::RotationalVelocity { node, .. } => fix(node),
+                Load::Force { node, .. }
+                | Load::Moment { node, .. }
+                | Load::RotationalVelocity { node, .. } => fix(node),
                 Load::NodalTemperature { node, temperature } => {
                     fix(node);
                     if touched.contains(node) {
@@ -338,16 +389,23 @@ pub fn apply(model: &mut Model, plan: &MergePlan) -> Result<Report> {
                     }
                 }
                 Load::EnforcedDisplacement { node, .. } => fix(node),
-                Load::Pressure { face: Some((a, b)), .. } => {
+                Load::Pressure {
+                    face: Some((a, b)), ..
+                } => {
                     fix(a);
                     fix(b);
                 }
-                Load::Pressure { face: None, .. } | Load::Gravity { .. } | Load::DefaultTemperature { .. } => {}
+                Load::Pressure { face: None, .. }
+                | Load::Gravity { .. }
+                | Load::DefaultTemperature { .. } => {}
             }
             true
         });
         if conflicting {
-            report.warn(format!("Load set {}: merged nodes had different temperatures; the first was kept.", set.id));
+            report.warn(format!(
+                "Load set {}: merged nodes had different temperatures; the first was kept.",
+                set.id
+            ));
         }
     }
     for set in model.constraint_sets.values_mut() {
@@ -362,12 +420,17 @@ pub fn apply(model: &mut Model, plan: &MergePlan) -> Result<Report> {
             if same.contains(s) {
                 return false;
             }
-            conflicting |= same.iter().any(|o| o.dofs.0 & s.dofs.0 != 0 && o.value != s.value);
+            conflicting |= same
+                .iter()
+                .any(|o| o.dofs.0 & s.dofs.0 != 0 && o.value != s.value);
             same.push(s.clone());
             true
         });
         if conflicting {
-            report.warn(format!("Constraint set {}: merged nodes had conflicting enforced values; check them.", set.id));
+            report.warn(format!(
+                "Constraint set {}: merged nodes had conflicting enforced values; check them.",
+                set.id
+            ));
         }
         for q in &mut set.equations {
             if !q.terms.iter().any(|t| map.contains_key(&t.0)) {
@@ -388,7 +451,10 @@ pub fn apply(model: &mut Model, plan: &MergePlan) -> Result<Report> {
     }
     for g in model.groups.values_mut() {
         if g.nodes.iter().any(|n| map.contains_key(n)) {
-            g.nodes = std::mem::take(&mut g.nodes).into_iter().map(|n| map.get(&n).copied().unwrap_or(n)).collect();
+            g.nodes = std::mem::take(&mut g.nodes)
+                .into_iter()
+                .map(|n| map.get(&n).copied().unwrap_or(n))
+                .collect();
         }
     }
     Ok(report)

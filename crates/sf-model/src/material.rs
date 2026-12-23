@@ -16,7 +16,11 @@ pub struct IsotropicConstants {
 /// Completes E, G and nu from any two of them. Given values are returned
 /// unchanged, even if all three are given and disagree. `None` when fewer than
 /// two are given or the missing one is undefined (zero G, or nu = -1).
-pub fn resolve_isotropic(e: Option<f64>, g: Option<f64>, nu: Option<f64>) -> Option<IsotropicConstants> {
+pub fn resolve_isotropic(
+    e: Option<f64>,
+    g: Option<f64>,
+    nu: Option<f64>,
+) -> Option<IsotropicConstants> {
     let (e, g, nu) = match (e, g, nu) {
         (Some(e), Some(g), Some(nu)) => (e, g, nu),
         (Some(e), Some(g), None) => (e, g, e / (2.0 * g) - 1.0),
@@ -54,10 +58,22 @@ mod tests {
 
     #[test]
     fn third_constant_follows() {
-        let want = IsotropicConstants { e: 260.0, g: 100.0, nu: 0.3 };
-        for (e, g, nu) in [(Some(260.0), Some(100.0), None), (Some(260.0), None, Some(0.3)), (None, Some(100.0), Some(0.3))] {
+        let want = IsotropicConstants {
+            e: 260.0,
+            g: 100.0,
+            nu: 0.3,
+        };
+        for (e, g, nu) in [
+            (Some(260.0), Some(100.0), None),
+            (Some(260.0), None, Some(0.3)),
+            (None, Some(100.0), Some(0.3)),
+        ] {
             let c = resolve_isotropic(e, g, nu).unwrap();
-            assert!((c.e - want.e).abs() < 1e-12 && (c.g - want.g).abs() < 1e-12 && (c.nu - want.nu).abs() < 1e-12);
+            assert!(
+                (c.e - want.e).abs() < 1e-12
+                    && (c.g - want.g).abs() < 1e-12
+                    && (c.nu - want.nu).abs() < 1e-12
+            );
         }
         assert_eq!(resolve_isotropic(Some(1.0), None, None), None);
         assert_eq!(resolve_isotropic(Some(1.0), Some(0.0), None), None);

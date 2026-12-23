@@ -30,7 +30,15 @@ impl Lamina {
     /// An isotropic ply: `G = E / (2 (1 + nu))`.
     pub fn isotropic(e: f64, nu: f64, alpha: f64) -> Lamina {
         let g = e / (2.0 * (1.0 + nu));
-        Lamina { e1: e, e2: e, nu12: nu, g12: g, g13: Some(g), g23: Some(g), alpha: [alpha, alpha] }
+        Lamina {
+            e1: e,
+            e2: e,
+            nu12: nu,
+            g12: g,
+            g13: Some(g),
+            g23: Some(g),
+            alpha: [alpha, alpha],
+        }
     }
 
     /// Check that the constants give a positive definite reduced stiffness:
@@ -47,7 +55,10 @@ impl Lamina {
             require_positive(g, "G23")?;
         }
         if 1.0 - self.nu12 * self.nu12 * self.e2 / self.e1 <= 0.0 {
-            return invalid(format!("nu12 = {} is too large: 1 - nu12*nu21 must be positive", self.nu12));
+            return invalid(format!(
+                "nu12 = {} is too large: 1 - nu12*nu21 must be positive",
+                self.nu12
+            ));
         }
         Ok(())
     }
@@ -57,12 +68,18 @@ impl Lamina {
     /// moduli of 0 mean "not given".
     pub fn from_material(data: &MaterialData) -> Result<Lamina, LamError> {
         let lamina = match data {
-            MaterialData::Isotropic { e, g, nu, alpha, .. } => {
+            MaterialData::Isotropic {
+                e, g, nu, alpha, ..
+            } => {
                 let (e, nu) = match (*e, *g, *nu) {
                     (Some(e), _, Some(nu)) => (e, nu),
                     (Some(e), Some(g), None) => (e, e / (2.0 * g) - 1.0),
                     (None, Some(g), Some(nu)) => (2.0 * g * (1.0 + nu), nu),
-                    _ => return Err(LamError::MissingData("isotropic material needs two of E, G, nu".into())),
+                    _ => {
+                        return Err(LamError::MissingData(
+                            "isotropic material needs two of E, G, nu".into(),
+                        ))
+                    }
                 };
                 let mut l = Lamina::isotropic(e, nu, *alpha);
                 // A G given on the material is used as written (as MAT1 does).
@@ -73,7 +90,16 @@ impl Lamina {
                 }
                 l
             }
-            MaterialData::Orthotropic2d { e1, e2, nu12, g12, g1z, g2z, alpha, .. } => Lamina {
+            MaterialData::Orthotropic2d {
+                e1,
+                e2,
+                nu12,
+                g12,
+                g1z,
+                g2z,
+                alpha,
+                ..
+            } => Lamina {
                 e1: *e1,
                 e2: *e2,
                 nu12: *nu12,
@@ -130,7 +156,15 @@ pub struct Strengths {
 impl Strengths {
     /// Strengths with `s23` and strain allowables left to their defaults.
     pub fn new(xt: f64, xc: f64, yt: f64, yc: f64, s: f64) -> Strengths {
-        Strengths { xt, xc, yt, yc, s, s23: None, strain: None }
+        Strengths {
+            xt,
+            xc,
+            yt,
+            yc,
+            s,
+            s23: None,
+            strain: None,
+        }
     }
 
     /// All values must be positive.
@@ -144,7 +178,13 @@ impl Strengths {
             require_positive(s23, "S23")?;
         }
         if let Some(e) = self.strain {
-            for (v, n) in [(e.e1t, "e1t"), (e.e1c, "e1c"), (e.e2t, "e2t"), (e.e2c, "e2c"), (e.g12, "g12 strain")] {
+            for (v, n) in [
+                (e.e1t, "e1t"),
+                (e.e1c, "e1c"),
+                (e.e2t, "e2t"),
+                (e.e2c, "e2c"),
+                (e.g12, "g12 strain"),
+            ] {
                 require_positive(v, n)?;
             }
         }
@@ -157,12 +197,21 @@ impl Strengths {
     pub fn from_material(data: &MaterialData) -> Option<Strengths> {
         let v = match data {
             MaterialData::Orthotropic2d { allowables, .. } => *allowables,
-            MaterialData::Isotropic { allowables: [t, c, s], .. } => [*t, *c, *t, *c, *s],
+            MaterialData::Isotropic {
+                allowables: [t, c, s],
+                ..
+            } => [*t, *c, *t, *c, *s],
             _ => return None,
         };
-        if v.iter().any(|x| *x == 0.0) {
+        if v.contains(&0.0) {
             return None;
         }
-        Some(Strengths::new(v[0].abs(), v[1].abs(), v[2].abs(), v[3].abs(), v[4].abs()))
+        Some(Strengths::new(
+            v[0].abs(),
+            v[1].abs(),
+            v[2].abs(),
+            v[3].abs(),
+            v[4].abs(),
+        ))
     }
 }

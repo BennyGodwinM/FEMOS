@@ -63,8 +63,8 @@ pub(super) fn traits(flavor: Flavor) -> Traits {
             strain_output: false,
             name: "NASTRAN-95",
             unknown_cards: &[
-                "CBEAM", "PBEAM", "CBUSH", "PBUSH", "RBE2", "RBE3", "CTETRA", "CPENTA", "CHEXA", "PSOLID",
-                "CTRIA6", "CQUAD8", "MAT9", "SPCD",
+                "CBEAM", "PBEAM", "CBUSH", "PBUSH", "RBE2", "RBE3", "CTETRA", "CPENTA", "CHEXA",
+                "PSOLID", "CTRIA6", "CQUAD8", "MAT9", "SPCD",
             ],
         },
     }

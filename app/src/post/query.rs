@@ -24,13 +24,22 @@ pub fn describe(
             format.value(lo)
         } else {
             let mean = v.iter().sum::<f64>() / v.len() as f64;
-            format!("{} to {} (mean {})", format.value(lo), format.value(hi), format.value(mean))
+            format!(
+                "{} to {} (mean {})",
+                format.value(lo),
+                format.value(hi),
+                format.value(mean)
+            )
         }
     };
     match picked.kind {
         Kind::Node => {
             let found: Vec<f64> = match vector.location {
-                Location::Node => vector.get(picked.id).filter(|v| v.is_finite()).into_iter().collect(),
+                Location::Node => vector
+                    .get(picked.id)
+                    .filter(|v| v.is_finite())
+                    .into_iter()
+                    .collect(),
                 Location::Element => model
                     .elements
                     .values()
@@ -55,7 +64,11 @@ pub fn describe(
             let found: Vec<f64> = e.nodes.iter().filter_map(|n| values.at(e.id, *n)).collect();
             Some(match found.is_empty() {
                 true => format!("Element {}: no value of {name}", picked.id),
-                false => format!("Element {}: {name} at its nodes = {}", picked.id, span(&found)),
+                false => format!(
+                    "Element {}: {name} at its nodes = {}",
+                    picked.id,
+                    span(&found)
+                ),
             })
         }
         _ => None,
@@ -70,7 +83,13 @@ mod tests {
     #[test]
     fn nodes_and_elements_report_values_or_say_there_are_none() {
         let mut m = Model::default();
-        let e = Element { id: 4, kind: ElementKind::Rod, pid: 1, nodes: vec![1, 2], extra: ElementExtra::None };
+        let e = Element {
+            id: 4,
+            kind: ElementKind::Rod,
+            pid: 1,
+            nodes: vec![1, 2],
+            extra: ElementExtra::None,
+        };
         m.elements.insert(4, e);
         let v = OutputVector {
             name: "T3".into(),
@@ -79,9 +98,24 @@ mod tests {
             ids: vec![1, 2],
             values: vec![1.0, 3.0],
         };
-        let say = |r| describe(&m, &v, Conversion::Average, Split::None, r, NumberFormat::auto(3));
-        assert_eq!(say(EntityRef::new(Kind::Node, 2)).as_deref(), Some("Node 2: T3 = 3.00"));
-        assert_eq!(say(EntityRef::new(Kind::Node, 9)).as_deref(), Some("Node 9: no value of T3"));
+        let say = |r| {
+            describe(
+                &m,
+                &v,
+                Conversion::Average,
+                Split::None,
+                r,
+                NumberFormat::auto(3),
+            )
+        };
+        assert_eq!(
+            say(EntityRef::new(Kind::Node, 2)).as_deref(),
+            Some("Node 2: T3 = 3.00")
+        );
+        assert_eq!(
+            say(EntityRef::new(Kind::Node, 9)).as_deref(),
+            Some("Node 9: no value of T3")
+        );
         assert_eq!(
             say(EntityRef::new(Kind::Element, 4)).as_deref(),
             Some("Element 4: T3 at its nodes = 1.00 to 3.00 (mean 2.00)")

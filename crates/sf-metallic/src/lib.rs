@@ -42,7 +42,10 @@ impl fmt::Display for MetallicError {
                 name,
                 value,
                 requirement,
-            } => write!(f, "invalid input: {name} = {value}, it must be {requirement}"),
+            } => write!(
+                f,
+                "invalid input: {name} = {value}, it must be {requirement}"
+            ),
             MetallicError::Unsolvable(why) => write!(f, "cannot be solved: {why}"),
         }
     }
@@ -50,7 +53,12 @@ impl fmt::Display for MetallicError {
 
 impl std::error::Error for MetallicError {}
 
-pub(crate) fn check(name: &str, value: f64, ok: bool, requirement: &str) -> Result<(), MetallicError> {
+pub(crate) fn check(
+    name: &str,
+    value: f64,
+    ok: bool,
+    requirement: &str,
+) -> Result<(), MetallicError> {
     if value.is_finite() && ok {
         Ok(())
     } else {
@@ -75,5 +83,10 @@ pub(crate) fn finite(name: &str, v: f64) -> Result<(), MetallicError> {
 }
 
 pub(crate) fn poisson(name: &str, v: f64) -> Result<(), MetallicError> {
-    check(name, v, v > -1.0 && v <= 0.5, "greater than -1 and not above 0.5")
+    check(
+        name,
+        v,
+        v > -1.0 && v <= 0.5,
+        "greater than -1 and not above 0.5",
+    )
 }

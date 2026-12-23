@@ -42,17 +42,27 @@ fn shortcuts() -> [(KeyboardShortcut, Command); 14] {
         (ctrl(Key::A), Command::Autoscale),
         (plain(Key::F5), Command::ViewSelect),
         (plain(Key::F6), Command::ViewOptions),
-        (plain(Key::F1), Command::Planned("User Guide", Stage::Release)),
+        (
+            plain(Key::F1),
+            Command::Planned("User Guide", Stage::Release),
+        ),
         (plain(Key::Delete), Command::DeleteSelected),
         (plain(Key::Escape), Command::ClearSelection),
     ]
 }
 
 impl App {
-    pub fn new(cc: &eframe::CreationContext<'_>, mut state: AppState, shot: Option<Shot>, force_menu: Option<String>) -> Self {
+    pub fn new(
+        cc: &eframe::CreationContext<'_>,
+        mut state: AppState,
+        shot: Option<Shot>,
+        force_menu: Option<String>,
+    ) -> Self {
         state.icons = theme::load_fonts(&cc.egui_ctx);
         if !state.icons {
-            state.log.warn("No Windows icon font found; menu ticks show as text.");
+            state
+                .log
+                .warn("No Windows icon font found; menu ticks show as text.");
         }
         // Picture runs read at once, so the picture cannot catch a half-loaded model.
         state.background = shot.is_none();
@@ -76,13 +86,25 @@ impl App {
         let s = &self.state;
         // Dialogs and text fields keep their own keys.
         let recovering = s.recovery.as_ref().is_some_and(|r| r.dialog);
-        if s.export.is_some() || s.job.is_some() || s.prefs.is_some() || s.about_open || s.pending.is_some() || recovering || s.solve.asking() || s.script.running() || egui::Popup::is_any_open(ctx) {
+        if s.export.is_some()
+            || s.job.is_some()
+            || s.prefs.is_some()
+            || s.about_open
+            || s.pending.is_some()
+            || recovering
+            || s.solve.asking()
+            || s.script.running()
+            || egui::Popup::is_any_open(ctx)
+        {
             return None;
         }
         if ctx.egui_wants_keyboard_input() {
             return None;
         }
-        shortcuts().into_iter().find(|(k, _)| ctx.input_mut(|i| i.consume_shortcut(k))).map(|(_, c)| c)
+        shortcuts()
+            .into_iter()
+            .find(|(k, _)| ctx.input_mut(|i| i.consume_shortcut(k)))
+            .map(|(_, c)| c)
     }
 
     /// Files dropped on the window, and the wait for a file being read.
@@ -100,14 +122,21 @@ impl App {
             });
             return;
         }
-        let dropped: Vec<std::path::PathBuf> =
-            ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect());
+        let dropped: Vec<std::path::PathBuf> = ctx.input(|i| {
+            i.raw
+                .dropped_files
+                .iter()
+                .map(|f| f.path().to_path_buf())
+                .collect()
+        });
         if dropped.is_empty() || s.pending.is_some() || s.prefs.is_some() || s.export.is_some() {
             return;
         }
         // One model at a time; several result files may be dropped together.
-        let (results, models): (Vec<_>, Vec<_>) =
-            dropped.into_iter().map(commands::command_for).partition(|c| matches!(c, Command::LoadResults(_)));
+        let (results, models): (Vec<_>, Vec<_>) = dropped
+            .into_iter()
+            .map(commands::command_for)
+            .partition(|c| matches!(c, Command::LoadResults(_)));
         if models.is_empty() {
             // Read one after another, so without a thread.
             let background = std::mem::replace(&mut s.background, false);
@@ -118,7 +147,9 @@ impl App {
             return;
         }
         if models.len() + results.len() > 1 {
-            s.log.warn("Only one model can be opened at a time; the other dropped files were ignored.");
+            s.log.warn(
+                "Only one model can be opened at a time; the other dropped files were ignored.",
+            );
         }
         if let Some(first) = models.into_iter().next() {
             commands::dispatch(s, first);
@@ -127,7 +158,13 @@ impl App {
 
     fn apply_theme(&mut self, ctx: &egui::Context) {
         let s = &self.state;
-        let wanted = (s.theme(), s.palette(), s.settings.font_size, s.settings.ui_scale, s.settings.toolbars.disabled_strength);
+        let wanted = (
+            s.theme(),
+            s.palette(),
+            s.settings.font_size,
+            s.settings.ui_scale,
+            s.settings.toolbars.disabled_strength,
+        );
         if self.applied != Some(wanted) {
             theme::apply(ctx, wanted.0, &wanted.1, wanted.2, wanted.3);
             icons::set_look(ctx, &wanted.1, wanted.4);
@@ -143,7 +180,10 @@ impl App {
             self.title = title;
         }
         // A running script has the document: stop it first.
-        if ctx.input(|i| i.viewport().close_requested()) && self.state.script.running() && !self.closing {
+        if ctx.input(|i| i.viewport().close_requested())
+            && self.state.script.running()
+            && !self.closing
+        {
             crate::script::run::stop(&mut self.state);
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             return;
@@ -165,7 +205,12 @@ impl App {
     }
 
     fn remember_window(&mut self, ctx: &egui::Context) {
-        let (size, maximised) = ctx.input(|i| (i.viewport().inner_rect.map(|r| r.size()), i.viewport().maximized));
+        let (size, maximised) = ctx.input(|i| {
+            (
+                i.viewport().inner_rect.map(|r| r.size()),
+                i.viewport().maximized,
+            )
+        });
         if let Some(size) = size.filter(|_| maximised != Some(true)) {
             let zoom = ctx.zoom_factor();
             self.state.settings.layout.window = [size.x * zoom, size.y * zoom];
@@ -176,11 +221,15 @@ impl App {
     /// A docked pane's frame: a border, and half a splitter around it.
     fn dock_frame(&self) -> Frame {
         let half = (self.state.settings.chrome.splitter_width / 2.0).round() as i8;
-        self.frame(self.state.palette().panel, Margin::ZERO).outer_margin(Margin::same(half))
+        self.frame(self.state.palette().panel, Margin::ZERO)
+            .outer_margin(Margin::same(half))
     }
 
     fn frame(&self, fill: [u8; 3], margin: Margin) -> Frame {
-        Frame::new().fill(rgb(fill)).inner_margin(margin).stroke(Stroke::new(1.0, rgb(self.state.palette().border)))
+        Frame::new()
+            .fill(rgb(fill))
+            .inner_margin(margin)
+            .stroke(Stroke::new(1.0, rgb(self.state.palette().border)))
     }
 
     fn show_pane(&mut self, ui: &mut egui::Ui, pane: Pane, commands: &mut Vec<Command>) {
@@ -189,7 +238,9 @@ impl App {
             Pane::EntityEditor => {
                 panes::entity_editor::show(ui, &mut self.state);
             }
-            Pane::MeshingToolbox => commands.extend(panes::meshing_toolbox::show(ui, &mut self.state)),
+            Pane::MeshingToolbox => {
+                commands.extend(panes::meshing_toolbox::show(ui, &mut self.state))
+            }
             Pane::PostProcessing => panes::postprocessing::show(ui, &mut self.state),
             Pane::Messages => commands.extend(panes::messages::show(ui, &mut self.state)),
             Pane::DataTable => commands.extend(panes::data_table::show(ui, &mut self.state)),
@@ -209,7 +260,11 @@ impl App {
             Dock::Right => layout.right_tab,
             Dock::Bottom => layout.bottom_tab,
         };
-        let active = if shown.contains(&wanted) { wanted } else { first };
+        let active = if shown.contains(&wanted) {
+            wanted
+        } else {
+            first
+        };
         let p = self.state.palette();
         let name = ["left", "right", "bottom"][dock as usize];
         let new_panel = |id: String| match dock {
@@ -290,37 +345,75 @@ impl App {
         let p = self.state.palette();
 
         let force = self.force_menu.clone();
-        Panel::top("menu").resizable(false).frame(self.frame(p.bar, Margin::symmetric(4, 2))).show(ui, |ui| {
-            commands.extend(menus::bar(ui, &self.state, force.as_deref()));
-        });
-        Panel::top("toolbars").resizable(false).frame(self.frame(p.bar, Margin::symmetric(3, 3))).show(ui, |ui| {
-            commands.extend(toolbars::show(ui, &self.state, force.as_deref() == Some("toolbars")));
-            commands.extend(crate::script::toolbar(ui, &self.state));
-        });
-        Panel::bottom("status").resizable(false).frame(self.frame(p.bar, Margin::symmetric(6, 3))).show(ui, |ui| {
-            commands.extend(chrome::status_bar(ui, &self.state));
-        });
+        Panel::top("menu")
+            .resizable(false)
+            .frame(self.frame(p.bar, Margin::symmetric(4, 2)))
+            .show(ui, |ui| {
+                commands.extend(menus::bar(ui, &self.state, force.as_deref()));
+            });
+        Panel::top("toolbars")
+            .resizable(false)
+            .frame(self.frame(p.bar, Margin::symmetric(3, 3)))
+            .show(ui, |ui| {
+                commands.extend(toolbars::show(
+                    ui,
+                    &self.state,
+                    force.as_deref() == Some("toolbars"),
+                ));
+                commands.extend(crate::script::toolbar(ui, &self.state));
+            });
+        Panel::bottom("status")
+            .resizable(false)
+            .frame(self.frame(p.bar, Margin::symmetric(6, 3)))
+            .show(ui, |ui| {
+                commands.extend(chrome::status_bar(ui, &self.state));
+            });
 
         self.dock(ui, Dock::Left, &[Pane::ModelInfo], &mut commands);
-        self.dock(ui, Dock::Right, &[Pane::EntityEditor, Pane::MeshingToolbox, Pane::PostProcessing, Pane::StrengthChecks, Pane::Script], &mut commands);
-        self.dock(ui, Dock::Bottom, &[Pane::Messages, Pane::DataTable], &mut commands);
+        self.dock(
+            ui,
+            Dock::Right,
+            &[
+                Pane::EntityEditor,
+                Pane::MeshingToolbox,
+                Pane::PostProcessing,
+                Pane::StrengthChecks,
+                Pane::Script,
+            ],
+            &mut commands,
+        );
+        self.dock(
+            ui,
+            Dock::Bottom,
+            &[Pane::Messages, Pane::DataTable],
+            &mut commands,
+        );
 
-        egui::CentralPanel::default_margins().frame(self.dock_frame()).show(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = 0.0;
-            commands.extend(chrome::view_tabs(ui, &mut self.state));
-            // Where scripts' pictures of the graphics window are cut from.
-            self.state.script.view_rect = Some(ui.available_rect_before_wrap());
-            let theme = self.state.theme();
-            let s = &mut self.state;
-            let i = s.active_view.min(s.views.len().saturating_sub(1));
-            if let Some(view) = s.views.get_mut(i) {
-                let picked =
-                    view.viewport.ui(ui, &mut s.doc, &mut s.settings.graphics, theme, &s.settings.post, &p, &mut s.log);
-                if let Some(r) = picked {
-                    s.tree.reveal(&s.doc, r);
+        egui::CentralPanel::default_margins()
+            .frame(self.dock_frame())
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                commands.extend(chrome::view_tabs(ui, &mut self.state));
+                // Where scripts' pictures of the graphics window are cut from.
+                self.state.script.view_rect = Some(ui.available_rect_before_wrap());
+                let theme = self.state.theme();
+                let s = &mut self.state;
+                let i = s.active_view.min(s.views.len().saturating_sub(1));
+                if let Some(view) = s.views.get_mut(i) {
+                    let picked = view.viewport.ui(
+                        ui,
+                        &mut s.doc,
+                        &mut s.settings.graphics,
+                        theme,
+                        &s.settings.post,
+                        &p,
+                        &mut s.log,
+                    );
+                    if let Some(r) = picked {
+                        s.tree.reveal(&s.doc, r);
+                    }
                 }
-            }
-        });
+            });
         commands
     }
 }
@@ -352,7 +445,12 @@ impl eframe::App for App {
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
         // What shows between the docks is the splitter.
         let [r, g, b] = self.state.palette().splitter;
-        [f32::from(r) / 255.0, f32::from(g) / 255.0, f32::from(b) / 255.0, 1.0]
+        [
+            f32::from(r) / 255.0,
+            f32::from(g) / 255.0,
+            f32::from(b) / 255.0,
+            1.0,
+        ]
     }
 }
 
@@ -360,7 +458,12 @@ impl App {
     /// A panic was caught: save what is unsaved and end.
     fn fail(&mut self) -> ! {
         let state = &mut self.state;
-        let saved = crate::crash::guard(|| state.recovery.as_mut().and_then(|r| r.emergency(&state.doc)));
+        let saved = crate::crash::guard(|| {
+            state
+                .recovery
+                .as_mut()
+                .and_then(|r| r.emergency(&state.doc))
+        });
         crate::crash::die(saved.flatten())
     }
 
@@ -377,7 +480,10 @@ impl App {
             s.settings.layout.activate(Pane::Messages);
         }
         let (now, typed, busy, focused) = ctx.input(|i| {
-            let typed = i.events.iter().any(|e| matches!(e, egui::Event::Key { .. } | egui::Event::Text(_)));
+            let typed = i
+                .events
+                .iter()
+                .any(|e| matches!(e, egui::Event::Key { .. } | egui::Event::Text(_)));
             (i.time, typed, i.pointer.any_down(), i.focused)
         });
         if typed {

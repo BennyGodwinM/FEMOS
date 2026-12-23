@@ -28,7 +28,12 @@ pub enum Motion {
 }
 
 impl Motion {
-    const ALL: [Motion; 4] = [Motion::Translate, Motion::Rotate, Motion::Reflect, Motion::Scale];
+    const ALL: [Motion; 4] = [
+        Motion::Translate,
+        Motion::Rotate,
+        Motion::Reflect,
+        Motion::Scale,
+    ];
     pub fn label(self) -> &'static str {
         match self {
             Motion::Translate => "Translate",
@@ -241,7 +246,10 @@ impl Default for Forms {
             sort: [0, 1, 2],
             delete_nodes: String::new(),
             delete_elements: String::new(),
-            delete: DeleteOptions { cascade: false, orphan_nodes: true },
+            delete: DeleteOptions {
+                cascade: false,
+                orphan_nodes: true,
+            },
             metric: Metric::Aspect,
             quality_elements: String::new(),
         }
@@ -263,7 +271,13 @@ impl Forms {
 // ------------------------------------------------------------------- inputs
 
 fn selected(s: &AppState, kind: Kind) -> Vec<Id> {
-    s.doc.selection.items.iter().filter(|r| r.kind == kind).map(|r| r.id).collect()
+    s.doc
+        .selection
+        .items
+        .iter()
+        .filter(|r| r.kind == kind)
+        .map(|r| r.id)
+        .collect()
 }
 
 /// The ids typed in a pick box or, when it is empty, the selected ones.
@@ -278,7 +292,9 @@ pub fn picked(s: &AppState, text: &str, kind: Kind) -> Result<Vec<Id>, String> {
 fn some(s: &AppState, text: &str, kind: Kind, what: &str) -> Result<Vec<Id>, String> {
     let ids = picked(s, text, kind)?;
     if ids.is_empty() {
-        return Err(format!("Pick {what}: select them in the model or type their ids."));
+        return Err(format!(
+            "Pick {what}: select them in the model or type their ids."
+        ));
     }
     Ok(ids)
 }
@@ -291,7 +307,8 @@ fn or_all(s: &AppState, text: &str, kind: Kind) -> Result<Option<Vec<Id>>, Strin
 
 fn exactly<const N: usize>(ids: Vec<Id>, what: &str) -> Result<[Id; N], String> {
     let n = ids.len();
-    ids.try_into().map_err(|_| format!("{what} needs exactly {N} nodes; {n} given."))
+    ids.try_into()
+        .map_err(|_| format!("{what} needs exactly {N} nodes; {n} given."))
 }
 
 /// A pick box: typed ids, or the selection, with a button to copy it in.
@@ -300,15 +317,33 @@ fn pick(ui: &mut egui::Ui, s: &AppState, label: &str, text: &mut String, kind: K
 }
 
 /// As [`pick`]; with no kind the selection is not offered.
-fn pick_or(ui: &mut egui::Ui, s: &AppState, label: &str, text: &mut String, kind: Option<Kind>, empty: &str) {
+fn pick_or(
+    ui: &mut egui::Ui,
+    s: &AppState,
+    label: &str,
+    text: &mut String,
+    kind: Option<Kind>,
+    empty: &str,
+) {
     let chosen = kind.map(|k| selected(s, k)).unwrap_or_default();
     fields::row(ui, label, |ui| {
         let width = (ui.available_width() - 46.0).clamp(60.0, 200.0);
-        let hint = if chosen.is_empty() { empty.to_string() } else { format!("selection ({})", chosen.len()) };
-        let r = ui.add(egui::TextEdit::singleline(text).desired_width(width).hint_text(hint));
+        let hint = if chosen.is_empty() {
+            empty.to_string()
+        } else {
+            format!("selection ({})", chosen.len())
+        };
+        let r = ui.add(
+            egui::TextEdit::singleline(text)
+                .desired_width(width)
+                .hint_text(hint),
+        );
         r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, label));
         let button = ui.add_enabled(!chosen.is_empty(), egui::Button::new("Pick"));
-        if button.on_hover_text("Copy the selected ids into the box").clicked() {
+        if button
+            .on_hover_text("Copy the selected ids into the box")
+            .clicked()
+        {
             *text = select::format(&chosen);
         }
     });
@@ -316,7 +351,10 @@ fn pick_or(ui: &mut egui::Ui, s: &AppState, label: &str, text: &mut String, kind
 
 fn whole(ui: &mut egui::Ui, label: &str, v: &mut u32, lo: u32) {
     fields::row(ui, label, |ui| {
-        let drag = egui::DragValue::new(v).speed(0.1).range(lo..=1_000_000_000).update_while_editing(false);
+        let drag = egui::DragValue::new(v)
+            .speed(0.1)
+            .range(lo..=1_000_000_000)
+            .update_while_editing(false);
         ui.add_sized([90.0, ui.spacing().interact_size.y], drag);
     });
 }
@@ -329,7 +367,13 @@ fn tick(ui: &mut egui::Ui, label: &str, v: &mut bool) {
     });
 }
 
-fn choose<T: Copy + PartialEq>(ui: &mut egui::Ui, label: &str, v: &mut T, list: &[T], name: impl Fn(T) -> String) {
+fn choose<T: Copy + PartialEq>(
+    ui: &mut egui::Ui,
+    label: &str,
+    v: &mut T,
+    list: &[T],
+    name: impl Fn(T) -> String,
+) {
     fields::row(ui, label, |ui| {
         fields::combo(ui, label, name(*v), |ui| {
             for &item in list {
@@ -350,7 +394,9 @@ fn system(ui: &mut egui::Ui, s: &AppState, label: &str, v: &mut Id) {
 
 fn property(ui: &mut egui::Ui, s: &AppState, v: &mut Id) {
     let list = titles(s.doc.model.properties.iter().map(|(i, p)| (i, &p.title)));
-    fields::row(ui, "Property", |ui| fields::id_picker(ui, "mesh-property", v, &list, "0..None"));
+    fields::row(ui, "Property", |ui| {
+        fields::id_picker(ui, "mesh-property", v, &list, "0..None")
+    });
 }
 
 // -------------------------------------------------------------------- forms
@@ -362,14 +408,21 @@ struct Buttons {
 }
 
 fn op_of(op: Result<Op, String>) -> Buttons {
-    Buttons { op: Some(op), preview_first: false }
+    Buttons {
+        op: Some(op),
+        preview_first: false,
+    }
 }
 
 fn node(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
     system(ui, s, "Coord Sys", &mut f.cs);
     fields::vector(ui, "Position", &mut f.xyz);
     system(ui, s, "Output Sys", &mut f.out_cs);
-    op_of(Ok(Op::Node { cs: f.cs, xyz: f.xyz, out_cs: f.out_cs }))
+    op_of(Ok(Op::Node {
+        cs: f.cs,
+        xyz: f.xyz,
+        out_cs: f.out_cs,
+    }))
 }
 
 fn node_line(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
@@ -387,24 +440,55 @@ fn node_line(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
     op_of(if f.between_nodes {
         some(s, &f.pair, Kind::Node, "the two end nodes")
             .and_then(|ids| exactly::<2>(ids, "A line"))
-            .map(|[a, b]| Op::NodesBetween { a, b, divisions: f.count, bias: f.bias })
+            .map(|[a, b]| Op::NodesBetween {
+                a,
+                b,
+                divisions: f.count,
+                bias: f.bias,
+            })
     } else {
         let (start, end) = (f.start, f.end);
-        Ok(Op::NodesOnLine { cs: f.cs, start, end, count: f.count, bias: f.bias, out_cs: 0 })
+        Ok(Op::NodesOnLine {
+            cs: f.cs,
+            start,
+            end,
+            count: f.count,
+            bias: f.bias,
+            out_cs: 0,
+        })
     })
 }
 
 const KINDS: [ElementKind; 19] = {
     use ElementKind as K;
     [
-        K::Rod, K::Bar, K::Beam, K::Spring, K::Bush, K::Mass, K::Tria3, K::Quad4, K::Tria6, K::Quad8, K::Shear,
-        K::Tetra4, K::Tetra10, K::Penta6, K::Penta15, K::Hexa8, K::Hexa20, K::Rigid, K::Interp,
+        K::Rod,
+        K::Bar,
+        K::Beam,
+        K::Spring,
+        K::Bush,
+        K::Mass,
+        K::Tria3,
+        K::Quad4,
+        K::Tria6,
+        K::Quad8,
+        K::Shear,
+        K::Tetra4,
+        K::Tetra10,
+        K::Penta6,
+        K::Penta15,
+        K::Hexa8,
+        K::Hexa20,
+        K::Rigid,
+        K::Interp,
     ]
 };
 
 fn element(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
     use ElementKind as K;
-    choose(ui, "Type", &mut f.element.kind, &KINDS, |k| k.name().to_string());
+    choose(ui, "Type", &mut f.element.kind, &KINDS, |k| {
+        k.name().to_string()
+    });
     let kind = f.element.kind;
     if !matches!(kind, K::Mass | K::Rigid | K::Interp) {
         property(ui, s, &mut f.element.pid);
@@ -433,14 +517,28 @@ fn element(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
         }
         _ => {}
     }
-    op_of(some(s, &f.element_nodes, Kind::Node, "the element's nodes").map(|nodes| {
-        let pid = if matches!(kind, K::Mass | K::Rigid | K::Interp) { 0 } else { f.element.pid };
-        Op::Element(NewElement { pid, nodes, ..f.element.clone() })
-    }))
+    op_of(
+        some(s, &f.element_nodes, Kind::Node, "the element's nodes").map(|nodes| {
+            let pid = if matches!(kind, K::Mass | K::Rigid | K::Interp) {
+                0
+            } else {
+                f.element.pid
+            };
+            Op::Element(NewElement {
+                pid,
+                nodes,
+                ..f.element.clone()
+            })
+        }),
+    )
 }
 
 fn between(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
-    let modes = [BetweenMode::Corners4, BetweenMode::Lines, BetweenMode::Corners8];
+    let modes = [
+        BetweenMode::Corners4,
+        BetweenMode::Lines,
+        BetweenMode::Corners8,
+    ];
     choose(ui, "Method", &mut f.between, &modes, |m| match m {
         BetweenMode::Corners4 => "4 corner nodes".into(),
         BetweenMode::Lines => "2 lines of nodes".into(),
@@ -449,21 +547,52 @@ fn between(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
     property(ui, s, &mut f.pid);
     match f.between {
         BetweenMode::Corners4 => {
-            pick(ui, s, "Corners", &mut f.corners, Kind::Node, "4 ids round the face");
+            pick(
+                ui,
+                s,
+                "Corners",
+                &mut f.corners,
+                Kind::Node,
+                "4 ids round the face",
+            );
             whole(ui, "Divisions 1-2", &mut f.divisions[0], 1);
             whole(ui, "Divisions 1-4", &mut f.divisions[1], 1);
             fields::number(ui, "Bias 1-2", &mut f.biases[0]);
             fields::number(ui, "Bias 1-4", &mut f.biases[1]);
         }
         BetweenMode::Lines => {
-            pick(ui, s, "First Line", &mut f.line_a, Kind::Node, "ids along the line");
-            pick(ui, s, "Second Line", &mut f.line_b, Kind::Node, "ids along the line");
+            pick(
+                ui,
+                s,
+                "First Line",
+                &mut f.line_a,
+                Kind::Node,
+                "ids along the line",
+            );
+            pick(
+                ui,
+                s,
+                "Second Line",
+                &mut f.line_b,
+                Kind::Node,
+                "ids along the line",
+            );
             whole(ui, "Divisions Across", &mut f.divisions[1], 1);
             fields::number(ui, "Bias", &mut f.biases[1]);
         }
         BetweenMode::Corners8 => {
-            pick(ui, s, "Corners", &mut f.corners, Kind::Node, "4 ids, then 4 opposite");
-            for (i, name) in ["Divisions 1-2", "Divisions 1-4", "Divisions 1-5"].into_iter().enumerate() {
+            pick(
+                ui,
+                s,
+                "Corners",
+                &mut f.corners,
+                Kind::Node,
+                "4 ids, then 4 opposite",
+            );
+            for (i, name) in ["Divisions 1-2", "Divisions 1-4", "Divisions 1-5"]
+                .into_iter()
+                .enumerate()
+            {
                 whole(ui, name, &mut f.divisions[i], 1);
             }
             for (i, name) in ["Bias 1-2", "Bias 1-4", "Bias 1-5"].into_iter().enumerate() {
@@ -483,21 +612,53 @@ fn between(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
     op_of(match f.between {
         BetweenMode::Corners4 => some(s, &f.corners, Kind::Node, "the corner nodes")
             .and_then(|ids| exactly::<4>(ids, "A surface"))
-            .map(|corners| Op::Surface { corners, m, n, bias: [f.biases[0], f.biases[1]], opts }),
+            .map(|corners| Op::Surface {
+                corners,
+                m,
+                n,
+                bias: [f.biases[0], f.biases[1]],
+                opts,
+            }),
         BetweenMode::Lines => some(s, &f.line_a, Kind::Node, "the first line").and_then(|a| {
             let b = some(s, &f.line_b, Kind::Node, "the second line")?;
-            Ok(Op::Ruled { a, b, across: n, bias: f.biases[1], opts })
+            Ok(Op::Ruled {
+                a,
+                b,
+                across: n,
+                bias: f.biases[1],
+                opts,
+            })
         }),
         BetweenMode::Corners8 => some(s, &f.corners, Kind::Node, "the corner nodes")
             .and_then(|ids| exactly::<8>(ids, "A block"))
-            .map(|corners| Op::Block { corners, divisions: [m, n, k], bias: f.biases, opts }),
+            .map(|corners| Op::Block {
+                corners,
+                divisions: [m, n, k],
+                bias: f.biases,
+                opts,
+            }),
     })
 }
 
 fn transform(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
-    choose(ui, "Operation", &mut f.copy, &[true, false], |c| if c { "Copy".into() } else { "Move".into() });
-    choose(ui, "Movement", &mut f.motion, &Motion::ALL, |m| m.label().to_string());
-    pick(ui, s, "Elements", &mut f.elements, Kind::Element, "element ids");
+    choose(ui, "Operation", &mut f.copy, &[true, false], |c| {
+        if c {
+            "Copy".into()
+        } else {
+            "Move".into()
+        }
+    });
+    choose(ui, "Movement", &mut f.motion, &Motion::ALL, |m| {
+        m.label().to_string()
+    });
+    pick(
+        ui,
+        s,
+        "Elements",
+        &mut f.elements,
+        Kind::Element,
+        "element ids",
+    );
     pick(ui, s, "Nodes", &mut f.nodes, Kind::Node, "extra node ids");
     system(ui, s, "Coord Sys", &mut f.cs);
     match f.motion {
@@ -527,21 +688,47 @@ fn transform(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
     }
     let (cs, origin) = (f.cs, f.origin);
     let t = match f.motion {
-        Motion::Translate => Transform::Translate { cs, vector: f.vector },
-        Motion::Rotate => Transform::Rotate { cs, origin, axis: f.axis, angle: f.angle },
-        Motion::Reflect => Transform::Reflect { cs, origin, normal: f.axis },
-        Motion::Scale => Transform::Scale { cs, origin, factors: f.factors },
+        Motion::Translate => Transform::Translate {
+            cs,
+            vector: f.vector,
+        },
+        Motion::Rotate => Transform::Rotate {
+            cs,
+            origin,
+            axis: f.axis,
+            angle: f.angle,
+        },
+        Motion::Reflect => Transform::Reflect {
+            cs,
+            origin,
+            normal: f.axis,
+        },
+        Motion::Scale => Transform::Scale {
+            cs,
+            origin,
+            factors: f.factors,
+        },
     };
-    let sel = picked(s, &f.elements, Kind::Element)
-        .and_then(|elements| Ok(Selection { elements, nodes: picked(s, &f.nodes, Kind::Node)? }));
+    let sel = picked(s, &f.elements, Kind::Element).and_then(|elements| {
+        Ok(Selection {
+            elements,
+            nodes: picked(s, &f.nodes, Kind::Node)?,
+        })
+    });
     op_of(sel.map(|sel| {
         if f.copy {
             let mut opts = s.settings.meshing.copy();
-            (opts.repetitions, opts.loads, opts.constraints) = (f.repetitions, f.loads, f.constraints);
-            (opts.duplicate_properties, opts.add_to_groups) = (f.duplicate_properties, f.add_to_groups);
+            (opts.repetitions, opts.loads, opts.constraints) =
+                (f.repetitions, f.loads, f.constraints);
+            (opts.duplicate_properties, opts.add_to_groups) =
+                (f.duplicate_properties, f.add_to_groups);
             Op::Copy { sel, t, opts }
         } else {
-            Op::Move { sel, t, loads: f.loads }
+            Op::Move {
+                sel,
+                t,
+                loads: f.loads,
+            }
         }
     }))
 }
@@ -554,10 +741,29 @@ fn sweep(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
         SweepKind::Curve => "Along a curve of nodes".into(),
     });
     choose(ui, "Sweep", &mut f.from_nodes, &[false, true], |n| {
-        if n { "Nodes to line elements".into() } else { "Elements".into() }
+        if n {
+            "Nodes to line elements".into()
+        } else {
+            "Elements".into()
+        }
     });
-    let kind = if f.from_nodes { Kind::Node } else { Kind::Element };
-    pick(ui, s, "Source", &mut f.source, kind, if f.from_nodes { "node ids" } else { "element ids" });
+    let kind = if f.from_nodes {
+        Kind::Node
+    } else {
+        Kind::Element
+    };
+    pick(
+        ui,
+        s,
+        "Source",
+        &mut f.source,
+        kind,
+        if f.from_nodes {
+            "node ids"
+        } else {
+            "element ids"
+        },
+    );
     match f.sweep {
         SweepKind::Extrude => {
             system(ui, s, "Coord Sys", &mut f.cs);
@@ -570,7 +776,14 @@ fn sweep(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
             fields::number(ui, "Angle (deg)", &mut f.angle);
         }
         SweepKind::Curve => {
-            pick(ui, s, "Curve Nodes", &mut f.curve, Kind::Node, "ids along the curve");
+            pick(
+                ui,
+                s,
+                "Curve Nodes",
+                &mut f.curve,
+                Kind::Node,
+                "ids along the curve",
+            );
             tick(ui, "Turn with Curve", &mut f.follow);
         }
     }
@@ -581,63 +794,138 @@ fn sweep(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
     property(ui, s, &mut f.pid);
     if f.from_nodes {
         let kinds = [ElementKind::Rod, ElementKind::Bar, ElementKind::Beam];
-        choose(ui, "Line Type", &mut f.line_kind, &kinds, |k| k.name().to_string());
+        choose(ui, "Line Type", &mut f.line_kind, &kinds, |k| {
+            k.name().to_string()
+        });
         fields::vector(ui, "Orientation", &mut f.element.orient);
     } else {
         tick(ui, "Delete Source", &mut f.delete_source);
     }
     let path = match f.sweep {
-        SweepKind::Extrude => Ok(Path::Vector { cs: f.cs, vector: f.vector }),
-        SweepKind::Revolve => Ok(Path::Revolve { cs: f.cs, origin: f.origin, axis: f.axis, angle: f.angle }),
+        SweepKind::Extrude => Ok(Path::Vector {
+            cs: f.cs,
+            vector: f.vector,
+        }),
+        SweepKind::Revolve => Ok(Path::Revolve {
+            cs: f.cs,
+            origin: f.origin,
+            axis: f.axis,
+            angle: f.angle,
+        }),
         SweepKind::Curve => {
-            some(s, &f.curve, Kind::Node, "the curve nodes").map(|nodes| Path::Curve { nodes, follow: f.follow })
+            some(s, &f.curve, Kind::Node, "the curve nodes").map(|nodes| Path::Curve {
+                nodes,
+                follow: f.follow,
+            })
         }
     };
     let mut opts = s.settings.meshing.sweep();
     (opts.divisions, opts.bias, opts.pid) = (f.layers, f.sweep_bias, f.pid);
     (opts.line_kind, opts.orient) = (f.line_kind, f.element.orient);
     opts.delete_source = f.delete_source && !f.from_nodes;
-    let source = some(s, &f.source, kind, "what to sweep")
-        .map(|ids| if f.from_nodes { Source::Nodes(ids) } else { Source::Elements(ids) });
-    op_of(source.and_then(|source| Ok(Op::Sweep { source, path: path?, opts })))
+    let source = some(s, &f.source, kind, "what to sweep").map(|ids| {
+        if f.from_nodes {
+            Source::Nodes(ids)
+        } else {
+            Source::Elements(ids)
+        }
+    });
+    op_of(source.and_then(|source| {
+        Ok(Op::Sweep {
+            source,
+            path: path?,
+            opts,
+        })
+    }))
 }
 
-fn merge(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> (Buttons, super::settings::MeshSettings) {
+fn merge(
+    ui: &mut egui::Ui,
+    s: &AppState,
+    f: &mut Forms,
+) -> (Buttons, super::settings::MeshSettings) {
     let mut cfg = s.settings.meshing.clone();
     // The preview selects what it would join; that selection must not then narrow the merge.
     let chosen: BTreeSet<Id> = selected(s, Kind::Node).into_iter().collect();
     let highlighted = match &s.meshing.preview {
-        Some(ops::Preview { op: Op::Merge(o), nodes, .. }) if nodes.iter().copied().collect::<BTreeSet<_>>() == chosen => {
-            Some(o.nodes.clone())
-        }
+        Some(ops::Preview {
+            op: Op::Merge(o),
+            nodes,
+            ..
+        }) if nodes.iter().copied().collect::<BTreeSet<_>>() == chosen => Some(o.nodes.clone()),
         _ => None,
     };
-    let typed_or_shown = if highlighted.is_some() { None } else { Some(Kind::Node) };
-    pick_or(ui, s, "Nodes", &mut f.merge_nodes, typed_or_shown, "all nodes");
+    let typed_or_shown = if highlighted.is_some() {
+        None
+    } else {
+        Some(Kind::Node)
+    };
+    pick_or(
+        ui,
+        s,
+        "Nodes",
+        &mut f.merge_nodes,
+        typed_or_shown,
+        "all nodes",
+    );
     fields::number(ui, "Tolerance", &mut cfg.tolerance);
-    choose(ui, "Keep", &mut cfg.merge_keep_highest, &[false, true], |h| {
-        if h { "Highest id".into() } else { "Lowest id".into() }
-    });
+    choose(
+        ui,
+        "Keep",
+        &mut cfg.merge_keep_highest,
+        &[false, true],
+        |h| {
+            if h {
+                "Highest id".into()
+            } else {
+                "Lowest id".into()
+            }
+        },
+    );
     tick(ui, "Same Output Sys", &mut cfg.merge_same_output_cs);
     tick(ui, "Keep SPCs Apart", &mut cfg.merge_keep_constraints_apart);
     let typed = f.merge_nodes.trim();
     let nodes = if !typed.is_empty() {
         select::parse(typed).map(Some)
     } else {
-        Ok(highlighted.unwrap_or_else(|| (!chosen.is_empty()).then(|| chosen.into_iter().collect())))
+        Ok(highlighted
+            .unwrap_or_else(|| (!chosen.is_empty()).then(|| chosen.into_iter().collect())))
     };
     let mut opts = cfg.merge();
     let op = nodes.map(|nodes| {
         opts.nodes = nodes;
         Op::Merge(opts)
     });
-    (Buttons { op: Some(op), preview_first: true }, cfg)
+    (
+        Buttons {
+            op: Some(op),
+            preview_first: true,
+        },
+        cfg,
+    )
 }
 
 fn edit(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
-    choose(ui, "Operation", &mut f.edit, &EditKind::ALL, |k| k.label().to_string());
-    let empty = if f.edit == EditKind::Align { "follow the lowest id" } else { "all elements" };
-    pick(ui, s, if f.edit == EditKind::Align { "Seed Element" } else { "Elements" }, &mut f.edit_elements, Kind::Element, empty);
+    choose(ui, "Operation", &mut f.edit, &EditKind::ALL, |k| {
+        k.label().to_string()
+    });
+    let empty = if f.edit == EditKind::Align {
+        "follow the lowest id"
+    } else {
+        "all elements"
+    };
+    pick(
+        ui,
+        s,
+        if f.edit == EditKind::Align {
+            "Seed Element"
+        } else {
+            "Elements"
+        },
+        &mut f.edit_elements,
+        Kind::Element,
+        empty,
+    );
     match f.edit {
         EditKind::Split => {
             let list = [Diagonal::Shortest, Diagonal::First, Diagonal::Second];
@@ -648,8 +936,16 @@ fn edit(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
             });
         }
         EditKind::Combine => {
-            fields::fixed(ui, "Max Fold (deg)", crate::entity::num(s.settings.meshing.combine_max_fold));
-            fields::fixed(ui, "Max Angle Error", crate::entity::num(s.settings.meshing.combine_max_angle_error));
+            fields::fixed(
+                ui,
+                "Max Fold (deg)",
+                crate::entity::num(s.settings.meshing.combine_max_fold),
+            );
+            fields::fixed(
+                ui,
+                "Max Angle Error",
+                crate::entity::num(s.settings.meshing.combine_max_angle_error),
+            );
         }
         _ => {}
     }
@@ -665,15 +961,22 @@ fn edit(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
             EditKind::Quadratic => Op::Quadratic { elements },
             EditKind::Linear => Op::Linear { elements },
             EditKind::Reverse => Op::Reverse { elements },
-            EditKind::Align => Op::Align { seed: elements.and_then(|e| e.first().copied()) },
+            EditKind::Align => Op::Align {
+                seed: elements.and_then(|e| e.first().copied()),
+            },
         })),
         preview_first: kind.destructive(),
     }
 }
 
 fn update(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
-    let list =
-        [UpdateKind::Property, UpdateKind::Material, UpdateKind::Theta, UpdateKind::Direction, UpdateKind::Vector];
+    let list = [
+        UpdateKind::Property,
+        UpdateKind::Material,
+        UpdateKind::Theta,
+        UpdateKind::Direction,
+        UpdateKind::Vector,
+    ];
     choose(ui, "Change", &mut f.update, &list, |k| match k {
         UpdateKind::Property => "Property".into(),
         UpdateKind::Material => "Material".into(),
@@ -681,12 +984,21 @@ fn update(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
         UpdateKind::Direction => "Material direction".into(),
         UpdateKind::Vector => "Orientation vector".into(),
     });
-    pick(ui, s, "Elements", &mut f.elements, Kind::Element, "element ids");
+    pick(
+        ui,
+        s,
+        "Elements",
+        &mut f.elements,
+        Kind::Element,
+        "element ids",
+    );
     match f.update {
         UpdateKind::Property => property(ui, s, &mut f.pid),
         UpdateKind::Material => {
             let list = titles(s.doc.model.materials.iter().map(|(i, m)| (i, &m.title)));
-            fields::row(ui, "Material", |ui| fields::material_picker(ui, "mesh-material", &mut f.mid, &list));
+            fields::row(ui, "Material", |ui| {
+                fields::material_picker(ui, "mesh-material", &mut f.mid, &list)
+            });
         }
         UpdateKind::Theta => fields::number(ui, "Angle (deg)", &mut f.theta),
         UpdateKind::Direction => fields::vector(ui, "Direction", &mut f.vector),
@@ -694,18 +1006,35 @@ fn update(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
     }
     let (kind, pid, mid, theta) = (f.update, f.pid, f.mid, f.theta);
     let (direction, vector) = (f.vector, f.element.orient);
-    op_of(some(s, &f.elements, Kind::Element, "the elements").map(|elements| match kind {
-        UpdateKind::Property => Op::SetProperty { elements, pid },
-        UpdateKind::Material => Op::SetMaterial { elements, mid },
-        UpdateKind::Theta => Op::Orient { elements, orientation: Orientation::Theta(theta) },
-        UpdateKind::Direction => Op::Orient { elements, orientation: Orientation::Direction(direction) },
-        UpdateKind::Vector => Op::Orient { elements, orientation: Orientation::Vector(vector) },
-    }))
+    op_of(
+        some(s, &f.elements, Kind::Element, "the elements").map(|elements| match kind {
+            UpdateKind::Property => Op::SetProperty { elements, pid },
+            UpdateKind::Material => Op::SetMaterial { elements, mid },
+            UpdateKind::Theta => Op::Orient {
+                elements,
+                orientation: Orientation::Theta(theta),
+            },
+            UpdateKind::Direction => Op::Orient {
+                elements,
+                orientation: Orientation::Direction(direction),
+            },
+            UpdateKind::Vector => Op::Orient {
+                elements,
+                orientation: Orientation::Vector(vector),
+            },
+        }),
+    )
 }
 
 fn renumber(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
-    choose(ui, "Entities", &mut f.what, &Numbered::ALL, |w| w.label().to_string());
-    let list = [RenumberKind::Compress, RenumberKind::Offset, RenumberKind::ByCoordinate];
+    choose(ui, "Entities", &mut f.what, &Numbered::ALL, |w| {
+        w.label().to_string()
+    });
+    let list = [
+        RenumberKind::Compress,
+        RenumberKind::Offset,
+        RenumberKind::ByCoordinate,
+    ];
     choose(ui, "Method", &mut f.renumber, &list, |k| match k {
         RenumberKind::Compress => "Compress in order".into(),
         RenumberKind::Offset => "Add an offset".into(),
@@ -718,16 +1047,29 @@ fn renumber(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
             whole(ui, "Step", &mut f.step, 1);
             if kind == RenumberKind::ByCoordinate {
                 system(ui, s, "Coord Sys", &mut f.cs);
-                let orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+                let orders = [
+                    [0, 1, 2],
+                    [0, 2, 1],
+                    [1, 0, 2],
+                    [1, 2, 0],
+                    [2, 0, 1],
+                    [2, 1, 0],
+                ];
                 choose(ui, "Sort Order", &mut f.sort, &orders, |o| {
-                    o.iter().map(|&a| ["X", "Y", "Z"].get(a).copied().unwrap_or("?")).collect::<Vec<_>>().join(" then ")
+                    o.iter()
+                        .map(|&a| ["X", "Y", "Z"].get(a).copied().unwrap_or("?"))
+                        .collect::<Vec<_>>()
+                        .join(" then ")
                 });
             }
         }
     }
     let method = match f.renumber {
         RenumberKind::Offset => Method::Offset(f.offset as i64),
-        RenumberKind::Compress => Method::Compress { start: f.first, step: f.step },
+        RenumberKind::Compress => Method::Compress {
+            start: f.first,
+            step: f.step,
+        },
         RenumberKind::ByCoordinate => Method::ByCoordinate {
             start: f.first,
             step: f.step,
@@ -736,45 +1078,94 @@ fn renumber(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
             tolerance: s.settings.meshing.tolerance,
         },
     };
-    Buttons { op: Some(Ok(Op::Renumber { what: f.what, subset: None, method })), preview_first: true }
+    Buttons {
+        op: Some(Ok(Op::Renumber {
+            what: f.what,
+            subset: None,
+            method,
+        })),
+        preview_first: true,
+    }
 }
 
 fn delete(ui: &mut egui::Ui, s: &AppState, f: &mut Forms) -> Buttons {
-    pick(ui, s, "Elements", &mut f.delete_elements, Kind::Element, "element ids");
+    pick(
+        ui,
+        s,
+        "Elements",
+        &mut f.delete_elements,
+        Kind::Element,
+        "element ids",
+    );
     pick(ui, s, "Nodes", &mut f.delete_nodes, Kind::Node, "node ids");
     tick(ui, "Delete Dependents", &mut f.delete.cascade);
     tick(ui, "Delete Orphan Nodes", &mut f.delete.orphan_nodes);
     let elements = picked(s, &f.delete_elements, Kind::Element);
     let nodes = picked(s, &f.delete_nodes, Kind::Node);
     let opts = f.delete;
-    let op = elements.and_then(|elements| Ok(Op::Delete { nodes: nodes?, elements, opts }));
-    Buttons { op: Some(op), preview_first: true }
+    let op = elements.and_then(|elements| {
+        Ok(Op::Delete {
+            nodes: nodes?,
+            elements,
+            opts,
+        })
+    });
+    Buttons {
+        op: Some(op),
+        preview_first: true,
+    }
 }
 
 fn quality(ui: &mut egui::Ui, s: &AppState, f: &mut Forms, out: &mut Vec<Command>) -> Buttons {
-    choose(ui, "Contour", &mut f.metric, &Metric::ALL, |m| m.label().to_string());
-    pick(ui, s, "Elements", &mut f.quality_elements, Kind::Element, "all elements");
+    choose(ui, "Contour", &mut f.metric, &Metric::ALL, |m| {
+        m.label().to_string()
+    });
+    pick(
+        ui,
+        s,
+        "Elements",
+        &mut f.quality_elements,
+        Kind::Element,
+        "all elements",
+    );
     if fields::button(ui, "", "Check Quality") {
         let typed = f.quality_elements.trim();
         match or_all(s, typed, Kind::Element) {
-            Ok(elements) => out.push(Command::Mesh(Action::Quality { elements, metric: f.metric })),
+            Ok(elements) => out.push(Command::Mesh(Action::Quality {
+                elements,
+                metric: f.metric,
+            })),
             Err(e) => out.push(Command::Mesh(Action::Problem(e))),
         }
     }
-    Buttons { op: None, preview_first: false }
+    Buttons {
+        op: None,
+        preview_first: false,
+    }
 }
 
 fn check(ui: &mut egui::Ui, s: &AppState, out: &mut Vec<Command>) -> Buttons {
-    fields::fixed(ui, "Tolerance", crate::entity::num(s.settings.meshing.tolerance));
+    fields::fixed(
+        ui,
+        "Tolerance",
+        crate::entity::num(s.settings.meshing.tolerance),
+    );
     for kind in CheckKind::ALL {
         if fields::button(ui, kind.label(), "Check") {
             out.push(Command::Mesh(Action::Check(kind)));
         }
     }
-    Buttons { op: None, preview_first: false }
+    Buttons {
+        op: None,
+        preview_first: false,
+    }
 }
 
-fn options(ui: &mut egui::Ui, s: &AppState, out: &mut Vec<Command>) -> (Buttons, super::settings::MeshSettings) {
+fn options(
+    ui: &mut egui::Ui,
+    s: &AppState,
+    out: &mut Vec<Command>,
+) -> (Buttons, super::settings::MeshSettings) {
     let mut c = s.settings.meshing.clone();
     fields::number(ui, "Merge Tolerance", &mut c.tolerance);
     fields::number(ui, "Weld Tolerance", &mut c.weld_tolerance);
@@ -798,14 +1189,24 @@ fn options(ui: &mut egui::Ui, s: &AppState, out: &mut Vec<Command>) -> (Buttons,
     if fields::button(ui, "Id 0 = next free", "Restore Defaults") {
         out.push(Command::Mesh(Action::RestoreDefaults));
     }
-    (Buttons { op: None, preview_first: false }, c)
+    (
+        Buttons {
+            op: None,
+            preview_first: false,
+        },
+        c,
+    )
 }
 
 fn note(ui: &mut egui::Ui, text: &str) {
     let p = crate::icons::palette(ui.ctx());
     ui.horizontal_wrapped(|ui| {
         ui.add_space(8.0);
-        ui.label(egui::RichText::new(text).small().color(crate::theme::rgb(p.weak)));
+        ui.label(
+            egui::RichText::new(text)
+                .small()
+                .color(crate::theme::rgb(p.weak)),
+        );
     });
 }
 
@@ -849,7 +1250,11 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState, tool: Tool) -> Vec<Command> {
             s.save_settings();
         }
     }
-    if let Some(Buttons { op: Some(op), preview_first }) = buttons {
+    if let Some(Buttons {
+        op: Some(op),
+        preview_first,
+    }) = buttons
+    {
         let ready = match (&op, &s.meshing.preview) {
             (Ok(op), Some(p)) => p.op == *op && p.revision == s.doc.revision(),
             _ => false,
@@ -894,10 +1299,16 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState, tool: Tool) -> Vec<Command> {
             let any = !found.nodes.is_empty() || !found.elements.is_empty();
             ui.horizontal(|ui| {
                 ui.add_space(8.0);
-                if ui.add_enabled(any, egui::Button::new("Select Offenders")).clicked() {
+                if ui
+                    .add_enabled(any, egui::Button::new("Select Offenders"))
+                    .clicked()
+                {
                     out.push(Command::Mesh(Action::SelectFindings));
                 }
-                if ui.add_enabled(any, egui::Button::new("Group Offenders")).clicked() {
+                if ui
+                    .add_enabled(any, egui::Button::new("Group Offenders"))
+                    .clicked()
+                {
                     out.push(Command::Mesh(Action::GroupFindings));
                 }
             });

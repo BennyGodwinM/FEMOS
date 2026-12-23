@@ -21,22 +21,45 @@ pub fn default_extra(kind: ElementKind) -> ElementExtra {
             z_offset: 0.0,
             corner_thickness: None,
         },
-        E::Spring => ElementExtra::Spring { dof_a: 1, dof_b: 1, k: None, ge: 0.0, s: 0.0 },
-        E::Mass => ElementExtra::Mass { cs: 0, mass: 0.0, offset: [0.0; 3], inertia: [0.0; 6] },
-        E::Rigid => ElementExtra::Rigid { dependent_dofs: Dofs::ALL, alpha: 0.0 },
-        E::Interp => ElementExtra::Interp { ref_dofs: Dofs::ALL, terms: Vec::new() },
+        E::Spring => ElementExtra::Spring {
+            dof_a: 1,
+            dof_b: 1,
+            k: None,
+            ge: 0.0,
+            s: 0.0,
+        },
+        E::Mass => ElementExtra::Mass {
+            cs: 0,
+            mass: 0.0,
+            offset: [0.0; 3],
+            inertia: [0.0; 6],
+        },
+        E::Rigid => ElementExtra::Rigid {
+            dependent_dofs: Dofs::ALL,
+            alpha: 0.0,
+        },
+        E::Interp => ElementExtra::Interp {
+            ref_dofs: Dofs::ALL,
+            terms: Vec::new(),
+        },
         _ => ElementExtra::None,
     }
 }
 
 /// The nodes of an interpolation element follow from its reference node and terms.
 fn interp_nodes(reference: Id, terms: &[InterpTerm]) -> Vec<Id> {
-    std::iter::once(reference).chain(terms.iter().flat_map(|t| t.nodes.iter().copied())).collect()
+    std::iter::once(reference)
+        .chain(terms.iter().flat_map(|t| t.nodes.iter().copied()))
+        .collect()
 }
 
 /// The properties an element of this kind can have.
 pub fn properties_for(m: &Model, kind: ElementKind) -> Vec<(u32, String)> {
-    m.properties.values().filter(|p| accepts(kind, &p.data)).map(|p| (p.id, p.title.clone())).collect()
+    m.properties
+        .values()
+        .filter(|p| accepts(kind, &p.data))
+        .map(|p| (p.id, p.title.clone()))
+        .collect()
 }
 
 /// Draws the fields of `e`. A list that cannot be read comes back as the error.
@@ -44,7 +67,10 @@ pub fn fields(ui: &mut eframe::egui::Ui, e: &mut Element, ids: &Ids, m: &Model) 
     let mut bad = None;
     grid(ui, "element", |ui| {
         let exists = m.elements.contains_key(&e.id);
-        let takes_property = !matches!(e.kind, ElementKind::Mass | ElementKind::Rigid | ElementKind::Interp);
+        let takes_property = !matches!(
+            e.kind,
+            ElementKind::Mass | ElementKind::Rigid | ElementKind::Interp
+        );
         if exists || takes_property {
             category(ui, "General");
         }
@@ -54,7 +80,9 @@ pub fn fields(ui: &mut eframe::egui::Ui, e: &mut Element, ids: &Ids, m: &Model) 
         }
         if takes_property || e.pid != 0 {
             let properties = properties_for(m, e.kind);
-            row(ui, "Property", |ui| id_picker(ui, "pid", &mut e.pid, &properties, "0..None"));
+            row(ui, "Property", |ui| {
+                id_picker(ui, "pid", &mut e.pid, &properties, "0..None")
+            });
         }
         category(ui, "Connectivity");
         match e.kind {
@@ -83,7 +111,11 @@ pub fn fields(ui: &mut eframe::egui::Ui, e: &mut Element, ids: &Ids, m: &Model) 
                     row(ui, &format!("Node {}", i + 1), |ui| id_field(ui, n));
                 }
                 if e.nodes.len() == 1 && button(ui, "Node 2", "Add second node") {
-                    let next = m.nodes.keys().find(|n| Some(*n) != e.nodes.first()).copied();
+                    let next = m
+                        .nodes
+                        .keys()
+                        .find(|n| Some(*n) != e.nodes.first())
+                        .copied();
                     e.nodes.extend(next);
                 } else if e.nodes.len() == 2 && button(ui, "", "Ground node 2") {
                     e.nodes.pop();
@@ -100,7 +132,13 @@ pub fn fields(ui: &mut eframe::egui::Ui, e: &mut Element, ids: &Ids, m: &Model) 
     bad
 }
 
-fn extra(ui: &mut eframe::egui::Ui, e: &mut Element, ids: &Ids, m: &Model, bad: &mut Option<String>) {
+fn extra(
+    ui: &mut eframe::egui::Ui,
+    e: &mut Element,
+    ids: &Ids,
+    m: &Model,
+    bad: &mut Option<String>,
+) {
     if e.extra == ElementExtra::None {
         let start = default_extra(e.kind);
         if start != ElementExtra::None {
@@ -115,16 +153,35 @@ fn extra(ui: &mut eframe::egui::Ui, e: &mut Element, ids: &Ids, m: &Model, bad: 
     let mut nodes = None;
     match &mut e.extra {
         ElementExtra::None => {}
-        ElementExtra::Line { orient, offset_a, offset_b, pins_a, pins_b } => {
+        ElementExtra::Line {
+            orient,
+            offset_a,
+            offset_b,
+            pins_a,
+            pins_b,
+        } => {
             category(ui, "Orientation");
             row(ui, "Given by", |ui| {
-                let now = if matches!(orient, Orient::Node(_)) { "Third node" } else { "Vector" };
+                let now = if matches!(orient, Orient::Node(_)) {
+                    "Third node"
+                } else {
+                    "Vector"
+                };
                 combo(ui, "orient", now.into(), |ui| {
                     if ui.selectable_label(now == "Vector", "Vector").clicked() && now != "Vector" {
                         *orient = Orient::Vector([0.0, 1.0, 0.0]);
                     }
-                    if ui.selectable_label(now == "Third node", "Third node").clicked() && now != "Third node" {
-                        let other = m.nodes.keys().find(|n| !e.nodes.contains(n)).copied().unwrap_or(0);
+                    if ui
+                        .selectable_label(now == "Third node", "Third node")
+                        .clicked()
+                        && now != "Third node"
+                    {
+                        let other = m
+                            .nodes
+                            .keys()
+                            .find(|n| !e.nodes.contains(n))
+                            .copied()
+                            .unwrap_or(0);
                         *orient = Orient::Node(other);
                     }
                 });
@@ -139,22 +196,36 @@ fn extra(ui: &mut eframe::egui::Ui, e: &mut Element, ids: &Ids, m: &Model, bad: 
             row(ui, "Releases A", |ui| dofs(ui, pins_a));
             row(ui, "Releases B", |ui| dofs(ui, pins_b));
         }
-        ElementExtra::Shell { material_angle, z_offset, corner_thickness } => {
+        ElementExtra::Shell {
+            material_angle,
+            z_offset,
+            corner_thickness,
+        } => {
             category(ui, "Material orientation");
             row(ui, "Given by", |ui| {
-                let now = if matches!(material_angle, MaterialAngle::Cs(_)) { "Coordinate system" } else { "Angle" };
+                let now = if matches!(material_angle, MaterialAngle::Cs(_)) {
+                    "Coordinate system"
+                } else {
+                    "Angle"
+                };
                 combo(ui, "angle", now.into(), |ui| {
                     if ui.selectable_label(now == "Angle", "Angle").clicked() && now != "Angle" {
                         *material_angle = MaterialAngle::Theta(0.0);
                     }
-                    if ui.selectable_label(now != "Angle", "Coordinate system").clicked() && now == "Angle" {
+                    if ui
+                        .selectable_label(now != "Angle", "Coordinate system")
+                        .clicked()
+                        && now == "Angle"
+                    {
                         *material_angle = MaterialAngle::Cs(0);
                     }
                 });
             });
             match material_angle {
                 MaterialAngle::Theta(t) => number(ui, "Angle (deg)", t),
-                MaterialAngle::Cs(c) => row(ui, "Material CS", |ui| cs_picker(ui, "mcs", c, &ids.coords)),
+                MaterialAngle::Cs(c) => {
+                    row(ui, "Material CS", |ui| cs_picker(ui, "mcs", c, &ids.coords))
+                }
             }
             category(ui, "Thickness");
             number(ui, "Mid-surface offset", z_offset);
@@ -171,7 +242,13 @@ fn extra(ui: &mut eframe::egui::Ui, e: &mut Element, ids: &Ids, m: &Model, bad: 
                 }
             }
         }
-        ElementExtra::Spring { dof_a, dof_b, k, ge, s } => {
+        ElementExtra::Spring {
+            dof_a,
+            dof_b,
+            k,
+            ge,
+            s,
+        } => {
             category(ui, "Spring");
             for (name, d) in [("Dof at end 1", dof_a), ("Dof at end 2", dof_b)] {
                 row(ui, name, |ui| {
@@ -182,14 +259,24 @@ fn extra(ui: &mut eframe::egui::Ui, e: &mut Element, ids: &Ids, m: &Model, bad: 
             number(ui, "Damping", ge);
             number(ui, "Stress coefficient", s);
         }
-        ElementExtra::Mass { cs, mass, offset, inertia } => {
+        ElementExtra::Mass {
+            cs,
+            mass,
+            offset,
+            inertia,
+        } => {
             category(ui, "Mass");
             number(ui, "Mass", mass);
-            row(ui, "Offset CS", |ui| cs_picker(ui, "mass-cs", cs, &ids.coords));
+            row(ui, "Offset CS", |ui| {
+                cs_picker(ui, "mass-cs", cs, &ids.coords)
+            });
             vector(ui, "Offset", offset);
             several(ui, &["I11", "I21", "I22", "I31", "I32", "I33"], inertia);
         }
-        ElementExtra::Rigid { dependent_dofs, alpha } => {
+        ElementExtra::Rigid {
+            dependent_dofs,
+            alpha,
+        } => {
             category(ui, "Rigid");
             row(ui, "Dependent dofs", |ui| dofs(ui, dependent_dofs));
             number(ui, "Thermal expansion", alpha);
@@ -217,7 +304,11 @@ fn extra(ui: &mut eframe::egui::Ui, e: &mut Element, ids: &Ids, m: &Model, bad: 
                 terms.remove(i);
             }
             if button(ui, "", "Add term") {
-                terms.push(InterpTerm { weight: 1.0, dofs: Dofs::TRANSLATIONS, nodes: Vec::new() });
+                terms.push(InterpTerm {
+                    weight: 1.0,
+                    dofs: Dofs::TRANSLATIONS,
+                    nodes: Vec::new(),
+                });
             }
             nodes = Some(interp_nodes(reference, terms));
         }
@@ -228,7 +319,9 @@ fn extra(ui: &mut eframe::egui::Ui, e: &mut Element, ids: &Ids, m: &Model, bad: 
 }
 
 pub fn show(ui: &mut eframe::egui::Ui, cx: &mut Cx<'_>, id: Id) {
-    let Some(before) = cx.doc.model.elements.get(&id).cloned() else { return };
+    let Some(before) = cx.doc.model.elements.get(&id).cloned() else {
+        return;
+    };
     let mut e = before.clone();
     let ids = cx.ids();
     let bad = fields(ui, &mut e, &ids, &cx.doc.model);

@@ -25,13 +25,38 @@ fn exponents() -> (String, String) {
 pub fn fields(def: &CheckDef) -> Vec<Field> {
     let on = |key: &str| def.values.get(key).map(String::as_str) == Some("yes");
     let mut f = vec![
-        Field::choice("Loads", "axis", "Fastener axis (bush: element axis; spring: global)", AXES),
+        Field::choice(
+            "Loads",
+            "axis",
+            "Fastener axis (bush: element axis; spring: global)",
+            AXES,
+        ),
         Field::choice("Loads", "loads", "Fastener loads", LOADS),
-        Field::number("Allowables", "shear_allow", "Shear allowable of one fastener", ""),
-        Field::number("Allowables", "tension_allow", "Tension allowable of one fastener", ""),
-        Field::number("Allowables", "pull_through", "Pull-through allowable (blank: not checked)", ""),
+        Field::number(
+            "Allowables",
+            "shear_allow",
+            "Shear allowable of one fastener",
+            "",
+        ),
+        Field::number(
+            "Allowables",
+            "tension_allow",
+            "Tension allowable of one fastener",
+            "",
+        ),
+        Field::number(
+            "Allowables",
+            "pull_through",
+            "Pull-through allowable (blank: not checked)",
+            "",
+        ),
         Field::number("Interaction", "m", "Exponent on shear ratio", exponents().0),
-        Field::number("Interaction", "n", "Exponent on tension ratio", exponents().1),
+        Field::number(
+            "Interaction",
+            "n",
+            "Exponent on tension ratio",
+            exponents().1,
+        ),
         Field::number("Factors", "fs", "Factor of safety", ""),
         Field::number("Factors", "fitting", "Fitting factor", ""),
         Field::flag("Bearing", "bearing", "Check bearing in the sheet", false),
@@ -83,7 +108,9 @@ pub fn prepare(def: &CheckDef, model: &Model, inputs: &Inputs) -> Result<Fastene
     let mut unit_of = BTreeMap::new();
     let mut used = 0;
     for id in elements {
-        let Some(e) = model.elements.get(&id) else { continue };
+        let Some(e) = model.elements.get(&id) else {
+            continue;
+        };
         let owner = match e.kind {
             ElementKind::Spring => {
                 let mut nodes = e.nodes.clone();
@@ -94,23 +121,41 @@ pub fn prepare(def: &CheckDef, model: &Model, inputs: &Inputs) -> Result<Fastene
             _ => continue,
         };
         used += 1;
-        units.entry(owner).or_insert_with(|| Unit { members: Vec::new() }).members.push(id);
+        units
+            .entry(owner)
+            .or_insert_with(|| Unit {
+                members: Vec::new(),
+            })
+            .members
+            .push(id);
         unit_of.insert(id, owner);
     }
     if units.is_empty() {
-        return Err("the selection holds no spring, bush, bar or rod elements to treat as fasteners".into());
+        return Err(
+            "the selection holds no spring, bush, bar or rod elements to treat as fasteners".into(),
+        );
     }
     let mut warnings = BTreeSet::new();
     if used < total {
         warnings.insert(format!("{} selected element(s) are not spring, bush, bar or rod elements and are not fasteners.", total - used));
     }
-    let mut allow = FastenerAllowables::new(inputs.positive("shear_allow")?, inputs.positive("tension_allow")?);
+    let mut allow = FastenerAllowables::new(
+        inputs.positive("shear_allow")?,
+        inputs.positive("tension_allow")?,
+    );
     allow.pull_through = inputs.opt_positive("pull_through")?;
     allow.shear_exponent = inputs.positive("m")?;
     allow.tension_exponent = inputs.positive("n")?;
-    let factors = Factors { safety: inputs.positive("fs")?, fitting: inputs.positive("fitting")? };
+    let factors = Factors {
+        safety: inputs.positive("fs")?,
+        fitting: inputs.positive("fitting")?,
+    };
     let bearing = if inputs.flag("bearing") {
-        Some((inputs.positive("diameter")?, inputs.positive("thickness")?, inputs.positive("bearing_allow")?))
+        Some((
+            inputs.positive("diameter")?,
+            inputs.positive("thickness")?,
+            inputs.positive("bearing_allow")?,
+        ))
     } else {
         None
     };
@@ -128,7 +173,10 @@ pub fn prepare(def: &CheckDef, model: &Model, inputs: &Inputs) -> Result<Fastene
         model: model.clone(),
         units,
         unit_of,
-        axis: AXES.iter().position(|a| *a == inputs.text("axis")).unwrap_or(0),
+        axis: AXES
+            .iter()
+            .position(|a| *a == inputs.text("axis"))
+            .unwrap_or(0),
         group,
         allow,
         factors,
@@ -146,7 +194,11 @@ impl Fastener {
         // The two directions across the axis, in order.
         let across = [(self.axis + 1) % 3, (self.axis + 2) % 3];
         for &id in members {
-            let e = self.model.elements.get(&id).ok_or("the element is not in the model")?;
+            let e = self
+                .model
+                .elements
+                .get(&id)
+                .ok_or("the element is not in the model")?;
             match e.kind {
                 ElementKind::Bush => {
                     let mut v = [0.0; 3];
@@ -164,7 +216,9 @@ impl Fastener {
                 }
                 ElementKind::Rod => {
                     f.tension += value(r, names::ROD_AXIAL_FORCE, id)?;
-                    self.warnings.insert("Rod elements carry no shear: only their tension is checked.".into());
+                    self.warnings.insert(
+                        "Rod elements carry no shear: only their tension is checked.".into(),
+                    );
                 }
                 ElementKind::Spring => {
                     let dof = match e.extra {
@@ -182,7 +236,12 @@ impl Fastener {
                             }
                         }
                         4..=6 => {}
-                        _ => return Err("a spring with no direction cannot be split into shear and tension".into()),
+                        _ => {
+                            return Err(
+                                "a spring with no direction cannot be split into shear and tension"
+                                    .into(),
+                            )
+                        }
                     }
                 }
                 _ => {}
@@ -195,7 +254,11 @@ impl Fastener {
     /// fastener.
     fn group_axes(&mut self) -> Result<[V3; 3], String> {
         let (&first, _) = self.units.iter().next().ok_or("there are no fasteners")?;
-        let e = self.model.elements.get(&first).ok_or("the element is not in the model")?;
+        let e = self
+            .model
+            .elements
+            .get(&first)
+            .ok_or("the element is not in the model")?;
         let unit = |i: usize| std::array::from_fn(|k| f64::from(u8::from(k == i)));
         let across = [(self.axis + 1) % 3, (self.axis + 2) % 3];
         if e.kind == ElementKind::Spring {
@@ -220,26 +283,50 @@ impl Fastener {
         let mut at = Vec::new();
         let mut forces = Vec::new();
         for &id in &ids {
-            let e = self.model.elements.get(&id).ok_or("the element is not in the model")?;
-            let p: Vec<V3> = e.nodes.iter().filter_map(|n| self.geometry.positions.get(n).copied()).collect();
+            let e = self
+                .model
+                .elements
+                .get(&id)
+                .ok_or("the element is not in the model")?;
+            let p: Vec<V3> = e
+                .nodes
+                .iter()
+                .filter_map(|n| self.geometry.positions.get(n).copied())
+                .collect();
             if p.is_empty() {
                 return Err(format!("fastener {id} has no positioned node"));
             }
             let n = p.len() as f64;
             let mid: V3 = std::array::from_fn(|k| p.iter().map(|v| v[k]).sum::<f64>() / n);
             at.push(mid);
-            forces.push(self.force(r, id).map_err(|w| format!("fastener {id}: {w}"))?);
+            forces.push(
+                self.force(r, id)
+                    .map_err(|w| format!("fastener {id}: {w}"))?,
+            );
         }
         let flat: Vec<[f64; 2]> = at.iter().map(|p| [dot(*p, e1), dot(*p, e2)]).collect();
         let count = flat.len() as f64;
-        let centre = [flat.iter().map(|p| p[0]).sum::<f64>() / count, flat.iter().map(|p| p[1]).sum::<f64>() / count];
+        let centre = [
+            flat.iter().map(|p| p[0]).sum::<f64>() / count,
+            flat.iter().map(|p| p[1]).sum::<f64>() / count,
+        ];
         let height: Vec<f64> = at.iter().map(|p| dot(*p, cross(e1, e2))).collect();
-        let spread = height.iter().copied().fold(f64::NEG_INFINITY, f64::max) - height.iter().copied().fold(f64::INFINITY, f64::min);
-        let size = at.iter().map(|p| dot(sub(*p, at[0]), sub(*p, at[0])).sqrt()).fold(0.0, f64::max);
+        let spread = height.iter().copied().fold(f64::NEG_INFINITY, f64::max)
+            - height.iter().copied().fold(f64::INFINITY, f64::min);
+        let size = at
+            .iter()
+            .map(|p| dot(sub(*p, at[0]), sub(*p, at[0])).sqrt())
+            .fold(0.0, f64::max);
         if spread > 0.01 * size {
-            self.warnings.insert("The fasteners do not lie in one plane: they were projected onto the faying plane.".into());
+            self.warnings.insert(
+                "The fasteners do not lie in one plane: they were projected onto the faying plane."
+                    .into(),
+            );
         }
-        let mut load = GroupLoad { point: [centre[0], centre[1], 0.0], ..GroupLoad::default() };
+        let mut load = GroupLoad {
+            point: [centre[0], centre[1], 0.0],
+            ..GroupLoad::default()
+        };
         for (p, f) in flat.iter().zip(&forces) {
             let arm = [p[0] - centre[0], p[1] - centre[1]];
             let v = [f.shear[0], f.shear[1], f.tension];
@@ -251,19 +338,40 @@ impl Fastener {
             load.moment[2] += arm[0] * v[1] - arm[1] * v[0];
         }
         if dot(cross(e1, e2), et) < 0.0 {
-            self.warnings.insert("The group axes are left-handed; check the fastener axis choice.".into());
+            self.warnings
+                .insert("The group axes are left-handed; check the fastener axis choice.".into());
         }
-        let pattern: Vec<GroupFastener> = flat.iter().map(|p| GroupFastener::new(p[0], p[1])).collect();
+        let pattern: Vec<GroupFastener> = flat
+            .iter()
+            .map(|p| GroupFastener::new(p[0], p[1]))
+            .collect();
         let g = solve_bolt_group(&pattern, &load).map_err(|e| e.to_string())?;
-        Ok(ids.iter().zip(&g.shares).map(|(&id, s)| (id, Force { shear: s.shear, tension: s.tension })).collect())
+        Ok(ids
+            .iter()
+            .zip(&g.shares)
+            .map(|(&id, s)| {
+                (
+                    id,
+                    Force {
+                        shear: s.shear,
+                        tension: s.tension,
+                    },
+                )
+            })
+            .collect())
     }
 }
 
 impl Evaluator for Fastener {
     fn entities(&mut self, set: u32, r: &ResultSet) -> Result<(Location, Vec<Id>), String> {
-        let has = [BUSH[0], names::BAR_AXIAL_FORCE, names::ROD_AXIAL_FORCE, names::SPRING_FORCE]
-            .iter()
-            .any(|n| r.vector(n).is_some());
+        let has = [
+            BUSH[0],
+            names::BAR_AXIAL_FORCE,
+            names::ROD_AXIAL_FORCE,
+            names::SPRING_FORCE,
+        ]
+        .iter()
+        .any(|n| r.vector(n).is_some());
         if !has {
             return Err("it holds no bush, bar, rod or spring forces".into());
         }
@@ -274,20 +382,36 @@ impl Evaluator for Fastener {
         Ok((Location::Element, self.unit_of.keys().copied().collect()))
     }
 
-    fn eval(&mut self, set: u32, r: &ResultSet, id: Id, trail: Option<&mut Trail>) -> Result<Eval, String> {
+    fn eval(
+        &mut self,
+        set: u32,
+        r: &ResultSet,
+        id: Id,
+        trail: Option<&mut Trail>,
+    ) -> Result<Eval, String> {
         let unit = *self.unit_of.get(&id).ok_or("not a fastener")?;
         let own = self.force(r, unit)?;
         let used = if self.group {
-            *self.shares.get(&set).and_then(|s| s.get(&unit)).ok_or("no share for this fastener")?
+            *self
+                .shares
+                .get(&set)
+                .and_then(|s| s.get(&unit))
+                .ok_or("no share for this fastener")?
         } else {
             own
         };
-        let loads = FastenerLoads { shear: used.shear, tension: used.tension };
+        let loads = FastenerLoads {
+            shear: used.shear,
+            tension: used.tension,
+        };
         let c = check_fastener(&loads, &self.allow, self.factors).map_err(|e| e.to_string())?;
         let factor = self.factors.safety * self.factors.fitting;
         let mut margin = c.margin.unwrap_or(f64::INFINITY);
         let mut ratio = c.strength_ratio.map_or(f64::INFINITY, |s| s * factor);
-        let (rs, rt) = (c.shear_resultant / self.allow.shear, c.tension / self.allow.tension);
+        let (rs, rt) = (
+            c.shear_resultant / self.allow.shear,
+            c.tension / self.allow.tension,
+        );
         let mut index = rs.powf(self.allow.shear_exponent) + rt.powf(self.allow.tension_exponent);
         let mut mode = match (rs > 0.0, rt > 0.0) {
             (true, true) => "Shear-tension interaction",
@@ -301,7 +425,8 @@ impl Evaluator for Fastener {
         }
         let mut bear = None;
         if let Some((d, t, allowable)) = self.bearing {
-            let b = bearing(c.shear_resultant, d, t, allowable, self.factors).map_err(|e| e.to_string())?;
+            let b = bearing(c.shear_resultant, d, t, allowable, self.factors)
+                .map_err(|e| e.to_string())?;
             if let Some(m) = b.margin.filter(|m| *m < margin) {
                 (margin, ratio, mode) = (m, (m + 1.0) * factor, "Bearing");
                 index = b.stress / allowable;
@@ -311,11 +436,28 @@ impl Evaluator for Fastener {
         if let Some(t) = trail {
             t.head("Loads");
             t.text("Output set", format!("{set} {}", r.title));
-            let members = self.units.get(&unit).map(|u| u.members.clone()).unwrap_or_default();
-            t.text("Elements of this fastener", members.iter().map(Id::to_string).collect::<Vec<_>>().join(", "));
-            t.list("Element shear 1, shear 2, tension", &[own.shear[0], own.shear[1], own.tension]);
+            let members = self
+                .units
+                .get(&unit)
+                .map(|u| u.members.clone())
+                .unwrap_or_default();
+            t.text(
+                "Elements of this fastener",
+                members
+                    .iter()
+                    .map(Id::to_string)
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            );
+            t.list(
+                "Element shear 1, shear 2, tension",
+                &[own.shear[0], own.shear[1], own.tension],
+            );
             if self.group {
-                t.list("Rigid-plate share: shear 1, shear 2, tension", &[used.shear[0], used.shear[1], used.tension]);
+                t.list(
+                    "Rigid-plate share: shear 1, shear 2, tension",
+                    &[used.shear[0], used.shear[1], used.tension],
+                );
             }
             t.num("Shear resultant", c.shear_resultant);
             t.num("Tension (compression taken as zero)", c.tension);
@@ -348,7 +490,14 @@ impl Evaluator for Fastener {
             t.num("Margin of safety", margin);
             t.text("Governing", mode);
         }
-        Ok(Eval { margin, ratio, index, ply: 0, mode, place: "Fastener" })
+        Ok(Eval {
+            margin,
+            ratio,
+            index,
+            ply: 0,
+            mode,
+            place: "Fastener",
+        })
     }
 
     fn warnings(&self) -> Vec<String> {

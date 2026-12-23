@@ -128,7 +128,14 @@ struct ResultsBody {
 /// Writes `model` to `path`. The file is written beside the target and then
 /// renamed over it, so a failed save leaves an existing file untouched.
 pub fn save(model: &Model, path: &std::path::Path) -> Result<(), IoError> {
-    write(&ModelFile { format: MODEL_FORMAT, version: VERSION, model }, path)
+    write(
+        &ModelFile {
+            format: MODEL_FORMAT,
+            version: VERSION,
+            model,
+        },
+        path,
+    )
 }
 
 /// Reads a model written by [`save`], of this or an older version.
@@ -138,7 +145,14 @@ pub fn load(path: &std::path::Path) -> Result<Model, IoError> {
 
 /// Writes `results` to `path`, in the same way as [`save`].
 pub fn save_results(results: &Results, path: &Path) -> Result<(), IoError> {
-    write(&ResultsFile { format: RESULTS_FORMAT, version: VERSION, results }, path)
+    write(
+        &ResultsFile {
+            format: RESULTS_FORMAT,
+            version: VERSION,
+            results,
+        },
+        path,
+    )
 }
 
 /// Reads results written by [`save_results`].
@@ -148,15 +162,23 @@ pub fn load_results(path: &Path) -> Result<Results, IoError> {
 
 fn write<T: Serialize>(value: &T, path: &Path) -> Result<(), IoError> {
     if !all_finite(value) {
-        return Err(IoError::NotFinite { path: path.to_path_buf() });
+        return Err(IoError::NotFinite {
+            path: path.to_path_buf(),
+        });
     }
-    let file_error = |source| IoError::File { path: path.to_path_buf(), source };
+    let file_error = |source| IoError::File {
+        path: path.to_path_buf(),
+        source,
+    };
     let mut name = path.file_name().unwrap_or_default().to_os_string();
     name.push(format!(".{}.tmp", std::process::id()));
     let temp = path.with_file_name(name);
     let written = (|| {
         let mut out = BufWriter::new(fs::File::create(&temp).map_err(file_error)?);
-        serde_json::to_writer(&mut out, value).map_err(|source| IoError::Json { path: path.to_path_buf(), source })?;
+        serde_json::to_writer(&mut out, value).map_err(|source| IoError::Json {
+            path: path.to_path_buf(),
+            source,
+        })?;
         out.flush().map_err(file_error)?;
         out.get_ref().sync_all().map_err(file_error)?;
         drop(out);
@@ -170,16 +192,30 @@ fn write<T: Serialize>(value: &T, path: &Path) -> Result<(), IoError> {
 }
 
 fn read<T: DeserializeOwned>(path: &Path, expected: &'static str) -> Result<T, IoError> {
-    let text = fs::read_to_string(path).map_err(|source| IoError::File { path: path.to_path_buf(), source })?;
+    let text = fs::read_to_string(path).map_err(|source| IoError::File {
+        path: path.to_path_buf(),
+        source,
+    })?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-    let json_error = |source| IoError::Json { path: path.to_path_buf(), source };
+    let json_error = |source| IoError::Json {
+        path: path.to_path_buf(),
+        source,
+    };
     let header: Header = serde_json::from_str(text).map_err(json_error)?;
     if header.format.as_deref() != Some(expected) {
-        return Err(IoError::Format { path: path.to_path_buf(), expected, found: header.format });
+        return Err(IoError::Format {
+            path: path.to_path_buf(),
+            expected,
+            found: header.format,
+        });
     }
     match header.version {
         Some(v) if v <= VERSION => serde_json::from_str(text).map_err(json_error),
-        found => Err(IoError::Version { path: path.to_path_buf(), found, supported: VERSION }),
+        found => Err(IoError::Version {
+            path: path.to_path_buf(),
+            found,
+            supported: VERSION,
+        }),
     }
 }
 
@@ -210,7 +246,14 @@ mod tests {
         for i in 1..2000u32 {
             let x = f64::from(i);
             let xyz = [x.sqrt() * 1e-7, x.ln() * 1e22, 1.0 / (x + 0.1)];
-            model.nodes.insert(i, crate::types::Node { id: i, xyz, ..Default::default() });
+            model.nodes.insert(
+                i,
+                crate::types::Node {
+                    id: i,
+                    xyz,
+                    ..Default::default()
+                },
+            );
         }
         save(&model, &path).unwrap();
         assert_eq!(load(&path).unwrap(), model);
@@ -238,12 +281,24 @@ mod tests {
         assert!(matches!(check("not json"), Err(IoError::Json { .. })));
         let e = check(r#"{"format":"other","version":1,"model":{}}"#).unwrap_err();
         assert!(e.to_string().contains("\"other\""), "{e}");
-        assert!(matches!(check(r#"{"model":{}}"#), Err(IoError::Format { found: None, .. })));
+        assert!(matches!(
+            check(r#"{"model":{}}"#),
+            Err(IoError::Format { found: None, .. })
+        ));
         let e = check(r#"{"format":"stressfield-model","version":2,"model":{}}"#).unwrap_err();
         assert!(e.to_string().contains("newer"), "{e}");
-        assert!(matches!(check(r#"{"format":"stressfield-model","model":{}}"#), Err(IoError::Version { .. })));
-        assert!(matches!(check(r#"{"format":"stressfield-model","version":1}"#), Err(IoError::Json { .. })));
-        assert_eq!(check(r#"{"format":"stressfield-model","version":0,"model":{}}"#).unwrap(), Model::default());
+        assert!(matches!(
+            check(r#"{"format":"stressfield-model","model":{}}"#),
+            Err(IoError::Version { .. })
+        ));
+        assert!(matches!(
+            check(r#"{"format":"stressfield-model","version":1}"#),
+            Err(IoError::Json { .. })
+        ));
+        assert_eq!(
+            check(r#"{"format":"stressfield-model","version":0,"model":{}}"#).unwrap(),
+            Model::default()
+        );
     }
 
     #[test]
@@ -253,8 +308,14 @@ mod tests {
         save(&Model::default(), &path).unwrap();
         for bad in [f64::NAN, f64::INFINITY] {
             let mut model = every_variant_model();
-            model.load_combinations.values_mut().for_each(|c| c.scale = bad);
-            assert!(matches!(save(&model, &path), Err(IoError::NotFinite { .. })));
+            model
+                .load_combinations
+                .values_mut()
+                .for_each(|c| c.scale = bad);
+            assert!(matches!(
+                save(&model, &path),
+                Err(IoError::NotFinite { .. })
+            ));
         }
         assert_eq!(load(&path).unwrap(), Model::default());
     }

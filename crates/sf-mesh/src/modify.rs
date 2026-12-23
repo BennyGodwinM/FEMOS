@@ -16,8 +16,15 @@ pub fn set_property(model: &mut Model, elements: &[Id], pid: Id) -> Result<Repor
     let mut report = Report::default();
     let mut unsuited = 0usize;
     for id in ids {
-        let Some(e) = model.elements.get_mut(&id) else { continue };
-        if pid != 0 && !model.properties.get(&pid).is_some_and(|p| property_fits(e.kind, &p.data)) {
+        let Some(e) = model.elements.get_mut(&id) else {
+            continue;
+        };
+        if pid != 0
+            && !model
+                .properties
+                .get(&pid)
+                .is_some_and(|p| property_fits(e.kind, &p.data))
+        {
             unsuited += 1;
         } else if e.pid != pid {
             e.pid = pid;
@@ -25,7 +32,9 @@ pub fn set_property(model: &mut Model, elements: &[Id], pid: Id) -> Result<Repor
         }
     }
     if unsuited > 0 {
-        report.warn(format!("{unsuited} element(s) are of a kind property {pid} does not suit and were left."));
+        report.warn(format!(
+            "{unsuited} element(s) are of a kind property {pid} does not suit and were left."
+        ));
     }
     Ok(report)
 }
@@ -37,7 +46,12 @@ fn set_material_of(data: &mut PropertyData, mid: Id) {
         | PropertyData::Beam { mid: m, .. }
         | PropertyData::Solid { mid: m, .. }
         | PropertyData::Shear { mid: m, .. } => *m = mid,
-        PropertyData::Shell { mid: m, mid_bend, mid_shear, .. } => {
+        PropertyData::Shell {
+            mid: m,
+            mid_bend,
+            mid_shear,
+            ..
+        } => {
             *m = mid;
             for slot in [mid_bend, mid_shear].into_iter().flatten() {
                 *slot = mid;
@@ -50,35 +64,59 @@ fn set_material_of(data: &mut PropertyData, mid: Id) {
 
 /// Changes the material of the chosen elements. A property also used by other
 /// elements is copied first, so that those keep their material.
-pub fn set_material(model: &mut Model, elements: &[Id], mid: Id, rules: &IdRules) -> Result<Report> {
+pub fn set_material(
+    model: &mut Model,
+    elements: &[Id],
+    mid: Id,
+    rules: &IdRules,
+) -> Result<Report> {
     let ids: HashSet<Id> = elements_in(model, Some(elements))?.into_iter().collect();
     if !model.materials.contains_key(&mid) {
         return Err(MeshError::Missing("material", mid));
     }
-    let pids: BTreeSet<Id> = ids.iter().filter_map(|i| model.elements.get(i)).map(|e| e.pid).filter(|p| *p != 0).collect();
+    let pids: BTreeSet<Id> = ids
+        .iter()
+        .filter_map(|i| model.elements.get(i))
+        .map(|e| e.pid)
+        .filter(|p| *p != 0)
+        .collect();
     let mut report = Report::default();
     let mut alloc = Alloc::new(&model.properties, rules.property, "property");
     alloc.room(&model.properties, pids.len() as u64)?;
     for pid in pids {
-        let Some(p) = model.properties.get(&pid) else { continue };
+        let Some(p) = model.properties.get(&pid) else {
+            continue;
+        };
         let mut changed = p.clone();
         set_material_of(&mut changed.data, mid);
         if changed == *p {
             continue;
         }
-        if model.elements.values().any(|e| e.pid == pid && !ids.contains(&e.id)) {
+        if model
+            .elements
+            .values()
+            .any(|e| e.pid == pid && !ids.contains(&e.id))
+        {
             let new = alloc.take(&model.properties)?;
             changed.id = new;
             changed.title = format!("{} (material {mid})", changed.title);
             model.properties.insert(new, changed);
             report.created_properties.push(new);
-            for e in model.elements.values_mut().filter(|e| e.pid == pid && ids.contains(&e.id)) {
+            for e in model
+                .elements
+                .values_mut()
+                .filter(|e| e.pid == pid && ids.contains(&e.id))
+            {
                 e.pid = new;
                 report.changed_elements.push(e.id);
             }
         } else {
             model.properties.insert(pid, changed);
-            report.changed_elements.extend(ids.iter().copied().filter(|i| model.elements.get(i).is_some_and(|e| e.pid == pid)));
+            report.changed_elements.extend(
+                ids.iter()
+                    .copied()
+                    .filter(|i| model.elements.get(i).is_some_and(|e| e.pid == pid)),
+            );
         }
     }
     report.changed_elements.sort_unstable();
@@ -101,7 +139,11 @@ pub enum Orientation {
     Vector(V3),
 }
 
-pub fn set_orientation(model: &mut Model, elements: &[Id], orientation: &Orientation) -> Result<Report> {
+pub fn set_orientation(
+    model: &mut Model,
+    elements: &[Id],
+    orientation: &Orientation,
+) -> Result<Report> {
     let ids = elements_in(model, Some(elements))?;
     let geo = Geo::new(model);
     match orientation {
@@ -116,7 +158,9 @@ pub fn set_orientation(model: &mut Model, elements: &[Id], orientation: &Orienta
     let mut along = 0usize;
     let mut changed = Vec::new();
     for id in ids {
-        let Some(e) = model.elements.get(&id) else { continue };
+        let Some(e) = model.elements.get(&id) else {
+            continue;
+        };
         let mut c = e.clone();
         match (orientation, &mut c.extra) {
             (Orientation::Theta(t), ElementExtra::Shell { material_angle, .. }) => {
@@ -132,7 +176,9 @@ pub fn set_orientation(model: &mut Model, elements: &[Id], orientation: &Orienta
                     None => along += 1,
                 }
             }
-            (Orientation::Vector(v), ElementExtra::Line { orient, .. }) => *orient = Orient::Vector(*v),
+            (Orientation::Vector(v), ElementExtra::Line { orient, .. }) => {
+                *orient = Orient::Vector(*v)
+            }
             _ => {}
         }
         if c != *e {
@@ -144,7 +190,9 @@ pub fn set_orientation(model: &mut Model, elements: &[Id], orientation: &Orienta
         model.elements.insert(e.id, e);
     }
     if along > 0 {
-        report.warn(format!("{along} shell(s) lie across the direction and were left."));
+        report.warn(format!(
+            "{along} shell(s) lie across the direction and were left."
+        ));
     }
     Ok(report)
 }
@@ -199,7 +247,13 @@ pub enum Method {
     /// Sorted by position (nodes) or centroid (elements) in system `cs`;
     /// `order` lists the axes, most significant first. Coordinates within
     /// `tolerance` count as equal.
-    ByCoordinate { start: Id, step: Id, cs: Id, order: [usize; 3], tolerance: f64 },
+    ByCoordinate {
+        start: Id,
+        step: Id,
+        cs: Id,
+        order: [usize; 3],
+        tolerance: f64,
+    },
 }
 
 fn map_of<T>(model_map: &BTreeMap<Id, T>) -> Vec<Id> {
@@ -213,7 +267,12 @@ fn existing(model: &Model, what: Numbered) -> BTreeSet<Id> {
         Numbered::Properties => model.properties.keys().copied().collect(),
         Numbered::Materials => model.materials.keys().copied().collect(),
         Numbered::CoordSystems => model.coord_systems.keys().copied().collect(),
-        Numbered::LoadSets => model.load_sets.keys().chain(model.load_combinations.keys()).copied().collect(),
+        Numbered::LoadSets => model
+            .load_sets
+            .keys()
+            .chain(model.load_combinations.keys())
+            .copied()
+            .collect(),
         Numbered::ConstraintSets => model.constraint_sets.keys().copied().collect(),
         Numbered::Groups => map_of(&model.groups).into_iter().collect(),
     }
@@ -237,10 +296,14 @@ fn references(model: &mut Model, what: Numbered, f: &mut dyn FnMut(&mut Id)) {
             for e in model.elements.values_mut() {
                 e.nodes.iter_mut().for_each(&mut *f);
                 match &mut e.extra {
-                    ElementExtra::Line { orient: Orient::Node(n), .. } => f(n),
-                    ElementExtra::Interp { terms, .. } => {
-                        terms.iter_mut().flat_map(|t| &mut t.nodes).for_each(&mut *f)
-                    }
+                    ElementExtra::Line {
+                        orient: Orient::Node(n),
+                        ..
+                    } => f(n),
+                    ElementExtra::Interp { terms, .. } => terms
+                        .iter_mut()
+                        .flat_map(|t| &mut t.nodes)
+                        .for_each(&mut *f),
                     _ => {}
                 }
             }
@@ -251,7 +314,9 @@ fn references(model: &mut Model, what: Numbered, f: &mut dyn FnMut(&mut Id)) {
                     | Load::NodalTemperature { node, .. }
                     | Load::EnforcedDisplacement { node, .. }
                     | Load::RotationalVelocity { node, .. } => f(node),
-                    Load::Pressure { face: Some((a, b)), .. } => {
+                    Load::Pressure {
+                        face: Some((a, b)), ..
+                    } => {
                         f(a);
                         // A zero second node (wedge and tetra faces) is not a node.
                         if *b != 0 {
@@ -263,7 +328,10 @@ fn references(model: &mut Model, what: Numbered, f: &mut dyn FnMut(&mut Id)) {
             }
             for s in model.constraint_sets.values_mut() {
                 s.spcs.iter_mut().for_each(|c| f(&mut c.node));
-                s.equations.iter_mut().flat_map(|e| &mut e.terms).for_each(|t| f(&mut t.0));
+                s.equations
+                    .iter_mut()
+                    .flat_map(|e| &mut e.terms)
+                    .for_each(|t| f(&mut t.0));
             }
             for g in model.groups.values_mut() {
                 set(&mut g.nodes, f);
@@ -288,11 +356,22 @@ fn references(model: &mut Model, what: Numbered, f: &mut dyn FnMut(&mut Id)) {
                     | PropertyData::Beam { mid, .. }
                     | PropertyData::Solid { mid, .. }
                     | PropertyData::Shear { mid, .. } => f(mid),
-                    PropertyData::Shell { mid, mid_bend, mid_shear, mid_coupling, .. } => {
+                    PropertyData::Shell {
+                        mid,
+                        mid_bend,
+                        mid_shear,
+                        mid_coupling,
+                        ..
+                    } => {
                         f(mid);
-                        [mid_bend, mid_shear, mid_coupling].into_iter().flatten().for_each(&mut *f);
+                        [mid_bend, mid_shear, mid_coupling]
+                            .into_iter()
+                            .flatten()
+                            .for_each(&mut *f);
                     }
-                    PropertyData::Laminate { plies, .. } => plies.iter_mut().for_each(|p| f(&mut p.mid)),
+                    PropertyData::Laminate { plies, .. } => {
+                        plies.iter_mut().for_each(|p| f(&mut p.mid))
+                    }
                     PropertyData::Spring { .. } | PropertyData::Bush { .. } => {}
                 }
             }
@@ -302,16 +381,26 @@ fn references(model: &mut Model, what: Numbered, f: &mut dyn FnMut(&mut Id)) {
                 f(&mut n.cs);
                 f(&mut n.out_cs);
             });
-            model.coord_systems.values_mut().for_each(|c| f(&mut c.ref_cs));
+            model
+                .coord_systems
+                .values_mut()
+                .for_each(|c| f(&mut c.ref_cs));
             for e in model.elements.values_mut() {
                 match &mut e.extra {
-                    ElementExtra::Shell { material_angle: MaterialAngle::Cs(c), .. } => f(c),
+                    ElementExtra::Shell {
+                        material_angle: MaterialAngle::Cs(c),
+                        ..
+                    } => f(c),
                     ElementExtra::Mass { cs, .. } => f(cs),
                     _ => {}
                 }
             }
             for p in model.properties.values_mut() {
-                if let PropertyData::Solid { material_cs: Some(c), .. } = &mut p.data {
+                if let PropertyData::Solid {
+                    material_cs: Some(c),
+                    ..
+                } = &mut p.data
+                {
                     f(c);
                 }
             }
@@ -321,7 +410,10 @@ fn references(model: &mut Model, what: Numbered, f: &mut dyn FnMut(&mut Id)) {
                     | Load::Moment { cs, .. }
                     | Load::Gravity { cs, .. }
                     | Load::RotationalVelocity { cs, .. }
-                    | Load::Pressure { direction: Some((cs, _)), .. } => f(cs),
+                    | Load::Pressure {
+                        direction: Some((cs, _)),
+                        ..
+                    } => f(cs),
                     _ => {}
                 }
             }
@@ -331,12 +423,18 @@ fn references(model: &mut Model, what: Numbered, f: &mut dyn FnMut(&mut Id)) {
                 c.terms.iter_mut().for_each(|t| f(&mut t.1));
             }
             for s in model.analyses.values_mut().flat_map(|a| &mut a.subcases) {
-                [&mut s.load_set, &mut s.temperature_set].into_iter().flatten().for_each(&mut *f);
+                [&mut s.load_set, &mut s.temperature_set]
+                    .into_iter()
+                    .flatten()
+                    .for_each(&mut *f);
             }
         }
         N::ConstraintSets => {
             for s in model.analyses.values_mut().flat_map(|a| &mut a.subcases) {
-                [&mut s.constraint_set, &mut s.mpc_set].into_iter().flatten().for_each(&mut *f);
+                [&mut s.constraint_set, &mut s.mpc_set]
+                    .into_iter()
+                    .flatten()
+                    .for_each(&mut *f);
             }
         }
         N::Groups => {}
@@ -355,7 +453,12 @@ fn rekey<T>(map: &mut BTreeMap<Id, T>, ids: &BTreeMap<Id, Id>, set_id: impl Fn(&
 }
 
 /// The order and new id of each entity to renumber.
-fn numbering(model: &Model, what: Numbered, subset: Option<&[Id]>, method: &Method) -> Result<BTreeMap<Id, Id>> {
+fn numbering(
+    model: &Model,
+    what: Numbered,
+    subset: Option<&[Id]>,
+    method: &Method,
+) -> Result<BTreeMap<Id, Id>> {
     let all = existing(model, what);
     let mut ids: Vec<Id> = match subset {
         None => all.iter().copied().collect(),
@@ -367,7 +470,13 @@ fn numbering(model: &Model, what: Numbered, subset: Option<&[Id]>, method: &Meth
             s.into_iter().collect()
         }
     };
-    if let Method::ByCoordinate { cs, order, tolerance, .. } = *method {
+    if let Method::ByCoordinate {
+        cs,
+        order,
+        tolerance,
+        ..
+    } = *method
+    {
         let geo = Geo::new(model);
         geo.has_cs(cs)?;
         if !(tolerance.is_finite() && tolerance >= 0.0) || order.iter().any(|a| *a > 2) {
@@ -378,7 +487,10 @@ fn numbering(model: &Model, what: Numbered, subset: Option<&[Id]>, method: &Meth
             let p = match what {
                 Numbered::Nodes => geo.pos(model, id)?,
                 Numbered::Elements => {
-                    let e = model.elements.get(&id).ok_or(MeshError::Missing("element", id))?;
+                    let e = model
+                        .elements
+                        .get(&id)
+                        .ok_or(MeshError::Missing("element", id))?;
                     mean(&geo.points(model, &e.nodes)?)
                 }
                 _ => return invalid("only nodes and elements can be sorted by coordinate"),
@@ -406,9 +518,15 @@ fn numbering(model: &Model, what: Numbered, subset: Option<&[Id]>, method: &Meth
     match *method {
         Method::Offset(by) => {
             for &id in &ids {
-                let new = i64::from(id).checked_add(by).and_then(|v| Id::try_from(v).ok()).filter(|v| *v > 0);
+                let new = i64::from(id)
+                    .checked_add(by)
+                    .and_then(|v| Id::try_from(v).ok())
+                    .filter(|v| *v > 0);
                 let new = new.ok_or_else(|| {
-                    MeshError::Ids(format!("offsetting id {id} by {by} leaves the range of ids (1 to {})", Id::MAX))
+                    MeshError::Ids(format!(
+                        "offsetting id {id} by {by} leaves the range of ids (1 to {})",
+                        Id::MAX
+                    ))
                 })?;
                 map.insert(id, new);
             }
@@ -419,7 +537,9 @@ fn numbering(model: &Model, what: Numbered, subset: Option<&[Id]>, method: &Meth
             }
             let mut next = Some(start);
             for &old in &ids {
-                let new = next.ok_or_else(|| MeshError::Ids(format!("the new ids would exceed {}", Id::MAX)))?;
+                let new = next.ok_or_else(|| {
+                    MeshError::Ids(format!("the new ids would exceed {}", Id::MAX))
+                })?;
                 map.insert(old, new);
                 next = new.checked_add(step);
             }
@@ -427,7 +547,9 @@ fn numbering(model: &Model, what: Numbered, subset: Option<&[Id]>, method: &Meth
     }
     let new: BTreeSet<Id> = map.values().copied().collect();
     if let Some(&clash) = all.iter().find(|i| !map.contains_key(i) && new.contains(i)) {
-        return Err(MeshError::Ids(format!("new id {clash} is already used by an entity that keeps its number")));
+        return Err(MeshError::Ids(format!(
+            "new id {clash} is already used by an entity that keeps its number"
+        )));
     }
     Ok(map)
 }
@@ -450,9 +572,15 @@ pub fn renumber(
         }
     });
     if let Some(id) = dangling {
-        return Err(MeshError::Ids(format!("id {id} is referred to but does not exist and would be reused; fix that first")));
+        return Err(MeshError::Ids(format!(
+            "id {id} is referred to but does not exist and would be reused; fix that first"
+        )));
     }
-    let changed: Vec<Id> = map.iter().filter(|(a, b)| a != b).map(|(_, &b)| b).collect();
+    let changed: Vec<Id> = map
+        .iter()
+        .filter(|(a, b)| a != b)
+        .map(|(_, &b)| b)
+        .collect();
     references(model, what, &mut |id| {
         if let Some(&n) = map.get(id) {
             *id = n;
@@ -478,13 +606,23 @@ pub fn renumber(
         N::Elements => report.changed_elements = changed,
         _ => {
             if !changed.is_empty() {
-                report.warn(format!("{} {} renumbered.", changed.len(), what.label().to_lowercase()));
+                report.warn(format!(
+                    "{} {} renumbered.",
+                    changed.len(),
+                    what.label().to_lowercase()
+                ));
             }
         }
     }
-    let verbatim = !model.passthrough.is_empty() || model.analyses.values().any(|a| !a.extra_lines.is_empty() || !a.params.is_empty());
+    let verbatim = !model.passthrough.is_empty()
+        || model
+            .analyses
+            .values()
+            .any(|a| !a.extra_lines.is_empty() || !a.params.is_empty());
     if verbatim {
-        report.warn("Kept deck text and analysis parameters are not rewritten; check any ids in them.");
+        report.warn(
+            "Kept deck text and analysis parameters are not rewritten; check any ids in them.",
+        );
     }
     Ok((report, map))
 }

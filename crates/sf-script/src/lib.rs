@@ -103,7 +103,12 @@ pub struct ScriptError {
 
 impl ScriptError {
     pub fn new(kind: ErrorKind, message: impl Into<String>) -> ScriptError {
-        ScriptError { kind, message: message.into(), line: None, column: None }
+        ScriptError {
+            kind,
+            message: message.into(),
+            line: None,
+            column: None,
+        }
     }
     fn at(mut self, p: Position) -> ScriptError {
         self.line = p.line();
@@ -141,7 +146,11 @@ pub(crate) fn supports(wanted: (u32, u32)) -> Result<(), String> {
     if wanted.0 == have.0 && wanted.1 <= have.1 {
         return Ok(());
     }
-    let what = if wanted > have { "Update Stressfield to run it." } else { "Update the script for the newer API." };
+    let what = if wanted > have {
+        "Update Stressfield to run it."
+    } else {
+        "Update the script for the newer API."
+    };
     Err(format!(
         "the script needs scripting API {}.{}, but this Stressfield provides API {}. {what}",
         wanted.0,
@@ -158,14 +167,22 @@ fn check_header(source: &str) -> Result<(), ScriptError> {
         if line.is_empty() {
             continue;
         }
-        let Some(comment) = line.strip_prefix("//") else { break };
-        if let Some(v) = comment.trim_start_matches(['/', '!', ' ']).strip_prefix("stressfield-api:") {
+        let Some(comment) = line.strip_prefix("//") else {
+            break;
+        };
+        if let Some(v) = comment
+            .trim_start_matches(['/', '!', ' '])
+            .strip_prefix("stressfield-api:")
+        {
             let mut error = match parse_version(v) {
                 Some(wanted) => match supports(wanted) {
                     Ok(()) => return Ok(()),
                     Err(m) => ScriptError::new(ErrorKind::Version, m),
                 },
-                None => ScriptError::new(ErrorKind::Version, format!("'{}' is not an API version", v.trim())),
+                None => ScriptError::new(
+                    ErrorKind::Version,
+                    format!("'{}' is not an API version", v.trim()),
+                ),
             };
             error.line = Some(i + 1);
             return Err(error);
@@ -200,8 +217,14 @@ impl<H: Host> Clone for Ctx<H> {
 }
 
 impl<H: Host> Ctx<H> {
-    pub(crate) fn host<R>(&self, f: impl FnOnce(&mut H) -> Result<R, String>) -> Result<R, Box<EvalAltResult>> {
-        let mut host = self.host.try_borrow_mut().map_err(|_| api::fail("the host is busy"))?;
+    pub(crate) fn host<R>(
+        &self,
+        f: impl FnOnce(&mut H) -> Result<R, String>,
+    ) -> Result<R, Box<EvalAltResult>> {
+        let mut host = self
+            .host
+            .try_borrow_mut()
+            .map_err(|_| api::fail("the host is busy"))?;
         f(&mut host).map_err(api::fail)
     }
     /// Why the run must end now, if it must.
@@ -264,7 +287,13 @@ fn describe(e: EvalAltResult, limits: &Limits) -> ScriptError {
             let mut inner = describe(*inner, limits);
             // The line inside the function is the useful one; keep the call too.
             match inner.line {
-                Some(_) => inner.message = format!("{} (in {name}, called at line {})", inner.message, pos.line().unwrap_or(0)),
+                Some(_) => {
+                    inner.message = format!(
+                        "{} (in {name}, called at line {})",
+                        inner.message,
+                        pos.line().unwrap_or(0)
+                    )
+                }
                 None => inner = inner.at(pos),
             }
             inner
@@ -274,21 +303,32 @@ fn describe(e: EvalAltResult, limits: &Limits) -> ScriptError {
             let (kind, message) = match why.as_str() {
                 "operations" => (
                     ErrorKind::Limit,
-                    format!("the script passed the limit of {} operations (Script settings)", limits.max_operations),
+                    format!(
+                        "the script passed the limit of {} operations (Script settings)",
+                        limits.max_operations
+                    ),
                 ),
-                "time" => {
-                    (ErrorKind::Limit, format!("the script passed the time limit of {} s (Script settings)", limits.max_seconds))
-                }
+                "time" => (
+                    ErrorKind::Limit,
+                    format!(
+                        "the script passed the time limit of {} s (Script settings)",
+                        limits.max_seconds
+                    ),
+                ),
                 _ => (ErrorKind::Stopped, "stopped".to_string()),
             };
             ScriptError::new(kind, message).at(pos)
         }
-        EvalAltResult::ErrorParsing(p, pos) => ScriptError::new(ErrorKind::Syntax, p.to_string()).at(pos),
+        EvalAltResult::ErrorParsing(p, pos) => {
+            ScriptError::new(ErrorKind::Syntax, p.to_string()).at(pos)
+        }
         mut other => {
             let pos = other.take_position();
             let message = match &other {
                 EvalAltResult::ErrorRuntime(v, _) => v.to_string(),
-                EvalAltResult::ErrorFunctionNotFound(sig, _) => format!("there is no function {sig} (see docs/scripting-api.md)"),
+                EvalAltResult::ErrorFunctionNotFound(sig, _) => {
+                    format!("there is no function {sig} (see docs/scripting-api.md)")
+                }
                 c => c.to_string(),
             };
             ScriptError::new(ErrorKind::Script, message).at(pos)
@@ -298,11 +338,17 @@ fn describe(e: EvalAltResult, limits: &Limits) -> ScriptError {
 
 /// Runs a script against `host`. The caller keeps the other handle on `host`
 /// and decides what to do with what the script changed.
-pub fn run<H: Host>(host: &Rc<RefCell<H>>, source: &str, options: &Options) -> Result<(), ScriptError> {
+pub fn run<H: Host>(
+    host: &Rc<RefCell<H>>,
+    source: &str,
+    options: &Options,
+) -> Result<(), ScriptError> {
     check_header(source)?;
     let mut limits = options.limits.clone();
     limits.sanitise();
-    let deadline = (limits.max_seconds > 0).then(|| Instant::now().checked_add(Duration::from_secs(limits.max_seconds))).flatten();
+    let deadline = (limits.max_seconds > 0)
+        .then(|| Instant::now().checked_add(Duration::from_secs(limits.max_seconds)))
+        .flatten();
     let ctx = Ctx {
         host: host.clone(),
         grants: Rc::new(options.grants.clone()),
@@ -315,7 +361,9 @@ pub fn run<H: Host>(host: &Rc<RefCell<H>>, source: &str, options: &Options) -> R
     let mut scope = Scope::new();
     api::scope(&mut scope, &options.args);
     let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let ast = engine.compile(source).map_err(|e| ScriptError::new(ErrorKind::Syntax, e.err_type().to_string()).at(e.position()))?;
+        let ast = engine.compile(source).map_err(|e| {
+            ScriptError::new(ErrorKind::Syntax, e.err_type().to_string()).at(e.position())
+        })?;
         match engine.run_ast_with_scope(&mut scope, &ast) {
             Ok(()) => Ok(()),
             Err(e) => match *e {
@@ -325,5 +373,10 @@ pub fn run<H: Host>(host: &Rc<RefCell<H>>, source: &str, options: &Options) -> R
             },
         }
     }));
-    ran.unwrap_or_else(|_| Err(ScriptError::new(ErrorKind::Internal, "the script engine failed internally")))
+    ran.unwrap_or_else(|_| {
+        Err(ScriptError::new(
+            ErrorKind::Internal,
+            "the script engine failed internally",
+        ))
+    })
 }

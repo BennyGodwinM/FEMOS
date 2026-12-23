@@ -6,11 +6,11 @@ use super::geometry::{Built, ContourInfo};
 use crate::post::format::NumberFormat;
 use crate::post::settings::PostSettings;
 use crate::settings::Graphics;
-use sf_scene::ValueAt;
 use crate::theme::{rgb, Palette};
 use eframe::egui::{self, Align2, Color32, FontId, Painter, Pos2, Rect, Stroke};
 use glam::{Vec2, Vec3};
 use sf_model::Id;
+use sf_scene::ValueAt;
 use sf_scene::{Camera, ColorScale, PickMode, PickWhat, Picker};
 
 /// Width in points the legend needs at the right of the window.
@@ -38,13 +38,21 @@ pub fn format_value(v: f64, span: f64) -> String {
     if !v.is_finite() {
         return "-".into();
     }
-    let size = if span.abs() > 0.0 { span.abs() } else { v.abs() };
+    let size = if span.abs() > 0.0 {
+        span.abs()
+    } else {
+        v.abs()
+    };
     if size == 0.0 {
         return "0".into();
     }
     let big = v.abs().max(size);
     if !(1e-3..1e6).contains(&big) {
-        return if v == 0.0 { "0".into() } else { format!("{v:.3e}") };
+        return if v == 0.0 {
+            "0".into()
+        } else {
+            format!("{v:.3e}")
+        };
     }
     // Three significant figures across the range.
     let decimals = (2 - size.log10().floor() as i32).clamp(0, 8) as usize;
@@ -80,38 +88,76 @@ pub fn legend(
     };
     let set = painter.layout_no_wrap(lines, small.clone(), rgb(p.weak));
     let span = info.max - info.min;
-    let levels = if v.contour_levels > 0 { v.contour_levels } else { 8 };
+    let levels = if v.contour_levels > 0 {
+        v.contour_levels
+    } else {
+        8
+    };
     let values = legend_ticks(info.min, info.max, levels);
     let texts: Vec<String> = values.iter().map(|x| numbers.within(*x, span)).collect();
     let widest = texts
         .iter()
-        .map(|t| painter.layout_no_wrap(t.clone(), small.clone(), rgb(p.text)).size().x)
+        .map(|t| {
+            painter
+                .layout_no_wrap(t.clone(), small.clone(), rgb(p.text))
+                .size()
+                .x
+        })
         .fold(0.0_f32, f32::max);
 
     let head = title.size().y + set.size().y + 10.0;
-    let height = (rect.height() * v.legend_height).min(rect.height() - head - 30.0).max(40.0);
-    let width = (v.legend_width + 8.0 + widest).max(title.size().x).max(set.size().x) + 16.0;
+    let height = (rect.height() * v.legend_height)
+        .min(rect.height() - head - 30.0)
+        .max(40.0);
+    let width = (v.legend_width + 8.0 + widest)
+        .max(title.size().x)
+        .max(set.size().x)
+        + 16.0;
     let panel = Rect::from_min_size(
         Pos2::new(rect.right() - width - 8.0, rect.top() + 8.0),
         egui::vec2(width, head + height + 14.0),
     );
     painter.rect_filled(panel, 3.0, rgb(p.panel).gamma_multiply(0.82));
-    painter.rect_stroke(panel, 3.0, Stroke::new(1.0, rgb(p.border)), egui::StrokeKind::Inside);
+    painter.rect_stroke(
+        panel,
+        3.0,
+        Stroke::new(1.0, rgb(p.border)),
+        egui::StrokeKind::Inside,
+    );
     let left = panel.left() + 8.0;
     let title_height = title.size().y;
     painter.galley(Pos2::new(left, panel.top() + 6.0), title, rgb(p.text));
-    painter.galley(Pos2::new(left, panel.top() + 6.0 + title_height), set, rgb(p.weak));
+    painter.galley(
+        Pos2::new(left, panel.top() + 6.0 + title_height),
+        set,
+        rgb(p.weak),
+    );
 
     let top = panel.top() + head + 6.0;
-    let scale = ColorScale { map: v.contour_map.map(), reversed: v.contour_reversed, no_data: [0; 4] };
-    let bands = if v.contour_levels > 0 { v.contour_levels } else { 64 };
+    let scale = ColorScale {
+        map: v.contour_map.map(),
+        reversed: v.contour_reversed,
+        no_data: [0; 4],
+    };
+    let bands = if v.contour_levels > 0 {
+        v.contour_levels
+    } else {
+        64
+    };
     let step = height / bands as f32;
     for i in 0..bands {
         // Band 0 is the lowest and sits at the bottom.
-        let t = if bands == 1 { 0.5 } else { i as f32 / (bands - 1) as f32 };
+        let t = if bands == 1 {
+            0.5
+        } else {
+            i as f32 / (bands - 1) as f32
+        };
         let c = scale.color(t);
         let y1 = top + height - step * i as f32;
-        let band = Rect::from_min_max(Pos2::new(left, y1 - step), Pos2::new(left + v.legend_width, y1));
+        let band = Rect::from_min_max(
+            Pos2::new(left, y1 - step),
+            Pos2::new(left + v.legend_width, y1),
+        );
         painter.rect_filled(band, 0.0, Color32::from_rgb(c[0], c[1], c[2]));
     }
     // Every tick is marked; values are skipped where they would overlap.
@@ -121,9 +167,18 @@ pub fn legend(
     for (i, text) in texts.into_iter().enumerate() {
         let y = top + height - gap * i as f32;
         let x = left + v.legend_width;
-        painter.line_segment([Pos2::new(x, y), Pos2::new(x + 4.0, y)], Stroke::new(1.0, rgb(p.weak)));
+        painter.line_segment(
+            [Pos2::new(x, y), Pos2::new(x + 4.0, y)],
+            Stroke::new(1.0, rgb(p.weak)),
+        );
         if i == last || (i % every == 0 && last - i >= every) {
-            painter.text(Pos2::new(x + 8.0, y), Align2::LEFT_CENTER, text, small.clone(), rgb(p.text));
+            painter.text(
+                Pos2::new(x + 8.0, y),
+                Align2::LEFT_CENTER,
+                text,
+                small.clone(),
+                rgb(p.text),
+            );
         }
     }
     width + 8.0
@@ -149,11 +204,22 @@ pub fn markers(
     let right = (rect.right() - legend_width - 6.0).max(rect.center().x);
     let mut placed: Vec<Rect> = Vec::new();
     for m in &built.markers {
-        let Some(s) = camera.project(m.pos + m.delta * morph, area) else { continue };
+        let Some(s) = camera.project(m.pos + m.delta * morph, area) else {
+            continue;
+        };
         let at = rect.min + egui::vec2(s.x, s.y);
-        let color = rgb(if m.is_max { post.max_color } else { post.min_color });
-        let diamond = [(0.0, -5.0), (5.0, 0.0), (0.0, 5.0), (-5.0, 0.0)].map(|(x, y)| at + egui::vec2(x, y));
-        painter.add(egui::Shape::convex_polygon(diamond.to_vec(), color, Stroke::new(1.0, rgb(p.panel))));
+        let color = rgb(if m.is_max {
+            post.max_color
+        } else {
+            post.min_color
+        });
+        let diamond =
+            [(0.0, -5.0), (5.0, 0.0), (0.0, 5.0), (-5.0, 0.0)].map(|(x, y)| at + egui::vec2(x, y));
+        painter.add(egui::Shape::convex_polygon(
+            diamond.to_vec(),
+            color,
+            Stroke::new(1.0, rgb(p.panel)),
+        ));
         let (entity, id) = match m.at {
             ValueAt::Node(id) => ("Node", id),
             ValueAt::Element(id) => ("Elem", id),
@@ -165,7 +231,10 @@ pub fn markers(
         // Above and to the right, kept inside the window and off the other label.
         let mut corner = at + egui::vec2(14.0, if m.is_max { -30.0 } else { 14.0 });
         corner.x = corner.x.min(right - extent.x - 2.0).max(rect.left() + 2.0);
-        corner.y = corner.y.min(rect.bottom() - extent.y - 2.0).max(rect.top() + 2.0);
+        corner.y = corner
+            .y
+            .min(rect.bottom() - extent.y - 2.0)
+            .max(rect.top() + 2.0);
         let mut boxed = Rect::from_min_size(corner, extent);
         if placed.iter().any(|r| r.intersects(boxed)) {
             boxed = boxed.translate(egui::vec2(0.0, extent.y + 4.0));
@@ -173,7 +242,12 @@ pub fn markers(
         placed.push(boxed);
         painter.line_segment([at, boxed.left_center()], Stroke::new(1.0, color));
         painter.rect_filled(boxed, 3.0, rgb(p.panel).gamma_multiply(0.9));
-        painter.rect_stroke(boxed, 3.0, Stroke::new(1.0, color), egui::StrokeKind::Inside);
+        painter.rect_stroke(
+            boxed,
+            3.0,
+            Stroke::new(1.0, color),
+            egui::StrokeKind::Inside,
+        );
         painter.galley(boxed.min + egui::vec2(5.0, 2.0), galley, rgb(p.text));
     }
 }
@@ -196,7 +270,13 @@ pub fn axes(painter: &Painter, rect: Rect, camera: &Camera, g: &Graphics, size: 
         let tip = centre + egui::vec2(d.x, -d.y) * length;
         painter.line_segment([centre, tip], Stroke::new(2.0, rgb(color)));
         let beyond = centre + egui::vec2(d.x, -d.y) * (length + size * 0.7);
-        painter.text(beyond, Align2::CENTER_CENTER, name, FontId::proportional(size - 1.0), rgb(color));
+        painter.text(
+            beyond,
+            Align2::CENTER_CENTER,
+            name,
+            FontId::proportional(size - 1.0),
+            rgb(color),
+        );
     }
 }
 
@@ -221,8 +301,22 @@ pub struct LabelCache {
 }
 
 /// Text with a one-point shadow.
-fn shadowed(p: &Painter, at: Pos2, align: Align2, text: String, font: &FontId, color: [u8; 3], halo: [u8; 3]) {
-    p.text(at + egui::vec2(1.0, 1.0), align, &text, font.clone(), rgb(halo));
+fn shadowed(
+    p: &Painter,
+    at: Pos2,
+    align: Align2,
+    text: String,
+    font: &FontId,
+    color: [u8; 3],
+    halo: [u8; 3],
+) {
+    p.text(
+        at + egui::vec2(1.0, 1.0),
+        align,
+        &text,
+        font.clone(),
+        rgb(halo),
+    );
     p.text(at, align, text, font.clone(), rgb(color));
 }
 
@@ -237,10 +331,17 @@ fn element_centres(built: &Built) -> std::collections::BTreeMap<Id, (Vec3, f32)>
         }
     };
     let scene = &built.scene;
-    for (tri, id) in scene.tris.chunks_exact(3).zip(&scene.tri_element) {
+    for (tri, id) in scene.tris.as_chunks::<3>().0.iter().zip(&scene.tri_element) {
         tri.iter().for_each(|v| add(*id, v.pos));
     }
-    for ((ends, id), kind) in scene.lines.chunks_exact(2).zip(&scene.line_element).zip(&scene.line_kind) {
+    for ((ends, id), kind) in scene
+        .lines
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .zip(&scene.line_element)
+        .zip(&scene.line_kind)
+    {
         if *kind != sf_scene::LineKind::Edge {
             ends.iter().for_each(|v| add(*id, v.pos));
         }
@@ -258,18 +359,28 @@ impl LabelCache {
         self.elements.clear();
         self.crowded = false;
         let on_screen = |p: Vec3| {
-            camera.project(p, size).map(|s| s.truncate()).filter(|s| s.cmpge(Vec2::ZERO).all() && s.cmple(size).all())
+            camera
+                .project(p, size)
+                .map(|s| s.truncate())
+                .filter(|s| s.cmpge(Vec2::ZERO).all() && s.cmple(size).all())
         };
         let picker = Picker::new(&built.scene, camera, size);
         let whole = sf_scene::Rect::from_corners(Vec2::ZERO, size);
         if k.nodes {
-            let found: Vec<(Vec2, Id)> =
-                built.scene.nodes.iter().filter_map(|(id, p)| on_screen(*p).map(|s| (s, *id))).collect();
+            let found: Vec<(Vec2, Id)> = built
+                .scene
+                .nodes
+                .iter()
+                .filter_map(|(id, p)| on_screen(*p).map(|s| (s, *id)))
+                .collect();
             if found.len() > k.limit {
                 self.crowded = true;
             } else if k.visible_only && !built.faces.is_empty() {
                 let seen = picker.pick_box(whole, PickMode::Inside, PickWhat::Nodes, true);
-                self.nodes = found.into_iter().filter(|(_, id)| seen.binary_search(id).is_ok()).collect();
+                self.nodes = found
+                    .into_iter()
+                    .filter(|(_, id)| seen.binary_search(id).is_ok())
+                    .collect();
             } else {
                 self.nodes = found;
             }
@@ -283,7 +394,10 @@ impl LabelCache {
                 self.crowded = true;
             } else if k.visible_only && !built.faces.is_empty() {
                 let seen = picker.pick_box(whole, PickMode::Touching, PickWhat::Elements, true);
-                self.elements = found.into_iter().filter(|(_, id)| seen.binary_search(id).is_ok()).collect();
+                self.elements = found
+                    .into_iter()
+                    .filter(|(_, id)| seen.binary_search(id).is_ok())
+                    .collect();
             } else {
                 self.elements = found;
             }
@@ -310,7 +424,13 @@ impl LabelCache {
             for l in &built.symbol_labels {
                 if let Some(s) = camera.project(l.pos, size) {
                     let c = Color32::from_rgb(l.color[0], l.color[1], l.color[2]);
-                    painter.text(at(s.truncate()), Align2::LEFT_BOTTOM, &l.text, font.clone(), c);
+                    painter.text(
+                        at(s.truncate()),
+                        Align2::LEFT_BOTTOM,
+                        &l.text,
+                        font.clone(),
+                        c,
+                    );
                 }
             }
         }
@@ -332,13 +452,34 @@ impl LabelCache {
         }
         for (s, id) in &self.nodes {
             let p = at(*s) + egui::vec2(3.0, -2.0);
-            shadowed(painter, p, Align2::LEFT_BOTTOM, id.to_string(), &font, colors.label, colors.label_halo);
+            shadowed(
+                painter,
+                p,
+                Align2::LEFT_BOTTOM,
+                id.to_string(),
+                &font,
+                colors.label,
+                colors.label_halo,
+            );
         }
         for (s, id) in &self.elements {
             let (p, c) = (at(*s), colors.element_label);
-            shadowed(painter, p, Align2::CENTER_CENTER, id.to_string(), &font, c, colors.label_halo);
+            shadowed(
+                painter,
+                p,
+                Align2::CENTER_CENTER,
+                id.to_string(),
+                &font,
+                c,
+                colors.label_halo,
+            );
         }
-        self.crowded.then(|| format!("Labels are not drawn: more than {} on screen. Zoom in.", v.label_limit))
+        self.crowded.then(|| {
+            format!(
+                "Labels are not drawn: more than {} on screen. Zoom in.",
+                v.label_limit
+            )
+        })
     }
 }
 
@@ -348,7 +489,10 @@ mod tests {
 
     #[test]
     fn legend_ticks_span_the_range_exactly() {
-        assert_eq!(legend_ticks(0.0, 0.16, 4), vec![0.0, 0.04, 0.08, 0.12, 0.16]);
+        assert_eq!(
+            legend_ticks(0.0, 0.16, 4),
+            vec![0.0, 0.04, 0.08, 0.12, 0.16]
+        );
         assert_eq!(legend_ticks(-1.0, 1.0, 0), vec![-1.0, 1.0]);
     }
 

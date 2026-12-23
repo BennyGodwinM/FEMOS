@@ -60,7 +60,12 @@ pub struct Recovery {
 }
 
 fn open_lock(path: &Path, create: bool) -> std::io::Result<File> {
-    OpenOptions::new().read(true).write(true).create(create).truncate(false).open(path)
+    OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(create)
+        .truncate(false)
+        .open(path)
 }
 
 fn meta_of(doc: &Document) -> Meta {
@@ -93,10 +98,16 @@ fn remove_files(dir: &Path, id: &str, keep_lock: bool) -> Result<(), String> {
     let prefix = format!("{id}.");
     let lock = format!("{id}.lock");
     let entries = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let mut names: Vec<String> = entries.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    let mut names: Vec<String> = entries
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
     // The lock goes last, so a half-removed session is still seen as this one.
     names.sort_by_key(|n| *n == lock);
-    for name in names.iter().filter(|n| n.starts_with(&prefix) && !(keep_lock && **n == lock)) {
+    for name in names
+        .iter()
+        .filter(|n| n.starts_with(&prefix) && !(keep_lock && **n == lock))
+    {
         if let Err(e) = std::fs::remove_file(dir.join(name)) {
             failed = Some(format!("cannot remove {}: {e}", dir.join(name).display()));
         }
@@ -112,12 +123,26 @@ impl Recovery {
         // Tests run several sessions in one process.
         let mut n = 0;
         loop {
-            let id = if n == 0 { id.clone() } else { format!("{id}-{n}") };
+            let id = if n == 0 {
+                id.clone()
+            } else {
+                format!("{id}-{n}")
+            };
             let path = dir.join(format!("{id}.lock"));
-            match OpenOptions::new().read(true).write(true).create_new(true).open(&path) {
+            match OpenOptions::new()
+                .read(true)
+                .write(true)
+                .create_new(true)
+                .open(&path)
+            {
                 Ok(lock) => {
-                    lock.try_lock().map_err(|e| format!("cannot lock {}: {e}", path.display()))?;
-                    return Ok(Recovery { dir, session: Some(Session { id, lock }), ..Recovery::default() });
+                    lock.try_lock()
+                        .map_err(|e| format!("cannot lock {}: {e}", path.display()))?;
+                    return Ok(Recovery {
+                        dir,
+                        session: Some(Session { id, lock }),
+                        ..Recovery::default()
+                    });
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && n < 100 => n += 1,
                 Err(e) => return Err(format!("{}: {e}", path.display())),
@@ -127,7 +152,10 @@ impl Recovery {
 
     /// Looks without creating, claiming or removing anything.
     pub fn look(dir: PathBuf) -> Recovery {
-        Recovery { dir, ..Recovery::default() }
+        Recovery {
+            dir,
+            ..Recovery::default()
+        }
     }
 
     /// Finds the copies of sessions that are no longer running.
@@ -135,8 +163,13 @@ impl Recovery {
         self.orphans.clear();
         let own = self.session.as_ref().map(|s| s.id.clone());
         let claim = own.is_some();
-        let Ok(entries) = std::fs::read_dir(&self.dir) else { return };
-        let names: Vec<String> = entries.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        let Ok(entries) = std::fs::read_dir(&self.dir) else {
+            return;
+        };
+        let names: Vec<String> = entries
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
         for name in &names {
             let Some(id) = name.strip_suffix(".sfm") else {
                 if claim {
@@ -162,15 +195,22 @@ impl Recovery {
                 .ok()
                 .and_then(|t| serde_json::from_str(&t).ok())
                 .unwrap_or_default();
-            self.orphans.push(Orphan { id: id.to_string(), meta, _lock: lock });
+            self.orphans.push(Orphan {
+                id: id.to_string(),
+                meta,
+                _lock: lock,
+            });
         }
-        self.orphans.sort_by(|a, b| b.meta.saved_at.cmp(&a.meta.saved_at));
+        self.orphans
+            .sort_by(|a, b| b.meta.saved_at.cmp(&a.meta.saved_at));
     }
 
     /// Removes the lock of a dead session that left no copy. A new one is left
     /// alone, as its session may be about to lock it.
     fn sweep_lock(&self, name: &str, names: &[String], own: Option<&str>) {
-        let Some(id) = name.strip_suffix(".lock") else { return };
+        let Some(id) = name.strip_suffix(".lock") else {
+            return;
+        };
         if own == Some(id) || names.iter().any(|n| *n == format!("{id}.sfm")) {
             return;
         }
@@ -210,7 +250,11 @@ impl Recovery {
     /// Reads a claimed copy as a document marked unsaved. The copy stays on disk
     /// until [`Recovery::adopted`].
     pub fn read(&self, id: &str, undo_levels: usize) -> Result<(Document, Option<String>), String> {
-        let orphan = self.orphans.iter().find(|o| o.id == id).ok_or("that recovery copy is no longer available")?;
+        let orphan = self
+            .orphans
+            .iter()
+            .find(|o| o.id == id)
+            .ok_or("that recovery copy is no longer available")?;
         let path = self.dir.join(format!("{id}.sfm"));
         let mut doc = Document::new(document::read_model(&path)?, undo_levels);
         let (results, warning) = document::read_results(&path);
@@ -238,9 +282,19 @@ impl Recovery {
     /// Writes the copy on this thread and returns its path.
     pub fn write_now(&mut self, doc: &Document) -> Result<PathBuf, String> {
         self.wait();
-        let session = self.session.as_ref().ok_or("this run keeps no recovery copies")?;
+        let session = self
+            .session
+            .as_ref()
+            .ok_or("this run keeps no recovery copies")?;
         self.has_files = true;
-        write_copy(&self.dir, &session.id, &doc.model, &doc.results, &doc.checks, &meta_of(doc))?;
+        write_copy(
+            &self.dir,
+            &session.id,
+            &doc.model,
+            &doc.results,
+            &doc.checks,
+            &meta_of(doc),
+        )?;
         self.written = Some(doc.revision());
         self.pending_since = None;
         Ok(self.dir.join(format!("{}.sfm", session.id)))
@@ -255,9 +309,16 @@ impl Recovery {
         Some(self.write_now(doc).or_else(|first| {
             let dir = std::env::temp_dir().join("stressfield-emergency");
             let id = log::session_id();
-            write_copy(&dir, id, &doc.model, &doc.results, &doc.checks, &meta_of(doc))
-                .map(|()| dir.join(format!("{id}.sfm")))
-                .map_err(|second| format!("{first}; {second}"))
+            write_copy(
+                &dir,
+                id,
+                &doc.model,
+                &doc.results,
+                &doc.checks,
+                &meta_of(doc),
+            )
+            .map(|()| dir.join(format!("{id}.sfm")))
+            .map_err(|second| format!("{first}; {second}"))
         }))
     }
 
@@ -284,7 +345,9 @@ impl Recovery {
 
     fn finish(&mut self) -> Option<Result<(), String>> {
         let (revision, handle) = self.writer.take()?;
-        let done = handle.join().unwrap_or_else(|_| Err("the autosave task stopped unexpectedly".into()));
+        let done = handle
+            .join()
+            .unwrap_or_else(|_| Err("the autosave task stopped unexpectedly".into()));
         if done.is_ok() {
             self.written = Some(revision);
         }
@@ -344,7 +407,10 @@ impl Recovery {
             return None;
         }
         let interval = Duration::from_secs(u64::from(settings.autosave_seconds.max(1)));
-        let waited = self.pending_since.get_or_insert_with(Instant::now).elapsed();
+        let waited = self
+            .pending_since
+            .get_or_insert_with(Instant::now)
+            .elapsed();
         if !left && waited < interval {
             return Some(interval - waited);
         }
@@ -401,7 +467,13 @@ mod tests {
     fn edited() -> Document {
         let mut d = Document::default();
         d.edit("add", None, |m| {
-            m.nodes.insert(1, Node { id: 1, ..Node::default() });
+            m.nodes.insert(
+                1,
+                Node {
+                    id: 1,
+                    ..Node::default()
+                },
+            );
         });
         d
     }
@@ -409,10 +481,16 @@ mod tests {
     fn settle(r: &mut Recovery, d: &Document, s: &SafetySettings) {
         let mut log = MessageLog::default();
         let started = Instant::now();
-        while r.tick(d, s, false, false, false, &mut log).is_some() && started.elapsed() < Duration::from_secs(20) {
+        while r.tick(d, s, false, false, false, &mut log).is_some()
+            && started.elapsed() < Duration::from_secs(20)
+        {
             std::thread::sleep(Duration::from_millis(20));
         }
-        assert!(log.entries.is_empty(), "{:?}", log.entries.last().map(|e| &e.text));
+        assert!(
+            log.entries.is_empty(),
+            "{:?}",
+            log.entries.last().map(|e| &e.text)
+        );
     }
 
     fn start(d: &TestDir) -> Recovery {
@@ -424,13 +502,21 @@ mod tests {
         let dir = TestDir::new("autosave");
         let mut r = start(&dir);
         let doc = edited();
-        let settings = SafetySettings { autosave_seconds: 1, ..SafetySettings::default() };
+        let settings = SafetySettings {
+            autosave_seconds: 1,
+            ..SafetySettings::default()
+        };
         let mut log = MessageLog::default();
-        assert!(r.tick(&doc, &settings, false, false, false, &mut log).is_some());
+        assert!(r
+            .tick(&doc, &settings, false, false, false, &mut log)
+            .is_some());
         assert_eq!(dir.names().len(), 1, "nothing before the interval");
         settle(&mut r, &doc, &settings);
         let names = dir.names();
-        assert!(names.iter().any(|n| n.ends_with(".sfm")) && names.iter().any(|n| n.ends_with(".json")), "{names:?}");
+        assert!(
+            names.iter().any(|n| n.ends_with(".sfm")) && names.iter().any(|n| n.ends_with(".json")),
+            "{names:?}"
+        );
         r.close(true);
         assert!(dir.names().is_empty(), "{:?}", dir.names());
     }
@@ -459,17 +545,29 @@ mod tests {
         first.close(false);
         second.scan();
         assert_eq!(second.orphans.len(), 1);
-        assert_eq!((second.orphans[0].meta.nodes, second.orphans[0].meta.elements), (1, 0));
+        assert_eq!(
+            (
+                second.orphans[0].meta.nodes,
+                second.orphans[0].meta.elements
+            ),
+            (1, 0)
+        );
         let mut third = start(&dir);
         third.scan();
         assert!(third.orphans.is_empty(), "claimed by the second");
 
         let id = second.orphans[0].id.clone();
         let (doc, warning) = second.read(&id, 5).unwrap_or_else(|e| panic!("{e}"));
-        assert!(doc.dirty() && doc.path.is_none() && doc.model.nodes.len() == 1 && warning.is_none());
+        assert!(
+            doc.dirty() && doc.path.is_none() && doc.model.nodes.len() == 1 && warning.is_none()
+        );
         assert_eq!(second.adopted(&id, &doc), Ok(()));
         assert!(!dir.path(&format!("{id}.sfm")).exists());
-        assert_eq!(dir.names().iter().filter(|n| n.ends_with(".sfm")).count(), 1, "the second's own copy");
+        assert_eq!(
+            dir.names().iter().filter(|n| n.ends_with(".sfm")).count(),
+            1,
+            "the second's own copy"
+        );
         second.close(true);
         third.close(true);
         assert!(dir.names().is_empty(), "{:?}", dir.names());

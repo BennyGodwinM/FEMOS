@@ -99,7 +99,10 @@ pub struct ValidateOptions {
 
 impl Default for ValidateOptions {
     fn default() -> Self {
-        ValidateOptions { coincident_tol: None, degenerate_tol: 1e-10 }
+        ValidateOptions {
+            coincident_tol: None,
+            degenerate_tol: 1e-10,
+        }
     }
 }
 
@@ -111,7 +114,13 @@ pub fn validate(model: &Model) -> Vec<Issue> {
 /// Checks `model` and returns every finding.
 pub fn validate_with(model: &Model, options: &ValidateOptions) -> Vec<Issue> {
     let (frames, coord_errors) = Frames::new(model);
-    let mut c = Check { model, frames, positions: model.node_positions(), options: *options, issues: Vec::new() };
+    let mut c = Check {
+        model,
+        frames,
+        positions: model.node_positions(),
+        options: *options,
+        issues: Vec::new(),
+    };
     c.coordinate_systems(&coord_errors);
     c.nodes();
     c.elements();
@@ -134,11 +143,19 @@ struct Check<'a> {
 
 impl Check<'_> {
     fn error(&mut self, kind: EntityKind, id: Id, message: impl Into<String>) {
-        self.issues.push(Issue { severity: Severity::Error, entity: EntityRef::new(kind, id), message: message.into() });
+        self.issues.push(Issue {
+            severity: Severity::Error,
+            entity: EntityRef::new(kind, id),
+            message: message.into(),
+        });
     }
 
     fn warning(&mut self, kind: EntityKind, id: Id, message: impl Into<String>) {
-        self.issues.push(Issue { severity: Severity::Warning, entity: EntityRef::new(kind, id), message: message.into() });
+        self.issues.push(Issue {
+            severity: Severity::Warning,
+            entity: EntityRef::new(kind, id),
+            message: message.into(),
+        });
     }
 
     /// Reports a reference from `(kind, id)` to a coordinate system that is absent or unusable.
@@ -146,19 +163,31 @@ impl Check<'_> {
         if self.frames.get(cs).is_some() {
             return;
         }
-        let why = if self.model.coord_systems.contains_key(&cs) { "cannot be resolved" } else { "does not exist" };
+        let why = if self.model.coord_systems.contains_key(&cs) {
+            "cannot be resolved"
+        } else {
+            "does not exist"
+        };
         self.error(kind, id, format!("{what} coordinate system {cs} {why}"));
     }
 
     fn node_ref(&mut self, kind: EntityKind, id: Id, node: Id, what: &str) {
         if !self.model.nodes.contains_key(&node) {
-            self.error(kind, id, format!("{what} refers to node {node}, which does not exist"));
+            self.error(
+                kind,
+                id,
+                format!("{what} refers to node {node}, which does not exist"),
+            );
         }
     }
 
     fn coordinate_systems(&mut self, errors: &[CoordError]) {
         if self.model.coord_systems.contains_key(&0) {
-            self.error(EntityKind::CoordSystem, 0, "id 0 is reserved for the basic system");
+            self.error(
+                EntityKind::CoordSystem,
+                0,
+                "id 0 is reserved for the basic system",
+            );
         }
         for e in errors {
             let (CoordError::Missing(id) | CoordError::Cycle(id) | CoordError::Degenerate(id)) = *e;
@@ -178,7 +207,12 @@ impl Check<'_> {
         let grid = Grid::new(&self.positions, tol);
         let mut found = Vec::new();
         for (&id, &p) in &self.positions {
-            if let Some(other) = grid.near(p, &self.positions).into_iter().filter(|&o| o < id).min() {
+            if let Some(other) = grid
+                .near(p, &self.positions)
+                .into_iter()
+                .filter(|&o| o < id)
+                .min()
+            {
                 found.push((id, other));
             }
         }
@@ -206,7 +240,11 @@ impl Check<'_> {
             // size check. A node with a position exists, so only the others
             // need a second look. Nothing is allocated unless one is missing.
             let shape = e.kind.shape();
-            let wanted = if matches!(shape, Shape::Surface | Shape::Solid) { e.kind.corner_count() } else { 0 };
+            let wanted = if matches!(shape, Shape::Surface | Shape::Solid) {
+                e.kind.corner_count()
+            } else {
+                0
+            };
             let mut corners = [[0.0; 3]; 8];
             let mut placed = 0;
             let mut missing = Vec::new();
@@ -239,11 +277,19 @@ impl Check<'_> {
         }
     }
 
+    #[allow(clippy::neg_cmp_op_on_partial_ord)] // `!(x > 0.0)` also rejects NaN
     fn element_extra(&mut self, id: Id, e: &Element) {
         use EntityKind::Element as E;
         match &e.extra {
-            ElementExtra::Line { orient: Orient::Node(n), .. } => self.node_ref(E, id, *n, "orientation"),
-            ElementExtra::Shell { material_angle, corner_thickness, .. } => {
+            ElementExtra::Line {
+                orient: Orient::Node(n),
+                ..
+            } => self.node_ref(E, id, *n, "orientation"),
+            ElementExtra::Shell {
+                material_angle,
+                corner_thickness,
+                ..
+            } => {
                 if let MaterialAngle::Cs(cs) = material_angle {
                     self.cs(E, id, *cs, "material angle");
                 }
@@ -255,9 +301,18 @@ impl Check<'_> {
             }
             ElementExtra::Mass { cs, .. } => self.cs(E, id, *cs, "mass"),
             ElementExtra::Interp { terms, .. } => {
-                let expected = e.nodes.first().copied().into_iter().chain(terms.iter().flat_map(|t| t.nodes.iter().copied()));
+                let expected = e
+                    .nodes
+                    .first()
+                    .copied()
+                    .into_iter()
+                    .chain(terms.iter().flat_map(|t| t.nodes.iter().copied()));
                 if !expected.eq(e.nodes.iter().copied()) {
-                    self.error(E, id, "node list does not match the reference node and interpolation terms");
+                    self.error(
+                        E,
+                        id,
+                        "node list does not match the reference node and interpolation terms",
+                    );
                 }
             }
             _ => {}
@@ -271,7 +326,9 @@ impl Check<'_> {
         use ElementKind as K;
         use PropertyData as P;
         let inline_spring = matches!(e.extra, ElementExtra::Spring { k: Some(_), .. });
-        if matches!(e.kind, K::Mass | K::Rigid | K::Interp) || (e.kind == K::Spring && inline_spring && e.pid == 0) {
+        if matches!(e.kind, K::Mass | K::Rigid | K::Interp)
+            || (e.kind == K::Spring && inline_spring && e.pid == 0)
+        {
             return;
         }
         let Some(p) = self.model.properties.get(&e.pid) else {
@@ -288,13 +345,25 @@ impl Check<'_> {
             K::Beam => matches!(p.data, P::Beam { .. }),
             K::Spring => matches!(p.data, P::Spring { .. }),
             K::Bush => matches!(p.data, P::Bush { .. }),
-            K::Tria3 | K::Quad4 | K::Tria6 | K::Quad8 => matches!(p.data, P::Shell { .. } | P::Laminate { .. }),
+            K::Tria3 | K::Quad4 | K::Tria6 | K::Quad8 => {
+                matches!(p.data, P::Shell { .. } | P::Laminate { .. })
+            }
             K::Shear => matches!(p.data, P::Shear { .. }),
-            K::Tetra4 | K::Tetra10 | K::Penta6 | K::Penta15 | K::Hexa8 | K::Hexa20 => matches!(p.data, P::Solid { .. }),
+            K::Tetra4 | K::Tetra10 | K::Penta6 | K::Penta15 | K::Hexa8 | K::Hexa20 => {
+                matches!(p.data, P::Solid { .. })
+            }
             K::Mass | K::Rigid | K::Interp => true,
         };
         if !valid {
-            self.error(EntityKind::Element, id, format!("property {} is the wrong type for a {}", e.pid, e.kind.name()));
+            self.error(
+                EntityKind::Element,
+                id,
+                format!(
+                    "property {} is the wrong type for a {}",
+                    e.pid,
+                    e.kind.name()
+                ),
+            );
         }
     }
 
@@ -303,7 +372,10 @@ impl Check<'_> {
         let tol = self.options.degenerate_tol;
         let shape = e.kind.shape();
         // Springs and bushes may join coincident nodes.
-        if matches!(e.kind, ElementKind::Rod | ElementKind::Bar | ElementKind::Beam) {
+        if matches!(
+            e.kind,
+            ElementKind::Rod | ElementKind::Bar | ElementKind::Beam
+        ) {
             if let Some([a, b]) = line_ends(self.model, &self.frames, e, &self.positions) {
                 if norm(sub(b, a)) <= tol * norm(a).max(norm(b)) {
                     self.error(EntityKind::Element, id, "has zero length");
@@ -322,11 +394,19 @@ impl Check<'_> {
                 .iter()
                 .filter_map(|&[i, j]| Some(norm(sub(*corners.get(j)?, *corners.get(i)?))))
                 .fold(0.0, f64::max);
-            let (power, what) = if shape == Shape::Surface { (2, "area") } else { (3, "volume") };
+            let (power, what) = if shape == Shape::Surface {
+                (2, "area")
+            } else {
+                (3, "volume")
+            };
             if measure.abs() <= tol * size.powi(power) {
                 self.error(EntityKind::Element, id, format!("has zero {what}"));
             } else if measure < 0.0 && shape == Shape::Solid {
-                self.warning(EntityKind::Element, id, "is inside out (negative volume); check its node order");
+                self.warning(
+                    EntityKind::Element,
+                    id,
+                    "is inside out (negative volume); check its node order",
+                );
             }
         }
     }
@@ -341,9 +421,14 @@ impl Check<'_> {
         }
     }
 
+    #[allow(clippy::neg_cmp_op_on_partial_ord)] // `!(x > 0.0)` also rejects NaN
     fn positive(&mut self, property: Id, value: f64, what: &str) {
         if !(value > 0.0) {
-            self.error(EntityKind::Property, property, format!("{what} is not positive"));
+            self.error(
+                EntityKind::Property,
+                property,
+                format!("{what} is not positive"),
+            );
         }
     }
 
@@ -354,7 +439,13 @@ impl Check<'_> {
         let mut used = BTreeSet::new();
         for e in model.elements.values() {
             used.insert(e.pid);
-            if !matches!(e.extra, ElementExtra::Shell { corner_thickness: Some(_), .. }) {
+            if !matches!(
+                e.extra,
+                ElementExtra::Shell {
+                    corner_thickness: Some(_),
+                    ..
+                }
+            ) {
                 needs_thickness.insert(e.pid);
             }
         }
@@ -375,7 +466,14 @@ impl Check<'_> {
                         self.positive(id, b.area, "area at end B");
                     }
                 }
-                PropertyData::Shell { mid, thickness, mid_bend, mid_shear, mid_coupling, .. } => {
+                PropertyData::Shell {
+                    mid,
+                    thickness,
+                    mid_bend,
+                    mid_shear,
+                    mid_coupling,
+                    ..
+                } => {
                     // Bending-only shells have no membrane material.
                     if *mid != 0 || mid_bend.is_none() {
                         self.material_ref(id, *mid);
@@ -425,7 +523,11 @@ impl Check<'_> {
                     let message = "only E is given; shell and solid elements need at least two of E, G and nu";
                     self.warning(EntityKind::Material, id, message);
                 } else {
-                    self.error(EntityKind::Material, id, "needs at least two of E, G and nu");
+                    self.error(
+                        EntityKind::Material,
+                        id,
+                        "needs at least two of E, G and nu",
+                    );
                 }
             }
         }
@@ -445,16 +547,25 @@ impl Check<'_> {
                         self.node_ref(L, id, node, "moment");
                         self.cs(L, id, cs, "moment");
                     }
-                    Load::Pressure { element, face, direction, .. } => {
+                    Load::Pressure {
+                        element,
+                        face,
+                        direction,
+                        ..
+                    } => {
                         if let Some((cs, _)) = direction {
                             self.cs(L, id, cs, "pressure direction");
                         }
                         self.pressure(id, element, face);
                     }
                     Load::Gravity { cs, .. } => self.cs(L, id, cs, "gravity"),
-                    Load::NodalTemperature { node, .. } => self.node_ref(L, id, node, "temperature"),
+                    Load::NodalTemperature { node, .. } => {
+                        self.node_ref(L, id, node, "temperature")
+                    }
                     Load::DefaultTemperature { .. } => {}
-                    Load::EnforcedDisplacement { node, .. } => self.node_ref(L, id, node, "enforced displacement"),
+                    Load::EnforcedDisplacement { node, .. } => {
+                        self.node_ref(L, id, node, "enforced displacement")
+                    }
                     Load::RotationalVelocity { node, cs, .. } => {
                         // Node 0 means the basic origin.
                         if node != 0 {
@@ -467,11 +578,19 @@ impl Check<'_> {
         }
         for (&id, comb) in &model.load_combinations {
             if model.load_sets.contains_key(&id) {
-                self.warning(EntityKind::LoadCombination, id, "shares its id with a load set");
+                self.warning(
+                    EntityKind::LoadCombination,
+                    id,
+                    "shares its id with a load set",
+                );
             }
             for &(_, set) in &comb.terms {
                 if !model.load_sets.contains_key(&set) {
-                    self.error(EntityKind::LoadCombination, id, format!("load set {set} does not exist"));
+                    self.error(
+                        EntityKind::LoadCombination,
+                        id,
+                        format!("load set {set} does not exist"),
+                    );
                 }
             }
         }
@@ -480,20 +599,39 @@ impl Check<'_> {
     fn pressure(&mut self, set: Id, element: Id, face: Option<(Id, Id)>) {
         use EntityKind::LoadSet as L;
         let Some(e) = self.model.elements.get(&element) else {
-            self.error(L, set, format!("pressure refers to element {element}, which does not exist"));
+            self.error(
+                L,
+                set,
+                format!("pressure refers to element {element}, which does not exist"),
+            );
             return;
         };
         match e.kind.shape() {
             Shape::Surface => {}
             Shape::Solid => match face {
-                None => self.error(L, set, format!("pressure on solid element {element} does not name a face")),
+                None => self.error(
+                    L,
+                    set,
+                    format!("pressure on solid element {element} does not name a face"),
+                ),
                 Some((a, b)) => {
                     if !e.nodes.contains(&a) || (b != 0 && !e.nodes.contains(&b)) {
-                        self.error(L, set, format!("pressure face nodes are not part of element {element}"));
+                        self.error(
+                            L,
+                            set,
+                            format!("pressure face nodes are not part of element {element}"),
+                        );
                     }
                 }
             },
-            _ => self.error(L, set, format!("pressure on element {element}, which is a {}", e.kind.name())),
+            _ => self.error(
+                L,
+                set,
+                format!(
+                    "pressure on element {element}, which is a {}",
+                    e.kind.name()
+                ),
+            ),
         }
     }
 
@@ -530,18 +668,32 @@ impl Check<'_> {
         let model = self.model;
         for (&id, a) in &model.analyses {
             for s in &a.subcases {
-                let load = |i| model.load_sets.contains_key(&i) || model.load_combinations.contains_key(&i);
+                let load = |i| {
+                    model.load_sets.contains_key(&i) || model.load_combinations.contains_key(&i)
+                };
                 let constraints = |i| model.constraint_sets.contains_key(&i);
                 let temperatures = |i| model.load_sets.contains_key(&i);
                 let checks = [
                     (s.load_set, "load set", s.load_set.map(load)),
-                    (s.constraint_set, "constraint set", s.constraint_set.map(constraints)),
+                    (
+                        s.constraint_set,
+                        "constraint set",
+                        s.constraint_set.map(constraints),
+                    ),
                     (s.mpc_set, "constraint set", s.mpc_set.map(constraints)),
-                    (s.temperature_set, "load set", s.temperature_set.map(temperatures)),
+                    (
+                        s.temperature_set,
+                        "load set",
+                        s.temperature_set.map(temperatures),
+                    ),
                 ];
                 for (set, what, found) in checks {
                     if let (Some(set), Some(false)) = (set, found) {
-                        self.error(EntityKind::Analysis, id, format!("subcase {}: {what} {set} does not exist", s.id));
+                        self.error(
+                            EntityKind::Analysis,
+                            id,
+                            format!("subcase {}: {what} {set} does not exist", s.id),
+                        );
                     }
                 }
             }
@@ -555,7 +707,9 @@ mod tests {
     use crate::testutil::{block, element, every_variant_model};
 
     fn has(issues: &[Issue], kind: EntityKind, id: Id, text: &str) -> bool {
-        issues.iter().any(|i| i.entity == EntityRef::new(kind, id) && i.message.contains(text))
+        issues
+            .iter()
+            .any(|i| i.entity == EntityRef::new(kind, id) && i.message.contains(text))
     }
 
     #[test]
@@ -567,10 +721,30 @@ mod tests {
     /// A model with one of nearly every fault.
     fn broken_model() -> Model {
         let mut m = block([1, 1, 1], [1.0; 3]);
-        m.nodes.insert(20, Node { id: 20, cs: 7, ..Node::default() });
-        m.nodes.insert(21, Node { id: 21, ..Node::default() });
-        m.nodes.insert(22, Node { id: 22, ..Node::default() });
-        m.elements.insert(2, element(2, ElementKind::Quad4, &[1, 2, 3]));
+        m.nodes.insert(
+            20,
+            Node {
+                id: 20,
+                cs: 7,
+                ..Node::default()
+            },
+        );
+        m.nodes.insert(
+            21,
+            Node {
+                id: 21,
+                ..Node::default()
+            },
+        );
+        m.nodes.insert(
+            22,
+            Node {
+                id: 22,
+                ..Node::default()
+            },
+        );
+        m.elements
+            .insert(2, element(2, ElementKind::Quad4, &[1, 2, 3]));
         m.elements.insert(3, element(3, ElementKind::Rod, &[1, 99]));
         let mut wrong = element(4, ElementKind::Rod, &[21, 22]);
         wrong.pid = 1;
@@ -585,7 +759,15 @@ mod tests {
         m.elements.insert(6, inverted);
         m.properties.insert(
             2,
-            Property { id: 2, title: String::new(), data: PropertyData::Shear { mid: 8, thickness: 0.0, nsm: 0.0 } },
+            Property {
+                id: 2,
+                title: String::new(),
+                data: PropertyData::Shear {
+                    mid: 8,
+                    thickness: 0.0,
+                    nsm: 0.0,
+                },
+            },
         );
         if let MaterialData::Isotropic { nu, g, .. } = &mut m.materials.get_mut(&1).unwrap().data {
             (*nu, *g) = (None, None);
@@ -596,23 +778,58 @@ mod tests {
                 id: 1,
                 title: String::new(),
                 loads: vec![
-                    Load::Force { node: 50, cs: 9, vector: [1.0; 3] },
-                    Load::Pressure { element: 77, pressure: 1.0, face: None, direction: None },
-                    Load::Pressure { element: 1, pressure: 1.0, face: None, direction: None },
+                    Load::Force {
+                        node: 50,
+                        cs: 9,
+                        vector: [1.0; 3],
+                    },
+                    Load::Pressure {
+                        element: 77,
+                        pressure: 1.0,
+                        face: None,
+                        direction: None,
+                    },
+                    Load::Pressure {
+                        element: 1,
+                        pressure: 1.0,
+                        face: None,
+                        direction: None,
+                    },
                 ],
             },
         );
-        m.load_combinations.insert(2, LoadCombination { id: 2, terms: vec![(1.0, 5)], ..Default::default() });
+        m.load_combinations.insert(
+            2,
+            LoadCombination {
+                id: 2,
+                terms: vec![(1.0, 5)],
+                ..Default::default()
+            },
+        );
         m.constraint_sets.insert(
             1,
             ConstraintSet {
                 id: 1,
-                spcs: vec![Spc { node: 51, dofs: Dofs::ALL, value: 0.0 }],
-                equations: vec![Equation { terms: vec![(52, 1, 1.0)] }],
+                spcs: vec![Spc {
+                    node: 51,
+                    dofs: Dofs::ALL,
+                    value: 0.0,
+                }],
+                equations: vec![Equation {
+                    terms: vec![(52, 1, 1.0)],
+                }],
                 ..Default::default()
             },
         );
-        m.groups.insert(1, Group { id: 1, nodes: [53].into(), elements: [54].into(), ..Default::default() });
+        m.groups.insert(
+            1,
+            Group {
+                id: 1,
+                nodes: [53].into(),
+                elements: [54].into(),
+                ..Default::default()
+            },
+        );
         m.analyses.insert(
             1,
             Analysis {
@@ -620,7 +837,12 @@ mod tests {
                 title: String::new(),
                 solver: "mystran".into(),
                 kind: AnalysisKind::Static,
-                subcases: vec![Subcase { id: 3, load_set: Some(60), constraint_set: Some(61), ..Default::default() }],
+                subcases: vec![Subcase {
+                    id: 3,
+                    load_set: Some(60),
+                    constraint_set: Some(61),
+                    ..Default::default()
+                }],
                 outputs: OutputRequests::default(),
                 params: Default::default(),
                 extra_lines: Vec::new(),
@@ -634,7 +856,13 @@ mod tests {
     fn broken_references_and_values_are_found() {
         use EntityKind as K;
         let m = broken_model();
-        let i = validate_with(&m, &ValidateOptions { coincident_tol: Some(1e-6), ..Default::default() });
+        let i = validate_with(
+            &m,
+            &ValidateOptions {
+                coincident_tol: Some(1e-6),
+                ..Default::default()
+            },
+        );
         for (kind, id, text) in [
             (K::Node, 20, "coordinate system 7 does not exist"),
             (K::Node, 22, "coincides with node"),
@@ -661,7 +889,10 @@ mod tests {
             (K::Analysis, 1, "load set 60"),
             (K::Analysis, 1, "constraint set 61"),
         ] {
-            assert!(has(&i, kind, id, text), "missing {kind:?} {id} {text}: {i:#?}");
+            assert!(
+                has(&i, kind, id, text),
+                "missing {kind:?} {id} {text}: {i:#?}"
+            );
         }
         assert!(!validate(&m).iter().any(|i| i.message.contains("coincides")));
     }
@@ -710,8 +941,9 @@ Error|analysis 1|subcase 3: constraint set 61 does not exist";
     fn an_isotropic_material_needs_two_constants_unless_only_e_is_given() {
         let case = |e, g, nu| {
             let mut m = block([1, 1, 1], [1.0; 3]);
-            if let Some(MaterialData::Isotropic { e: a, g: b, nu: c, .. }) =
-                m.materials.get_mut(&1).map(|m| &mut m.data)
+            if let Some(MaterialData::Isotropic {
+                e: a, g: b, nu: c, ..
+            }) = m.materials.get_mut(&1).map(|m| &mut m.data)
             {
                 (*a, *b, *c) = (e, g, nu);
             }
@@ -740,9 +972,15 @@ Error|analysis 1|subcase 3: constraint set 61 does not exist";
         extra(14, ElementKind::Penta6, &[5, 6, 7, 1, 2, 3]);
         extra(15, ElementKind::Quad4, &[1, 2, 4, 20]);
         extra(16, ElementKind::Tria3, &[20, 1, 2]);
-        let options = ValidateOptions { coincident_tol: Some(1e-6), ..Default::default() };
+        let options = ValidateOptions {
+            coincident_tol: Some(1e-6),
+            ..Default::default()
+        };
         let found = validate_with(&m, &options);
-        found.iter().map(|i| format!("{:?}|{}|{}", i.severity, i.entity, i.message)).collect()
+        found
+            .iter()
+            .map(|i| format!("{:?}|{}|{}", i.severity, i.entity, i.message))
+            .collect()
     }
 
     #[test]
@@ -751,10 +989,20 @@ Error|analysis 1|subcase 3: constraint set 61 does not exist";
         for (id, ref_cs) in [(1, 2), (2, 1)] {
             m.coord_systems.insert(
                 id,
-                crate::testutil::sys(id, CoordKind::Rectangular, ref_cs, [0.0; 3], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]),
+                crate::testutil::sys(
+                    id,
+                    CoordKind::Rectangular,
+                    ref_cs,
+                    [0.0; 3],
+                    [0.0, 0.0, 1.0],
+                    [1.0, 0.0, 0.0],
+                ),
             );
         }
         let i = validate(&m);
-        assert!(has(&i, EntityKind::CoordSystem, 1, "circular") && has(&i, EntityKind::CoordSystem, 2, "circular"));
+        assert!(
+            has(&i, EntityKind::CoordSystem, 1, "circular")
+                && has(&i, EntityKind::CoordSystem, 2, "circular")
+        );
     }
 }

@@ -54,7 +54,10 @@ struct Params {
 type Iter<'a> = Enumerate<Lines<'a>>;
 
 fn bad(line: usize, message: impl Into<String>) -> Error {
-    Error::Parse { line: line + 1, message: message.into() }
+    Error::Parse {
+        line: line + 1,
+        message: message.into(),
+    }
 }
 
 fn column(line: &str, from: usize, to: usize) -> &str {
@@ -63,7 +66,8 @@ fn column(line: &str, from: usize, to: usize) -> &str {
 }
 
 fn number<T: std::str::FromStr>(n: usize, text: &str, what: &str) -> Result<T, Error> {
-    text.parse().map_err(|_| bad(n, format!("cannot read {what} from '{text}'")))
+    text.parse()
+        .map_err(|_| bad(n, format!("cannot read {what} from '{text}'")))
 }
 
 /// `None` for text that is not a finite number (`NaN`, `1.0E+999`, `****`).
@@ -76,7 +80,10 @@ fn id_width(n: usize, header: &str) -> Result<usize, Error> {
     match header.trim_end().chars().last() {
         Some('0') => Ok(5),
         Some('1') => Ok(10),
-        Some('2') => Err(bad(n, "binary .frd blocks are not supported; write ASCII output")),
+        Some('2') => Err(bad(
+            n,
+            "binary .frd blocks are not supported; write ASCII output",
+        )),
         _ => Err(bad(n, "block header has no format flag")),
     }
 }
@@ -84,7 +91,10 @@ fn id_width(n: usize, header: &str) -> Result<usize, Error> {
 /// Block headers are fixed width; another length means shifted columns.
 fn check_header(n: usize, header: &str, width: usize, warnings: &mut Vec<String>) {
     if header.trim_end().len() != width {
-        warnings.push(format!("line {}: block header is not {width} columns wide; it may be misread", n + 1));
+        warnings.push(format!(
+            "line {}: block header is not {width} columns wide; it may be misread",
+            n + 1
+        ));
     }
 }
 
@@ -94,7 +104,9 @@ fn values(line: &str, from: usize, out: &mut Vec<f64>) -> bool {
     let end = line.trim_end().len();
     let mut at = from;
     while at < end {
-        let Some(value) = finite(column(line, at, at + 12)) else { return false };
+        let Some(value) = finite(column(line, at, at + 12)) else {
+            return false;
+        };
         out.push(value);
         at += 12;
     }
@@ -149,12 +161,22 @@ pub(crate) fn parse(text: &str, warnings: &mut Vec<String>) -> Result<Frd, Error
         } else if line.starts_with("  100C") {
             recognised = true;
             check_header(n, line, 75, warnings);
-            let block = result_block(&mut lines, n, line, &std::mem::take(&mut params), &mut skips, warnings)?;
+            let block = result_block(
+                &mut lines,
+                n,
+                line,
+                &std::mem::take(&mut params),
+                &mut skips,
+                warnings,
+            )?;
             frd.blocks.extend(block);
         } else if line.starts_with(" 9999") {
             finished = true;
             if let Some((m, _)) = lines.by_ref().find(|(_, l)| !l.trim().is_empty()) {
-                warnings.push(format!("line {}: content after the end marker (9999) was ignored", m + 1));
+                warnings.push(format!(
+                    "line {}: content after the end marker (9999) was ignored",
+                    m + 1
+                ));
             }
             break;
         } else if line.starts_with(" -") {
@@ -170,7 +192,10 @@ pub(crate) fn parse(text: &str, warnings: &mut Vec<String>) -> Result<Frd, Error
         }
     }
     if !recognised {
-        return Err(bad(0, "not a CalculiX .frd file (no header or data blocks)"));
+        return Err(bad(
+            0,
+            "not a CalculiX .frd file (no header or data blocks)",
+        ));
     }
     skips.report(warnings);
     if stray > 0 {
@@ -182,7 +207,12 @@ pub(crate) fn parse(text: &str, warnings: &mut Vec<String>) -> Result<Frd, Error
     Ok(frd)
 }
 
-fn node_block(lines: &mut Iter, width: usize, frd: &mut Frd, skips: &mut Skips) -> Result<(), Error> {
+fn node_block(
+    lines: &mut Iter,
+    width: usize,
+    frd: &mut Frd,
+    skips: &mut Skips,
+) -> Result<(), Error> {
     let mut xyz = Vec::with_capacity(3);
     for (n, line) in lines {
         if line.starts_with(" -3") {
@@ -204,7 +234,12 @@ fn node_block(lines: &mut Iter, width: usize, frd: &mut Frd, skips: &mut Skips) 
     Ok(())
 }
 
-fn element_block(lines: &mut Iter, width: usize, frd: &mut Frd, skips: &mut Skips) -> Result<(), Error> {
+fn element_block(
+    lines: &mut Iter,
+    width: usize,
+    frd: &mut Frd,
+    skips: &mut Skips,
+) -> Result<(), Error> {
     // The element the `-2` lines belong to is damaged: ignore them.
     let mut skipping = false;
     for (n, line) in lines {
@@ -219,7 +254,11 @@ fn element_block(lines: &mut Iter, width: usize, frd: &mut Frd, skips: &mut Skip
             let fits = line.trim_end().len() == 3 + width + 15;
             match (id, kind) {
                 (Ok(id), Ok(kind @ 1..=12)) if fits => {
-                    frd.elements.push(FrdElement { id, kind, nodes: Vec::new() });
+                    frd.elements.push(FrdElement {
+                        id,
+                        kind,
+                        nodes: Vec::new(),
+                    });
                     skipping = false;
                 }
                 _ => skips.add("unreadable element records", n),
@@ -228,7 +267,10 @@ fn element_block(lines: &mut Iter, width: usize, frd: &mut Frd, skips: &mut Skip
             if skipping {
                 continue;
             }
-            let element = frd.elements.last_mut().ok_or_else(|| bad(n, "element nodes before an element"))?;
+            let element = frd
+                .elements
+                .last_mut()
+                .ok_or_else(|| bad(n, "element nodes before an element"))?;
             let end = line.trim_end().len();
             if end.saturating_sub(3) % width != 0 {
                 skips.add("elements with unreadable or too many nodes", n);
@@ -265,15 +307,25 @@ struct Record {
 
 /// Keeps a finished record if it matches the component list. True if it does
 /// not because of its length.
-fn keep(record: &mut Option<Record>, block: &mut Block, seen: &mut BTreeSet<Id>, skips: &mut Skips) -> bool {
-    let Some(record) = record.take() else { return false };
+fn keep(
+    record: &mut Option<Record>,
+    block: &mut Block,
+    seen: &mut BTreeSet<Id>,
+    skips: &mut Skips,
+) -> bool {
+    let Some(record) = record.take() else {
+        return false;
+    };
     let want = block.comps.len();
     let misaligned = record.values.len() != want;
     // A record of the wrong length would misalign the vectors.
     if record.values.len() < want {
         skips.add("incomplete result records", record.line);
     } else if record.values.len() > want {
-        skips.add("result records with more values than components", record.line);
+        skips.add(
+            "result records with more values than components",
+            record.line,
+        );
     } else if !seen.insert(record.id) {
         skips.add("repeated result records for one node", record.line);
     } else {
@@ -295,7 +347,10 @@ fn result_block(
         (Some(k), Some(m)) => {
             let ratio = k / m;
             if !ratio.is_finite() {
-                warnings.push(format!("line {}: generalized stiffness / mass is not a finite number", at + 1));
+                warnings.push(format!(
+                    "line {}: generalized stiffness / mass is not a finite number",
+                    at + 1
+                ));
             }
             ratio.is_finite().then_some(ratio)
         }
@@ -326,7 +381,11 @@ fn result_block(
         if line.starts_with(" -3") {
             misaligned |= keep(&mut record, &mut block, &mut seen, skips);
             if misaligned {
-                let lines: Vec<String> = definitions.iter().take(MAX_COMPONENTS).map(usize::to_string).collect();
+                let lines: Vec<String> = definitions
+                    .iter()
+                    .take(MAX_COMPONENTS)
+                    .map(usize::to_string)
+                    .collect();
                 warnings.push(format!(
                     "{}: records do not match the components defined at line {}",
                     block.name,
@@ -334,7 +393,10 @@ fn result_block(
                 ));
             }
             if block.name.is_empty() {
-                warnings.push(format!("line {}: result block without a -4 line skipped", at + 1));
+                warnings.push(format!(
+                    "line {}: result block without a -4 line skipped",
+                    at + 1
+                ));
                 return Ok(None);
             }
             return Ok(Some(block));
@@ -349,7 +411,10 @@ fn result_block(
                 !field.is_empty() && field.parse::<u32>().is_err()
             });
             if damaged {
-                skips.add("unreadable component definitions (read as far as possible)", n);
+                skips.add(
+                    "unreadable component definitions (read as far as possible)",
+                    n,
+                );
             }
             // IEXIST = 1 marks a component that viewers compute and the file does not store.
             if column(line, 33, 38) != "1" {
@@ -361,8 +426,17 @@ fn result_block(
         } else if line.starts_with(" -1") {
             misaligned |= keep(&mut record, &mut block, &mut seen, skips);
             let mut row = Vec::with_capacity(block.comps.len());
-            match (column(line, 3, 3 + width).parse(), values(line, 3 + width, &mut row)) {
-                (Ok(id), true) => record = Some(Record { line: n, id, values: row }),
+            match (
+                column(line, 3, 3 + width).parse(),
+                values(line, 3 + width, &mut row),
+            ) {
+                (Ok(id), true) => {
+                    record = Some(Record {
+                        line: n,
+                        id,
+                        values: row,
+                    })
+                }
                 _ => skips.add("unreadable result records", n),
             }
         } else if line.starts_with(" -2") {
@@ -381,6 +455,9 @@ fn result_block(
             return Err(bad(n, "unexpected line in a result block"));
         }
     }
-    warnings.push(format!("result block {} is not terminated; it was dropped as incomplete", block.name));
+    warnings.push(format!(
+        "result block {} is not terminated; it was dropped as incomplete",
+        block.name
+    ));
     Ok(None)
 }

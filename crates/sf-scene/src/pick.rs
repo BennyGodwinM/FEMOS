@@ -30,7 +30,10 @@ pub struct Rect {
 impl Rect {
     /// The rectangle spanned by two opposite corners in any order.
     pub fn from_corners(a: Vec2, b: Vec2) -> Rect {
-        Rect { min: a.min(b), max: a.max(b) }
+        Rect {
+            min: a.min(b),
+            max: a.max(b),
+        }
     }
 
     fn contains(&self, p: Vec2) -> bool {
@@ -40,15 +43,24 @@ impl Rect {
     /// Whether the convex polygon (point, segment or triangle) overlaps.
     fn overlaps(&self, p: &[Vec2]) -> bool {
         // Separating axis test: the two screen axes, then each polygon edge normal.
-        let (lo, hi) = p.iter().fold((Vec2::MAX, Vec2::MIN), |(lo, hi), v| (lo.min(*v), hi.max(*v)));
+        let (lo, hi) = p.iter().fold((Vec2::MAX, Vec2::MIN), |(lo, hi), v| {
+            (lo.min(*v), hi.max(*v))
+        });
         if hi.cmplt(self.min).any() || lo.cmpgt(self.max).any() {
             return false;
         }
-        let corners = [self.min, Vec2::new(self.max.x, self.min.y), self.max, Vec2::new(self.min.x, self.max.y)];
+        let corners = [
+            self.min,
+            Vec2::new(self.max.x, self.min.y),
+            self.max,
+            Vec2::new(self.min.x, self.max.y),
+        ];
         (0..p.len()).all(|i| {
             let n = (p[(i + 1) % p.len()] - p[i]).perp();
             let span = |q: &[Vec2]| {
-                q.iter().fold((f32::MAX, f32::MIN), |(lo, hi), v| (lo.min(n.dot(*v)), hi.max(n.dot(*v))))
+                q.iter().fold((f32::MAX, f32::MIN), |(lo, hi), v| {
+                    (lo.min(n.dot(*v)), hi.max(n.dot(*v)))
+                })
             };
             let (a, b) = (span(p), span(&corners));
             a.1 >= b.0 && b.1 >= a.0
@@ -85,10 +97,16 @@ struct Aabb {
 }
 
 impl Aabb {
-    const EMPTY: Aabb = Aabb { lo: Vec3::MAX, hi: Vec3::MIN };
+    const EMPTY: Aabb = Aabb {
+        lo: Vec3::MAX,
+        hi: Vec3::MIN,
+    };
 
     fn join(self, other: Aabb) -> Aabb {
-        Aabb { lo: self.lo.min(other.lo), hi: self.hi.max(other.hi) }
+        Aabb {
+            lo: self.lo.min(other.lo),
+            hi: self.hi.max(other.hi),
+        }
     }
 
     /// The box of some points, slightly enlarged to cover the tolerance of the
@@ -104,7 +122,10 @@ impl Aabb {
             out = out.join(Aabb { lo: p, hi: p });
         }
         let pad = Vec3::splat(1e-4 * (out.hi - out.lo).max_element());
-        Some(Aabb { lo: out.lo - pad, hi: out.hi + pad })
+        Some(Aabb {
+            lo: out.lo - pad,
+            hi: out.hi + pad,
+        })
     }
 }
 
@@ -122,7 +143,10 @@ struct Tree {
 
 impl Tree {
     fn build(boxes: impl Iterator<Item = Option<Aabb>>) -> Tree {
-        let kept: Vec<(u32, Aabb)> = (0u32..).zip(boxes).filter_map(|(i, b)| Some((i, b?))).collect();
+        let kept: Vec<(u32, Aabb)> = (0u32..)
+            .zip(boxes)
+            .filter_map(|(i, b)| Some((i, b?)))
+            .collect();
         let all = kept.iter().fold(Aabb::EMPTY, |a, b| a.join(b.1));
         if kept.is_empty() {
             return Tree::default();
@@ -134,18 +158,25 @@ impl Tree {
             .enumerate()
             .map(|(slot, (_, b))| {
                 let q = ((b.lo * 0.5 + b.hi * 0.5 - all.lo) * scale).to_array();
-                let code = spread(q[0] as u64) | spread(q[1] as u64) << 1 | spread(q[2] as u64) << 2;
+                let code =
+                    spread(q[0] as u64) | spread(q[1] as u64) << 1 | spread(q[2] as u64) << 2;
                 (code, slot as u32)
             })
             .collect();
         keyed.sort_unstable();
         let leaves = keyed
             .chunks(LEAF)
-            .map(|c| c.iter().fold(Aabb::EMPTY, |a, k| a.join(kept[k.1 as usize].1)))
+            .map(|c| {
+                c.iter()
+                    .fold(Aabb::EMPTY, |a, k| a.join(kept[k.1 as usize].1))
+            })
             .collect();
         let mut levels: Vec<Vec<Aabb>> = vec![leaves];
         while let Some(below) = levels.last().filter(|l| l.len() > BRANCH) {
-            let above = below.chunks(BRANCH).map(|c| c.iter().fold(Aabb::EMPTY, |a, &b| a.join(b))).collect();
+            let above = below
+                .chunks(BRANCH)
+                .map(|c| c.iter().fold(Aabb::EMPTY, |a, &b| a.join(b)))
+                .collect();
             levels.push(above);
         }
         Tree {
@@ -158,9 +189,12 @@ impl Tree {
     /// Every primitive whose box may reach into the frustum, in index order.
     fn query(&self, frustum: &Frustum) -> Vec<u32> {
         let mut out = Vec::new();
-        let Some(top) = self.levels.len().checked_sub(1) else { return out };
+        let Some(top) = self.levels.len().checked_sub(1) else {
+            return out;
+        };
         let slack = 1e-5 * (self.reach + frustum.reach);
-        let mut stack: Vec<(usize, usize)> = (0..self.levels[top].len()).map(|i| (top, i)).collect();
+        let mut stack: Vec<(usize, usize)> =
+            (0..self.levels[top].len()).map(|i| (top, i)).collect();
         while let Some((level, i)) = stack.pop() {
             if !frustum.reaches(&self.levels[level][i], slack) {
                 continue;
@@ -198,7 +232,12 @@ impl Frustum {
     /// `None` if the view cannot be bounded this way; then look at everything.
     fn new(view: &Projector, px: Vec2, radius: f32) -> Option<Frustum> {
         let size = view.viewport;
-        if !(size.is_finite() && size.x > 0.0 && size.y > 0.0 && view.half_height > 0.0 && radius >= 0.0) {
+        if !(size.is_finite()
+            && size.x > 0.0
+            && size.y > 0.0
+            && view.half_height > 0.0
+            && radius >= 0.0)
+        {
             return None;
         }
         let x = [px.x - radius, px.x + radius].map(|s| 2.0 * s / size.x - 1.0);
@@ -210,7 +249,10 @@ impl Frustum {
                 Projection::Perspective => (axis - view.forward * (bound * view.tan_half_fov), 0.0),
             };
             let length = normal.length();
-            (normal * (sign / length), (offset * sign - normal.dot(view.eye) * sign) / length)
+            (
+                normal * (sign / length),
+                (offset * sign - normal.dot(view.eye) * sign) / length,
+            )
         };
         Some(Frustum {
             planes: [
@@ -226,7 +268,10 @@ impl Frustum {
     /// False only if the whole box is certainly outside.
     fn reaches(&self, b: &Aabb, slack: f32) -> bool {
         let (centre, half) = (b.lo * 0.5 + b.hi * 0.5, b.hi * 0.5 - b.lo * 0.5);
-        !self.planes.iter().any(|&(n, d)| n.dot(centre) + n.abs().dot(half) + d < -slack)
+        !self
+            .planes
+            .iter()
+            .any(|&(n, d)| n.dot(centre) + n.abs().dot(half) + d < -slack)
     }
 }
 
@@ -241,7 +286,13 @@ struct ElementTrees {
 impl ElementTrees {
     fn build(scene: &Scene) -> ElementTrees {
         let faces = scene.tris.as_chunks::<3>().0.iter().zip(&scene.tri_element);
-        let segments = scene.lines.as_chunks::<2>().0.iter().zip(&scene.line_element).zip(&scene.line_kind);
+        let segments = scene
+            .lines
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .zip(&scene.line_element)
+            .zip(&scene.line_kind);
         let points = scene.points.iter().zip(&scene.point_element);
         ElementTrees {
             faces: Tree::build(faces.map(|(t, _)| Aabb::of([t[0].pos, t[1].pos, t[2].pos]))),
@@ -267,9 +318,20 @@ struct Slots {
 impl Slots {
     fn build(scene: &Scene) -> Slots {
         let outline = |i: usize| scene.line_kind.get(i) == Some(&LineKind::Edge);
-        let segment_ids = || scene.line_element.iter().enumerate().map(|(i, &id)| if outline(i) { 0 } else { id });
-        let mut ids: Vec<Id> =
-            scene.tri_element.iter().copied().chain(segment_ids()).chain(scene.point_element.iter().copied()).collect();
+        let segment_ids = || {
+            scene
+                .line_element
+                .iter()
+                .enumerate()
+                .map(|(i, &id)| if outline(i) { 0 } else { id })
+        };
+        let mut ids: Vec<Id> = scene
+            .tri_element
+            .iter()
+            .copied()
+            .chain(segment_ids())
+            .chain(scene.point_element.iter().copied())
+            .collect();
         // Runs of one element are long, so this shrinks the sort considerably.
         ids.dedup();
         ids.retain(|&id| id != 0);
@@ -285,7 +347,12 @@ impl Slots {
         let faces = scene.tri_element.iter().map(|&id| slot(id)).collect();
         let segments = segment_ids().map(&mut slot).collect();
         let points = scene.point_element.iter().map(|&id| slot(id)).collect();
-        Slots { ids, faces, segments, points }
+        Slots {
+            ids,
+            faces,
+            segments,
+            points,
+        }
     }
 }
 
@@ -373,7 +440,12 @@ impl PickIndex {
         match Frustum::new(&view, px, tolerance_px + 1.0) {
             Some(f) => {
                 let near = self.nodes(picker.scene).query(&f);
-                picker.nearest_node(&view, px, tolerance_px, near.iter().filter_map(|&i| nodes.get(i as usize)))
+                picker.nearest_node(
+                    &view,
+                    px,
+                    tolerance_px,
+                    near.iter().filter_map(|&i| nodes.get(i as usize)),
+                )
             }
             None => picker.nearest_node(&view, px, tolerance_px, nodes.iter()),
         }
@@ -409,7 +481,9 @@ impl PickIndex {
     ) -> Vec<Id> {
         match what {
             PickWhat::Nodes => picker.box_nodes(rect, front_only),
-            PickWhat::Elements => picker.box_elements(&self.slots(picker.scene), rect, mode, front_only),
+            PickWhat::Elements => {
+                picker.box_elements(&self.slots(picker.scene), rect, mode, front_only)
+            }
         }
     }
 
@@ -422,22 +496,35 @@ impl PickIndex {
         let stamp = Stamp::of(scene);
         let mut cache = self.lock();
         if cache.stamp != stamp {
-            *cache = Cache { stamp, ..Cache::default() };
+            *cache = Cache {
+                stamp,
+                ..Cache::default()
+            };
         }
         cache
     }
 
     fn nodes(&self, scene: &Scene) -> Arc<Tree> {
-        let build = || Arc::new(Tree::build(scene.nodes.iter().map(|n| Aabb::of([n.1.to_array()]))));
+        let build = || {
+            Arc::new(Tree::build(
+                scene.nodes.iter().map(|n| Aabb::of([n.1.to_array()])),
+            ))
+        };
         self.current(scene).nodes.get_or_insert_with(build).clone()
     }
 
     fn elements(&self, scene: &Scene) -> Arc<ElementTrees> {
-        self.current(scene).elements.get_or_insert_with(|| Arc::new(ElementTrees::build(scene))).clone()
+        self.current(scene)
+            .elements
+            .get_or_insert_with(|| Arc::new(ElementTrees::build(scene)))
+            .clone()
     }
 
     fn slots(&self, scene: &Scene) -> Arc<Slots> {
-        self.current(scene).slots.get_or_insert_with(|| Arc::new(Slots::build(scene))).clone()
+        self.current(scene)
+            .slots
+            .get_or_insert_with(|| Arc::new(Slots::build(scene)))
+            .clone()
     }
 }
 
@@ -493,7 +580,8 @@ impl<'t> Occluders<'t> {
             }
             let margin = Vec2::splat(2e-4 * (hi - lo).max_element() + 0.01);
             let (lo, hi) = (lo - margin, hi + margin);
-            (!(hi.cmplt(region.0).any() || lo.cmpgt(region.1).any())).then(|| (out.fine_of(lo), out.fine_of(hi)))
+            (!(hi.cmplt(region.0).any() || lo.cmpgt(region.1).any()))
+                .then(|| (out.fine_of(lo), out.fine_of(hi)))
         };
         for t in tris {
             if let Some((from, to)) = span(&out, t) {
@@ -510,8 +598,13 @@ impl<'t> Occluders<'t> {
         out.entries = vec![(0.0, 0); out.start[cells * cells]];
         let mut next = out.start.clone();
         for (i, t) in (0u32..).zip(tris) {
-            let Some((from, to)) = span(&out, t) else { continue };
-            let (near, far) = (t[0].z.min(t[1].z).min(t[2].z), t[0].z.max(t[1].z).max(t[2].z));
+            let Some((from, to)) = span(&out, t) else {
+                continue;
+            };
+            let (near, far) = (
+                t[0].z.min(t[1].z).min(t[2].z),
+                t[0].z.max(t[1].z).max(t[2].z),
+            );
             let least = near - 1e-3 * (far - near) - 1e-5 * near.abs();
             for y in from.1..=to.1 {
                 for x in from.0..=to.0 {
@@ -522,19 +615,26 @@ impl<'t> Occluders<'t> {
             }
         }
         for c in 0..cells * cells {
-            out.entries[out.start[c]..out.start[c + 1]].sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+            out.entries[out.start[c]..out.start[c + 1]]
+                .sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
         }
         out
     }
 
     fn fine_of(&self, p: Vec2) -> (usize, usize) {
         let c = ((p - self.origin) / self.fine).max(Vec2::ZERO);
-        ((c.x as usize).min(self.cells - 1), (c.y as usize).min(self.cells - 1))
+        (
+            (c.x as usize).min(self.cells - 1),
+            (c.y as usize).min(self.cells - 1),
+        )
     }
 
     fn coarse_of(&self, p: Vec2) -> (usize, usize) {
         let c = (p / self.coarse).max(Vec2::ZERO);
-        ((c.x as usize).min(self.across - 1), (c.y as usize).min(self.across - 1))
+        (
+            (c.x as usize).min(self.across - 1),
+            (c.y as usize).min(self.across - 1),
+        )
     }
 }
 
@@ -565,7 +665,11 @@ pub struct Picker<'a> {
 impl<'a> Picker<'a> {
     /// Creates a picker.
     pub fn new(scene: &'a Scene, camera: &'a Camera, viewport: Vec2) -> Picker<'a> {
-        Picker { scene, camera, viewport }
+        Picker {
+            scene,
+            camera,
+            viewport,
+        }
     }
 
     fn view(&self) -> Projector {
@@ -614,7 +718,11 @@ impl<'a> Picker<'a> {
     fn near_segment(&self, px: Vec2, a: Vec3, b: Vec3) -> (f32, f32) {
         let d = b.truncate() - a.truncate();
         let len2 = d.length_squared();
-        let s = if len2 > 0.0 { ((px - a.truncate()).dot(d) / len2).clamp(0.0, 1.0) } else { 0.0 };
+        let s = if len2 > 0.0 {
+            ((px - a.truncate()).dot(d) / len2).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         let off = (a.truncate() + d * s).distance(px);
         (off, self.depth_at(&[a.z, b.z], &[1.0 - s, s]))
     }
@@ -656,9 +764,15 @@ impl<'a> Picker<'a> {
         let (origin, dir) = self.camera.ray(px, self.viewport);
         let mut face: Option<(f32, Id)> = None;
         for i in faces {
-            let (Some(tri), Some(&id)) = (scene.tris.get(3 * i..3 * i + 3), scene.tri_element.get(i)) else { continue };
+            let (Some(tri), Some(&id)) =
+                (scene.tris.get(3 * i..3 * i + 3), scene.tri_element.get(i))
+            else {
+                continue;
+            };
             let [a, b, c] = [0, 1, 2].map(|k| Vec3::from_array(tri[k].pos));
-            let Some(t) = hit_triangle(origin, dir, a, b, c) else { continue };
+            let Some(t) = hit_triangle(origin, dir, a, b, c) else {
+                continue;
+            };
             let depth = (origin + dir * t - view.eye).dot(view.forward);
             if face.is_none_or(|f| depth < f.0) {
                 face = Some((depth, id));
@@ -673,25 +787,35 @@ impl<'a> Picker<'a> {
         };
         let project = |p: [f32; 3]| view.project(Vec3::from_array(p));
         for i in segments {
-            let (Some(ends), Some(&id)) = (scene.lines.get(2 * i..2 * i + 2), scene.line_element.get(i)) else {
+            let (Some(ends), Some(&id)) =
+                (scene.lines.get(2 * i..2 * i + 2), scene.line_element.get(i))
+            else {
                 continue;
             };
             if scene.line_kind.get(i).is_none_or(|k| *k == LineKind::Edge) {
                 continue;
             }
-            let (Some(a), Some(b)) = (project(ends[0].pos), project(ends[1].pos)) else { continue };
+            let (Some(a), Some(b)) = (project(ends[0].pos), project(ends[1].pos)) else {
+                continue;
+            };
             let (off, depth) = self.near_segment(px, a, b);
             offer(off, depth, id);
         }
         for i in points {
-            let (Some(point), Some(&id)) = (scene.points.get(i), scene.point_element.get(i)) else { continue };
+            let (Some(point), Some(&id)) = (scene.points.get(i), scene.point_element.get(i)) else {
+                continue;
+            };
             if let Some(s) = project(point.pos) {
                 offer(s.truncate().distance(px), s.z, id);
             }
         }
 
         match (face, thin) {
-            (Some(f), Some(t)) => Some(if t.0 <= f.0 + self.depth_slack() { t.1 } else { f.1 }),
+            (Some(f), Some(t)) => Some(if t.0 <= f.0 + self.depth_slack() {
+                t.1
+            } else {
+                f.1
+            }),
             (f, t) => f.or(t).map(|hit| hit.1),
         }
     }
@@ -701,11 +825,15 @@ impl<'a> Picker<'a> {
         let project = |p: [f32; 3]| view.project(Vec3::from_array(p));
         self.scene
             .tris
-            .as_chunks::<3>().0.iter()
-            .map(|t| match (project(t[0].pos), project(t[1].pos), project(t[2].pos)) {
-                (Some(a), Some(b), Some(c)) => [a, b, c],
-                _ => BEHIND,
-            })
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(
+                |t| match (project(t[0].pos), project(t[1].pos), project(t[2].pos)) {
+                    (Some(a), Some(b), Some(c)) => [a, b, c],
+                    _ => BEHIND,
+                },
+            )
             .collect()
     }
 
@@ -734,7 +862,8 @@ impl<'a> Picker<'a> {
             }
             let from = occluders.coarse_of(a.min(b).min(c));
             let to = occluders.coarse_of(a.max(b).max(c));
-            let shared = from.0 <= coarse.0 && coarse.0 <= to.0 && from.1 <= coarse.1 && coarse.1 <= to.1;
+            let shared =
+                from.0 <= coarse.0 && coarse.0 <= to.0 && from.1 <= coarse.1 && coarse.1 <= to.1;
             if shared && self.depth_at(&[t[0].z, t[1].z, t[2].z], &[u, v, w]) < limit {
                 return false;
             }
@@ -745,10 +874,18 @@ impl<'a> Picker<'a> {
     /// Ids (ascending) of the nodes or elements in a box. With `front_only`,
     /// things hidden behind faces are left out; an element counts as visible
     /// when any sample point of it is unobstructed.
-    pub fn pick_box(&self, rect: Rect, mode: PickMode, what: PickWhat, front_only: bool) -> Vec<Id> {
+    pub fn pick_box(
+        &self,
+        rect: Rect,
+        mode: PickMode,
+        what: PickWhat,
+        front_only: bool,
+    ) -> Vec<Id> {
         match what {
             PickWhat::Nodes => self.box_nodes(rect, front_only),
-            PickWhat::Elements => self.box_elements(&Slots::build(self.scene), rect, mode, front_only),
+            PickWhat::Elements => {
+                self.box_elements(&Slots::build(self.scene), rect, mode, front_only)
+            }
         }
     }
 
@@ -780,7 +917,9 @@ impl<'a> Picker<'a> {
 
         // Which elements the box covers.
         let mut cover = |slot: u32, screen: Option<&[Vec3]>| {
-            let Some(entry) = state.get_mut(slot as usize) else { return };
+            let Some(entry) = state.get_mut(slot as usize) else {
+                return;
+            };
             *entry |= PRESENT;
             let Some(screen) = screen else {
                 *entry |= OUTSIDE;
@@ -838,13 +977,18 @@ impl<'a> Picker<'a> {
                     .chain(points.map(|(p, &s)| ([p.pos; 3], 1, s)))
                     .filter(|part| wanted(part.2))
             };
-            let region = region_of(
-                parts().flat_map(|(p, n, _)| p.into_iter().take(n).filter_map(project).map(|s| s.truncate())),
-            );
+            let region = region_of(parts().flat_map(|(p, n, _)| {
+                p.into_iter()
+                    .take(n)
+                    .filter_map(project)
+                    .map(|s| s.truncate())
+            }));
             let occluders = Occluders::new(&tris, self.viewport, region);
             let mut seen = vec![false; state.len()];
             for (part, n, slot) in parts() {
-                let Some(found) = seen.get_mut(slot as usize) else { continue };
+                let Some(found) = seen.get_mut(slot as usize) else {
+                    continue;
+                };
                 let part = &part[..n];
                 if *found || !part.iter().all(|p| project(*p).is_some()) {
                     continue;
@@ -915,13 +1059,29 @@ mod reference_tests {
 
     fn node(m: &mut Model, xyz: V3) -> Id {
         let id = m.nodes.len() as Id + 1;
-        m.nodes.insert(id, Node { id, xyz, ..Node::default() });
+        m.nodes.insert(
+            id,
+            Node {
+                id,
+                xyz,
+                ..Node::default()
+            },
+        );
         id
     }
 
     fn element(m: &mut Model, kind: ElementKind, nodes: Vec<Id>) {
         let id = m.elements.len() as Id + 1;
-        m.elements.insert(id, Element { id, kind, pid: 0, nodes, extra: ElementExtra::None });
+        m.elements.insert(
+            id,
+            Element {
+                id,
+                kind,
+                pid: 0,
+                nodes,
+                extra: ElementExtra::None,
+            },
+        );
     }
 
     /// An `n` by `n` sheet of quadrilaterals at height `z(i, j)`.
@@ -929,7 +1089,14 @@ mod reference_tests {
         let first = m.nodes.len() as Id + 1;
         for j in 0..=n {
             for i in 0..=n {
-                node(m, [origin[0] + f64::from(i), origin[1] + f64::from(j), origin[2] + z(i, j)]);
+                node(
+                    m,
+                    [
+                        origin[0] + f64::from(i),
+                        origin[1] + f64::from(j),
+                        origin[2] + z(i, j),
+                    ],
+                );
             }
         }
         for j in 0..n {
@@ -946,7 +1113,14 @@ mod reference_tests {
         for k in 0..=n {
             for j in 0..=n {
                 for i in 0..=n {
-                    node(m, [origin[0] + f64::from(i), origin[1] + f64::from(j), origin[2] + f64::from(k)]);
+                    node(
+                        m,
+                        [
+                            origin[0] + f64::from(i),
+                            origin[1] + f64::from(j),
+                            origin[2] + f64::from(k),
+                        ],
+                    );
                 }
             }
         }
@@ -955,7 +1129,11 @@ mod reference_tests {
                 for i in 0..n {
                     let a = first + i + row * (j + row * k);
                     let low = [a, a + 1, a + row + 1, a + row];
-                    let nodes = low.iter().copied().chain(low.iter().map(|x| x + row * row)).collect();
+                    let nodes = low
+                        .iter()
+                        .copied()
+                        .chain(low.iter().map(|x| x + row * row))
+                        .collect();
                     element(m, ElementKind::Hexa8, nodes);
                 }
             }
@@ -965,7 +1143,9 @@ mod reference_tests {
     /// Shells, coincident shells, solids, lines, points and a loose cloud.
     fn meshes(rng: &mut Rng) -> Vec<Model> {
         let mut shells = Model::default();
-        sheet(&mut shells, 24, [0.0; 3], |i, j| (f64::from(i) * 0.4).sin() + (f64::from(j) * 0.3).cos());
+        sheet(&mut shells, 24, [0.0; 3], |i, j| {
+            (f64::from(i) * 0.4).sin() + (f64::from(j) * 0.3).cos()
+        });
         sheet(&mut shells, 12, [4.0, 4.0, 3.0], |_, _| 0.0);
         // The same place twice: ties between elements and between nodes.
         sheet(&mut shells, 6, [4.0, 4.0, 3.0], |_, _| 0.0);
@@ -1001,7 +1181,9 @@ mod reference_tests {
     fn linear_node(p: &Picker<'_>, px: Vec2, tolerance: f32) -> Option<Id> {
         let mut best: Option<(f32, f32, Id)> = None;
         for (id, at) in &p.scene.nodes {
-            let Some(s) = p.camera.project(*at, p.viewport) else { continue };
+            let Some(s) = p.camera.project(*at, p.viewport) else {
+                continue;
+            };
             let off = s.truncate().distance(px);
             if off.is_nan() || off > tolerance {
                 continue;
@@ -1014,19 +1196,30 @@ mod reference_tests {
     }
 
     /// Box selection with one coarse bin grid and an ordered map, as first written.
-    fn linear_box(p: &Picker<'_>, rect: Rect, mode: PickMode, what: PickWhat, front_only: bool) -> Vec<Id> {
+    fn linear_box(
+        p: &Picker<'_>,
+        rect: Rect,
+        mode: PickMode,
+        what: PickWhat,
+        front_only: bool,
+    ) -> Vec<Id> {
         let project = |v: [f32; 3]| p.camera.project(Vec3::from_array(v), p.viewport);
         let tris: Vec<[Vec3; 3]> = p
             .scene
             .tris
-            .as_chunks::<3>().0.iter()
+            .as_chunks::<3>()
+            .0
+            .iter()
             .filter_map(|t| Some([project(t[0].pos)?, project(t[1].pos)?, project(t[2].pos)?]))
             .collect();
         let across = ((tris.len() as f32).sqrt() as usize).clamp(1, 256);
         let cell = p.viewport.max(Vec2::ONE) / across as f32;
         let cell_of = |v: Vec2| {
             let c = (v / cell).max(Vec2::ZERO);
-            ((c.x as usize).min(across - 1), (c.y as usize).min(across - 1))
+            (
+                (c.x as usize).min(across - 1),
+                (c.y as usize).min(across - 1),
+            )
         };
         let mut cells = vec![Vec::new(); across * across];
         for t in &tris {
@@ -1063,9 +1256,15 @@ mod reference_tests {
         };
         if what == PickWhat::Nodes {
             let found = p.scene.nodes.iter().filter(|(_, at)| {
-                p.camera.project(*at, p.viewport).is_some_and(|s| rect.contains(s.truncate()) && seen(s))
+                p.camera
+                    .project(*at, p.viewport)
+                    .is_some_and(|s| rect.contains(s.truncate()) && seen(s))
             });
-            return found.map(|n| n.0).collect::<BTreeSet<Id>>().into_iter().collect();
+            return found
+                .map(|n| n.0)
+                .collect::<BTreeSet<Id>>()
+                .into_iter()
+                .collect();
         }
         let mut state: BTreeMap<Id, (bool, bool, bool)> = BTreeMap::new();
         let mut add = |id: Id, part: &[[f32; 3]]| {
@@ -1080,16 +1279,30 @@ mod reference_tests {
             let flat: Vec<Vec2> = screen.iter().map(|v| v.truncate()).collect();
             entry.0 &= flat.iter().all(|v| rect.contains(*v));
             entry.1 |= rect.overlaps(&flat);
-            let centre = part.iter().map(|v| Vec3::from_array(*v)).sum::<Vec3>() / part.len() as f32;
+            let centre =
+                part.iter().map(|v| Vec3::from_array(*v)).sum::<Vec3>() / part.len() as f32;
             entry.2 |= std::iter::once(centre)
                 .chain(part.iter().map(|v| Vec3::from_array(*v).lerp(centre, 0.1)))
                 .filter_map(|v| p.camera.project(v, p.viewport))
                 .any(&seen);
         };
-        for (t, &id) in p.scene.tris.as_chunks::<3>().0.iter().zip(&p.scene.tri_element) {
+        for (t, &id) in p
+            .scene
+            .tris
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .zip(&p.scene.tri_element)
+        {
             add(id, &[t[0].pos, t[1].pos, t[2].pos]);
         }
-        let segments = p.scene.lines.as_chunks::<2>().0.iter().zip(&p.scene.line_element);
+        let segments = p
+            .scene
+            .lines
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .zip(&p.scene.line_element);
         for ((ends, &id), kind) in segments.zip(&p.scene.line_kind) {
             if *kind != LineKind::Edge {
                 add(id, &[ends[0].pos, ends[1].pos]);
@@ -1101,7 +1314,11 @@ mod reference_tests {
         state
             .into_iter()
             .filter(|(_, (inside, touching, visible))| {
-                let covered = if mode == PickMode::Inside { *inside } else { *touching };
+                let covered = if mode == PickMode::Inside {
+                    *inside
+                } else {
+                    *touching
+                };
                 covered && (*visible || !front_only)
             })
             .map(|(id, _)| id)
@@ -1109,8 +1326,15 @@ mod reference_tests {
     }
 
     fn camera(rng: &mut Rng, round: usize, scene: &Scene, viewport: Vec2) -> Camera {
-        let projection = if round.is_multiple_of(2) { Projection::Orthographic } else { Projection::Perspective };
-        let mut camera = Camera { projection, ..Camera::default() };
+        let projection = if round.is_multiple_of(2) {
+            Projection::Orthographic
+        } else {
+            Projection::Perspective
+        };
+        let mut camera = Camera {
+            projection,
+            ..Camera::default()
+        };
         if round.is_multiple_of(4) {
             camera.set_view(StandardView::Top);
         } else {
@@ -1118,10 +1342,15 @@ mod reference_tests {
             camera.orientation = Quat::from_xyzw(q[0], q[1], q[2], q[3] + 0.01).normalize();
         }
         // A far-off point makes the model's own bounds too wide to fit.
-        camera.fit((Vec3::new(-3.0, 0.0, -1.0), Vec3::new(26.0, 26.0, 11.0)), viewport.x / viewport.y);
+        camera.fit(
+            (Vec3::new(-3.0, 0.0, -1.0), Vec3::new(26.0, 26.0, 11.0)),
+            viewport.x / viewport.y,
+        );
         // Zoomed in, sometimes far enough to put the eye inside the mesh.
         if round % 3 == 2 && !scene.nodes.is_empty() {
-            camera.target = scene.nodes[rng.below(scene.nodes.len())].1.clamp(Vec3::splat(-30.0), Vec3::splat(30.0));
+            camera.target = scene.nodes[rng.below(scene.nodes.len())]
+                .1
+                .clamp(Vec3::splat(-30.0), Vec3::splat(30.0));
             camera.half_height *= if round % 6 == 5 { 0.02 } else { 0.2 };
         }
         camera
@@ -1134,13 +1363,21 @@ mod reference_tests {
         let (mut points, mut boxes, mut hits, mut misses) = (0, 0, 0, 0);
         for (number, model) in meshes(&mut rng).iter().enumerate() {
             let show_nodes = number == 2;
-            let scene = build_scene(model, &SceneOptions { show_nodes, ..SceneOptions::default() }, None);
+            let scene = build_scene(
+                model,
+                &SceneOptions {
+                    show_nodes,
+                    ..SceneOptions::default()
+                },
+                None,
+            );
             let index = PickIndex::new();
             for round in 0..12 {
                 let camera = camera(&mut rng, round, &scene, viewport);
                 let p = Picker::new(&scene, &camera, viewport);
                 for query in 0..120 {
-                    let mut px = Vec2::new(rng.unit() * 1.4 - 0.2, rng.unit() * 1.4 - 0.2) * viewport;
+                    let mut px =
+                        Vec2::new(rng.unit() * 1.4 - 0.2, rng.unit() * 1.4 - 0.2) * viewport;
                     // Exactly on a node, or half way between two, to force ties.
                     if query % 3 == 0 && !scene.nodes.is_empty() {
                         let mut on = || {
@@ -1153,17 +1390,26 @@ mod reference_tests {
                     }
                     let tolerance = [0.0, 3.0, 6.0, 25.0][query % 4];
                     let node = linear_node(&p, px, tolerance);
-                    assert_eq!(index.pick_node(&p, px, tolerance), node, "node {number} {round} {query}");
+                    assert_eq!(
+                        index.pick_node(&p, px, tolerance),
+                        node,
+                        "node {number} {round} {query}"
+                    );
                     assert_eq!(p.pick_node(px, tolerance), node);
                     // The unindexed element pick looks at every primitive.
                     let element = p.pick_element(px, tolerance);
-                    assert_eq!(index.pick_element(&p, px, tolerance), element, "element {number} {round} {query}");
+                    assert_eq!(
+                        index.pick_element(&p, px, tolerance),
+                        element,
+                        "element {number} {round} {query}"
+                    );
                     points += 2;
                     hits += usize::from(node.is_some()) + usize::from(element.is_some());
                     misses += usize::from(node.is_none()) + usize::from(element.is_none());
                 }
                 for query in 0..6 {
-                    let mut corner = || Vec2::new(rng.unit() * 1.2 - 0.1, rng.unit() * 1.2 - 0.1) * viewport;
+                    let mut corner =
+                        || Vec2::new(rng.unit() * 1.2 - 0.1, rng.unit() * 1.2 - 0.1) * viewport;
                     let rect = if query == 0 {
                         Rect::from_corners(Vec2::ZERO, viewport)
                     } else {
@@ -1175,7 +1421,11 @@ mod reference_tests {
                                 let want = linear_box(&p, rect, mode, what, front);
                                 let case = (number, round, query, what, mode, front);
                                 assert_eq!(p.pick_box(rect, mode, what, front), want, "{case:?}");
-                                assert_eq!(index.pick_box(&p, rect, mode, what, front), want, "{case:?}");
+                                assert_eq!(
+                                    index.pick_box(&p, rect, mode, what, front),
+                                    want,
+                                    "{case:?}"
+                                );
                                 boxes += 1;
                             }
                         }
@@ -1196,10 +1446,18 @@ mod reference_tests {
         camera.set_view(StandardView::Top);
         camera.fit((Vec3::ZERO, Vec3::new(12.0, 12.0, 0.0)), 1.0);
         let view = Vec2::new(600.0, 600.0);
-        let at = |x: f32| camera.project(Vec3::new(x, x, 0.0), view).map(|s| s.truncate()).unwrap_or_default();
+        let at = |x: f32| {
+            camera
+                .project(Vec3::new(x, x, 0.0), view)
+                .map(|s| s.truncate())
+                .unwrap_or_default()
+        };
         let index = PickIndex::new();
         index.prepare(&scene);
-        assert_eq!(index.pick_node(&Picker::new(&scene, &camera, view), at(0.0), 3.0), Some(1));
+        assert_eq!(
+            index.pick_node(&Picker::new(&scene, &camera, view), at(0.0), 3.0),
+            Some(1)
+        );
         // Moved wholesale in place, as a deformation would.
         for n in &mut scene.nodes {
             n.1 += Vec3::new(8.0, 8.0, 0.0);
@@ -1212,6 +1470,14 @@ mod reference_tests {
         let picker = Picker::new(&empty, &camera, view);
         assert_eq!(index.pick_node(&picker, at(0.0), 3.0), None);
         assert_eq!(index.pick_element(&picker, at(0.0), 3.0), None);
-        assert!(index.pick_box(&picker, Rect::from_corners(Vec2::ZERO, view), PickMode::Touching, PickWhat::Elements, true).is_empty());
+        assert!(index
+            .pick_box(
+                &picker,
+                Rect::from_corners(Vec2::ZERO, view),
+                PickMode::Touching,
+                PickWhat::Elements,
+                true
+            )
+            .is_empty());
     }
 }

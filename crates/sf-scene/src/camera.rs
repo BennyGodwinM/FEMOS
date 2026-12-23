@@ -168,7 +168,9 @@ impl Camera {
                 let h = self.half_height;
                 orthographic(-h * aspect, h * aspect, -h, h, near, far)
             }
-            Projection::Perspective => perspective(2.0 * self.tan_half_fov().atan(), aspect, near, far),
+            Projection::Perspective => {
+                perspective(2.0 * self.tan_half_fov().atan(), aspect, near, far)
+            }
         }
     }
 
@@ -196,7 +198,13 @@ impl Camera {
         let (right, up, forward) = (self.right(), self.up(), self.forward());
         let mut h = 0.0_f32;
         for k in 0..8 {
-            let pick = |bit: u32, axis: usize| if k & bit == 0 { bounds.0[axis] } else { bounds.1[axis] };
+            let pick = |bit: u32, axis: usize| {
+                if k & bit == 0 {
+                    bounds.0[axis]
+                } else {
+                    bounds.1[axis]
+                }
+            };
             let d = Vec3::new(pick(1, 0), pick(2, 1), pick(4, 2)) - self.target;
             // A nearer corner (negative depth) needs more room in perspective.
             let extent = d.dot(up).abs().max(d.dot(right).abs() / aspect);
@@ -225,7 +233,8 @@ impl Camera {
         }
         let axis = Vec3::new(dy, dx, 0.0) / length;
         let old = self.orientation;
-        self.orientation = (old * Quat::from_axis_angle(axis, -length * self.rotate_speed)).normalize();
+        self.orientation =
+            (old * Quat::from_axis_angle(axis, -length * self.rotate_speed)).normalize();
         if let Some(pivot) = self.rotation_center {
             let turn = self.orientation * old.inverse();
             self.target = pivot + turn * (self.target - pivot);
@@ -286,7 +295,10 @@ impl Camera {
             Projection::Perspective => depth * self.tan_half_fov(),
         };
         let aspect = sane_aspect(viewport.x / viewport.y);
-        self.eye() + self.forward() * depth + self.right() * (ndc.x * h * aspect) + self.up() * (ndc.y * h)
+        self.eye()
+            + self.forward() * depth
+            + self.right() * (ndc.x * h * aspect)
+            + self.up() * (ndc.y * h)
     }
 
     /// Ray under a screen point: origin on the near plane and unit direction.
@@ -324,8 +336,15 @@ impl Projector {
             Projection::Perspective if depth > 0.0 => depth * self.tan_half_fov,
             Projection::Perspective => return None,
         };
-        let ndc = Vec2::new(rel.dot(self.right) / (h * self.aspect), rel.dot(self.up) / h);
-        Some(Vec3::new((ndc.x + 1.0) * 0.5 * self.viewport.x, (1.0 - ndc.y) * 0.5 * self.viewport.y, depth))
+        let ndc = Vec2::new(
+            rel.dot(self.right) / (h * self.aspect),
+            rel.dot(self.up) / h,
+        );
+        Some(Vec3::new(
+            (ndc.x + 1.0) * 0.5 * self.viewport.x,
+            (1.0 - ndc.y) * 0.5 * self.viewport.y,
+            depth,
+        ))
     }
 }
 

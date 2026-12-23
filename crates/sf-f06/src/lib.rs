@@ -58,12 +58,18 @@ pub fn read_f06(text: &str, model: Option<&Model>) -> Result<(Results, Vec<Strin
 }
 
 /// [`read_f06`] on a file.
-pub fn read_f06_file(path: impl AsRef<Path>, model: Option<&Model>) -> Result<(Results, Vec<String>), Error> {
+pub fn read_f06_file(
+    path: impl AsRef<Path>,
+    model: Option<&Model>,
+) -> Result<(Results, Vec<String>), Error> {
     let bytes = std::fs::read(path).map_err(Error::Io)?;
     let text = String::from_utf8_lossy(&bytes);
     let (results, mut warnings) = read_f06(&text, model)?;
     if matches!(text, std::borrow::Cow::Owned(_)) {
-        warnings.push("the file holds bytes that are not UTF-8; they were replaced before reading".to_string());
+        warnings.push(
+            "the file holds bytes that are not UTF-8; they were replaced before reading"
+                .to_string(),
+        );
     }
     Ok((results, warnings))
 }
@@ -76,5 +82,7 @@ pub fn plane_von_mises(sx: f64, sy: f64, txy: f64) -> f64 {
 /// Von Mises stress from the six components (xx, yy, zz, xy, yz, zx).
 pub fn solid_von_mises(s: [f64; 6]) -> f64 {
     let [x, y, z, xy, yz, zx] = s;
-    (0.5 * ((x - y).powi(2) + (y - z).powi(2) + (z - x).powi(2)) + 3.0 * (xy * xy + yz * yz + zx * zx)).sqrt()
+    (0.5 * ((x - y).powi(2) + (y - z).powi(2) + (z - x).powi(2))
+        + 3.0 * (xy * xy + yz * yz + zx * zx))
+        .sqrt()
 }

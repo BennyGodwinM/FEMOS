@@ -3,6 +3,7 @@
 
 use crate::document::{self, Document};
 use crate::entity::{self, EntityRef, Kind};
+use crate::gfx::config::{DisplayMode, MouseTool, SelectMode, View as Orientation, ViewItem};
 use crate::interop::{self, FileType, Format};
 use crate::log::Level;
 use crate::model_ops::{self, PropKind};
@@ -11,7 +12,6 @@ use crate::post;
 use crate::settings::{Layout, Pane};
 use crate::state::{AppState, View};
 use crate::theme::ThemeChoice;
-use crate::gfx::config::{DisplayMode, MouseTool, SelectMode, View as Orientation, ViewItem};
 use crate::viewport::Viewport;
 use std::path::{Path, PathBuf};
 
@@ -165,13 +165,23 @@ impl Command {
             ResetLayout => "Reset Pane Layout".into(),
             SwitchTheme => "Switch Dark / Light Theme".into(),
             ToggleToolbar(id) => {
-                let title = crate::toolbars::bars().into_iter().find(|b| b.id == *id).map_or(*id, |b| b.title);
+                let title = crate::toolbars::bars()
+                    .into_iter()
+                    .find(|b| b.id == *id)
+                    .map_or(*id, |b| b.title);
                 format!("Show / Hide {title} Toolbar")
             }
             ResetToolbars => "Reset Toolbars".into(),
-            SetVisible(items, on) => format!("{} {} item(s)", if *on { "Show" } else { "Hide" }, items.len()),
+            SetVisible(items, on) => format!(
+                "{} {} item(s)",
+                if *on { "Show" } else { "Hide" },
+                items.len()
+            ),
             Create(k) => format!("New {}", kind_word(*k)),
-            NewProperty(p) => format!("New {} Property", crate::entity::property_type_name(&p.blank(0))),
+            NewProperty(p) => format!(
+                "New {} Property",
+                crate::entity::property_type_name(&p.blank(0))
+            ),
             Edit(r) => format!("Edit {}", r.name()),
             EditSelected => "Edit Selected".into(),
             CopySelected => "Copy".into(),
@@ -241,15 +251,31 @@ impl Command {
             NewDraft(_) => !s.doc.model.nodes.is_empty(),
             Post(a) => crate::panes::postprocessing::enabled(s, a),
             Script(crate::script::Action::Stop) => s.script.running(),
-            Script(crate::script::Action::Run | crate::script::Action::RunFile(_) | crate::script::Action::RunChosen | crate::script::Action::ToggleRecord) => !s.script.running(),
+            Script(
+                crate::script::Action::Run
+                | crate::script::Action::RunFile(_)
+                | crate::script::Action::RunChosen
+                | crate::script::Action::ToggleRecord,
+            ) => !s.script.running(),
             Undo => s.doc.can_undo(),
             Redo => s.doc.can_redo(),
-            CopySelected | DeleteSelected => {
-                s.doc.selection.items.iter().any(|r| !matches!(r.kind, Kind::OutputSet | Kind::OutputVector))
-            }
+            CopySelected | DeleteSelected => s
+                .doc
+                .selection
+                .items
+                .iter()
+                .any(|r| !matches!(r.kind, Kind::OutputSet | Kind::OutputVector)),
             EditSelected | ToggleVisibility => selected,
             ActivateSelected => s.doc.selection.primary.is_some_and(|r| {
-                matches!(r.kind, Kind::Material | Kind::Property | Kind::LoadSet | Kind::ConstraintSet | Kind::Group | Kind::OutputSet)
+                matches!(
+                    r.kind,
+                    Kind::Material
+                        | Kind::Property
+                        | Kind::LoadSet
+                        | Kind::ConstraintSet
+                        | Kind::Group
+                        | Kind::OutputSet
+                )
             }),
             ClearSelection => selected,
             DeleteKind(k) => selected_of(*k),
@@ -269,7 +295,9 @@ impl Command {
             Command::Planned(_, stage) => format!("Not available yet. {}.", stage.note()),
             Command::Undo | Command::Redo => "Nothing to do.".into(),
             Command::DeleteKind(k) => format!("Select one or more of: {}.", kind_word(*k)),
-            Command::List(k) | Command::SelectKind(k) => format!("The model has no {}.", kind_word(*k)),
+            Command::List(k) | Command::SelectKind(k) => {
+                format!("The model has no {}.", kind_word(*k))
+            }
             Command::CloseView => "This is the only view.".into(),
             Command::Export(_) => "The model is empty.".into(),
             Command::NewDraft(_) => "The model has no nodes.".into(),
@@ -282,19 +310,32 @@ impl Command {
 
     /// Commands that throw the open document away.
     fn discards_document(&self) -> bool {
-        matches!(self, Command::New | Command::Open | Command::OpenPath(_) | Command::Import | Command::ImportDeck(_) | Command::OpenExample | Command::Exit | Command::OpenRecovery(_))
+        matches!(
+            self,
+            Command::New
+                | Command::Open
+                | Command::OpenPath(_)
+                | Command::Import
+                | Command::ImportDeck(_)
+                | Command::OpenExample
+                | Command::Exit
+                | Command::OpenRecovery(_)
+        )
     }
 }
 
 /// Runs a command, first asking about unsaved changes when it would lose them.
 pub fn dispatch(s: &mut AppState, cmd: Command) {
     if let Command::Planned(name, stage) = cmd {
-        s.log.warn(format!("{name} is not available yet. {}.", stage.note()));
+        s.log
+            .warn(format!("{name} is not available yet. {}.", stage.note()));
         return;
     }
     // Nothing may change the document while a file is being read.
     let stopping = cmd == Command::Script(crate::script::Action::Stop);
-    if (s.job.is_some() && cmd != Command::Exit) || (s.script.running() && cmd != Command::Exit && !stopping) {
+    if (s.job.is_some() && cmd != Command::Exit)
+        || (s.script.running() && cmd != Command::Exit && !stopping)
+    {
         return;
     }
     if !cmd.enabled(s) {
@@ -323,7 +364,10 @@ fn execute(s: &mut AppState, cmd: Command) {
             s.set_document(Document::default());
         }
         Open => {
-            if let Some(p) = rfd::FileDialog::new().add_filter("Stressfield model", &["sfm"]).pick_file() {
+            if let Some(p) = rfd::FileDialog::new()
+                .add_filter("Stressfield model", &["sfm"])
+                .pick_file()
+            {
                 run(s, OpenPath(p));
             }
         }
@@ -353,9 +397,16 @@ fn execute(s: &mut AppState, cmd: Command) {
             None => run(s, SaveAs),
         },
         SaveAs => {
-            let stem = s.doc.source.as_ref().and_then(|p| p.file_stem()).map(|n| n.to_string_lossy().into_owned());
+            let stem = s
+                .doc
+                .source
+                .as_ref()
+                .and_then(|p| p.file_stem())
+                .map(|n| n.to_string_lossy().into_owned());
             let name = format!("{}.sfm", stem.as_deref().unwrap_or("model"));
-            let dialog = rfd::FileDialog::new().add_filter("Stressfield model", &["sfm"]).set_file_name(name);
+            let dialog = rfd::FileDialog::new()
+                .add_filter("Stressfield model", &["sfm"])
+                .set_file_name(name);
             if let Some(p) = dialog.save_file() {
                 run(s, SaveAsPath(p));
             }
@@ -372,8 +423,15 @@ fn execute(s: &mut AppState, cmd: Command) {
         OpenRecovery(id) => open_recovery(s, &id),
         OpenLogFolder => open_log_folder(s),
         CollectDiagnostics => {
-            let name = format!("stressfield-diagnostics-{}.zip", crate::log::now().compact());
-            if let Some(p) = rfd::FileDialog::new().add_filter("Zip archive", &["zip"]).set_file_name(name).save_file() {
+            let name = format!(
+                "stressfield-diagnostics-{}.zip",
+                crate::log::now().compact()
+            );
+            if let Some(p) = rfd::FileDialog::new()
+                .add_filter("Zip archive", &["zip"])
+                .set_file_name(name)
+                .save_file()
+            {
                 run(s, CollectDiagnosticsTo(p));
             }
         }
@@ -398,7 +456,10 @@ fn execute(s: &mut AppState, cmd: Command) {
             s.save_settings();
         }
         ResetLayout => {
-            s.settings.layout = Layout { window: s.settings.layout.window, ..Layout::default() };
+            s.settings.layout = Layout {
+                window: s.settings.layout.window,
+                ..Layout::default()
+            };
             s.save_settings();
         }
         SwitchTheme => {
@@ -445,7 +506,9 @@ fn execute(s: &mut AppState, cmd: Command) {
         CopySelected => {
             let items: Vec<EntityRef> = s.doc.selection.items.iter().copied().collect();
             let mut made = Vec::new();
-            s.doc.edit("Copy", None, |m| made.extend(items.iter().filter_map(|r| model_ops::copy(m, *r))));
+            s.doc.edit("Copy", None, |m| {
+                made.extend(items.iter().filter_map(|r| model_ops::copy(m, *r)))
+            });
             s.log.info(format!("Copied {} item(s).", made.len()));
             s.doc.selection.set_many(made);
         }
@@ -454,12 +517,24 @@ fn execute(s: &mut AppState, cmd: Command) {
             delete(s, items);
         }
         DeleteKind(k) => {
-            let items = s.doc.selection.items.iter().copied().filter(|r| r.kind == k).collect();
+            let items = s
+                .doc
+                .selection
+                .items
+                .iter()
+                .copied()
+                .filter(|r| r.kind == k)
+                .collect();
             delete(s, items);
         }
         ToggleVisibility => {
             // If anything selected is visible, hide it all; otherwise show it all.
-            let hide = s.doc.selection.items.iter().any(|r| !s.doc.hidden.contains(r));
+            let hide = s
+                .doc
+                .selection
+                .items
+                .iter()
+                .any(|r| !s.doc.hidden.contains(r));
             for r in s.doc.selection.items.clone() {
                 if hide {
                     s.doc.hidden.insert(r);
@@ -483,7 +558,10 @@ fn execute(s: &mut AppState, cmd: Command) {
         List(k) => list(s, k),
         NewView => {
             let number = s.views.iter().map(|v| v.number).max().unwrap_or(0) + 1;
-            s.views.push(View { number, viewport: Viewport::default() });
+            s.views.push(View {
+                number,
+                viewport: Viewport::default(),
+            });
             s.active_view = s.views.len() - 1;
         }
         CloseView => {
@@ -496,11 +574,18 @@ fn execute(s: &mut AppState, cmd: Command) {
         }
         CopyMessages => s.clipboard = Some(crate::panes::messages::text(&s.log, &s.filter)),
         SaveMessages => {
-            let dialog = rfd::FileDialog::new().add_filter("Text", &["txt", "log"]).set_file_name("messages.txt");
+            let dialog = rfd::FileDialog::new()
+                .add_filter("Text", &["txt", "log"])
+                .set_file_name("messages.txt");
             if let Some(p) = dialog.save_file() {
-                match crate::safeio::write_atomic(&p, crate::panes::messages::text(&s.log, &s.filter).as_bytes()) {
+                match crate::safeio::write_atomic(
+                    &p,
+                    crate::panes::messages::text(&s.log, &s.filter).as_bytes(),
+                ) {
                     Ok(()) => s.log.info(format!("Messages saved to {}", p.display())),
-                    Err(e) => s.log.error(format!("Cannot save messages to {}: {e}", p.display())),
+                    Err(e) => s
+                        .log
+                        .error(format!("Cannot save messages to {}: {e}", p.display())),
                 }
             }
         }
@@ -549,7 +634,11 @@ pub fn command_for(path: PathBuf) -> Command {
 fn pick_deck(s: &mut AppState, formats: &[Format]) {
     let mut dialog = rfd::FileDialog::new();
     if formats.len() > 1 {
-        let all: Vec<&str> = formats.iter().flat_map(|f| f.extensions()).copied().collect();
+        let all: Vec<&str> = formats
+            .iter()
+            .flat_map(|f| f.extensions())
+            .copied()
+            .collect();
         dialog = dialog.add_filter("Analysis models", &all);
     }
     for f in formats {
@@ -571,7 +660,8 @@ fn import(s: &mut AppState, path: PathBuf, format: Format) {
     s.checkpoint();
     let allow_outside = s.settings.safety.allow_outside_includes;
     interop::start_job(s, format!("Importing {}", path.display()), move || {
-        let read = crate::includes::check(&path, format, allow_outside).and_then(|()| interop::import_deck(&path, format));
+        let read = crate::includes::check(&path, format, allow_outside)
+            .and_then(|()| interop::import_deck(&path, format));
         Box::new(move |s: &mut AppState| {
             match read {
                 Ok(deck) => {
@@ -582,7 +672,9 @@ fn import(s: &mut AppState, path: PathBuf, format: Format) {
                     s.settings.add_recent(&path);
                     s.save_settings();
                 }
-                Err(e) => s.log.error(format!("Cannot import {}: {e}", path.display())),
+                Err(e) => s
+                    .log
+                    .error(format!("Cannot import {}: {e}", path.display())),
             }
             s.settings.layout.activate(Pane::Messages);
         })
@@ -600,7 +692,9 @@ fn load_results(s: &mut AppState, path: PathBuf) {
                     s.doc.add_results(results);
                     interop::log_all(s, log);
                 }
-                Err(e) => s.log.error(format!("Results not loaded from {}: {e}.", path.display())),
+                Err(e) => s
+                    .log
+                    .error(format!("Results not loaded from {}: {e}.", path.display())),
             }
             s.settings.layout.activate(Pane::Messages);
         })
@@ -636,17 +730,29 @@ fn open_recovery(s: &mut AppState, id: &str) {
                     s.log.warn(format!("The recovered work is open, but its copy was not renewed: {e}. Save it now."));
                 }
             }
-            s.log.info(format!("Recovered unsaved work ({}). Save it to keep it.", s.doc.file_name()));
+            s.log.info(format!(
+                "Recovered unsaved work ({}). Save it to keep it.",
+                s.doc.file_name()
+            ));
         }
         Err(e) => s.log.error(format!("Cannot open the recovery copy: {e}")),
     }
 }
 
 fn open_log_folder(s: &mut AppState) {
-    let opened = s.settings.safety.log_folder().ok_or_else(|| "no log folder is set".to_string()).and_then(|dir| {
-        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        std::process::Command::new("explorer.exe").arg(&dir).spawn().map(|_| ()).map_err(|e| e.to_string())
-    });
+    let opened = s
+        .settings
+        .safety
+        .log_folder()
+        .ok_or_else(|| "no log folder is set".to_string())
+        .and_then(|dir| {
+            std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            std::process::Command::new("explorer.exe")
+                .arg(&dir)
+                .spawn()
+                .map(|_| ())
+                .map_err(|e| e.to_string())
+        });
     if let Err(e) = opened {
         s.log.error(format!("Cannot open the log folder: {e}"));
         s.settings.layout.activate(Pane::Messages);
@@ -655,7 +761,11 @@ fn open_log_folder(s: &mut AppState) {
 
 fn collect_diagnostics(s: &mut AppState, to: &Path) {
     match crate::diagnostics::collect(to, &s.settings) {
-        Ok(files) => s.log.info(format!("Diagnostics written to {} ({} files). No model is included.", to.display(), files.len())),
+        Ok(files) => s.log.info(format!(
+            "Diagnostics written to {} ({} files). No model is included.",
+            to.display(),
+            files.len()
+        )),
         Err(e) => s.log.error(format!("Cannot write the diagnostics: {e}")),
     }
     s.settings.layout.activate(Pane::Messages);
@@ -692,7 +802,12 @@ fn open(s: &mut AppState, path: &Path) {
             s.settings.add_recent(path);
             s.save_settings();
             let m = &s.doc.model;
-            s.log.info(format!("Opened {}: {} nodes, {} elements.", path.display(), m.nodes.len(), m.elements.len()));
+            s.log.info(format!(
+                "Opened {}: {} nodes, {} elements.",
+                path.display(),
+                m.nodes.len(),
+                m.elements.len()
+            ));
         }
         Err(e) => s.log.error(format!("Cannot open {}: {e}", path.display())),
     }
@@ -716,12 +831,20 @@ fn save(s: &mut AppState, path: &Path) {
 }
 
 fn create(s: &mut AppState, kind: Kind, prop: PropKind) {
-    let material = s.doc.active.material.or_else(|| s.doc.model.materials.keys().next().copied()).unwrap_or(0);
+    let material = s
+        .doc
+        .active
+        .material
+        .or_else(|| s.doc.model.materials.keys().next().copied())
+        .unwrap_or(0);
     let mut made = None;
-    s.doc.edit(&format!("New {}", kind.label()), None, |m| made = model_ops::create(m, kind, prop, material));
+    s.doc.edit(&format!("New {}", kind.label()), None, |m| {
+        made = model_ops::create(m, kind, prop, material)
+    });
     let Some(r) = made else { return };
     s.log.info(format!("Created {}.", r.name()));
-    if kind == Kind::Property && material == 0 && !matches!(prop, PropKind::Spring | PropKind::Bush) {
+    if kind == Kind::Property && material == 0 && !matches!(prop, PropKind::Spring | PropKind::Bush)
+    {
         s.log.warn("The new property has no material yet.");
     }
     s.doc.selection.set(r);
@@ -731,7 +854,8 @@ fn create(s: &mut AppState, kind: Kind, prop: PropKind) {
 
 fn delete(s: &mut AppState, items: Vec<EntityRef>) {
     let mut result = Ok(0);
-    s.doc.edit("Delete", None, |m| result = model_ops::delete(m, &items));
+    s.doc
+        .edit("Delete", None, |m| result = model_ops::delete(m, &items));
     match result {
         Ok(n) => {
             s.log.info(format!("Deleted {n} item(s)."));
@@ -741,7 +865,10 @@ fn delete(s: &mut AppState, items: Vec<EntityRef>) {
             s.doc.prune_selection();
         }
         Err(problems) => {
-            s.log.error(format!("Nothing was deleted: {} reference(s) would be left dangling.", problems.len()));
+            s.log.error(format!(
+                "Nothing was deleted: {} reference(s) would be left dangling.",
+                problems.len()
+            ));
             for p in problems.iter().take(8) {
                 s.log.error(format!("  {p}"));
             }
@@ -770,7 +897,9 @@ fn activate(s: &mut AppState, r: EntityRef) {
     }
     // The views follow the active output set again.
     if r.kind == Kind::OutputSet {
-        s.views.iter_mut().for_each(|v| v.viewport.display.output_set = None);
+        s.views
+            .iter_mut()
+            .for_each(|v| v.viewport.display.output_set = None);
     }
 }
 
@@ -788,7 +917,14 @@ fn new_draft(s: &mut AppState, kind: DraftKind) {
 
 /// Writes entities of one kind to Messages: the selected ones, or all of them.
 fn list(s: &mut AppState, kind: Kind) {
-    let mut items: Vec<EntityRef> = s.doc.selection.items.iter().copied().filter(|r| r.kind == kind).collect();
+    let mut items: Vec<EntityRef> = s
+        .doc
+        .selection
+        .items
+        .iter()
+        .copied()
+        .filter(|r| r.kind == kind)
+        .collect();
     if items.is_empty() {
         items = entity::all_of(&s.doc, kind);
     }
@@ -796,10 +932,14 @@ fn list(s: &mut AppState, kind: Kind) {
     const MOST: usize = 200;
     s.log.content(headers.join(" | "));
     for row in rows.iter().take(MOST) {
-        s.log.content(row.iter().map(|c| c.text()).collect::<Vec<_>>().join(" | "));
+        s.log
+            .content(row.iter().map(|c| c.text()).collect::<Vec<_>>().join(" | "));
     }
     if rows.len() > MOST {
-        s.log.info(format!("... {} more. The Data Table shows every row.", rows.len() - MOST));
+        s.log.info(format!(
+            "... {} more. The Data Table shows every row.",
+            rows.len() - MOST
+        ));
     }
     s.settings.layout.activate(Pane::Messages);
 }
@@ -833,7 +973,10 @@ mod tests {
         assert!(s.doc.dirty());
         dispatch(&mut s, Command::Save);
         assert!(!s.doc.dirty());
-        assert_eq!(document::read_model(&path).map(|m| m.nodes.len()), Ok(model.nodes.len() + 1));
+        assert_eq!(
+            document::read_model(&path).map(|m| m.nodes.len()),
+            Ok(model.nodes.len() + 1)
+        );
         std::fs::remove_file(&path).ok();
     }
 
@@ -859,7 +1002,11 @@ mod tests {
     fn every_command_is_echoed_and_edits_can_be_undone() {
         let mut s = state();
         dispatch(&mut s, Command::NewProperty(PropKind::Laminate));
-        assert!(s.log.entries.iter().any(|e| e.level == Level::Command && e.text == "New Laminate Property"));
+        assert!(s
+            .log
+            .entries
+            .iter()
+            .any(|e| e.level == Level::Command && e.text == "New Laminate Property"));
         dispatch(&mut s, Command::Undo);
         assert!(s.doc.model.properties.is_empty());
         dispatch(&mut s, Command::Redo);
@@ -891,10 +1038,18 @@ mod tests {
     fn an_import_that_names_a_share_is_refused_and_logged() {
         let dir = crate::safeio::test_dir::TestDir::new("cmd-include");
         let deck = dir.path("a.bdf");
-        std::fs::write(&deck, "BEGIN BULK\nINCLUDE '\\\\server\\share\\x.bdf'\nENDDATA\n").unwrap_or_else(|e| panic!("{e}"));
+        std::fs::write(
+            &deck,
+            "BEGIN BULK\nINCLUDE '\\\\server\\share\\x.bdf'\nENDDATA\n",
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
         let mut s = state();
         dispatch(&mut s, Command::OpenPath(deck));
-        assert!(s.log.entries.iter().any(|e| e.level == Level::Error && e.text.contains("blocked include")));
+        assert!(s
+            .log
+            .entries
+            .iter()
+            .any(|e| e.level == Level::Error && e.text.contains("blocked include")));
         assert!(s.doc.model.nodes.is_empty());
     }
 }

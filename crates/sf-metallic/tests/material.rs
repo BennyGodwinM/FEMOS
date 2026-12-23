@@ -34,7 +34,11 @@ fn tangent_and_secant_moduli_match_numerical_derivative() {
             let num = 2.0 * h / (c.strain(s + h).unwrap() - c.strain(s - h).unwrap());
             let et = c.tangent_modulus(s).unwrap();
             worst = worst.max((et / num - 1.0).abs());
-            close(c.secant_modulus(s).unwrap(), s / c.strain(s).unwrap(), 1e-14);
+            close(
+                c.secant_modulus(s).unwrap(),
+                s / c.strain(s).unwrap(),
+                1e-14,
+            );
         }
     }
     println!("tangent modulus vs central difference: {worst:.2e}");
@@ -71,7 +75,10 @@ fn stress_moment_matches_quadrature() {
             let rule = common::gauss(20);
             let h = eps / 200.0;
             let num: f64 = (0..200)
-                .flat_map(|i| rule.iter().map(move |&(x, w)| ((f64::from(i) + x) * h, w * h)))
+                .flat_map(|i| {
+                    rule.iter()
+                        .map(move |&(x, w)| ((f64::from(i) + x) * h, w * h))
+                })
                 .map(|(e, w)| w * c.stress(e).unwrap() * e)
                 .sum();
             close(c.stress_moment(eps).unwrap(), num, 1e-9);

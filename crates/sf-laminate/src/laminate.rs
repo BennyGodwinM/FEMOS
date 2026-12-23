@@ -150,13 +150,21 @@ pub(crate) fn cos_sin(deg: f64) -> (f64, f64) {
 /// `eps_12 = T_e eps_xy`.
 pub(crate) fn strain_transform(angle: f64) -> M3 {
     let (c, s) = cos_sin(angle);
-    [[c * c, s * s, s * c], [s * s, c * c, -s * c], [-2.0 * s * c, 2.0 * s * c, c * c - s * s]]
+    [
+        [c * c, s * s, s * c],
+        [s * s, c * c, -s * c],
+        [-2.0 * s * c, 2.0 * s * c, c * c - s * s],
+    ]
 }
 
 /// Stress transformation laminate to material axes: `sigma_12 = T sigma_xy`.
 pub(crate) fn stress_transform(angle: f64) -> M3 {
     let (c, s) = cos_sin(angle);
-    [[c * c, s * s, 2.0 * s * c], [s * s, c * c, -2.0 * s * c], [-s * c, s * c, c * c - s * s]]
+    [
+        [c * c, s * s, 2.0 * s * c],
+        [s * s, c * c, -2.0 * s * c],
+        [-s * c, s * c, c * c - s * s],
+    ]
 }
 
 /// Plane stress reduced stiffness: `Q11 = E1/(1 - nu12 nu21)`,
@@ -166,7 +174,11 @@ pub fn reduced_stiffness(m: &Lamina) -> Result<[[f64; 3]; 3], LamError> {
     m.validate()?;
     let k = 1.0 - m.nu12 * m.nu12 * m.e2 / m.e1;
     let q12 = m.nu12 * m.e2 / k;
-    Ok([[m.e1 / k, q12, 0.0], [q12, m.e2 / k, 0.0], [0.0, 0.0, m.g12]])
+    Ok([
+        [m.e1 / k, q12, 0.0],
+        [q12, m.e2 / k, 0.0],
+        [0.0, 0.0, m.g12],
+    ])
 }
 
 /// `Qbar = T_e^T Q T_e` for a ply at `angle` degrees.
@@ -214,20 +226,32 @@ impl Laminate {
                 z_top: z + p.thickness,
                 q,
                 qbar: transformed_stiffness(&q, p.angle),
-                alpha_bar: [a1 * c * c + a2 * s * s, a1 * s * s + a2 * c * c, 2.0 * s * c * (a1 - a2)],
+                alpha_bar: [
+                    a1 * c * c + a2 * s * s,
+                    a1 * s * s + a2 * c * c,
+                    2.0 * s * c * (a1 - a2),
+                ],
             });
             z += p.thickness;
         }
         let abd = assemble(&layers, 0.0);
         let compliance = invert_abd(&abd)?;
-        Ok(Laminate { plies: layers, z0, thickness: h, abd, compliance })
+        Ok(Laminate {
+            plies: layers,
+            z0,
+            thickness: h,
+            abd,
+            compliance,
+        })
     }
 
     /// Mid-plane strains and curvatures for resultants `n`, `m` (no thermal part).
     pub fn strains_from_resultants(&self, n: [f64; 3], m: [f64; 3]) -> ([f64; 3], [f64; 3]) {
         let c = &self.compliance;
-        let eps = std::array::from_fn(|i| (0..3).map(|j| c.a[i][j] * n[j] + c.b[i][j] * m[j]).sum());
-        let kap = std::array::from_fn(|i| (0..3).map(|j| c.b[j][i] * n[j] + c.d[i][j] * m[j]).sum());
+        let eps =
+            std::array::from_fn(|i| (0..3).map(|j| c.a[i][j] * n[j] + c.b[i][j] * m[j]).sum());
+        let kap =
+            std::array::from_fn(|i| (0..3).map(|j| c.b[j][i] * n[j] + c.d[i][j] * m[j]).sum());
         (eps, kap)
     }
 
@@ -261,7 +285,9 @@ impl Laminate {
         let mut a = [[0.0; 2]; 2];
         for p in &self.plies {
             let (Some(g13), Some(g23)) = (p.def.lamina.g13, p.def.lamina.g23) else {
-                return Err(LamError::MissingData("transverse shear moduli G13, G23".into()));
+                return Err(LamError::MissingData(
+                    "transverse shear moduli G13, G23".into(),
+                ));
             };
             let (c, s) = cos_sin(p.def.angle);
             let t = correction * p.def.thickness;
@@ -300,7 +326,11 @@ impl Laminate {
 
 /// ABD with z measured from `shift` above the reference plane.
 fn assemble(layers: &[PlyLayer], shift: f64) -> Abd {
-    let mut abd = Abd { a: [[0.0; 3]; 3], b: [[0.0; 3]; 3], d: [[0.0; 3]; 3] };
+    let mut abd = Abd {
+        a: [[0.0; 3]; 3],
+        b: [[0.0; 3]; 3],
+        d: [[0.0; 3]; 3],
+    };
     for p in layers {
         let (lo, hi) = (p.z_bottom - shift, p.z_top - shift);
         let h1 = hi - lo;
@@ -327,6 +357,11 @@ fn invert_abd(s: &Abd) -> Result<Compliance, LamError> {
         })
     });
     let inv = invert(&full, "ABD")?;
-    let block = |r: usize, c: usize| std::array::from_fn(|i| std::array::from_fn(|j| inv[i + r][j + c]));
-    Ok(Compliance { a: block(0, 0), b: block(0, 3), d: block(3, 3) })
+    let block =
+        |r: usize, c: usize| std::array::from_fn(|i| std::array::from_fn(|j| inv[i + r][j + c]));
+    Ok(Compliance {
+        a: block(0, 0),
+        b: block(0, 3),
+        d: block(3, 3),
+    })
 }

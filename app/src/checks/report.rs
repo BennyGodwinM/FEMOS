@@ -23,8 +23,14 @@ fn theory(kind: CheckType) -> Vec<(&'static str, &'static str, &'static str)> {
             ("docs/theory/laminates.md", LAMINATES, "## 6."),
         ],
         CheckType::Isotropic => vec![("docs/theory/metallic.md", METALLIC, "## 2.")],
-        CheckType::Buckling => vec![("docs/theory/metallic.md", METALLIC, "## 5."), ("docs/theory/panels.md", PANELS, "## 1.")],
-        CheckType::Fastener => vec![("docs/theory/joints.md", JOINTS, "## 2."), ("docs/theory/joints.md", JOINTS, "## 4.")],
+        CheckType::Buckling => vec![
+            ("docs/theory/metallic.md", METALLIC, "## 5."),
+            ("docs/theory/panels.md", PANELS, "## 1."),
+        ],
+        CheckType::Fastener => vec![
+            ("docs/theory/joints.md", JOINTS, "## 2."),
+            ("docs/theory/joints.md", JOINTS, "## 4."),
+        ],
     }
 }
 
@@ -71,8 +77,16 @@ fn steps(out: &mut String, steps: &[Step]) {
         let label = escape(&s.label);
         let _ = match &s.value {
             Value::Heading => write!(out, "<tr class=\"sub\"><th colspan=\"2\">{label}</th></tr>"),
-            Value::Num(v) => write!(out, "<tr><td>{label}</td><td class=\"n\">{}</td></tr>", format_number(*v)),
-            Value::Text(t) => write!(out, "<tr><td>{label}</td><td class=\"n\">{}</td></tr>", escape(t)),
+            Value::Num(v) => write!(
+                out,
+                "<tr><td>{label}</td><td class=\"n\">{}</td></tr>",
+                format_number(*v)
+            ),
+            Value::Text(t) => write!(
+                out,
+                "<tr><td>{label}</td><td class=\"n\">{}</td></tr>",
+                escape(t)
+            ),
         };
     }
     out.push_str("</table>");
@@ -92,11 +106,21 @@ pub fn html(title: &str, source: &str, model: &Model, entries: &[Entry]) -> Stri
     );
     o.push_str("<h2>Summary</h2><table><tr><th>Check</th><th>Type</th><th>Critical entity</th><th>Minimum margin</th><th>Governing mode</th><th>Output set</th><th>Not checked</th></tr>");
     for e in entries {
-        let _ = write!(o, "<tr><td>{}. {}</td><td>{}</td>", e.def.id, escape(&e.def.name), e.def.kind().label());
+        let _ = write!(
+            o,
+            "<tr><td>{}. {}</td><td>{}</td>",
+            e.def.id,
+            escape(&e.def.name),
+            e.def.kind().label()
+        );
         match e.result {
             Ok(r) => match r.critical() {
                 Some(c) => {
-                    let class = if c.eval.margin < 0.0 { " class=\"n fail\"" } else { " class=\"n\"" };
+                    let class = if c.eval.margin < 0.0 {
+                        " class=\"n fail\""
+                    } else {
+                        " class=\"n\""
+                    };
                     let _ = write!(
                         o,
                         "<td>{} {}</td><td{class}>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
@@ -111,7 +135,11 @@ pub fn html(title: &str, source: &str, model: &Model, entries: &[Entry]) -> Stri
                 None => o.push_str("<td colspan=\"5\">no result</td></tr>"),
             },
             Err(why) => {
-                let _ = write!(o, "<td colspan=\"5\" class=\"fail\">Not run: {}</td></tr>", escape(why));
+                let _ = write!(
+                    o,
+                    "<td colspan=\"5\" class=\"fail\">Not run: {}</td></tr>",
+                    escape(why)
+                );
             }
         }
     }
@@ -135,9 +163,15 @@ pub fn html(title: &str, source: &str, model: &Model, entries: &[Entry]) -> Stri
         );
         if let Ok(r) = e.result {
             let sets: Vec<String> = r.sets.iter().map(|(n, t)| format!("{n} {t}")).collect();
-            let _ = write!(o, "<tr><td>Output sets (minimum margin over them)</td><td>{}</td></tr>", escape(&sets.join("; ")));
+            let _ = write!(
+                o,
+                "<tr><td>Output sets (minimum margin over them)</td><td>{}</td></tr>",
+                escape(&sets.join("; "))
+            );
         }
-        o.push_str("</table><h3>Inputs</h3><table><tr><th>Input</th><th>Value</th><th>Source</th></tr>");
+        o.push_str(
+            "</table><h3>Inputs</h3><table><tr><th>Input</th><th>Value</th><th>Source</th></tr>",
+        );
         for f in fields(e.def, model) {
             let typed = e.def.text(&f);
             let (value, from) = match (typed.is_empty(), &f.from_model) {
@@ -147,7 +181,12 @@ pub fn html(title: &str, source: &str, model: &Model, entries: &[Entry]) -> Stri
                 (true, Some(m)) => (m.clone(), "model"),
                 (true, None) => ("not given".into(), ""),
             };
-            let _ = write!(o, "<tr><td>{}</td><td class=\"n\">{}</td><td>{from}</td></tr>", escape(&f.label), escape(&value));
+            let _ = write!(
+                o,
+                "<tr><td>{}</td><td class=\"n\">{}</td><td>{from}</td></tr>",
+                escape(&f.label),
+                escape(&value)
+            );
         }
         o.push_str("</table>");
         match e.result {
@@ -165,7 +204,12 @@ pub fn html(title: &str, source: &str, model: &Model, entries: &[Entry]) -> Stri
                 if r.skipped_count > 0 {
                     let _ = write!(o, "<h3>Not checked ({})</h3><table>", r.skipped_count);
                     for (id, why) in r.skipped.iter().take(50) {
-                        let _ = write!(o, "<tr><td>{} {id}</td><td>{}</td></tr>", r.entity_word(), escape(why));
+                        let _ = write!(
+                            o,
+                            "<tr><td>{} {id}</td><td>{}</td></tr>",
+                            r.entity_word(),
+                            escape(why)
+                        );
                     }
                     o.push_str("</table>");
                 }
@@ -187,14 +231,24 @@ pub fn html(title: &str, source: &str, model: &Model, entries: &[Entry]) -> Stri
 
 /// A CSV cell. Text that a spreadsheet would run as a formula is prefixed.
 fn cell(s: &str) -> String {
-    let guarded = if s.starts_with(['=', '+', '-', '@', '\t', '\r']) { format!("'{s}") } else { s.to_string() };
+    let guarded = if s.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+        format!("'{s}")
+    } else {
+        s.to_string()
+    };
     format!("\"{}\"", guarded.replace('"', "\"\""))
 }
 
 pub fn csv(entries: &[Entry]) -> String {
     let mut o = String::from("check,name,type,entity,id,minimum margin,strength ratio,failure index,ply,mode,output set,not checked,status\r\n");
     for e in entries {
-        let _ = write!(o, "{},{},{},", e.def.id, cell(&e.def.name), cell(e.def.kind().label()));
+        let _ = write!(
+            o,
+            "{},{},{},",
+            e.def.id,
+            cell(&e.def.name),
+            cell(e.def.kind().label())
+        );
         match e.result {
             Ok(r) => {
                 if let Some(c) = r.critical() {

@@ -43,7 +43,10 @@ impl Default for CopyOptions {
 
 fn orient_node(e: &Element) -> Option<Id> {
     match &e.extra {
-        ElementExtra::Line { orient: Orient::Node(n), .. } => Some(*n),
+        ElementExtra::Line {
+            orient: Orient::Node(n),
+            ..
+        } => Some(*n),
         _ => None,
     }
 }
@@ -89,7 +92,11 @@ impl Ctx<'_> {
     /// `offset` also scales the length; `pseudo` is for moments and rotations,
     /// which change sense in a mirror.
     fn carry(&self, m: &Moved, cs: Id, v: V3, offset: bool, pseudo: bool) -> Result<V3> {
-        let basic = self.geo.frames.vector_to_basic(cs, m.old, v).ok_or(MeshError::Missing("coordinate system", cs))?;
+        let basic = self
+            .geo
+            .frames
+            .vector_to_basic(cs, m.old, v)
+            .ok_or(MeshError::Missing("coordinate system", cs))?;
         let mut out = if offset {
             self.map.offset(m.old, basic, self.k)?
         } else {
@@ -98,7 +105,10 @@ impl Ctx<'_> {
         if pseudo && self.map.mirrors(self.k) {
             out = scale(out, -1.0);
         }
-        self.geo.frames.vector_from_basic(cs, m.new, out).ok_or(MeshError::Missing("coordinate system", cs))
+        self.geo
+            .frames
+            .vector_from_basic(cs, m.new, out)
+            .ok_or(MeshError::Missing("coordinate system", cs))
     }
 
     fn load(&self, m: &Moved, load: &Load) -> Result<Load> {
@@ -116,17 +126,30 @@ impl Ctx<'_> {
                 *axis = self.carry(m, *cs, *axis, false, true)?;
                 *node = m.new_id;
             }
-            Load::NodalTemperature { node, .. } | Load::EnforcedDisplacement { node, .. } => *node = m.new_id,
+            Load::NodalTemperature { node, .. } | Load::EnforcedDisplacement { node, .. } => {
+                *node = m.new_id
+            }
             Load::Pressure { .. } | Load::Gravity { .. } | Load::DefaultTemperature { .. } => {}
         }
         Ok(l)
     }
 
     /// Carries the vectors an element owns. `ends` are its end nodes.
-    fn element(&self, e: &mut Element, moved: &HashMap<Id, Moved>, old_nodes: &[Id], report: &mut Report) -> Result<()> {
+    fn element(
+        &self,
+        e: &mut Element,
+        moved: &HashMap<Id, Moved>,
+        old_nodes: &[Id],
+        report: &mut Report,
+    ) -> Result<()> {
         let end = |i: usize| old_nodes.get(i).and_then(|n| moved.get(n));
         match &mut e.extra {
-            ElementExtra::Line { orient, offset_a, offset_b, .. } => {
+            ElementExtra::Line {
+                orient,
+                offset_a,
+                offset_b,
+                ..
+            } => {
                 if let Some(a) = end(0) {
                     if let Orient::Vector(v) = orient {
                         *v = self.carry(a, a.old_out, *v, false, false)?;
@@ -137,7 +160,12 @@ impl Ctx<'_> {
                     *offset_b = self.carry(b, b.old_out, *offset_b, true, false)?;
                 }
             }
-            ElementExtra::Mass { cs, offset, inertia, .. } => {
+            ElementExtra::Mass {
+                cs,
+                offset,
+                inertia,
+                ..
+            } => {
                 if let Some(a) = end(0) {
                     let cs = *cs;
                     *offset = self.carry(a, cs, *offset, true, false)?;
@@ -158,10 +186,20 @@ impl Ctx<'_> {
                         }
                         s
                     };
-                    *inertia = [at(0, 0), -at(1, 0), at(1, 1), -at(2, 0), -at(2, 1), at(2, 2)];
+                    *inertia = [
+                        at(0, 0),
+                        -at(1, 0),
+                        at(1, 1),
+                        -at(2, 0),
+                        -at(2, 1),
+                        at(2, 2),
+                    ];
                 }
             }
-            ElementExtra::Shell { material_angle: MaterialAngle::Cs(cs), .. } if !self.map.keeps_directions() => {
+            ElementExtra::Shell {
+                material_angle: MaterialAngle::Cs(cs),
+                ..
+            } if !self.map.keeps_directions() => {
                 report.warn(format!(
                     "Shells whose material direction comes from coordinate system {cs} keep that system; check their fibre direction."
                 ));
@@ -182,9 +220,19 @@ fn unmirror(e: &mut Element) {
 
 /// Theta-angled shells keep their fibre direction in space when their corner
 /// order changes: `before` are the old corner positions, mirrored.
-fn keep_fibres(e: &mut Element, old: &Element, before: &[V3], after: &[V3], ctx: &Ctx<'_>) -> Result<()> {
-    let Some(theta) = topo::theta_of(old) else { return Ok(()) };
-    let (Some(dir), Some(&at)) = (topo::material_direction(before, theta), before.first()) else { return Ok(()) };
+fn keep_fibres(
+    e: &mut Element,
+    old: &Element,
+    before: &[V3],
+    after: &[V3],
+    ctx: &Ctx<'_>,
+) -> Result<()> {
+    let Some(theta) = topo::theta_of(old) else {
+        return Ok(());
+    };
+    let (Some(dir), Some(&at)) = (topo::material_direction(before, theta), before.first()) else {
+        return Ok(());
+    };
     let mapped = ctx.map.direction(at, dir, ctx.k)?;
     if let Some(t) = topo::theta_for(after, mapped) {
         topo::set_theta(e, t);
@@ -194,11 +242,20 @@ fn keep_fibres(e: &mut Element, old: &Element, before: &[V3], after: &[V3], ctx:
 
 fn corners(e: &Element, moved: &HashMap<Id, Moved>, new: bool) -> Vec<V3> {
     let n = e.kind.corner_count();
-    e.nodes.iter().take(n).filter_map(|id| moved.get(id).map(|m| if new { m.new } else { m.old })).collect()
+    e.nodes
+        .iter()
+        .take(n)
+        .filter_map(|id| moved.get(id).map(|m| if new { m.new } else { m.old }))
+        .collect()
 }
 
 /// Copies the selection `repetitions` times, moving each copy further.
-pub fn copy(model: &mut Model, sel: &Selection, t: &Transform, opts: &CopyOptions) -> Result<Report> {
+pub fn copy(
+    model: &mut Model,
+    sel: &Selection,
+    t: &Transform,
+    opts: &CopyOptions,
+) -> Result<Report> {
     if opts.repetitions == 0 {
         return invalid("the number of copies must be at least 1");
     }
@@ -208,12 +265,22 @@ pub fn copy(model: &mut Model, sel: &Selection, t: &Transform, opts: &CopyOption
     let mut node_ids = Alloc::new(&model.nodes, opts.rules.node, "node");
     let mut element_ids = Alloc::new(&model.elements, opts.rules.element, "element");
     let mut property_ids = Alloc::new(&model.properties, opts.rules.property, "property");
-    let total = (nodes.len() as u64 + elements.len() as u64).saturating_mul(u64::from(opts.repetitions));
+    let total =
+        (nodes.len() as u64 + elements.len() as u64).saturating_mul(u64::from(opts.repetitions));
     if total > opts.max_new {
-        return Err(MeshError::TooLarge { wanted: total, limit: opts.max_new });
+        return Err(MeshError::TooLarge {
+            wanted: total,
+            limit: opts.max_new,
+        });
     }
-    node_ids.room(&model.nodes, nodes.len() as u64 * u64::from(opts.repetitions))?;
-    element_ids.room(&model.elements, elements.len() as u64 * u64::from(opts.repetitions))?;
+    node_ids.room(
+        &model.nodes,
+        nodes.len() as u64 * u64::from(opts.repetitions),
+    )?;
+    element_ids.room(
+        &model.elements,
+        elements.len() as u64 * u64::from(opts.repetitions),
+    )?;
 
     let mut report = Report::default();
     // Built aside and added at the end, so that a failure changes nothing.
@@ -228,19 +295,37 @@ pub fn copy(model: &mut Model, sel: &Selection, t: &Transform, opts: &CopyOption
     element_set.extend(elements.iter().copied());
 
     for k in 1..=opts.repetitions {
-        let ctx = Ctx { geo: &geo, map: &map, k };
+        let ctx = Ctx {
+            geo: &geo,
+            map: &map,
+            k,
+        };
         let mut moved: HashMap<Id, Moved> = HashMap::with_capacity(nodes.len());
         let mut coincide = 0usize;
         for &id in &nodes {
-            let Some(n) = model.nodes.get(&id) else { continue };
+            let Some(n) = model.nodes.get(&id) else {
+                continue;
+            };
             let old = geo.pos(model, id)?;
             let new = map.point(old, f64::from(k))?;
             if dist(old, new) == 0.0 {
                 coincide += 1;
             }
             let new_id = node_ids.take(&model.nodes)?;
-            new_nodes.push(Node { id: new_id, xyz: geo.local_of(n.cs, new)?, ..n.clone() });
-            moved.insert(id, Moved { old, new, old_out: n.out_cs, new_id });
+            new_nodes.push(Node {
+                id: new_id,
+                xyz: geo.local_of(n.cs, new)?,
+                ..n.clone()
+            });
+            moved.insert(
+                id,
+                Moved {
+                    old,
+                    new,
+                    old_out: n.out_cs,
+                    new_id,
+                },
+            );
         }
         if coincide > 0 {
             report.warn(format!("{coincide} copied node(s) lie on their originals; merge coincident nodes afterwards."));
@@ -249,7 +334,9 @@ pub fn copy(model: &mut Model, sel: &Selection, t: &Transform, opts: &CopyOption
         let mut element_map: HashMap<Id, Id> = HashMap::with_capacity(elements.len());
         let mut pid_map: HashMap<Id, Id> = HashMap::new();
         for &id in &elements {
-            let Some(e) = model.elements.get(&id) else { continue };
+            let Some(e) = model.elements.get(&id) else {
+                continue;
+            };
             let new_id = element_ids.take(&model.elements)?;
             element_map.insert(id, new_id);
             let mut c = e.clone();
@@ -260,7 +347,10 @@ pub fn copy(model: &mut Model, sel: &Selection, t: &Transform, opts: &CopyOption
                         Some(&p) => p,
                         None => {
                             let pid = property_ids.take(&model.properties)?;
-                            new_properties.push(Property { id: pid, ..p.clone() });
+                            new_properties.push(Property {
+                                id: pid,
+                                ..p.clone()
+                            });
                             pid_map.insert(c.pid, pid);
                             pid
                         }
@@ -281,8 +371,13 @@ pub fn copy(model: &mut Model, sel: &Selection, t: &Transform, opts: &CopyOption
             }
             c.nodes.iter_mut().for_each(fix);
             match &mut c.extra {
-                ElementExtra::Line { orient: Orient::Node(n), .. } => fix(n),
-                ElementExtra::Interp { terms, .. } => terms.iter_mut().flat_map(|t| &mut t.nodes).for_each(fix),
+                ElementExtra::Line {
+                    orient: Orient::Node(n),
+                    ..
+                } => fix(n),
+                ElementExtra::Interp { terms, .. } => {
+                    terms.iter_mut().flat_map(|t| &mut t.nodes).for_each(fix)
+                }
                 _ => {}
             }
             new_elements.push(c);
@@ -300,27 +395,47 @@ pub fn copy(model: &mut Model, sel: &Selection, t: &Transform, opts: &CopyOption
                             Some(m) => ctx.load(m, l)?,
                             None => continue,
                         },
-                        Load::Pressure { element, pressure, face, direction } => {
-                            let Some(&new) = element_map.get(element) else { continue };
+                        Load::Pressure {
+                            element,
+                            pressure,
+                            face,
+                            direction,
+                        } => {
+                            let Some(&new) = element_map.get(element) else {
+                                continue;
+                            };
                             let face = face.map(|(a, b)| {
                                 let f = |n: Id| moved.get(&n).map_or(n, |m| m.new_id);
                                 (f(a), f(b))
                             });
                             let direction = match direction {
                                 Some((cs, v)) => {
-                                    let at = model.elements.get(element).and_then(|e| e.nodes.first()).and_then(|n| moved.get(n));
+                                    let at = model
+                                        .elements
+                                        .get(element)
+                                        .and_then(|e| e.nodes.first())
+                                        .and_then(|n| moved.get(n));
                                     match at {
-                                        Some(m) => Some((*cs, ctx.carry(m, *cs, *v, false, false)?)),
+                                        Some(m) => {
+                                            Some((*cs, ctx.carry(m, *cs, *v, false, false)?))
+                                        }
                                         None => Some((*cs, *v)),
                                     }
                                 }
                                 None => None,
                             };
-                            Load::Pressure { element: new, pressure: *pressure, face, direction }
+                            Load::Pressure {
+                                element: new,
+                                pressure: *pressure,
+                                face,
+                                direction,
+                            }
                         }
                         Load::Gravity { .. } | Load::DefaultTemperature { .. } => continue,
                     };
-                    if matches!(copied, Load::EnforcedDisplacement { .. }) && !map.keeps_directions() {
+                    if matches!(copied, Load::EnforcedDisplacement { .. })
+                        && !map.keeps_directions()
+                    {
                         report.warn("Enforced displacements were copied with the same components; check their directions.");
                     }
                     new_loads.entry(set).or_default().push(copied);
@@ -330,15 +445,24 @@ pub fn copy(model: &mut Model, sel: &Selection, t: &Transform, opts: &CopyOption
         if opts.constraints {
             for (&set, s) in &model.constraint_sets {
                 for c in &s.spcs {
-                    let Some(m) = moved.get(&c.node) else { continue };
+                    let Some(m) = moved.get(&c.node) else {
+                        continue;
+                    };
                     if !map.keeps_directions() && c.dofs != Dofs::ALL {
                         report.warn("Partial constraints were copied with the same degrees of freedom; check their directions.");
                     }
-                    new_spcs.entry(set).or_default().0.push(Spc { node: m.new_id, ..c.clone() });
+                    new_spcs.entry(set).or_default().0.push(Spc {
+                        node: m.new_id,
+                        ..c.clone()
+                    });
                 }
                 for q in &s.equations {
                     if q.terms.iter().all(|t| moved.contains_key(&t.0)) && !q.terms.is_empty() {
-                        let terms = q.terms.iter().filter_map(|&(n, d, v)| moved.get(&n).map(|m| (m.new_id, d, v))).collect();
+                        let terms = q
+                            .terms
+                            .iter()
+                            .filter_map(|&(n, d, v)| moved.get(&n).map(|m| (m.new_id, d, v)))
+                            .collect();
                         new_spcs.entry(set).or_default().1.push(Equation { terms });
                     }
                 }
@@ -346,8 +470,16 @@ pub fn copy(model: &mut Model, sel: &Selection, t: &Transform, opts: &CopyOption
         }
         if opts.add_to_groups {
             for (&gid, g) in &model.groups {
-                group_nodes.entry(gid).or_default().extend(g.nodes.iter().filter_map(|n| moved.get(n).map(|m| m.new_id)));
-                group_elements.entry(gid).or_default().extend(g.elements.iter().filter_map(|e| element_map.get(e).copied()));
+                group_nodes.entry(gid).or_default().extend(
+                    g.nodes
+                        .iter()
+                        .filter_map(|n| moved.get(n).map(|m| m.new_id)),
+                );
+                group_elements.entry(gid).or_default().extend(
+                    g.elements
+                        .iter()
+                        .filter_map(|e| element_map.get(e).copied()),
+                );
             }
         }
     }
@@ -390,20 +522,39 @@ pub fn copy(model: &mut Model, sel: &Selection, t: &Transform, opts: &CopyOption
 
 /// Moves (rotates, reflects, scales) the selection in place. With `loads`, the
 /// vectors of loads on the moved nodes turn with them.
-pub fn move_selection(model: &mut Model, sel: &Selection, t: &Transform, loads: bool) -> Result<Report> {
+pub fn move_selection(
+    model: &mut Model,
+    sel: &Selection,
+    t: &Transform,
+    loads: bool,
+) -> Result<Report> {
     let geo = Geo::new(model);
     let map = Mapper::new(t, &geo, model)?;
     let (_, nodes) = closure(model, sel)?;
-    let ctx = Ctx { geo: &geo, map: &map, k: 1 };
+    let ctx = Ctx {
+        geo: &geo,
+        map: &map,
+        k: 1,
+    };
     let mut report = Report::default();
     let mut moved: HashMap<Id, Moved> = HashMap::with_capacity(nodes.len());
     let mut new_xyz = Vec::with_capacity(nodes.len());
     for &id in &nodes {
-        let Some(n) = model.nodes.get(&id) else { continue };
+        let Some(n) = model.nodes.get(&id) else {
+            continue;
+        };
         let old = geo.pos(model, id)?;
         let new = map.point(old, 1.0)?;
         new_xyz.push((id, geo.local_of(n.cs, new)?));
-        moved.insert(id, Moved { old, new, old_out: n.out_cs, new_id: id });
+        moved.insert(
+            id,
+            Moved {
+                old,
+                new,
+                old_out: n.out_cs,
+                new_id: id,
+            },
+        );
     }
 
     let mut changed = Vec::new();
@@ -440,19 +591,33 @@ pub fn move_selection(model: &mut Model, sel: &Selection, t: &Transform, loads: 
             let mut list = Vec::with_capacity(s.loads.len());
             for l in &s.loads {
                 let out = match l {
-                    Load::Force { node, .. } | Load::Moment { node, .. } | Load::RotationalVelocity { node, .. } => {
-                        match moved.get(node) {
-                            Some(m) => ctx.load(m, l)?,
-                            None => l.clone(),
-                        }
-                    }
-                    Load::Pressure { element, pressure, face, direction: Some((cs, v)) } => {
-                        let at = model.elements.get(element).and_then(|e| e.nodes.first()).and_then(|n| moved.get(n));
+                    Load::Force { node, .. }
+                    | Load::Moment { node, .. }
+                    | Load::RotationalVelocity { node, .. } => match moved.get(node) {
+                        Some(m) => ctx.load(m, l)?,
+                        None => l.clone(),
+                    },
+                    Load::Pressure {
+                        element,
+                        pressure,
+                        face,
+                        direction: Some((cs, v)),
+                    } => {
+                        let at = model
+                            .elements
+                            .get(element)
+                            .and_then(|e| e.nodes.first())
+                            .and_then(|n| moved.get(n));
                         let v = match at {
                             Some(m) => ctx.carry(m, *cs, *v, false, false)?,
                             None => *v,
                         };
-                        Load::Pressure { element: *element, pressure: *pressure, face: *face, direction: Some((*cs, v)) }
+                        Load::Pressure {
+                            element: *element,
+                            pressure: *pressure,
+                            face: *face,
+                            direction: Some((*cs, v)),
+                        }
                     }
                     other => other.clone(),
                 };

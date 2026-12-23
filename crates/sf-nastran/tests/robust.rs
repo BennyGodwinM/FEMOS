@@ -14,8 +14,24 @@ const EXTENSION: &str = "bdf";
 
 /// Numbers that must never get through as they are, and some that stress ids.
 const BAD: [&str; 18] = [
-    "NaN", "Infinity", "-inf", "1.0E+999", "1.+999", "********", "", "99999999999999999999", "4294967295", "4294967296", "-1", "0",
-    "1.0E+300", "-1.0+308", "THRU", "abc", "1.0.0", "é€",
+    "NaN",
+    "Infinity",
+    "-inf",
+    "1.0E+999",
+    "1.+999",
+    "********",
+    "",
+    "99999999999999999999",
+    "4294967295",
+    "4294967296",
+    "-1",
+    "0",
+    "1.0E+300",
+    "-1.0+308",
+    "THRU",
+    "abc",
+    "1.0.0",
+    "é€",
 ];
 
 /// Lines a hostile or broken deck might hold, dropped into real decks.
@@ -66,7 +82,10 @@ fn mutated_decks_never_panic() {
         }
     }
     println!("sf-nastran: {} mutated inputs", cases.len());
-    let failures = run_all(&cases, |(what, bytes)| check(read_bdf(&String::from_utf8_lossy(bytes))).map_err(|(k, e)| (k, format!("{what}: {e}"))));
+    let failures = run_all(&cases, |(what, bytes)| {
+        check(read_bdf(&String::from_utf8_lossy(bytes)))
+            .map_err(|(k, e)| (k, format!("{what}: {e}")))
+    });
     report(&failures);
 }
 
@@ -82,8 +101,14 @@ fn mutated_files_never_panic() {
             ("include of itself", "INCLUDE 'SELF'"),
             ("missing include", "INCLUDE 'nowhere.blk'"),
             ("include of a folder", "INCLUDE '.'"),
-            ("include above the deck", "INCLUDE '../../../../../../nowhere.blk'"),
-            ("include of a share", "INCLUDE '\\\\nohost.invalid\\share\\a.blk'"),
+            (
+                "include above the deck",
+                "INCLUDE '../../../../../../nowhere.blk'",
+            ),
+            (
+                "include of a share",
+                "INCLUDE '\\\\nohost.invalid\\share\\a.blk'",
+            ),
             ("include of another drive", "INCLUDE 'Q:\\a.blk'"),
             ("include of a device", "INCLUDE 'NUL'"),
             ("unterminated include", "INCLUDE 'a"),
@@ -91,8 +116,14 @@ fn mutated_files_never_panic() {
         ];
         for (what, line) in includes {
             for k in 0..3 {
-                let file = format!("{}_{}_{k}.bdf", name.replace('.', "_"), what.replace(' ', "_"));
-                let line = line.replace("SELF", &file).replace("LONG", &"x".repeat(5000));
+                let file = format!(
+                    "{}_{}_{k}.bdf",
+                    name.replace('.', "_"),
+                    what.replace(' ', "_")
+                );
+                let line = line
+                    .replace("SELF", &file)
+                    .replace("LONG", &"x".repeat(5000));
                 let mut changed: Vec<&str> = lines.clone();
                 changed.insert(rng.below(lines.len() + 1), &line);
                 let path = dir.join(&file);
@@ -113,7 +144,9 @@ fn mutated_files_never_panic() {
         }
     }
     println!("sf-nastran: {} mutated files", cases.len());
-    let failures = run_all(&cases, |(what, path)| check(read_bdf_file(path)).map_err(|(k, e)| (k, format!("{what}: {e}"))));
+    let failures = run_all(&cases, |(what, path)| {
+        check(read_bdf_file(path)).map_err(|(k, e)| (k, format!("{what}: {e}")))
+    });
     std::fs::remove_dir_all(&dir).unwrap();
     report(&failures);
 }
@@ -139,7 +172,9 @@ fn non_finite(debug: &str) -> Option<String> {
         match b[i] {
             b'\\' if quoted => i += 1,
             b'"' => quoted = !quoted,
-            b'N' | b'i' if !quoted && (b[i..].starts_with(b"NaN") || b[i..].starts_with(b"inf")) => {
+            b'N' | b'i'
+                if !quoted && (b[i..].starts_with(b"NaN") || b[i..].starts_with(b"inf")) =>
+            {
                 let from = i.saturating_sub(80);
                 return Some(String::from_utf8_lossy(&b[from..(i + 20).min(b.len())]).into_owned());
             }
@@ -159,7 +194,12 @@ fn report(failures: &[(&'static str, String)]) {
         .iter()
         .map(|(k, v)| format!("{k}: {}\n  {}", v.len(), v[..v.len().min(8)].join("\n  ")))
         .collect();
-    assert!(failures.is_empty(), "{} failures\n{}", failures.len(), text.join("\n"));
+    assert!(
+        failures.is_empty(),
+        "{} failures\n{}",
+        failures.len(),
+        text.join("\n")
+    );
 }
 
 /// Deterministic xorshift generator.
@@ -178,27 +218,45 @@ impl Rng {
 }
 
 fn hash(text: &str) -> u64 {
-    text.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3))
+    text.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)
+    })
 }
 
 /// Every deck of this format under `fixtures/`.
 fn fixtures() -> Vec<(String, String)> {
     fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
-        for path in std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()) {
+        for path in std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+        {
             if path.is_dir() {
                 walk(&path, out);
-            } else if path.extension().is_some_and(|e| e.eq_ignore_ascii_case(EXTENSION)) {
+            } else if path
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case(EXTENSION))
+            {
                 out.push(path);
             }
         }
     }
     let mut paths = Vec::new();
-    walk(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures"), &mut paths);
+    walk(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures"),
+        &mut paths,
+    );
     paths.sort();
     assert!(!paths.is_empty(), "no .{EXTENSION} fixtures");
     paths
         .iter()
-        .map(|p| (p.file_name().unwrap().to_string_lossy().into_owned(), std::fs::read_to_string(p).unwrap()))
+        .map(|p| {
+            (
+                p.file_name().unwrap().to_string_lossy().into_owned(),
+                std::fs::read_to_string(p).unwrap(),
+            )
+        })
         .collect()
 }
 
@@ -225,7 +283,9 @@ fn reformat(line: &str, large: bool) -> Option<String> {
     if !line.is_ascii() || line.contains([',', '\t', '$']) || line.len() <= 8 {
         return None;
     }
-    let fields: Vec<&str> = (0..line.len().div_ceil(8)).map(|k| line[8 * k..(8 * k + 8).min(line.len())].trim()).collect();
+    let fields: Vec<&str> = (0..line.len().div_ceil(8))
+        .map(|k| line[8 * k..(8 * k + 8).min(line.len())].trim())
+        .collect();
     if !large {
         return Some(fields.join(","));
     }
@@ -266,7 +326,9 @@ fn mutations(text: &str, seed: u64) -> Vec<(String, Vec<u8>)> {
         out.push((format!("duplicated lines #{k}"), join(&more)));
         out.push((format!("swapped lines #{k}"), join(&swapped)));
     }
-    let with_numbers: Vec<usize> = (0..lines.len()).filter(|&i| !numbers(&lines[i]).is_empty()).collect();
+    let with_numbers: Vec<usize> = (0..lines.len())
+        .filter(|&i| !numbers(&lines[i]).is_empty())
+        .collect();
     for bad in BAD {
         for _ in 0..25 {
             if with_numbers.is_empty() {
@@ -278,27 +340,49 @@ fn mutations(text: &str, seed: u64) -> Vec<(String, Vec<u8>)> {
             let mut changed = lines.clone();
             // Right-justified in the old width, so fixed columns stay put.
             changed[i].replace_range(a..b, &format!("{bad:>width$}", width = b - a));
-            out.push((format!("line {}: '{}' replaced by '{bad}'", i + 1, &lines[i][a..b]), join(&changed)));
+            out.push((
+                format!("line {}: '{}' replaced by '{bad}'", i + 1, &lines[i][a..b]),
+                join(&changed),
+            ));
         }
     }
     // Every number of one line at once.
     for bad in ["1.0+200", "1.0+308", "4294967295", "0"] {
         for &i in &with_numbers {
             let mut changed = lines.clone();
-            for &(a, b) in numbers(&lines[i]).iter().rev().filter(|r| lines[i][r.0..r.1].contains('.') || bad.len() > 3) {
+            for &(a, b) in numbers(&lines[i])
+                .iter()
+                .rev()
+                .filter(|r| lines[i][r.0..r.1].contains('.') || bad.len() > 3)
+            {
                 changed[i].replace_range(a..b, &format!("{bad:>width$}", width = b - a));
             }
-            out.push((format!("line {}: every number replaced by '{bad}'", i + 1), join(&changed)));
+            out.push((
+                format!("line {}: every number replaced by '{bad}'", i + 1),
+                join(&changed),
+            ));
         }
     }
     for insert in INSERTS {
         for k in 0..6 {
-            let at = if k == 0 { lines.len() } else if k == 1 { 0 } else { rng.below(lines.len()) };
+            let at = if k == 0 {
+                lines.len()
+            } else if k == 1 {
+                0
+            } else {
+                rng.below(lines.len())
+            };
             let mut changed = lines.clone();
             changed.insert(at, insert.to_string());
-            out.push((format!("'{insert}' inserted at line {}", at + 1), join(&changed)));
+            out.push((
+                format!("'{insert}' inserted at line {}", at + 1),
+                join(&changed),
+            ));
         }
-        out.push((format!("'{insert}' repeated"), join(&[lines.clone(), vec![insert.to_string(); 40]].concat())));
+        out.push((
+            format!("'{insert}' repeated"),
+            join(&[lines.clone(), vec![insert.to_string(); 40]].concat()),
+        ));
     }
     for k in 0..40 {
         let mut changed = lines.clone();
@@ -322,26 +406,47 @@ fn mutations(text: &str, seed: u64) -> Vec<(String, Vec<u8>)> {
     for k in 0..30 {
         let i = rng.below(lines.len());
         let mut changed = lines.clone();
-        let filler = [" ", "x", "9", " 1.0E+00", "*", ",", ",1", "\t", ",THRU", "é"][k % 10];
+        let filler = [
+            " ", "x", "9", " 1.0E+00", "*", ",", ",1", "\t", ",THRU", "é",
+        ][k % 10];
         changed[i].push_str(&filler.repeat(20_000 / filler.len()));
-        out.push((format!("line {} made long with '{filler}'", i + 1), join(&changed)));
+        out.push((
+            format!("line {} made long with '{filler}'", i + 1),
+            join(&changed),
+        ));
     }
     for k in 0..40 {
         let mut b = bytes.to_vec();
         for _ in 0..=k % 3 {
             let at = rng.below(b.len());
-            b[at] = if k % 4 == 0 { 0 } else { 0x80 + rng.below(128) as u8 };
+            b[at] = if k % 4 == 0 {
+                0
+            } else {
+                0x80 + rng.below(128) as u8
+            };
         }
         out.push((format!("non-UTF-8 bytes #{k}"), b));
     }
     for (name, ending) in [("CRLF", "\r\n"), ("CR", "\r")] {
-        out.push((format!("{name} line endings"), (lines.join(ending) + ending).into_bytes()));
+        out.push((
+            format!("{name} line endings"),
+            (lines.join(ending) + ending).into_bytes(),
+        ));
     }
-    let mixed: String = lines.iter().map(|l| format!("{l}{}", ["\n", "\r\n", "\r", "\n\n"][rng.below(4)])).collect();
+    let mixed: String = lines
+        .iter()
+        .map(|l| format!("{l}{}", ["\n", "\r\n", "\r", "\n\n"][rng.below(4)]))
+        .collect();
     out.push(("mixed line endings".into(), mixed.into_bytes()));
     out.push(("empty file".into(), Vec::new()));
-    out.push(("whitespace only".into(), " \t \r\n\n   \r".repeat(50).into_bytes()));
-    out.push(("byte order mark".into(), [&[0xEF, 0xBB, 0xBF][..], bytes].concat()));
+    out.push((
+        "whitespace only".into(),
+        " \t \r\n\n   \r".repeat(50).into_bytes(),
+    ));
+    out.push((
+        "byte order mark".into(),
+        [&[0xEF, 0xBB, 0xBF][..], bytes].concat(),
+    ));
     out.push(("concatenated with itself".into(), [bytes, bytes].concat()));
     out
 }
@@ -359,15 +464,30 @@ fn run_all<T: Sync>(
             scope.spawn(|| {
                 while let Some(case) = cases.get(next.fetch_add(1, Ordering::Relaxed)) {
                     let started = Instant::now();
-                    let outcome = catch_unwind(AssertUnwindSafe(|| check(case))).unwrap_or_else(|p| {
-                        let text = p.downcast_ref::<String>().map(String::as_str);
-                        Err(("panic", text.or_else(|| p.downcast_ref::<&str>().copied()).unwrap_or("?").to_string()))
-                    });
+                    let outcome =
+                        catch_unwind(AssertUnwindSafe(|| check(case))).unwrap_or_else(|p| {
+                            let text = p.downcast_ref::<String>().map(String::as_str);
+                            Err((
+                                "panic",
+                                text.or_else(|| p.downcast_ref::<&str>().copied())
+                                    .unwrap_or("?")
+                                    .to_string(),
+                            ))
+                        });
                     let time = started.elapsed();
                     let mut failures = failures.lock().unwrap();
                     if time.as_secs() >= 5 {
-                        let detail = outcome.as_ref().err().map_or(String::new(), |e| e.1.clone());
-                        failures.push(("slow (5 s or more)", format!("case #{} took {time:?} {detail}", next.load(Ordering::Relaxed))));
+                        let detail = outcome
+                            .as_ref()
+                            .err()
+                            .map_or(String::new(), |e| e.1.clone());
+                        failures.push((
+                            "slow (5 s or more)",
+                            format!(
+                                "case #{} took {time:?} {detail}",
+                                next.load(Ordering::Relaxed)
+                            ),
+                        ));
                     }
                     if let Err(e) = outcome {
                         failures.push(e);

@@ -52,7 +52,11 @@ pub struct ColumnStrength {
 /// Johnson parabola below the transition slenderness, Euler above it
 /// (Bruhn ch. C2 and C7). `cutoff` is the short-column stress `Fco`: the
 /// compressive yield or the crippling stress.
-pub fn johnson_euler(column: &Column, e: f64, cutoff: f64) -> Result<ColumnStrength, MetallicError> {
+pub fn johnson_euler(
+    column: &Column,
+    e: f64,
+    cutoff: f64,
+) -> Result<ColumnStrength, MetallicError> {
     positive("elastic modulus", e)?;
     positive("short-column cut-off stress", cutoff)?;
     let l = column.slenderness()?;

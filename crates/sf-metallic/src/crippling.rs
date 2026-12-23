@@ -93,7 +93,11 @@ pub fn gerard(
     positive("compressive yield", fcy)?;
     positive("cut-off ratio", cutoff_ratio)?;
     let x = section.g * section.thickness.powi(2) / section.area * (e / fcy).powf(coefficients.q);
-    Ok(cut(coefficients.beta * x.powf(coefficients.m), fcy, cutoff_ratio))
+    Ok(cut(
+        coefficients.beta * x.powf(coefficients.m),
+        fcy,
+        cutoff_ratio,
+    ))
 }
 
 /// Edge support of one angle unit in Needham's method.

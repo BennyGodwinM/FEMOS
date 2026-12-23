@@ -21,7 +21,12 @@ impl Set {
         let i = match self.index.get(name) {
             Some(&i) => i,
             None => {
-                self.columns.push(Column { name: name.to_string(), quantity, location, values: BTreeMap::new() });
+                self.columns.push(Column {
+                    name: name.to_string(),
+                    quantity,
+                    location,
+                    values: BTreeMap::new(),
+                });
                 self.index.insert(name.to_string(), self.columns.len() - 1);
                 self.columns.len() - 1
             }
@@ -37,9 +42,20 @@ impl Set {
             .into_iter()
             .map(|c| {
                 let (ids, values) = c.values.into_iter().unzip();
-                OutputVector { name: c.name, quantity: c.quantity, location: c.location, ids, values }
+                OutputVector {
+                    name: c.name,
+                    quantity: c.quantity,
+                    location: c.location,
+                    ids,
+                    values,
+                }
             })
             .collect();
-        ResultSet { title, subcase, kind, vectors }
+        ResultSet {
+            title,
+            subcase,
+            kind,
+            vectors,
+        }
     }
 }

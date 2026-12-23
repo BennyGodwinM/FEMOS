@@ -1,15 +1,22 @@
 //! Static margins of isotropic shells (both faces) and solids from their
 //! stresses.
 
-use super::{element, value, CheckDef, Eval, Evaluator, Field, Inputs, Picked, Trail};
 use super::format_number as num;
-use sf_metallic::strength::{check_static, Allowables, Criterion, StaticCheck, StrengthFactors, StressState};
+use super::{element, value, CheckDef, Eval, Evaluator, Field, Inputs, Picked, Trail};
+use sf_metallic::strength::{
+    check_static, Allowables, Criterion, StaticCheck, StrengthFactors, StressState,
+};
 use sf_model::results::names;
 use sf_model::topology::Shape;
 use sf_model::{Id, Location, MaterialData, Model, PropertyData, ResultSet};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const CRITERIA: &[&str] = &["Von Mises", "Tresca", "Max principal", "Max absolute principal"];
+pub const CRITERIA: &[&str] = &[
+    "Von Mises",
+    "Tresca",
+    "Max principal",
+    "Max absolute principal",
+];
 
 fn criterion(name: &str) -> Criterion {
     match name {
@@ -27,16 +34,25 @@ fn isotropic_material(model: &Model, id: Id) -> Option<Id> {
         return None;
     }
     let mid = match &model.properties.get(&e.pid)?.data {
-        PropertyData::Shell { mid, .. } | PropertyData::Solid { mid, .. } | PropertyData::Shear { mid, .. } => *mid,
+        PropertyData::Shell { mid, .. }
+        | PropertyData::Solid { mid, .. }
+        | PropertyData::Shear { mid, .. } => *mid,
         _ => return None,
     };
-    matches!(model.materials.get(&mid)?.data, MaterialData::Isotropic { .. }).then_some(mid)
+    matches!(
+        model.materials.get(&mid)?.data,
+        MaterialData::Isotropic { .. }
+    )
+    .then_some(mid)
 }
 
 /// The material's tension allowable, if it carries one.
 fn tension_allowable(model: &Model, mid: Id) -> Option<f64> {
     match model.materials.get(&mid)?.data {
-        MaterialData::Isotropic { allowables: [t, ..], .. } if t != 0.0 => Some(t.abs()),
+        MaterialData::Isotropic {
+            allowables: [t, ..],
+            ..
+        } if t != 0.0 => Some(t.abs()),
         _ => None,
     }
 }
@@ -46,7 +62,12 @@ pub fn fields(def: &CheckDef, model: &Model) -> Vec<Field> {
     let mut f = vec![
         Field::choice("Criterion", "criterion", "Stress compared", CRITERIA),
         Field::flag("Criterion", "check_yield", "Margin against yield", true),
-        Field::flag("Criterion", "check_ultimate", "Margin against ultimate", true),
+        Field::flag(
+            "Criterion",
+            "check_ultimate",
+            "Margin against ultimate",
+            true,
+        ),
     ];
     if on("check_yield") {
         f.push(Field::number("Allowables", "yield", "Yield strength", ""));
@@ -63,15 +84,31 @@ pub fn fields(def: &CheckDef, model: &Model) -> Vec<Field> {
             .into_iter()
             .map(|m| tension_allowable(model, m).map_or_else(|| "?".into(), num))
             .collect();
-        let mut field = Field::number("Allowables", "ultimate", "Ultimate strength (blank: material)", "");
-        field.from_model = (!given.is_empty() && !given.contains("?")).then(|| given.into_iter().collect::<Vec<_>>().join(" / "));
+        let mut field = Field::number(
+            "Allowables",
+            "ultimate",
+            "Ultimate strength (blank: material)",
+            "",
+        );
+        field.from_model = (!given.is_empty() && !given.contains("?"))
+            .then(|| given.into_iter().collect::<Vec<_>>().join(" / "));
         f.push(field);
     }
     if on("check_yield") {
-        f.push(Field::number("Factors", "fs_yield", "Limit (yield) factor", ""));
+        f.push(Field::number(
+            "Factors",
+            "fs_yield",
+            "Limit (yield) factor",
+            "",
+        ));
     }
     if on("check_ultimate") {
-        f.push(Field::number("Factors", "fs_ultimate", "Ultimate factor", ""));
+        f.push(Field::number(
+            "Factors",
+            "fs_ultimate",
+            "Ultimate factor",
+            "",
+        ));
     }
     f.push(Field::number("Factors", "fitting", "Fitting factor", ""));
     f.push(Field::number("Factors", "casting", "Casting factor", ""));
@@ -103,9 +140,14 @@ pub struct Isotropic {
 pub fn prepare(def: &CheckDef, model: &Model, inputs: &Inputs) -> Result<Isotropic, String> {
     let Picked { elements, nodes } = def.selection.resolve(model)?;
     let total = elements.len();
-    let elements: BTreeSet<Id> = elements.into_iter().filter(|e| isotropic_material(model, *e).is_some()).collect();
+    let elements: BTreeSet<Id> = elements
+        .into_iter()
+        .filter(|e| isotropic_material(model, *e).is_some())
+        .collect();
     if elements.is_empty() {
-        return Err("no element of the selection is a shell or solid with an isotropic material".into());
+        return Err(
+            "no element of the selection is a shell or solid with an isotropic material".into(),
+        );
     }
     let mut warnings = Vec::new();
     if elements.len() < total {
@@ -118,8 +160,15 @@ pub fn prepare(def: &CheckDef, model: &Model, inputs: &Inputs) -> Result<Isotrop
     if !on_yield && !on_ultimate {
         return Err("neither the yield nor the ultimate margin is switched on".into());
     }
-    let yield_strength = if on_yield { Some(inputs.positive("yield")?) } else { None };
-    let mids: BTreeSet<Id> = elements.iter().filter_map(|e| isotropic_material(model, *e)).collect();
+    let yield_strength = if on_yield {
+        Some(inputs.positive("yield")?)
+    } else {
+        None
+    };
+    let mids: BTreeSet<Id> = elements
+        .iter()
+        .filter_map(|e| isotropic_material(model, *e))
+        .collect();
     let ultimate = if on_ultimate {
         let typed = inputs.opt_positive("ultimate")?;
         let mut map = BTreeMap::new();
@@ -134,14 +183,24 @@ pub fn prepare(def: &CheckDef, model: &Model, inputs: &Inputs) -> Result<Isotrop
         None
     };
     let factors = StrengthFactors {
-        yield_factor: if on_yield { inputs.positive("fs_yield")? } else { 1.0 },
-        ultimate_factor: if on_ultimate { inputs.positive("fs_ultimate")? } else { 1.0 },
+        yield_factor: if on_yield {
+            inputs.positive("fs_yield")?
+        } else {
+            1.0
+        },
+        ultimate_factor: if on_ultimate {
+            inputs.positive("fs_ultimate")?
+        } else {
+            1.0
+        },
         fitting: inputs.positive("fitting")?,
         casting: inputs.positive("casting")?,
     };
     let mut at_node: BTreeMap<Id, BTreeSet<Id>> = BTreeMap::new();
     for &id in &elements {
-        let (Some(e), Some(mid)) = (model.elements.get(&id), isotropic_material(model, id)) else { continue };
+        let (Some(e), Some(mid)) = (model.elements.get(&id), isotropic_material(model, id)) else {
+            continue;
+        };
         for &n in &e.nodes {
             at_node.entry(n).or_default().insert(mid);
         }
@@ -174,18 +233,47 @@ fn sources(r: &ResultSet) -> Vec<Source> {
     ]
     .map(names::solid);
     for (face, label) in [("Top", "Top face (+z)"), ("Bot", "Bottom face (-z)")] {
-        let plane = [names::X_NORMAL_STRESS, names::Y_NORMAL_STRESS, "", names::XY_SHEAR_STRESS, "", ""]
-            .map(|w| if w.is_empty() { String::new() } else { names::plate(face, w) });
-        let global = ["XX Stress", "YY Stress", "ZZ Stress", "XY Stress", "YZ Stress", "ZX Stress"]
-            .map(|w| names::plate(face, &format!("Global {w}")));
+        let plane = [
+            names::X_NORMAL_STRESS,
+            names::Y_NORMAL_STRESS,
+            "",
+            names::XY_SHEAR_STRESS,
+            "",
+            "",
+        ]
+        .map(|w| {
+            if w.is_empty() {
+                String::new()
+            } else {
+                names::plate(face, w)
+            }
+        });
+        let global = [
+            "XX Stress",
+            "YY Stress",
+            "ZZ Stress",
+            "XY Stress",
+            "YZ Stress",
+            "ZX Stress",
+        ]
+        .map(|w| names::plate(face, &format!("Global {w}")));
         if r.vector(&plane[0]).is_some() {
-            out.push(Source { face: label, names: plane });
+            out.push(Source {
+                face: label,
+                names: plane,
+            });
         } else if r.vector(&global[0]).is_some() {
-            out.push(Source { face: label, names: global });
+            out.push(Source {
+                face: label,
+                names: global,
+            });
         }
     }
     if r.vector(&solid[0]).is_some() {
-        out.push(Source { face: "Solid", names: solid });
+        out.push(Source {
+            face: "Solid",
+            names: solid,
+        });
     }
     out
 }
@@ -204,8 +292,20 @@ impl Isotropic {
     fn margins(&self, c: &StaticCheck, a: &Allowables) -> (f64, f64, f64, &'static str) {
         let mut worst = (f64::INFINITY, f64::INFINITY, 0.0, "Unloaded");
         for (on, margin, allowable, factored, name) in [
-            (self.yield_strength.is_some(), c.yield_margin, a.yield_strength, c.factored_yield_stress, "Yield"),
-            (self.ultimate.is_some(), c.ultimate_margin, a.ultimate_strength, c.factored_ultimate_stress, "Ultimate"),
+            (
+                self.yield_strength.is_some(),
+                c.yield_margin,
+                a.yield_strength,
+                c.factored_yield_stress,
+                "Yield",
+            ),
+            (
+                self.ultimate.is_some(),
+                c.ultimate_margin,
+                a.ultimate_strength,
+                c.factored_ultimate_stress,
+                "Ultimate",
+            ),
         ] {
             if !on {
                 continue;
@@ -214,7 +314,11 @@ impl Isotropic {
             worst.2 = f64::max(worst.2, index);
             if let Some(m) = margin {
                 if m < worst.0 {
-                    let factor = if c.stress > 0.0 { factored / c.stress } else { 1.0 };
+                    let factor = if c.stress > 0.0 {
+                        factored / c.stress
+                    } else {
+                        1.0
+                    };
                     worst = (m, (m + 1.0) * factor, worst.2, name);
                 }
             }
@@ -229,13 +333,18 @@ impl Evaluator for Isotropic {
         let Some(first) = found.first() else {
             return Err("it holds no shell face or solid stresses".into());
         };
-        let location = r.vector(&first.names[0]).map(|v| v.location).unwrap_or(Location::Element);
+        let location = r
+            .vector(&first.names[0])
+            .map(|v| v.location)
+            .unwrap_or(Location::Element);
         let mut ids = BTreeSet::new();
         for s in &found {
             if let Some(v) = r.vector(&s.names[0]).filter(|v| v.location == location) {
                 ids.extend(v.ids.iter().copied().filter(|id| match location {
                     Location::Element => self.elements.contains(id),
-                    Location::Node => self.picked_nodes.contains(id) && self.at_node.contains_key(id),
+                    Location::Node => {
+                        self.picked_nodes.contains(id) && self.at_node.contains_key(id)
+                    }
                 }));
             }
         }
@@ -251,14 +360,29 @@ impl Evaluator for Isotropic {
         Ok((location, ids))
     }
 
-    fn eval(&mut self, set: u32, r: &ResultSet, id: Id, mut trail: Option<&mut Trail>) -> Result<Eval, String> {
-        let (location, sources) = self.sources.get(&set).ok_or("the output set was not prepared")?;
+    fn eval(
+        &mut self,
+        set: u32,
+        r: &ResultSet,
+        id: Id,
+        mut trail: Option<&mut Trail>,
+    ) -> Result<Eval, String> {
+        let (location, sources) = self
+            .sources
+            .get(&set)
+            .ok_or("the output set was not prepared")?;
         let mids: Vec<Id> = match location {
             Location::Element => {
                 element(&self.model, id)?;
                 isotropic_material(&self.model, id).into_iter().collect()
             }
-            Location::Node => self.at_node.get(&id).into_iter().flatten().copied().collect(),
+            Location::Node => self
+                .at_node
+                .get(&id)
+                .into_iter()
+                .flatten()
+                .copied()
+                .collect(),
         };
         if let Some(t) = trail.as_deref_mut() {
             t.head("Stresses");
@@ -276,14 +400,25 @@ impl Evaluator for Isotropic {
                     *v = value(r, name, id)?;
                 }
             }
-            let state = StressState { xx: c[0], yy: c[1], zz: c[2], xy: c[3], yz: c[4], zx: c[5] };
+            let state = StressState {
+                xx: c[0],
+                yy: c[1],
+                zz: c[2],
+                xy: c[3],
+                yz: c[4],
+                zx: c[5],
+            };
             for &mid in &mids {
                 let allow = self.allowables(mid);
-                let check = check_static(&state, &allow, &self.factors, self.criterion).map_err(|e| e.to_string())?;
+                let check = check_static(&state, &allow, &self.factors, self.criterion)
+                    .map_err(|e| e.to_string())?;
                 let (margin, ratio, index, mode) = self.margins(&check, &allow);
                 if let Some(t) = trail.as_deref_mut() {
                     t.list(format!("{}: sxx, syy, szz, sxy, syz, szx", s.face), &c);
-                    t.list(format!("{}: principal stresses", s.face), &check.invariants.principal);
+                    t.list(
+                        format!("{}: principal stresses", s.face),
+                        &check.invariants.principal,
+                    );
                     t.num(format!("{}: von Mises", s.face), check.invariants.von_mises);
                     t.num(format!("{}: stress compared", s.face), check.stress);
                     if let Some(m) = check.yield_margin.filter(|_| self.yield_strength.is_some()) {
@@ -293,8 +428,17 @@ impl Evaluator for Isotropic {
                         t.num(format!("{}: ultimate margin", s.face), m);
                     }
                 }
-                let eval = Eval { margin, ratio, index, ply: 0, mode, place: s.face };
-                if best.is_none_or(|(b, ..)| margin < b.margin || (margin == b.margin && index > b.index)) {
+                let eval = Eval {
+                    margin,
+                    ratio,
+                    index,
+                    ply: 0,
+                    mode,
+                    place: s.face,
+                };
+                if best.is_none_or(|(b, ..)| {
+                    margin < b.margin || (margin == b.margin && index > b.index)
+                }) {
                     best = Some((eval, check, mid));
                 }
             }

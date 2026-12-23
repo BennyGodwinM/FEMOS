@@ -23,7 +23,12 @@ pub enum Path {
     /// The whole sweep length, along or (in a curved system) added to coordinates.
     Vector { cs: Id, vector: V3 },
     /// Turn about an axis; `angle` in degrees, at most 360 either way.
-    Revolve { cs: Id, origin: V3, axis: V3, angle: f64 },
+    Revolve {
+        cs: Id,
+        origin: V3,
+        axis: V3,
+        angle: f64,
+    },
     /// Along a curve of nodes: one layer per further node. With `follow`, the
     /// section turns with the curve.
     Curve { nodes: Vec<Id>, follow: bool },
@@ -96,7 +101,9 @@ impl Layers<'_> {
                         if let Some(axis) = unit(cross(a, b)) {
                             d = rotate(d, axis, angle(a, b));
                         } else if dot(a, b) < 0.0 {
-                            return Err(MeshError::Degenerate("the curve doubles back on itself".into()));
+                            return Err(MeshError::Degenerate(
+                                "the curve doubles back on itself".into(),
+                            ));
                         }
                     }
                 }
@@ -139,7 +146,14 @@ fn cell(lo: &[Id], hi: &[Id]) -> Option<(ElementKind, Vec<Id>)> {
                 let get = |v: &[Id], i: usize| v.get(i).copied();
                 Some((
                     ElementKind::Penta6,
-                    vec![get(lo, a)?, get(lo, d)?, get(hi, d)?, get(lo, b)?, get(lo, c)?, get(hi, c)?],
+                    vec![
+                        get(lo, a)?,
+                        get(lo, d)?,
+                        get(hi, d)?,
+                        get(lo, b)?,
+                        get(lo, c)?,
+                        get(hi, c)?,
+                    ],
                 ))
             }
             _ => None,
@@ -148,38 +162,74 @@ fn cell(lo: &[Id], hi: &[Id]) -> Option<(ElementKind, Vec<Id>)> {
     }
 }
 
-pub fn sweep(model: &mut Model, source: &Source, path: &Path, opts: &SweepOptions) -> Result<Report> {
+pub fn sweep(
+    model: &mut Model,
+    source: &Source,
+    path: &Path,
+    opts: &SweepOptions,
+) -> Result<Report> {
     let geo = Geo::new(model);
     let mut report = Report::default();
     let mut closed = false;
     let layers = match path {
         Path::Vector { cs, vector } => {
             if norm(*vector) == 0.0 {
-                return Err(MeshError::Degenerate("the extrusion vector has no length".into()));
+                return Err(MeshError::Degenerate(
+                    "the extrusion vector has no length".into(),
+                ));
             }
-            let t = Transform::Translate { cs: *cs, vector: *vector };
-            Layers::Mapped(Mapper::new(&t, &geo, model)?, stations(opts.divisions, opts.bias)?)
+            let t = Transform::Translate {
+                cs: *cs,
+                vector: *vector,
+            };
+            Layers::Mapped(
+                Mapper::new(&t, &geo, model)?,
+                stations(opts.divisions, opts.bias)?,
+            )
         }
-        Path::Revolve { cs, origin, axis, angle } => {
+        Path::Revolve {
+            cs,
+            origin,
+            axis,
+            angle,
+        } => {
             if !(angle.is_finite() && *angle != 0.0 && angle.abs() <= 360.0 + 1e-9) {
-                return invalid("the angle must be above 0 and at most 360 degrees; more would overlap itself");
+                return invalid(
+                    "the angle must be above 0 and at most 360 degrees; more would overlap itself",
+                );
             }
             closed = (angle.abs() - 360.0).abs() <= 1e-9;
             if closed && opts.divisions < 3 {
                 return invalid("a full turn needs at least 3 divisions");
             }
-            let t = Transform::Rotate { cs: *cs, origin: *origin, axis: *axis, angle: *angle };
-            Layers::Mapped(Mapper::new(&t, &geo, model)?, stations(opts.divisions, opts.bias)?)
+            let t = Transform::Rotate {
+                cs: *cs,
+                origin: *origin,
+                axis: *axis,
+                angle: *angle,
+            };
+            Layers::Mapped(
+                Mapper::new(&t, &geo, model)?,
+                stations(opts.divisions, opts.bias)?,
+            )
         }
         Path::Curve { nodes, follow } => {
             if nodes.len() < 2 {
                 return invalid("the curve needs at least two nodes");
             }
             let points = geo.points(model, nodes)?;
-            if points.windows(2).any(|w| matches!(w, [a, b] if dist(*a, *b) == 0.0)) {
-                return Err(MeshError::Degenerate("two neighbouring curve nodes are at the same place".into()));
+            if points
+                .windows(2)
+                .any(|w| matches!(w, [a, b] if dist(*a, *b) == 0.0))
+            {
+                return Err(MeshError::Degenerate(
+                    "two neighbouring curve nodes are at the same place".into(),
+                ));
             }
-            Layers::Curve { points, follow: *follow }
+            Layers::Curve {
+                points,
+                follow: *follow,
+            }
         }
     };
     let count = layers.count();
@@ -189,7 +239,10 @@ pub fn sweep(model: &mut Model, source: &Source, path: &Path, opts: &SweepOption
     let mut items: Vec<(Option<Id>, Vec<Id>)> = Vec::new();
     match source {
         Source::Nodes(ids) => {
-            if !matches!(opts.line_kind, ElementKind::Rod | ElementKind::Bar | ElementKind::Beam) {
+            if !matches!(
+                opts.line_kind,
+                ElementKind::Rod | ElementKind::Bar | ElementKind::Beam
+            ) {
                 return invalid("nodes can be swept into rods, bars or beams");
             }
             let mut seen = std::collections::HashSet::new();
@@ -205,10 +258,14 @@ pub fn sweep(model: &mut Model, source: &Source, path: &Path, opts: &SweepOption
         Source::Elements(ids) => {
             let mut skipped = 0usize;
             for id in elements_in(model, Some(ids))? {
-                let Some(e) = model.elements.get(&id) else { continue };
+                let Some(e) = model.elements.get(&id) else {
+                    continue;
+                };
                 use ElementKind as K;
                 match e.kind {
-                    K::Rod | K::Bar | K::Beam | K::Tria3 | K::Quad4 if e.kind.node_count() == Some(e.nodes.len()) => {
+                    K::Rod | K::Bar | K::Beam | K::Tria3 | K::Quad4
+                        if e.kind.node_count() == Some(e.nodes.len()) =>
+                    {
                         items.push((Some(id), e.nodes.clone()));
                     }
                     _ => skipped += 1,
@@ -224,9 +281,14 @@ pub fn sweep(model: &mut Model, source: &Source, path: &Path, opts: &SweepOption
     if items.is_empty() {
         return invalid("there is nothing to sweep");
     }
-    let wanted = (items.len() as u64).saturating_mul(count as u64).saturating_mul(5);
+    let wanted = (items.len() as u64)
+        .saturating_mul(count as u64)
+        .saturating_mul(5);
     if wanted > opts.max_new {
-        return Err(MeshError::TooLarge { wanted, limit: opts.max_new });
+        return Err(MeshError::TooLarge {
+            wanted,
+            limit: opts.max_new,
+        });
     }
 
     // One column of layer nodes per source node.
@@ -281,7 +343,11 @@ pub fn sweep(model: &mut Model, source: &Source, path: &Path, opts: &SweepOption
     for (_, nodes) in &items {
         for l in 0..count {
             let layer = |i: usize| -> Vec<Id> {
-                nodes.iter().filter_map(|n| columns.get(n).and_then(|c| c.get(i))).copied().collect()
+                nodes
+                    .iter()
+                    .filter_map(|n| columns.get(n).and_then(|c| c.get(i)))
+                    .copied()
+                    .collect()
             };
             let Some((mut kind, connectivity)) = cell(&layer(l), &layer(l + 1)) else {
                 unsupported += 1;
@@ -290,36 +356,63 @@ pub fn sweep(model: &mut Model, source: &Source, path: &Path, opts: &SweepOption
             if kind == ElementKind::Bar {
                 kind = opts.line_kind;
             }
-            let points: Vec<V3> = connectivity.iter().filter_map(|i| new_positions.get(i)).copied().collect();
+            let points: Vec<V3> = connectivity
+                .iter()
+                .filter_map(|i| new_positions.get(i))
+                .copied()
+                .collect();
             let mut e = Element {
                 id: 0,
                 kind,
                 pid: 0,
                 nodes: connectivity,
-                extra: default_extra(kind, &NewElement { orient: opts.orient, ..NewElement::default() }),
+                extra: default_extra(
+                    kind,
+                    &NewElement {
+                        orient: opts.orient,
+                        ..NewElement::default()
+                    },
+                ),
             };
             match kind.shape() {
                 Shape::Line => {
-                    let (Some(&a), Some(&b)) = (points.first(), points.get(1)) else { continue };
+                    let (Some(&a), Some(&b)) = (points.first(), points.get(1)) else {
+                        continue;
+                    };
                     let Some(axis) = unit(sub(b, a)) else {
                         flat += 1;
                         continue;
                     };
-                    if kind != ElementKind::Rod && unit(opts.orient).is_none_or(|v| norm(cross(v, axis)) < 1e-6) {
+                    if kind != ElementKind::Rod
+                        && unit(opts.orient).is_none_or(|v| norm(cross(v, axis)) < 1e-6)
+                    {
                         bad_orient = true;
-                        let other = if axis[0].abs() < 0.9 { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
+                        let other = if axis[0].abs() < 0.9 {
+                            [1.0, 0.0, 0.0]
+                        } else {
+                            [0.0, 1.0, 0.0]
+                        };
                         if let ElementExtra::Line { orient, .. } = &mut e.extra {
                             *orient = Orient::Vector(other);
                         }
                     }
                 }
                 Shape::Surface | Shape::Solid => {
-                    let mut jacobian = element_quality(kind, &points).and_then(|q| q.jacobian).unwrap_or(0.0);
+                    let mut jacobian = element_quality(kind, &points)
+                        .and_then(|q| q.jacobian)
+                        .unwrap_or(0.0);
                     if kind.shape() == Shape::Solid && jacobian < -1e-9 {
                         // The source faces away from the sweep: turn inside out.
                         crate::topo::reorder(&mut e, crate::topo::mirrored_corners(kind));
-                        let turned: Vec<V3> = e.nodes.iter().filter_map(|i| new_positions.get(i)).copied().collect();
-                        jacobian = element_quality(kind, &turned).and_then(|q| q.jacobian).unwrap_or(0.0);
+                        let turned: Vec<V3> = e
+                            .nodes
+                            .iter()
+                            .filter_map(|i| new_positions.get(i))
+                            .copied()
+                            .collect();
+                        jacobian = element_quality(kind, &turned)
+                            .and_then(|q| q.jacobian)
+                            .unwrap_or(0.0);
                     }
                     if jacobian.abs() <= 1e-9 {
                         flat += 1;
@@ -333,12 +426,19 @@ pub fn sweep(model: &mut Model, source: &Source, path: &Path, opts: &SweepOption
                 _ => {}
             }
             if opts.pid != 0 {
-                let p = model.properties.get(&opts.pid).ok_or(MeshError::Missing("property", opts.pid))?;
+                let p = model
+                    .properties
+                    .get(&opts.pid)
+                    .ok_or(MeshError::Missing("property", opts.pid))?;
                 if property_fits(kind, &p.data) {
                     e.pid = opts.pid;
                 } else if !warned_property {
                     warned_property = true;
-                    report.warn(format!("Property {} does not suit {} elements; they have no property.", opts.pid, kind.name()));
+                    report.warn(format!(
+                        "Property {} does not suit {} elements; they have no property.",
+                        opts.pid,
+                        kind.name()
+                    ));
                 }
             }
             e.id = element_ids.take(&model.elements)?;
@@ -352,20 +452,27 @@ pub fn sweep(model: &mut Model, source: &Source, path: &Path, opts: &SweepOption
         report.warn(format!("{crossing} element(s) that would fold through themselves were left out (does the section cross the axis?)."));
     }
     if unsupported > 0 {
-        report.warn(format!("{unsupported} element(s) could not be made where the section touches the axis."));
+        report.warn(format!(
+            "{unsupported} element(s) could not be made where the section touches the axis."
+        ));
     }
     if bad_orient {
         report.warn("The orientation vector lies along some new elements; another direction was used for them.");
     }
     if elements.is_empty() {
-        return Err(MeshError::Degenerate("the sweep would make no valid element".into()));
+        return Err(MeshError::Degenerate(
+            "the sweep would make no valid element".into(),
+        ));
     }
     if opts.pid == 0 {
         report.warn("The new elements have no property yet.");
     }
 
     // Keep only the nodes something uses.
-    let used: std::collections::HashSet<Id> = elements.iter().flat_map(|e| e.nodes.iter().copied()).collect();
+    let used: std::collections::HashSet<Id> = elements
+        .iter()
+        .flat_map(|e| e.nodes.iter().copied())
+        .collect();
     for n in new_nodes.into_iter().filter(|n| used.contains(&n.id)) {
         report.created_nodes.push(n.id);
         model.nodes.insert(n.id, n);

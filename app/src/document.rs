@@ -45,31 +45,47 @@ pub fn write_document(
     let staged_results = safeio::temp_beside(&beside);
     let staged_checks = safeio::temp_beside(&checks_file);
     let written = (|| {
-        let real_name = |e: sf_model::io::IoError| e.to_string().replace(&*staged.to_string_lossy(), &path.to_string_lossy());
+        let real_name = |e: sf_model::io::IoError| {
+            e.to_string()
+                .replace(&*staged.to_string_lossy(), &path.to_string_lossy())
+        };
         sf_model::io::save(model, &staged).map_err(real_name)?;
         if !results.sets.is_empty() {
             safeio::check_writable(&beside)?;
-            sf_model::io::save_results(results, &staged_results).map_err(|e| format!("cannot write the results: {e}"))?;
+            sf_model::io::save_results(results, &staged_results)
+                .map_err(|e| format!("cannot write the results: {e}"))?;
         }
         if !checks.is_empty() {
             safeio::check_writable(&checks_file)?;
             safeio::write_atomic(&staged_checks, store::text(checks)?.as_bytes())
                 .map_err(|e| format!("cannot write the strength checks: {e}"))?;
         }
-        safeio::rotate_backups(path, &[".results", ".checks"], backups)
-            .map_err(|e| format!("the previous version could not be backed up, so nothing was saved: {e}"))?;
+        safeio::rotate_backups(path, &[".results", ".checks"], backups).map_err(|e| {
+            format!("the previous version could not be backed up, so nothing was saved: {e}")
+        })?;
         safeio::commit(&staged, path)?;
         if !results.sets.is_empty() {
-            safeio::commit(&staged_results, &beside).map_err(|e| format!("the model was saved but its results were not: {e}"))?;
+            safeio::commit(&staged_results, &beside)
+                .map_err(|e| format!("the model was saved but its results were not: {e}"))?;
         } else if beside.exists() && sf_model::io::load_results(&beside).is_ok() {
-            std::fs::remove_file(&beside).map_err(|e| format!("cannot remove the old results file {}: {e}", beside.display()))?;
+            std::fs::remove_file(&beside).map_err(|e| {
+                format!(
+                    "cannot remove the old results file {}: {e}",
+                    beside.display()
+                )
+            })?;
         }
         if !checks.is_empty() {
-            safeio::commit(&staged_checks, &checks_file)
-                .map_err(|e| format!("the model was saved but its strength checks were not: {e}"))?;
+            safeio::commit(&staged_checks, &checks_file).map_err(|e| {
+                format!("the model was saved but its strength checks were not: {e}")
+            })?;
         } else if store::load(&checks_file).is_ok_and(|_| checks_file.exists()) {
-            std::fs::remove_file(&checks_file)
-                .map_err(|e| format!("cannot remove the old checks file {}: {e}", checks_file.display()))?;
+            std::fs::remove_file(&checks_file).map_err(|e| {
+                format!(
+                    "cannot remove the old checks file {}: {e}",
+                    checks_file.display()
+                )
+            })?;
         }
         Ok(())
     })();
@@ -99,7 +115,10 @@ pub fn read_checks(model_path: &Path) -> (Vec<CheckDef>, Option<String>) {
         Ok(list) => (list, None),
         Err(e) => {
             let kept = keep_bad(&file);
-            (Vec::new(), Some(format!("Strength checks were not loaded: {e}; {kept}")))
+            (
+                Vec::new(),
+                Some(format!("Strength checks were not loaded: {e}; {kept}")),
+            )
         }
     }
 }
@@ -115,7 +134,10 @@ pub fn read_results(model_path: &Path) -> (Results, Option<String>) {
         Ok(r) => (r, None),
         Err(e) => {
             let kept = keep_bad(&beside);
-            (Results::default(), Some(format!("Saved results were not loaded: {e}; {kept}")))
+            (
+                Results::default(),
+                Some(format!("Saved results were not loaded: {e}; {kept}")),
+            )
         }
     }
 }
@@ -262,6 +284,7 @@ impl Document {
 
     /// A number that goes up whenever the model or results change. It never
     /// goes back, unlike the undo position that [`Document::dirty`] uses.
+    #[allow(clippy::misnamed_getters)] // `change` is meant: unlike `revision` it never goes back
     pub fn revision(&self) -> u64 {
         self.change
     }
@@ -295,7 +318,10 @@ impl Document {
 
     pub fn file_name(&self) -> String {
         match self.path.as_ref().or(self.source.as_ref()) {
-            Some(p) => p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| p.display().to_string()),
+            Some(p) => p
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| p.display().to_string()),
             None => "Untitled".into(),
         }
     }
@@ -311,7 +337,12 @@ impl Document {
     /// Applies a change to the model as one undo step. Consecutive edits with
     /// the same `group` key (a drag, or typing in one field) merge into one step.
     /// Returns false when nothing changed.
-    pub fn edit(&mut self, label: &str, group: Option<u64>, change: impl FnOnce(&mut Model)) -> bool {
+    pub fn edit(
+        &mut self,
+        label: &str,
+        group: Option<u64>,
+        change: impl FnOnce(&mut Model),
+    ) -> bool {
         let merge = group.is_some() && group == self.group && !self.undo.is_empty();
         let before = self.model.clone();
         change(&mut self.model);
@@ -320,7 +351,12 @@ impl Document {
         }
         if !merge {
             let checks = self.checks.clone();
-            self.undo.push(Snapshot { label: label.to_string(), model: before, checks, revision: self.revision });
+            self.undo.push(Snapshot {
+                label: label.to_string(),
+                model: before,
+                checks,
+                revision: self.revision,
+            });
             let extra = self.undo.len().saturating_sub(self.undo_levels);
             self.undo.drain(..extra);
         }
@@ -333,7 +369,12 @@ impl Document {
     }
 
     /// As [`Document::edit`], for the strength check definitions.
-    pub fn edit_checks(&mut self, label: &str, group: Option<u64>, change: impl FnOnce(&mut Vec<crate::checks::CheckDef>)) -> bool {
+    pub fn edit_checks(
+        &mut self,
+        label: &str,
+        group: Option<u64>,
+        change: impl FnOnce(&mut Vec<crate::checks::CheckDef>),
+    ) -> bool {
         let merge = group.is_some() && group == self.group && !self.undo.is_empty();
         let before = self.checks.clone();
         change(&mut self.checks);
@@ -342,7 +383,12 @@ impl Document {
         }
         if !merge {
             let model = self.model.clone();
-            self.undo.push(Snapshot { label: label.to_string(), model, checks: before, revision: self.revision });
+            self.undo.push(Snapshot {
+                label: label.to_string(),
+                model,
+                checks: before,
+                revision: self.revision,
+            });
             let extra = self.undo.len().saturating_sub(self.undo_levels);
             self.undo.drain(..extra);
         }
@@ -403,11 +449,21 @@ impl Document {
 
     /// Drops selected, hidden and active references to things that no longer exist.
     pub fn prune_selection(&mut self) {
-        let gone: Vec<EntityRef> = self.selection.items.iter().copied().filter(|r| !entity::exists(self, *r)).collect();
+        let gone: Vec<EntityRef> = self
+            .selection
+            .items
+            .iter()
+            .copied()
+            .filter(|r| !entity::exists(self, *r))
+            .collect();
         for r in gone {
             self.selection.items.remove(&r);
         }
-        if self.selection.primary.is_some_and(|r| !entity::exists(self, r)) {
+        if self
+            .selection
+            .primary
+            .is_some_and(|r| !entity::exists(self, r))
+        {
             self.selection.primary = self.selection.items.iter().next().copied();
         }
         let m = &self.model;
@@ -415,7 +471,9 @@ impl Document {
         a.property = a.property.filter(|i| m.properties.contains_key(i));
         a.material = a.material.filter(|i| m.materials.contains_key(i));
         a.load_set = a.load_set.filter(|i| m.load_sets.contains_key(i));
-        a.constraint_set = a.constraint_set.filter(|i| m.constraint_sets.contains_key(i));
+        a.constraint_set = a
+            .constraint_set
+            .filter(|i| m.constraint_sets.contains_key(i));
         a.group = a.group.filter(|i| m.groups.contains_key(i));
     }
 }
@@ -427,7 +485,13 @@ mod tests {
 
     fn add(d: &mut Document, id: u32, group: Option<u64>) {
         d.edit("add", group, |m| {
-            m.nodes.insert(id, Node { id, ..Node::default() });
+            m.nodes.insert(
+                id,
+                Node {
+                    id,
+                    ..Node::default()
+                },
+            );
         });
     }
 
@@ -464,7 +528,10 @@ mod tests {
         assert!(!rose(&d));
         d.add_results(crate::demo::sample_results(&crate::demo::model()));
         assert!(rose(&d), "results");
-        assert!(Document::default().revision() > d.revision(), "a new document");
+        assert!(
+            Document::default().revision() > d.revision(),
+            "a new document"
+        );
     }
 
     #[test]
@@ -473,9 +540,15 @@ mod tests {
         let path = dir.path("m.sfm");
         let mut model = crate::demo::model();
         let none = Results::default();
-        assert_eq!(write_document(&Model::default(), &none, &[], &path, 1), Ok(()));
+        assert_eq!(
+            write_document(&Model::default(), &none, &[], &path, 1),
+            Ok(())
+        );
         assert_eq!(write_document(&model, &none, &[], &path, 1), Ok(()));
-        assert_eq!(read_model(&crate::safeio::backup_path(&path, 1)), Ok(Model::default()));
+        assert_eq!(
+            read_model(&crate::safeio::backup_path(&path, 1)),
+            Ok(Model::default())
+        );
         // A number the format cannot hold stops the save before anything moves.
         if let Some(n) = model.nodes.values_mut().next() {
             n.xyz[0] = f64::NAN;
@@ -488,7 +561,8 @@ mod tests {
             p.set_readonly(true);
             let _ = std::fs::set_permissions(&path, p);
         }
-        assert!(write_document(&Model::default(), &none, &[], &path, 1).is_err_and(|e| e.contains("read-only")));
+        assert!(write_document(&Model::default(), &none, &[], &path, 1)
+            .is_err_and(|e| e.contains("read-only")));
         assert_eq!(read_model(&path), Ok(crate::demo::model()));
     }
 
@@ -503,7 +577,10 @@ mod tests {
         assert_eq!(write_document(&model, &none, &first, &path, 1), Ok(()));
         assert_eq!(write_document(&model, &none, &second, &path, 1), Ok(()));
         assert_eq!(read_checks(&path), (second.clone(), None));
-        assert_eq!(read_checks(&crate::safeio::backup_path(&path, 1)), (first, None));
+        assert_eq!(
+            read_checks(&crate::safeio::backup_path(&path, 1)),
+            (first, None)
+        );
         assert_eq!(write_document(&model, &none, &[], &path, 1), Ok(()));
         assert!(!dir.path("m.sfm.checks").exists());
 
@@ -511,7 +588,10 @@ mod tests {
         let (list, warning) = read_checks(&path);
         assert!(list.is_empty() && warning.is_some_and(|w| w.contains("m.sfm.checks.bad")));
         assert_eq!(write_document(&model, &none, &[], &path, 0), Ok(()));
-        assert!(dir.path("m.sfm.checks").exists(), "a file that is not a checks file is left alone");
+        assert!(
+            dir.path("m.sfm.checks").exists(),
+            "a file that is not a checks file is left alone"
+        );
 
         // The recovery copy of an edit that only touched the checks.
         let recovery_dir = dir.path("recovery");

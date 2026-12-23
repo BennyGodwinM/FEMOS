@@ -42,7 +42,9 @@ pub fn mass_summary(model: &Model) -> MassSummary {
     let mut out = MassSummary::default();
     let mut lumps = Vec::with_capacity(model.elements.len());
     for (&id, e) in &model.elements {
-        if e.kind.shape() == Shape::Constraint || matches!(e.kind, ElementKind::Spring | ElementKind::Bush) {
+        if e.kind.shape() == Shape::Constraint
+            || matches!(e.kind, ElementKind::Spring | ElementKind::Bush)
+        {
             continue;
         }
         match lump(model, &frames, &positions, e) {
@@ -58,7 +60,9 @@ pub fn mass_summary(model: &Model) -> MassSummary {
 
     out.mass = lumps.iter().map(|l| l.mass).sum();
     if out.mass != 0.0 {
-        let first = lumps.iter().fold([0.0; 3], |s, l| add(s, scale(l.at, l.mass)));
+        let first = lumps
+            .iter()
+            .fold([0.0; 3], |s, l| add(s, scale(l.at, l.mass)));
         out.cg = scale(first, 1.0 / out.mass);
     }
     for l in &lumps {
@@ -98,51 +102,90 @@ fn lump(model: &Model, frames: &Frames, positions: &BTreeMap<Id, V3>, e: &Elemen
                 }
                 _ => return None,
             };
-            Some(Lump { mass: per_length * length, at: scale(add(a, b), 0.5), own: none })
+            Some(Lump {
+                mass: per_length * length,
+                at: scale(add(a, b), 0.5),
+                own: none,
+            })
         }
         Shape::Surface => {
             let (area, mut at) = measure_and_centroid(e, positions)?;
             let (z_offset, corners) = match &e.extra {
-                ElementExtra::Shell { z_offset, corner_thickness, .. } => (*z_offset, *corner_thickness),
+                ElementExtra::Shell {
+                    z_offset,
+                    corner_thickness,
+                    ..
+                } => (*z_offset, *corner_thickness),
                 _ => (0.0, None),
             };
             if z_offset != 0.0 {
                 at = add(at, scale(shell_normal(e, positions)?, z_offset));
             }
             let per_area = match &model.properties.get(&e.pid)?.data {
-                PropertyData::Shell { mid, mid_bend, thickness, nsm, .. } => {
+                PropertyData::Shell {
+                    mid,
+                    mid_bend,
+                    thickness,
+                    nsm,
+                    ..
+                } => {
                     let n = e.kind.corner_count();
-                    let t = corners.map_or(*thickness, |c| c.iter().take(n).sum::<f64>() / n as f64);
+                    let t =
+                        corners.map_or(*thickness, |c| c.iter().take(n).sum::<f64>() / n as f64);
                     let material = if *mid != 0 { *mid } else { (*mid_bend)? };
                     density(model, material)? * t + nsm
                 }
-                PropertyData::Shear { mid, thickness, nsm } => density(model, *mid)? * thickness + nsm,
-                PropertyData::Laminate { plies, nsm, layup, .. } => {
+                PropertyData::Shear {
+                    mid,
+                    thickness,
+                    nsm,
+                } => density(model, *mid)? * thickness + nsm,
+                PropertyData::Laminate {
+                    plies, nsm, layup, ..
+                } => {
                     let mut sum = 0.0;
                     for ply in plies {
                         sum += density(model, ply.mid)? * ply.thickness;
                     }
                     // A symmetric layup lists only one half of the plies.
-                    let halves = if layup.trim().eq_ignore_ascii_case("SYM") { 2.0 } else { 1.0 };
+                    let halves = if layup.trim().eq_ignore_ascii_case("SYM") {
+                        2.0
+                    } else {
+                        1.0
+                    };
                     halves * sum + nsm
                 }
                 _ => return None,
             };
-            Some(Lump { mass: per_area * area, at, own: none })
+            Some(Lump {
+                mass: per_area * area,
+                at,
+                own: none,
+            })
         }
         Shape::Solid => {
             let (volume, at) = measure_and_centroid(e, positions)?;
             let PropertyData::Solid { mid, .. } = model.properties.get(&e.pid)?.data else {
                 return None;
             };
-            Some(Lump { mass: density(model, mid)? * volume.abs(), at, own: none })
+            Some(Lump {
+                mass: density(model, mid)? * volume.abs(),
+                at,
+                own: none,
+            })
         }
         Shape::Constraint => None,
     }
 }
 
-fn concentrated(frames: &Frames,positions: &BTreeMap<Id, V3>, e: &Element) -> Option<Lump> {
-    let ElementExtra::Mass { cs, mass, offset, inertia } = &e.extra else {
+fn concentrated(frames: &Frames, positions: &BTreeMap<Id, V3>, e: &Element) -> Option<Lump> {
+    let ElementExtra::Mass {
+        cs,
+        mass,
+        offset,
+        inertia,
+    } = &e.extra
+    else {
         return None;
     };
     let node = *positions.get(e.nodes.first()?)?;
@@ -161,7 +204,11 @@ fn concentrated(frames: &Frames,positions: &BTreeMap<Id, V3>, e: &Element) -> Op
             }
         }
     }
-    Some(Lump { mass: *mass, at, own })
+    Some(Lump {
+        mass: *mass,
+        at,
+        own,
+    })
 }
 
 #[cfg(test)]
@@ -177,14 +224,19 @@ mod tests {
     /// Inertia of an n1 x n2 x n3 grid of equal point masses at cell centres:
     /// each direction contributes m L^2 (1 - 1/n^2) / 12.
     fn check_box(s: &MassSummary, m: f64, size: V3, n: [u32; 3]) {
-        let second: Vec<f64> =
-            (0..3).map(|k| m * size[k] * size[k] * (1.0 - 1.0 / f64::from(n[k] * n[k])) / 12.0).collect();
+        let second: Vec<f64> = (0..3)
+            .map(|k| m * size[k] * size[k] * (1.0 - 1.0 / f64::from(n[k] * n[k])) / 12.0)
+            .collect();
         close(s.mass, m);
         assert_close(s.cg, scale(size, 0.5), 1e-10);
-        for i in 0..3 {
-            for j in 0..3 {
-                let want = if i == j { second[(i + 1) % 3] + second[(i + 2) % 3] } else { 0.0 };
-                close(s.inertia_cg[i][j], want);
+        for (i, row) in s.inertia_cg.iter().enumerate() {
+            for (j, &got) in row.iter().enumerate() {
+                let want = if i == j {
+                    second[(i + 1) % 3] + second[(i + 2) % 3]
+                } else {
+                    0.0
+                };
+                close(got, want);
             }
         }
     }
@@ -215,28 +267,77 @@ mod tests {
     #[test]
     fn lines_laminates_points_and_skips() {
         let mut m = Model::default();
-        for (id, xyz) in [(1, [0.0; 3]), (2, [4.0, 0.0, 0.0]), (3, [4.0, 1.0, 0.0]), (4, [0.0, 1.0, 0.0])] {
-            m.nodes.insert(id, Node { id, xyz, ..Node::default() });
+        for (id, xyz) in [
+            (1, [0.0; 3]),
+            (2, [4.0, 0.0, 0.0]),
+            (3, [4.0, 1.0, 0.0]),
+            (4, [0.0, 1.0, 0.0]),
+        ] {
+            m.nodes.insert(
+                id,
+                Node {
+                    id,
+                    xyz,
+                    ..Node::default()
+                },
+            );
         }
         m.materials.insert(1, isotropic(1, 2.0));
-        let section = |area, nsm| BarSection { area, nsm, ..BarSection::default() };
+        let section = |area, nsm| BarSection {
+            area,
+            nsm,
+            ..BarSection::default()
+        };
         m.properties.insert(
             1,
-            property(1, PropertyData::Beam { mid: 1, a: section(1.0, 0.5), b: Some(section(3.0, 0.5)), k1: None, k2: None, shape: None }),
+            property(
+                1,
+                PropertyData::Beam {
+                    mid: 1,
+                    a: section(1.0, 0.5),
+                    b: Some(section(3.0, 0.5)),
+                    k1: None,
+                    k2: None,
+                    shape: None,
+                },
+            ),
         );
-        let plies = vec![Ply { mid: 1, thickness: 0.25, angle: 0.0, output: true }];
+        let plies = vec![Ply {
+            mid: 1,
+            thickness: 0.25,
+            angle: 0.0,
+            output: true,
+        }];
         m.properties.insert(
             2,
-            property(2, PropertyData::Laminate { plies, z0: None, nsm: 1.0, allowable_shear: 0.0, failure_theory: String::new(), tref: 0.0, ge: 0.0, layup: "SYM".into() }),
+            property(
+                2,
+                PropertyData::Laminate {
+                    plies,
+                    z0: None,
+                    nsm: 1.0,
+                    allowable_shear: 0.0,
+                    failure_theory: String::new(),
+                    tref: 0.0,
+                    ge: 0.0,
+                    layup: "SYM".into(),
+                },
+            ),
         );
         let with_pid = |mut e: Element, pid| {
             e.pid = pid;
             e
         };
-        m.elements.insert(1, with_pid(element(1, ElementKind::Beam, &[1, 2]), 1));
-        m.elements.insert(2, with_pid(element(2, ElementKind::Quad4, &[1, 2, 3, 4]), 2));
-        m.elements.insert(3, with_pid(element(3, ElementKind::Rod, &[1, 2]), 9));
-        m.elements.insert(4, element(4, ElementKind::Rigid, &[1, 2]));
+        m.elements
+            .insert(1, with_pid(element(1, ElementKind::Beam, &[1, 2]), 1));
+        m.elements.insert(
+            2,
+            with_pid(element(2, ElementKind::Quad4, &[1, 2, 3, 4]), 2),
+        );
+        m.elements
+            .insert(3, with_pid(element(3, ElementKind::Rod, &[1, 2]), 9));
+        m.elements
+            .insert(4, element(4, ElementKind::Rigid, &[1, 2]));
         let s = mass_summary(&m);
         close(s.by_property[&1], (2.0 * 2.0 + 0.5) * 4.0);
         close(s.by_property[&2], (2.0 * 0.5 + 1.0) * 4.0);
@@ -244,10 +345,32 @@ mod tests {
 
         // A concentrated mass in a system rotated 90 degrees about z.
         let mut m = Model::default();
-        m.coord_systems.insert(5, sys(5, CoordKind::Rectangular, 0, [0.0; 3], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0]));
-        m.nodes.insert(1, Node { id: 1, xyz: [1.0, 1.0, 1.0], ..Node::default() });
+        m.coord_systems.insert(
+            5,
+            sys(
+                5,
+                CoordKind::Rectangular,
+                0,
+                [0.0; 3],
+                [0.0, 0.0, 1.0],
+                [0.0, 1.0, 0.0],
+            ),
+        );
+        m.nodes.insert(
+            1,
+            Node {
+                id: 1,
+                xyz: [1.0, 1.0, 1.0],
+                ..Node::default()
+            },
+        );
         let mut mass = element(1, ElementKind::Mass, &[1]);
-        mass.extra = ElementExtra::Mass { cs: 5, mass: 2.0, offset: [3.0, 0.0, 0.0], inertia: [1.0, 0.5, 2.0, 0.0, 0.0, 3.0] };
+        mass.extra = ElementExtra::Mass {
+            cs: 5,
+            mass: 2.0,
+            offset: [3.0, 0.0, 0.0],
+            inertia: [1.0, 0.5, 2.0, 0.0, 0.0, 3.0],
+        };
         m.elements.insert(1, mass);
         let s = mass_summary(&m);
         close(s.mass, 2.0);

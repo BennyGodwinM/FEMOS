@@ -1,7 +1,7 @@
 //! Fastener shear flexibility (compliance, deflection/load), axial stiffness
 //! and the six stiffnesses of a bush element.
 
-use crate::{poisson, positive, non_negative, JointError};
+use crate::{non_negative, poisson, positive, JointError};
 use serde::{Deserialize, Serialize};
 use std::f64::consts::PI;
 
@@ -53,13 +53,19 @@ pub struct HuthConstants {
 
 impl HuthConstants {
     pub fn bolted_metallic() -> Self {
-        HuthConstants { a: 2.0 / 3.0, b: 3.0 }
+        HuthConstants {
+            a: 2.0 / 3.0,
+            b: 3.0,
+        }
     }
     pub fn riveted_metallic() -> Self {
         HuthConstants { a: 0.4, b: 2.2 }
     }
     pub fn bolted_composite() -> Self {
-        HuthConstants { a: 2.0 / 3.0, b: 4.2 }
+        HuthConstants {
+            a: 2.0 / 3.0,
+            b: 4.2,
+        }
     }
 }
 
@@ -243,8 +249,7 @@ pub fn shear_flexibility(
         FlexibilityMethod::TateRosenfeld(c) => {
             non_negative("Tate-Rosenfeld shear constant", c.shear)?;
             non_negative("Tate-Rosenfeld bending constant", c.bending)?;
-            let cubic =
-                t2.powi(3) + 5.0 * t2 * t2 * t1 + 5.0 * t2 * t1 * t1 + t1.powi(3);
+            let cubic = t2.powi(3) + 5.0 * t2 * t2 * t1 + 5.0 * t2 * t1 * t1 + t1.powi(3);
             let terms = vec![
                 term("fastener bearing in plate 1", 1.0 / (ef * t1)),
                 term("fastener bearing in plate 2", 1.0 / (ef * t2)),
@@ -254,7 +259,10 @@ pub fn shear_flexibility(
                     "fastener shear",
                     c.shear * (t1 + t2) * (1.0 + nu_f) / (ef * PI * d * d),
                 ),
-                term("fastener bending", c.bending * cubic / (ef * PI * d.powi(4))),
+                term(
+                    "fastener bending",
+                    c.bending * cubic / (ef * PI * d.powi(4)),
+                ),
             ];
             (sum(&terms), terms)
         }
@@ -265,14 +273,20 @@ pub fn shear_flexibility(
             let plate = |t: f64, e: f64| {
                 c.base.powf((t / d).powf(c.exponent)) / t * (1.0 / e + c.fastener / ef)
             };
-            let terms = vec![term("plate 1", plate(t1, e1)), term("plate 2", plate(t2, e2))];
+            let terms = vec![
+                term("plate 1", plate(t1, e1)),
+                term("plate 2", plate(t2, e2)),
+            ];
             (sum(&terms), terms)
         }
         FlexibilityMethod::Grumman(c) => {
             non_negative("Grumman fastener constant", c.fastener)?;
             positive("Grumman plate constant", c.plate)?;
             let terms = vec![
-                term("fastener", c.fastener * (t1 + t2).powi(2) / (ef * d.powi(3))),
+                term(
+                    "fastener",
+                    c.fastener * (t1 + t2).powi(2) / (ef * d.powi(3)),
+                ),
                 term("plate 1", c.plate / (e1 * t1)),
                 term("plate 2", c.plate / (e2 * t2)),
             ];
@@ -378,7 +392,14 @@ pub fn bush_stiffness(
         Axis::Y => 1,
         Axis::Z => 2,
     };
-    let mut k = [shear.stiffness, shear.stiffness, shear.stiffness, bending, bending, bending];
+    let mut k = [
+        shear.stiffness,
+        shear.stiffness,
+        shear.stiffness,
+        bending,
+        bending,
+        bending,
+    ];
     k[along] = ka;
     k[along + 3] = torsion;
     Ok(BushStiffness {

@@ -63,7 +63,11 @@ impl Default for ReadOptions {
 
 /// `path` made absolute without consulting the file system.
 fn absolute(path: &Path) -> PathBuf {
-    let path = if path.as_os_str().is_empty() { Path::new(".") } else { path };
+    let path = if path.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        path
+    };
     normalize(&std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf()))
 }
 
@@ -92,7 +96,11 @@ fn key(path: &Path) -> Vec<String> {
                 Component::Prefix(p) => match p.kind() {
                     Prefix::Disk(d) | Prefix::VerbatimDisk(d) => format!("{}:", d as char),
                     Prefix::UNC(server, share) | Prefix::VerbatimUNC(server, share) => {
-                        format!(r"\\{}\{}", server.to_string_lossy(), share.to_string_lossy())
+                        format!(
+                            r"\\{}\{}",
+                            server.to_string_lossy(),
+                            share.to_string_lossy()
+                        )
                     }
                     _ => p.as_os_str().to_string_lossy().into_owned(),
                 },
@@ -108,9 +116,18 @@ fn key(path: &Path) -> Vec<String> {
 }
 
 fn is_device_name(component: &str) -> bool {
-    let stem = component.split(['.', ':']).next().unwrap_or("").trim_end().to_ascii_uppercase();
-    matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$")
-        || (stem.len() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT")) && stem.ends_with(|c: char| c.is_ascii_digit()))
+    let stem = component
+        .split(['.', ':'])
+        .next()
+        .unwrap_or("")
+        .trim_end()
+        .to_ascii_uppercase();
+    matches!(
+        stem.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || (stem.len() == 4
+        && (stem.starts_with("COM") || stem.starts_with("LPT"))
+        && stem.ends_with(|c: char| c.is_ascii_digit()))
 }
 
 /// The folder includes are confined to.
@@ -121,7 +138,10 @@ pub(crate) struct Guard<'a> {
 
 impl<'a> Guard<'a> {
     pub(crate) fn new(deck: &Path, policy: &'a IncludePolicy) -> Guard<'a> {
-        Guard { policy, root: absolute(deck.parent().unwrap_or_else(|| Path::new(""))) }
+        Guard {
+            policy,
+            root: absolute(deck.parent().unwrap_or_else(|| Path::new(""))),
+        }
     }
 
     /// The file `target` names when written in a file of folder `here`, or why
@@ -137,9 +157,17 @@ impl<'a> Guard<'a> {
         let allowed = match self.policy {
             IncludePolicy::Anywhere => return Ok(path),
             IncludePolicy::Nothing => return refuse("includes are switched off"),
-            IncludePolicy::Custom(allow) => return if allow(&path) { Ok(path) } else { refuse("not an allowed target") },
+            IncludePolicy::Custom(allow) => {
+                return if allow(&path) {
+                    Ok(path)
+                } else {
+                    refuse("not an allowed target")
+                }
+            }
             IncludePolicy::DeckFolder => inside(&self.root),
-            IncludePolicy::Folders(more) => inside(&self.root) || more.iter().any(|f| inside(&absolute(f))),
+            IncludePolicy::Folders(more) => {
+                inside(&self.root) || more.iter().any(|f| inside(&absolute(f)))
+            }
         };
         if !allowed {
             let other_drive = key(&path).first() != key(&self.root).first();
@@ -152,7 +180,11 @@ impl<'a> Guard<'a> {
             });
         }
         let below = path.components().skip(self.root.components().count());
-        if cfg!(windows) && below.into_iter().any(|c| is_device_name(&c.as_os_str().to_string_lossy())) {
+        if cfg!(windows)
+            && below
+                .into_iter()
+                .any(|c| is_device_name(&c.as_os_str().to_string_lossy()))
+        {
             return refuse("it names a device");
         }
         Ok(path)

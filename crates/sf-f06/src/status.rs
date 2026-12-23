@@ -8,7 +8,10 @@ const FAILURE: &str = "Processing terminated. Check for error messages in output
 
 /// `stdout` is the console text of the run, `f06` the result file if there is one.
 pub fn job_status(stdout: &str, f06: Option<&str>) -> JobStatus {
-    let mut status = JobStatus { ok: stdout.contains(SUCCESS) && !stdout.contains(FAILURE), ..JobStatus::default() };
+    let mut status = JobStatus {
+        ok: stdout.contains(SUCCESS) && !stdout.contains(FAILURE),
+        ..JobStatus::default()
+    };
     for text in std::iter::once(stdout).chain(f06) {
         collect(text, &mut status);
     }
@@ -31,7 +34,9 @@ fn collect(text: &str, status: &mut JobStatus) {
             Some((*tag, rest))
         });
         let Some((tag, rest)) = found else { continue };
-        let Some((number, first)) = rest.split_once(':') else { continue };
+        let Some((number, first)) = rest.split_once(':') else {
+            continue;
+        };
         let number = number.trim();
         if !number.chars().all(|c| c.is_ascii_digit()) {
             continue;
@@ -48,8 +53,16 @@ fn collect(text: &str, status: &mut JobStatus) {
             lines.next();
         }
         let kind = &tag[1..];
-        let entry = if number.is_empty() { format!("{kind}: {message}") } else { format!("{kind} {number}: {message}") };
-        let list = if kind == "ERROR" { &mut status.errors } else { &mut status.warnings };
+        let entry = if number.is_empty() {
+            format!("{kind}: {message}")
+        } else {
+            format!("{kind} {number}: {message}")
+        };
+        let list = if kind == "ERROR" {
+            &mut status.errors
+        } else {
+            &mut status.warnings
+        };
         if !list.contains(&entry) {
             list.push(entry);
         }

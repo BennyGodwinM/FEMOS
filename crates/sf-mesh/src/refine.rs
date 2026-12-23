@@ -54,21 +54,41 @@ impl<'a> Between<'a> {
         }
         let p = match at {
             Some(p) => p,
-            None => mean(&key.iter().map(|&n| self.pos(model, n)).collect::<Result<Vec<_>>>()?),
+            None => mean(
+                &key.iter()
+                    .map(|&n| self.pos(model, n))
+                    .collect::<Result<Vec<_>>>()?,
+            ),
         };
         let of: Vec<&Node> = key.iter().filter_map(|n| model.nodes.get(n)).collect();
-        let first = of.first().ok_or(MeshError::Missing("node", key.first().copied().unwrap_or(0)))?;
+        let first = of.first().ok_or(MeshError::Missing(
+            "node",
+            key.first().copied().unwrap_or(0),
+        ))?;
         let cs = if of.iter().all(|n| n.cs == first.cs)
-            && model.coord_systems.get(&first.cs).is_none_or(|c| c.kind == CoordKind::Rectangular)
+            && model
+                .coord_systems
+                .get(&first.cs)
+                .is_none_or(|c| c.kind == CoordKind::Rectangular)
         {
             first.cs
         } else {
             0
         };
-        let out_cs = if of.iter().all(|n| n.out_cs == first.out_cs) { first.out_cs } else { 0 };
+        let out_cs = if of.iter().all(|n| n.out_cs == first.out_cs) {
+            first.out_cs
+        } else {
+            0
+        };
         let spc = of.iter().fold(Dofs::ALL.0, |d, n| d & n.permanent_spc.0);
         let id = self.ids.take(&model.nodes)?;
-        self.nodes.push(Node { id, cs, xyz: self.geo.local_of(cs, p)?, out_cs, permanent_spc: Dofs(spc) });
+        self.nodes.push(Node {
+            id,
+            cs,
+            xyz: self.geo.local_of(cs, p)?,
+            out_cs,
+            permanent_spc: Dofs(spc),
+        });
         self.position.insert(id, p);
         self.parents.insert(id, key.clone());
         self.found.insert(key, id);
@@ -99,7 +119,13 @@ impl<'a> Between<'a> {
                 for dof in 1..=6u8 {
                     let values: Option<Vec<f64>> = parents
                         .iter()
-                        .map(|p| by_node.get(p)?.iter().find(|c| c.dofs.has(dof)).map(|c| c.value))
+                        .map(|p| {
+                            by_node
+                                .get(p)?
+                                .iter()
+                                .find(|c| c.dofs.has(dof))
+                                .map(|c| c.value)
+                        })
                         .collect();
                     let Some(values) = values else { continue };
                     let value = values.iter().sum::<f64>() / values.len().max(1) as f64;
@@ -108,7 +134,12 @@ impl<'a> Between<'a> {
                         None => held.push((value.to_bits(), value, 1 << (dof - 1))),
                     }
                 }
-                set.spcs.extend(held.into_iter().map(|(_, value, dofs)| Spc { node: new, dofs: Dofs(dofs), value }));
+                set.spcs
+                    .extend(held.into_iter().map(|(_, value, dofs)| Spc {
+                        node: new,
+                        dofs: Dofs(dofs),
+                        value,
+                    }));
             }
         }
         for set in model.load_sets.values_mut() {
@@ -124,10 +155,16 @@ impl<'a> Between<'a> {
                 continue;
             }
             for (&new, parents) in &self.parents {
-                let values: Option<Vec<f64>> = parents.iter().map(|p| temperatures.get(p).copied()).collect();
+                let values: Option<Vec<f64>> = parents
+                    .iter()
+                    .map(|p| temperatures.get(p).copied())
+                    .collect();
                 if let Some(v) = values {
                     let temperature = v.iter().sum::<f64>() / v.len().max(1) as f64;
-                    set.loads.push(Load::NodalTemperature { node: new, temperature });
+                    set.loads.push(Load::NodalTemperature {
+                        node: new,
+                        temperature,
+                    });
                 }
             }
         }
@@ -165,7 +202,9 @@ pub fn to_quadratic(
     let ids: Vec<Id> = elements_in(model, elements)?
         .into_iter()
         .filter(|id| {
-            model.elements.get(id).is_some_and(|e| topo::quadratic_of(e.kind).is_some() && e.kind.node_count() == Some(e.nodes.len()))
+            model.elements.get(id).is_some_and(|e| {
+                topo::quadratic_of(e.kind).is_some() && e.kind.node_count() == Some(e.nodes.len())
+            })
         })
         .collect();
     let mut report = Report::default();
@@ -179,7 +218,9 @@ pub fn to_quadratic(
         if topo::linear_of(e.kind).is_some() && e.kind.node_count() == Some(e.nodes.len()) {
             let nc = e.kind.corner_count();
             for (i, &[a, b]) in mid_edges(e.kind).iter().enumerate() {
-                if let (Some(&na), Some(&nb), Some(&m)) = (e.nodes.get(a), e.nodes.get(b), e.nodes.get(nc + i)) {
+                if let (Some(&na), Some(&nb), Some(&m)) =
+                    (e.nodes.get(a), e.nodes.get(b), e.nodes.get(nc + i))
+                {
                     existing.insert(edge_key(na, nb), m);
                 }
             }
@@ -189,10 +230,14 @@ pub fn to_quadratic(
     let mut changed = Vec::with_capacity(ids.len());
     let mut done: HashSet<(Id, Id)> = HashSet::new();
     for id in &ids {
-        let Some(e) = model.elements.get(id) else { continue };
+        let Some(e) = model.elements.get(id) else {
+            continue;
+        };
         let mut c = e.clone();
         for &[a, b] in mid_edges(e.kind) {
-            let (Some(&na), Some(&nb)) = (e.nodes.get(a), e.nodes.get(b)) else { continue };
+            let (Some(&na), Some(&nb)) = (e.nodes.get(a), e.nodes.get(b)) else {
+                continue;
+            };
             let key = edge_key(na, nb);
             let m = match existing.get(&key) {
                 Some(&m) => m,
@@ -241,14 +286,20 @@ pub fn to_linear(model: &mut Model, elements: Option<&[Id]>) -> Result<Report> {
     let ids = elements_in(model, elements)?;
     let mut ends: BTreeMap<Id, (Id, Id)> = BTreeMap::new();
     for id in ids {
-        let Some(e) = model.elements.get_mut(&id) else { continue };
-        let Some(linear) = topo::linear_of(e.kind) else { continue };
+        let Some(e) = model.elements.get_mut(&id) else {
+            continue;
+        };
+        let Some(linear) = topo::linear_of(e.kind) else {
+            continue;
+        };
         if e.kind.node_count() != Some(e.nodes.len()) {
             continue;
         }
         let nc = e.kind.corner_count();
         for (i, &[a, b]) in mid_edges(e.kind).iter().enumerate() {
-            if let (Some(&na), Some(&nb), Some(&m)) = (e.nodes.get(a), e.nodes.get(b), e.nodes.get(nc + i)) {
+            if let (Some(&na), Some(&nb), Some(&m)) =
+                (e.nodes.get(a), e.nodes.get(b), e.nodes.get(nc + i))
+            {
                 ends.insert(m, (na, nb));
             }
         }
@@ -265,7 +316,10 @@ pub fn to_linear(model: &mut Model, elements: Option<&[Id]>) -> Result<Report> {
         .values()
         .flat_map(|e| {
             let orient = match &e.extra {
-                ElementExtra::Line { orient: Orient::Node(n), .. } => Some(*n),
+                ElementExtra::Line {
+                    orient: Orient::Node(n),
+                    ..
+                } => Some(*n),
                 _ => None,
             };
             e.nodes.iter().copied().chain(orient)
@@ -277,13 +331,23 @@ pub fn to_linear(model: &mut Model, elements: Option<&[Id]>) -> Result<Report> {
         let mut add = Vec::new();
         set.loads.retain(|l| match l {
             Load::Force { node, cs, vector } | Load::Moment { node, cs, vector } => {
-                let Some(&(a, b)) = ends.get(node) else { return true };
+                let Some(&(a, b)) = ends.get(node) else {
+                    return true;
+                };
                 for end in [a, b] {
                     let half = scale(*vector, 0.5);
                     add.push(if matches!(l, Load::Force { .. }) {
-                        Load::Force { node: end, cs: *cs, vector: half }
+                        Load::Force {
+                            node: end,
+                            cs: *cs,
+                            vector: half,
+                        }
                     } else {
-                        Load::Moment { node: end, cs: *cs, vector: half }
+                        Load::Moment {
+                            node: end,
+                            cs: *cs,
+                            vector: half,
+                        }
                     });
                 }
                 false
@@ -297,18 +361,24 @@ pub fn to_linear(model: &mut Model, elements: Option<&[Id]>) -> Result<Report> {
             _ => true,
         });
         if !add.is_empty() {
-            report.warn(format!("Load set {}: forces on removed midside nodes were shared between the edge ends.", set.id));
+            report.warn(format!(
+                "Load set {}: forces on removed midside nodes were shared between the edge ends.",
+                set.id
+            ));
             set.loads.extend(add);
         }
     }
     for set in model.constraint_sets.values_mut() {
         set.spcs.retain(|c| !ends.contains_key(&c.node));
         let before = set.equations.len();
-        set.equations.retain(|q| !q.terms.iter().any(|t| ends.contains_key(&t.0)));
+        set.equations
+            .retain(|q| !q.terms.iter().any(|t| ends.contains_key(&t.0)));
         lost += before - set.equations.len();
     }
     if lost > 0 {
-        report.warn(format!("{lost} equation(s) or enforced motion(s) on removed midside nodes were dropped."));
+        report.warn(format!(
+            "{lost} equation(s) or enforced motion(s) on removed midside nodes were dropped."
+        ));
     }
     for g in model.groups.values_mut() {
         g.nodes.retain(|n| !ends.contains_key(n));
@@ -335,9 +405,26 @@ pub enum Diagonal {
 
 /// Gives `e` new corner nodes (rows of the old corners), keeping its material
 /// direction in space.
-fn child(e: &Element, id: Id, nodes: Vec<Id>, kind: ElementKind, old: &[V3], new: &[V3], thickness: Option<[f64; 4]>) -> Element {
-    let mut c = Element { id, kind, pid: e.pid, nodes, extra: e.extra.clone() };
-    if let ElementExtra::Shell { corner_thickness, .. } = &mut c.extra {
+fn child(
+    e: &Element,
+    id: Id,
+    nodes: Vec<Id>,
+    kind: ElementKind,
+    old: &[V3],
+    new: &[V3],
+    thickness: Option<[f64; 4]>,
+) -> Element {
+    let mut c = Element {
+        id,
+        kind,
+        pid: e.pid,
+        nodes,
+        extra: e.extra.clone(),
+    };
+    if let ElementExtra::Shell {
+        corner_thickness, ..
+    } = &mut c.extra
+    {
         *corner_thickness = thickness;
     }
     if let Some(t) = topo::theta_of(e) {
@@ -353,23 +440,42 @@ fn inherit_element(model: &mut Model, children: &BTreeMap<Id, Vec<Id>>) {
     for set in model.load_sets.values_mut() {
         let mut add = Vec::new();
         for l in &set.loads {
-            if let Load::Pressure { element, pressure, face, direction } = l {
+            if let Load::Pressure {
+                element,
+                pressure,
+                face,
+                direction,
+            } = l
+            {
                 for &c in children.get(element).into_iter().flatten() {
-                    add.push(Load::Pressure { element: c, pressure: *pressure, face: *face, direction: *direction });
+                    add.push(Load::Pressure {
+                        element: c,
+                        pressure: *pressure,
+                        face: *face,
+                        direction: *direction,
+                    });
                 }
             }
         }
         set.loads.extend(add);
     }
     for g in model.groups.values_mut() {
-        let add: Vec<Id> =
-            children.iter().filter(|(p, _)| g.elements.contains(p)).flat_map(|(_, c)| c.iter().copied()).collect();
+        let add: Vec<Id> = children
+            .iter()
+            .filter(|(p, _)| g.elements.contains(p))
+            .flat_map(|(_, c)| c.iter().copied())
+            .collect();
         g.elements.extend(add);
     }
 }
 
 /// Splits quadrilaterals into two triangles each. The first keeps the id.
-pub fn split_quads(model: &mut Model, elements: Option<&[Id]>, diagonal: Diagonal, rules: &IdRules) -> Result<Report> {
+pub fn split_quads(
+    model: &mut Model,
+    elements: Option<&[Id]>,
+    diagonal: Diagonal,
+    rules: &IdRules,
+) -> Result<Report> {
     let geo = Geo::new(model);
     let ids = elements_in(model, elements)?;
     let mut between = Between::new(model, &geo, rules);
@@ -378,7 +484,9 @@ pub fn split_quads(model: &mut Model, elements: Option<&[Id]>, diagonal: Diagona
     let mut report = Report::default();
     let mut children: BTreeMap<Id, Vec<Id>> = BTreeMap::new();
     for id in ids {
-        let Some(e) = model.elements.get(&id) else { continue };
+        let Some(e) = model.elements.get(&id) else {
+            continue;
+        };
         if !matches!(e.kind, K::Quad4 | K::Quad8) || e.kind.node_count() != Some(e.nodes.len()) {
             continue;
         }
@@ -389,15 +497,25 @@ pub fn split_quads(model: &mut Model, elements: Option<&[Id]>, diagonal: Diagona
             Diagonal::Second => false,
             Diagonal::Shortest => dist(p[0], p[2]) <= dist(p[1], p[3]) * (1.0 + 1e-9),
         };
-        let halves: [[usize; 3]; 2] =
-            if first { [[0, 1, 2], [0, 2, 3]] } else { [[0, 1, 3], [1, 2, 3]] };
+        let halves: [[usize; 3]; 2] = if first {
+            [[0, 1, 2], [0, 2, 3]]
+        } else {
+            [[0, 1, 3], [1, 2, 3]]
+        };
         // A quadratic quadrilateral needs a node in the middle of the diagonal.
         let centre = if e.kind == K::Quad8 {
             let points = geo.points(model, &e.nodes)?;
-            let mids = points.get(4..).unwrap_or(&[]).iter().fold([0.0; 3], |s, &v| add(s, v));
+            let mids = points
+                .get(4..)
+                .unwrap_or(&[])
+                .iter()
+                .fold([0.0; 3], |s, &v| add(s, v));
             let ends = p.iter().fold([0.0; 3], |s, &v| add(s, v));
             let at = sub(scale(mids, 0.5), scale(ends, 0.25));
-            let diag = halves.first().map(|h| if first { [h[0], h[2]] } else { [h[1], h[2]] }).unwrap_or([0, 2]);
+            let diag = halves
+                .first()
+                .map(|h| if first { [h[0], h[2]] } else { [h[1], h[2]] })
+                .unwrap_or([0, 2]);
             Some(between.node(model, &[corners[diag[0]], corners[diag[1]]], Some(at))?)
         } else {
             None
@@ -406,14 +524,17 @@ pub fn split_quads(model: &mut Model, elements: Option<&[Id]>, diagonal: Diagona
             let mut nodes: Vec<Id> = half.iter().map(|&i| corners[i]).collect();
             let new: Vec<V3> = half.iter().map(|&i| p[i]).collect();
             let thickness = match &e.extra {
-                ElementExtra::Shell { corner_thickness: Some(t), .. } => {
-                    Some([t[half[0]], t[half[1]], t[half[2]], 0.0])
-                }
+                ElementExtra::Shell {
+                    corner_thickness: Some(t),
+                    ..
+                } => Some([t[half[0]], t[half[1]], t[half[2]], 0.0]),
                 _ => None,
             };
             let kind = if let Some(centre) = centre {
                 for (a, b) in [(half[0], half[1]), (half[1], half[2]), (half[2], half[0])] {
-                    let side = mid_edges(K::Quad4).iter().position(|&[x, y]| (x, y) == (a, b) || (y, x) == (a, b));
+                    let side = mid_edges(K::Quad4)
+                        .iter()
+                        .position(|&[x, y]| (x, y) == (a, b) || (y, x) == (a, b));
                     let mid_node = match side {
                         Some(s) => e.nodes.get(4 + s).copied().unwrap_or(centre),
                         None => centre,
@@ -424,7 +545,11 @@ pub fn split_quads(model: &mut Model, elements: Option<&[Id]>, diagonal: Diagona
             } else {
                 K::Tria3
             };
-            let new_id = if k == 0 { id } else { element_ids.take(&model.elements)? };
+            let new_id = if k == 0 {
+                id
+            } else {
+                element_ids.take(&model.elements)?
+            };
             if k > 0 {
                 children.entry(id).or_default().push(new_id);
             }
@@ -457,33 +582,59 @@ pub struct CombineOptions {
 
 impl Default for CombineOptions {
     fn default() -> Self {
-        CombineOptions { max_fold: 10.0, max_angle_error: 60.0 }
+        CombineOptions {
+            max_fold: 10.0,
+            max_angle_error: 60.0,
+        }
     }
 }
 
 /// Joins pairs of linear triangles into quadrilaterals, best shapes first.
-pub fn combine_tris(model: &mut Model, elements: Option<&[Id]>, opts: &CombineOptions) -> Result<Report> {
+pub fn combine_tris(
+    model: &mut Model,
+    elements: Option<&[Id]>,
+    opts: &CombineOptions,
+) -> Result<Report> {
     if !(opts.max_fold >= 0.0 && opts.max_angle_error >= 0.0) {
         return invalid("the angle limits must be zero or more");
     }
     let geo = Geo::new(model);
     let ids: Vec<Id> = elements_in(model, elements)?
         .into_iter()
-        .filter(|id| model.elements.get(id).is_some_and(|e| e.kind == K::Tria3 && e.nodes.len() == 3))
+        .filter(|id| {
+            model
+                .elements
+                .get(id)
+                .is_some_and(|e| e.kind == K::Tria3 && e.nodes.len() == 3)
+        })
         .collect();
     let mut edges: BTreeMap<(Id, Id), Vec<Id>> = BTreeMap::new();
     for &id in &ids {
-        let Some(e) = model.elements.get(&id) else { continue };
+        let Some(e) = model.elements.get(&id) else {
+            continue;
+        };
         for i in 0..3 {
-            edges.entry(edge_key(e.nodes[i], e.nodes[(i + 1) % 3])).or_default().push(id);
+            edges
+                .entry(edge_key(e.nodes[i], e.nodes[(i + 1) % 3]))
+                .or_default()
+                .push(id);
         }
     }
     // Pressures of an element, comparable between elements.
     let mut pressures: HashMap<Id, Vec<String>> = HashMap::new();
     for (&sid, set) in &model.load_sets {
         for l in &set.loads {
-            if let Load::Pressure { element, pressure, face, direction } = l {
-                pressures.entry(*element).or_default().push(format!("{sid} {pressure} {face:?} {direction:?}"));
+            if let Load::Pressure {
+                element,
+                pressure,
+                face,
+                direction,
+            } = l
+            {
+                pressures
+                    .entry(*element)
+                    .or_default()
+                    .push(format!("{sid} {pressure} {face:?} {direction:?}"));
             }
         }
     }
@@ -495,19 +646,33 @@ pub fn combine_tris(model: &mut Model, elements: Option<&[Id]>, opts: &CombineOp
     let mut candidates: Vec<(f64, Id, Id, [Id; 4])> = Vec::new();
     for (&(a, b), owners) in &edges {
         let [x, y] = owners[..] else { continue };
-        let (Some(ex), Some(ey)) = (model.elements.get(&x), model.elements.get(&y)) else { continue };
+        let (Some(ex), Some(ey)) = (model.elements.get(&x), model.elements.get(&y)) else {
+            continue;
+        };
         let angle_cs = |e: &Element| match &e.extra {
-            ElementExtra::Shell { material_angle: MaterialAngle::Cs(c), z_offset, .. } => (Some(*c), *z_offset),
+            ElementExtra::Shell {
+                material_angle: MaterialAngle::Cs(c),
+                z_offset,
+                ..
+            } => (Some(*c), *z_offset),
             ElementExtra::Shell { z_offset, .. } => (None, *z_offset),
             _ => (None, 0.0),
         };
-        if ex.pid != ey.pid || angle_cs(ex) != angle_cs(ey) || pressures.get(&x) != pressures.get(&y) {
+        if ex.pid != ey.pid
+            || angle_cs(ex) != angle_cs(ey)
+            || pressures.get(&x) != pressures.get(&y)
+        {
             continue;
         }
         // Order: triangle x with the other triangle's far node inserted on the shared edge.
-        let Some(i) = (0..3).find(|&i| edge_key(ex.nodes[i], ex.nodes[(i + 1) % 3]) == (a, b)) else { continue };
+        let Some(i) = (0..3).find(|&i| edge_key(ex.nodes[i], ex.nodes[(i + 1) % 3]) == (a, b))
+        else {
+            continue;
+        };
         let (p, q, r) = (ex.nodes[i], ex.nodes[(i + 1) % 3], ex.nodes[(i + 2) % 3]);
-        let Some(&s) = ey.nodes.iter().find(|&&n| n != a && n != b) else { continue };
+        let Some(&s) = ey.nodes.iter().find(|&&n| n != a && n != b) else {
+            continue;
+        };
         if s == r {
             continue;
         }
@@ -517,8 +682,17 @@ pub fn combine_tris(model: &mut Model, elements: Option<&[Id]>, opts: &CombineOp
         }
         // Keep triangle x's edge 1-2 as the quadrilateral's edge 1-2 where possible.
         let ring = [p, s, q, r];
-        let start = if i == 0 { 3 } else { ring.iter().position(|&n| n == ex.nodes[0]).unwrap_or(0) };
-        let quad = [ring[start % 4], ring[(start + 1) % 4], ring[(start + 2) % 4], ring[(start + 3) % 4]];
+        let start = if i == 0 {
+            3
+        } else {
+            ring.iter().position(|&n| n == ex.nodes[0]).unwrap_or(0)
+        };
+        let quad = [
+            ring[start % 4],
+            ring[(start + 1) % 4],
+            ring[(start + 2) % 4],
+            ring[(start + 3) % 4],
+        ];
         let points = geo.points(model, &quad)?;
         let fold = angle(
             area_vector(&geo.points(model, &ex.nodes)?),
@@ -527,8 +701,14 @@ pub fn combine_tris(model: &mut Model, elements: Option<&[Id]>, opts: &CombineOp
         if fold > opts.max_fold + 1e-9 {
             continue;
         }
-        let Some(quality) = crate::quality::element_quality(K::Quad4, &points) else { continue };
-        let (Some(lo), Some(hi), Some(j)) = (quality.min_angle, quality.max_angle, quality.jacobian) else { continue };
+        let Some(quality) = crate::quality::element_quality(K::Quad4, &points) else {
+            continue;
+        };
+        let (Some(lo), Some(hi), Some(j)) =
+            (quality.min_angle, quality.max_angle, quality.jacobian)
+        else {
+            continue;
+        };
         let error = (90.0 - lo).max(hi - 90.0);
         if error > opts.max_angle_error + 1e-9 || j <= 0.0 {
             continue;
@@ -546,18 +726,30 @@ pub fn combine_tris(model: &mut Model, elements: Option<&[Id]>, opts: &CombineOp
         }
         used.insert(x);
         used.insert(y);
-        let Some(ex) = model.elements.get(&x) else { continue };
+        let Some(ex) = model.elements.get(&x) else {
+            continue;
+        };
         let old = geo.points(model, &ex.nodes)?;
         let new = geo.points(model, &quad)?;
         let ey = model.elements.get(&y);
         let thickness = match (&ex.extra, ey.map(|e| &e.extra)) {
             (
-                ElementExtra::Shell { corner_thickness: Some(tx), .. },
-                Some(ElementExtra::Shell { corner_thickness: Some(ty), .. }),
+                ElementExtra::Shell {
+                    corner_thickness: Some(tx),
+                    ..
+                },
+                Some(ElementExtra::Shell {
+                    corner_thickness: Some(ty),
+                    ..
+                }),
             ) => {
                 let of = |n: Id| {
                     let ix = ex.nodes.iter().position(|&m| m == n).map(|i| tx[i]);
-                    ix.or_else(|| ey.and_then(|e| e.nodes.iter().position(|&m| m == n)).map(|i| ty[i])).unwrap_or(0.0)
+                    ix.or_else(|| {
+                        ey.and_then(|e| e.nodes.iter().position(|&m| m == n))
+                            .map(|i| ty[i])
+                    })
+                    .unwrap_or(0.0)
                 };
                 Some(quad.map(of))
             }
@@ -572,12 +764,17 @@ pub fn combine_tris(model: &mut Model, elements: Option<&[Id]>, opts: &CombineOp
         return Ok(report);
     }
     for g in model.groups.values_mut() {
-        let add: Vec<Id> = gone.iter().filter(|(y, _)| g.elements.contains(y)).map(|(_, &x)| x).collect();
+        let add: Vec<Id> = gone
+            .iter()
+            .filter(|(y, _)| g.elements.contains(y))
+            .map(|(_, &x)| x)
+            .collect();
         g.elements.extend(add);
         g.elements.retain(|e| !gone.contains_key(e));
     }
     for set in model.load_sets.values_mut() {
-        set.loads.retain(|l| !matches!(l, Load::Pressure { element, .. } if gone.contains_key(element)));
+        set.loads
+            .retain(|l| !matches!(l, Load::Pressure { element, .. } if gone.contains_key(element)));
     }
     for e in joined {
         report.changed_elements.push(e.id);
@@ -608,9 +805,13 @@ pub fn refine(model: &mut Model, elements: Option<&[Id]>, rules: &IdRules) -> Re
     let mut solid_pressure = false;
     for id in &ids {
         let id = *id;
-        let Some(e) = model.elements.get(&id) else { continue };
-        if !matches!(e.kind, K::Rod | K::Bar | K::Beam | K::Tria3 | K::Quad4 | K::Tetra4 | K::Penta6 | K::Hexa8)
-            || e.kind.node_count() != Some(e.nodes.len())
+        let Some(e) = model.elements.get(&id) else {
+            continue;
+        };
+        if !matches!(
+            e.kind,
+            K::Rod | K::Bar | K::Beam | K::Tria3 | K::Quad4 | K::Tetra4 | K::Penta6 | K::Hexa8
+        ) || e.kind.node_count() != Some(e.nodes.len())
         {
             skipped += 1;
             continue;
@@ -627,8 +828,17 @@ pub fn refine(model: &mut Model, elements: Option<&[Id]>, rules: &IdRules) -> Re
                 pieces.extend([vec![c[0], m], vec![m, c[1]]]);
             }
             K::Tria3 => {
-                let [a, b, d] = [middle(&mut between, 0, 1)?, middle(&mut between, 1, 2)?, middle(&mut between, 2, 0)?];
-                pieces.extend([vec![c[0], a, d], vec![a, c[1], b], vec![d, b, c[2]], vec![b, d, a]]);
+                let [a, b, d] = [
+                    middle(&mut between, 0, 1)?,
+                    middle(&mut between, 1, 2)?,
+                    middle(&mut between, 2, 0)?,
+                ];
+                pieces.extend([
+                    vec![c[0], a, d],
+                    vec![a, c[1], b],
+                    vec![d, b, c[2]],
+                    vec![b, d, a],
+                ]);
             }
             K::Quad4 => {
                 let mut m = [0; 4];
@@ -683,7 +893,14 @@ pub fn refine(model: &mut Model, elements: Option<&[Id]>, rules: &IdRules) -> Re
                 for k in 0..2 {
                     for j in 0..2 {
                         for i in 0..2 {
-                            let face = |k| [at(i, j, k), at(i + 1, j, k), at(i + 1, j + 1, k), at(i, j + 1, k)];
+                            let face = |k| {
+                                [
+                                    at(i, j, k),
+                                    at(i + 1, j, k),
+                                    at(i + 1, j + 1, k),
+                                    at(i, j + 1, k),
+                                ]
+                            };
                             pieces.push(face(k).into_iter().chain(face(k + 1)).collect());
                         }
                     }
@@ -703,7 +920,8 @@ pub fn refine(model: &mut Model, elements: Option<&[Id]>, rules: &IdRules) -> Re
                     *slot = middle(&mut between, i, i + 3)?;
                 }
                 for (i, [a, b]) in tri.iter().enumerate() {
-                    layers[1][3 + i] = between.node(model, &[c[*a], c[*b], c[a + 3], c[b + 3]], None)?;
+                    layers[1][3 + i] =
+                        between.node(model, &[c[*a], c[*b], c[a + 3], c[b + 3]], None)?;
                 }
                 for level in 0..2 {
                     for t in [[0, 3, 5], [3, 1, 4], [5, 4, 2], [4, 5, 3]] {
@@ -726,8 +944,15 @@ pub fn refine(model: &mut Model, elements: Option<&[Id]>, rules: &IdRules) -> Re
                     vec![m[3], m[4], m[5], c[3]],
                 ]);
                 // The octahedron left, cut along its shortest diagonal.
-                let p: Vec<V3> = m.iter().map(|&n| between.pos(model, n)).collect::<Result<_>>()?;
-                let diagonals = [(0, 5, [1, 2, 3, 4]), (1, 3, [0, 4, 5, 2]), (2, 4, [0, 1, 5, 3])];
+                let p: Vec<V3> = m
+                    .iter()
+                    .map(|&n| between.pos(model, n))
+                    .collect::<Result<_>>()?;
+                let diagonals = [
+                    (0, 5, [1, 2, 3, 4]),
+                    (1, 3, [0, 4, 5, 2]),
+                    (2, 4, [0, 1, 5, 3]),
+                ];
                 let best = diagonals
                     .iter()
                     .min_by(|a, b| dist(p[a.0], p[a.1]).total_cmp(&dist(p[b.0], p[b.1])))
@@ -735,9 +960,16 @@ pub fn refine(model: &mut Model, elements: Option<&[Id]>, rules: &IdRules) -> Re
                     .unwrap_or(diagonals[0]);
                 for i in 0..4 {
                     let tet = [m[best.0], m[best.1], m[best.2[i]], m[best.2[(i + 1) % 4]]];
-                    let q: Vec<V3> = tet.iter().map(|&n| between.pos(model, n)).collect::<Result<_>>()?;
+                    let q: Vec<V3> = tet
+                        .iter()
+                        .map(|&n| between.pos(model, n))
+                        .collect::<Result<_>>()?;
                     let volume = dot(cross(sub(q[1], q[0]), sub(q[2], q[0])), sub(q[3], q[0]));
-                    pieces.push(if volume >= 0.0 { tet.to_vec() } else { vec![tet[0], tet[1], tet[3], tet[2]] });
+                    pieces.push(if volume >= 0.0 {
+                        tet.to_vec()
+                    } else {
+                        vec![tet[0], tet[1], tet[3], tet[2]]
+                    });
                 }
             }
             _ => {}
@@ -745,16 +977,33 @@ pub fn refine(model: &mut Model, elements: Option<&[Id]>, rules: &IdRules) -> Re
         if e.kind.shape() == Shape::Solid {
             solid_pressure = true;
         }
-        let old_points: Vec<V3> = c.iter().map(|&n| between.pos(model, n)).collect::<Result<_>>()?;
+        let old_points: Vec<V3> = c
+            .iter()
+            .map(|&n| between.pos(model, n))
+            .collect::<Result<_>>()?;
         for (k, nodes) in pieces.into_iter().enumerate() {
-            let new_id = if k == 0 { id } else { element_ids.take(&model.elements)? };
+            let new_id = if k == 0 {
+                id
+            } else {
+                element_ids.take(&model.elements)?
+            };
             if k > 0 {
                 children.entry(id).or_default().push(new_id);
             }
-            let new: Vec<V3> = nodes.iter().map(|&n| between.pos(model, n)).collect::<Result<_>>()?;
+            let new: Vec<V3> = nodes
+                .iter()
+                .map(|&n| between.pos(model, n))
+                .collect::<Result<_>>()?;
             let mut piece = child(e, new_id, nodes, e.kind, &old_points, &new, None);
             // Offsets and pins belong to the outer ends only.
-            if let ElementExtra::Line { offset_a, offset_b, pins_a, pins_b, .. } = &mut piece.extra {
+            if let ElementExtra::Line {
+                offset_a,
+                offset_b,
+                pins_a,
+                pins_b,
+                ..
+            } = &mut piece.extra
+            {
                 if k == 0 {
                     (*offset_b, *pins_b) = ([0.0; 3], Dofs::NONE);
                 } else {
@@ -777,13 +1026,23 @@ pub fn refine(model: &mut Model, elements: Option<&[Id]>, rules: &IdRules) -> Re
             .changed_elements
             .iter()
             .copied()
-            .filter(|id| model.elements.get(id).is_some_and(|e| e.kind.shape() == Shape::Solid))
+            .filter(|id| {
+                model
+                    .elements
+                    .get(id)
+                    .is_some_and(|e| e.kind.shape() == Shape::Solid)
+            })
             .collect();
         for set in model.load_sets.values_mut() {
             let before = set.loads.len();
-            set.loads.retain(|l| !matches!(l, Load::Pressure { element, .. } if solids.contains(element)));
+            set.loads.retain(
+                |l| !matches!(l, Load::Pressure { element, .. } if solids.contains(element)),
+            );
             if set.loads.len() < before {
-                report.warn(format!("Load set {}: pressures on refined solids were removed; apply them again.", set.id));
+                report.warn(format!(
+                    "Load set {}: pressures on refined solids were removed; apply them again.",
+                    set.id
+                ));
             }
         }
     }
@@ -799,7 +1058,9 @@ pub fn refine(model: &mut Model, elements: Option<&[Id]>, rules: &IdRules) -> Re
         })
         .count();
     if hanging > 0 {
-        report.warn(format!("{hanging} element(s) next to the refined region now have hanging nodes."));
+        report.warn(format!(
+            "{hanging} element(s) next to the refined region now have hanging nodes."
+        ));
     }
     between.commit(model, true, &mut report);
     for e in out {
@@ -822,7 +1083,9 @@ pub fn reverse_normals(model: &mut Model, elements: Option<&[Id]>) -> Result<Rep
     let mut out = Vec::new();
     let mut laminate = false;
     for id in elements_in(model, elements)? {
-        let Some(e) = model.elements.get(&id) else { continue };
+        let Some(e) = model.elements.get(&id) else {
+            continue;
+        };
         if e.kind.shape() != Shape::Surface || e.kind.node_count() != Some(e.nodes.len()) {
             continue;
         }
@@ -832,7 +1095,9 @@ pub fn reverse_normals(model: &mut Model, elements: Option<&[Id]>) -> Result<Rep
         let old = geo.points(model, &e.nodes[..nc])?;
         let new = geo.points(model, &c.nodes[..nc])?;
         if let Some(t) = topo::theta_of(e) {
-            if let Some(t) = topo::material_direction(&old, t).and_then(|d| topo::theta_for(&new, d)) {
+            if let Some(t) =
+                topo::material_direction(&old, t).and_then(|d| topo::theta_for(&new, d))
+            {
                 topo::set_theta(&mut c, t);
             }
         }
@@ -841,13 +1106,22 @@ pub fn reverse_normals(model: &mut Model, elements: Option<&[Id]>) -> Result<Rep
                 *z_offset = -*z_offset;
             }
         }
-        laminate |= model.properties.get(&e.pid).is_some_and(|p| matches!(p.data, PropertyData::Laminate { .. }));
+        laminate |= model
+            .properties
+            .get(&e.pid)
+            .is_some_and(|p| matches!(p.data, PropertyData::Laminate { .. }));
         out.push(c);
     }
     let turned: HashSet<Id> = out.iter().map(|e| e.id).collect();
     for set in model.load_sets.values_mut() {
         for l in &mut set.loads {
-            if let Load::Pressure { element, pressure, direction: None, .. } = l {
+            if let Load::Pressure {
+                element,
+                pressure,
+                direction: None,
+                ..
+            } = l
+            {
                 if turned.contains(element) {
                     *pressure = -*pressure;
                 }
@@ -878,8 +1152,13 @@ pub fn misaligned(model: &Model, seed: Option<Id>) -> (Vec<Id>, bool) {
             continue;
         }
         for &[a, b] in e.kind.edges() {
-            let (Some(&na), Some(&nb)) = (e.nodes.get(a), e.nodes.get(b)) else { continue };
-            edges.entry(edge_key(na, nb)).or_default().push((id, na < nb));
+            let (Some(&na), Some(&nb)) = (e.nodes.get(a), e.nodes.get(b)) else {
+                continue;
+            };
+            edges
+                .entry(edge_key(na, nb))
+                .or_default()
+                .push((id, na < nb));
         }
     }
     // Neighbour and whether it must be turned relative to this one.
@@ -895,8 +1174,17 @@ pub fn misaligned(model: &Model, seed: Option<Id>) -> (Vec<Id>, bool) {
     }
     let mut turned: BTreeMap<Id, bool> = BTreeMap::new();
     let mut one_sided = false;
-    let shells = model.elements.iter().filter(|(_, e)| e.kind.shape() == Shape::Surface).map(|(&id, _)| id);
-    let seeds = seed.filter(|s| model.elements.get(s).is_some_and(|e| e.kind.shape() == Shape::Surface));
+    let shells = model
+        .elements
+        .iter()
+        .filter(|(_, e)| e.kind.shape() == Shape::Surface)
+        .map(|(&id, _)| id);
+    let seeds = seed.filter(|s| {
+        model
+            .elements
+            .get(s)
+            .is_some_and(|e| e.kind.shape() == Shape::Surface)
+    });
     for start in seeds.into_iter().chain(shells) {
         if turned.contains_key(&start) {
             continue;
@@ -917,16 +1205,26 @@ pub fn misaligned(model: &Model, seed: Option<Id>) -> (Vec<Id>, bool) {
             }
         }
     }
-    (turned.into_iter().filter(|(_, t)| *t).map(|(id, _)| id).collect(), one_sided)
+    (
+        turned
+            .into_iter()
+            .filter(|(_, t)| *t)
+            .map(|(id, _)| id)
+            .collect(),
+        one_sided,
+    )
 }
 
 /// Makes every connected shell patch face the same way.
 pub fn align_normals(model: &mut Model, seed: Option<Id>) -> Result<Report> {
     let (ids, one_sided) = misaligned(model, seed);
-    let mut report = if ids.is_empty() { Report::default() } else { reverse_normals(model, Some(&ids))? };
+    let mut report = if ids.is_empty() {
+        Report::default()
+    } else {
+        reverse_normals(model, Some(&ids))?
+    };
     if one_sided {
         report.warn("Part of the surface is one-sided or branches; its normals cannot all agree.");
     }
     Ok(report)
 }
-

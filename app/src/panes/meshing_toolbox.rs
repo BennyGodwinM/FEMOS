@@ -28,70 +28,141 @@ fn header(ui: &mut egui::Ui, icon: Icon, name: &str, open: Option<bool>) -> egui
     let p = icons::palette(ui.ctx());
     let height = ui.spacing().interact_size.y + 3.0;
     let enabled = open.is_some();
-    let sense = if enabled { egui::Sense::click() } else { egui::Sense::hover() };
+    let sense = if enabled {
+        egui::Sense::click()
+    } else {
+        egui::Sense::hover()
+    };
     let (rect, r) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height), sense);
-    r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, enabled, open == Some(true), name));
+    r.widget_info(|| {
+        egui::WidgetInfo::selected(egui::Role::Button, enabled, open == Some(true), name)
+    });
     if open == Some(true) || (enabled && r.hovered()) {
         ui.painter().rect_filled(rect, 0.0, rgb(p.row_alt));
     }
-    let at = |x: f32, size: f32| egui::Rect::from_center_size(egui::pos2(rect.left() + x, rect.center().y), egui::Vec2::splat(size));
+    let at = |x: f32, size: f32| {
+        egui::Rect::from_center_size(
+            egui::pos2(rect.left() + x, rect.center().y),
+            egui::Vec2::splat(size),
+        )
+    };
     if let Some(open) = open {
-        let chevron = if open { Icon::ChevronDown } else { Icon::ChevronRight };
+        let chevron = if open {
+            Icon::ChevronDown
+        } else {
+            Icon::ChevronRight
+        };
         icons::paint(ui.painter(), at(10.0, 12.0), chevron, true);
     }
     icons::paint(ui.painter(), at(28.0, 16.0), icon, enabled);
     let font = egui::TextStyle::Body.resolve(ui.style());
     let color = if enabled { p.text } else { p.weak };
-    ui.painter().text(egui::pos2(rect.left() + 42.0, rect.center().y), egui::Align2::LEFT_CENTER, name, font, rgb(color));
-    ui.painter().hline(rect.x_range(), rect.bottom() - 0.5, egui::Stroke::new(1.0, rgb(p.gridline)));
+    ui.painter().text(
+        egui::pos2(rect.left() + 42.0, rect.center().y),
+        egui::Align2::LEFT_CENTER,
+        name,
+        font,
+        rgb(color),
+    );
+    ui.painter().hline(
+        rect.x_range(),
+        rect.bottom() - 0.5,
+        egui::Stroke::new(1.0, rgb(p.gridline)),
+    );
     r
 }
 
 const SECTIONS: [(&str, &[Tool]); 3] = [
-    ("Mesh Creation", &[Tool::Node, Tool::NodeLine, Tool::Element, Tool::Between, Tool::Sweep, Tool::Transform]),
-    ("Mesh Editing", &[Tool::Merge, Tool::Edit, Tool::Update, Tool::Renumber, Tool::Delete]),
-    ("Mesh Quality and Checks", &[Tool::Quality, Tool::Check, Tool::Options]),
+    (
+        "Mesh Creation",
+        &[
+            Tool::Node,
+            Tool::NodeLine,
+            Tool::Element,
+            Tool::Between,
+            Tool::Sweep,
+            Tool::Transform,
+        ],
+    ),
+    (
+        "Mesh Editing",
+        &[
+            Tool::Merge,
+            Tool::Edit,
+            Tool::Update,
+            Tool::Renumber,
+            Tool::Delete,
+        ],
+    ),
+    (
+        "Mesh Quality and Checks",
+        &[Tool::Quality, Tool::Check, Tool::Options],
+    ),
 ];
 
 type Later = (&'static str, Stage, &'static [(&'static str, Icon)]);
 
 const LATER: [Later; 2] = [
-    ("Surface and Mesh Sizing", Stage::Geometry, &[("Size on Curve", Icon::MeshControl), ("Size on Surface", Icon::GeoSurface), ("Mesh Surface", Icon::MeshRegion)]),
-    ("Solid Meshing", Stage::Geometry, &[("Tet Mesh", Icon::ElementTet), ("Hex Mesh", Icon::ElementSolid), ("Mid-surface", Icon::GeoSurface)]),
+    (
+        "Surface and Mesh Sizing",
+        Stage::Geometry,
+        &[
+            ("Size on Curve", Icon::MeshControl),
+            ("Size on Surface", Icon::GeoSurface),
+            ("Mesh Surface", Icon::MeshRegion),
+        ],
+    ),
+    (
+        "Solid Meshing",
+        Stage::Geometry,
+        &[
+            ("Tet Mesh", Icon::ElementTet),
+            ("Hex Mesh", Icon::ElementSolid),
+            ("Mid-surface", Icon::GeoSurface),
+        ],
+    ),
 ];
 
 pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Vec<Command> {
     let mut out = Vec::new();
-    fields::configure(ui, s.settings.chrome.property_label_width.min(128.0), s.settings.chrome.row_tint);
+    fields::configure(
+        ui,
+        s.settings.chrome.property_label_width.min(128.0),
+        s.settings.chrome.row_tint,
+    );
     let scroll = std::mem::take(&mut s.meshing.scroll);
-    egui::ScrollArea::vertical().id_salt("toolbox").auto_shrink([false, false]).show(ui, |ui| {
-        ui.spacing_mut().item_spacing.y = 0.0;
-        for (title, tools) in SECTIONS {
-            category(ui, title);
-            for &tool in tools {
-                let open = s.meshing.tool == Some(tool);
-                let r = header(ui, icon(tool), tool.label(), Some(open));
-                if r.clicked() {
+    egui::ScrollArea::vertical()
+        .id_salt("toolbox")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for (title, tools) in SECTIONS {
+                category(ui, title);
+                for &tool in tools {
+                    let open = s.meshing.tool == Some(tool);
+                    let r = header(ui, icon(tool), tool.label(), Some(open));
+                    if r.clicked() {
+                        if open {
+                            s.meshing.tool = None;
+                        } else {
+                            out.push(Command::Mesh(Action::Open(tool, Preset::Keep)));
+                        }
+                    }
                     if open {
-                        s.meshing.tool = None;
-                    } else {
-                        out.push(Command::Mesh(Action::Open(tool, Preset::Keep)));
+                        if scroll {
+                            r.scroll_to_me(Some(egui::Align::TOP));
+                        }
+                        out.extend(form::show(ui, s, tool));
                     }
                 }
-                if open {
-                    if scroll {
-                        r.scroll_to_me(Some(egui::Align::TOP));
-                    }
-                    out.extend(form::show(ui, s, tool));
+            }
+            for (title, stage, tools) in LATER {
+                category(ui, title);
+                for (name, icon) in tools {
+                    header(ui, *icon, name, None)
+                        .on_hover_text(Command::Planned(name, stage).disabled_note());
                 }
             }
-        }
-        for (title, stage, tools) in LATER {
-            category(ui, title);
-            for (name, icon) in tools {
-                header(ui, *icon, name, None).on_hover_text(Command::Planned(name, stage).disabled_note());
-            }
-        }
-    });
+        });
     out
 }

@@ -19,7 +19,10 @@ pub(super) struct Entry {
 
 impl Entry {
     pub(super) fn new(name: &'static str) -> Entry {
-        Entry { name, fields: Vec::new() }
+        Entry {
+            name,
+            fields: Vec::new(),
+        }
     }
 
     pub(super) fn push(&mut self, f: F) -> &mut Entry {
@@ -33,7 +36,11 @@ impl Entry {
 
     /// An id where 0 is written as blank.
     pub(super) fn opt_id(&mut self, id: Id) -> &mut Entry {
-        self.push(if id == 0 { F::Blank } else { F::I(i64::from(id)) })
+        self.push(if id == 0 {
+            F::Blank
+        } else {
+            F::I(i64::from(id))
+        })
     }
 
     pub(super) fn maybe_id(&mut self, id: Option<Id>) -> &mut Entry {
@@ -41,7 +48,11 @@ impl Entry {
     }
 
     pub(super) fn text(&mut self, s: &str) -> &mut Entry {
-        self.push(if s.is_empty() { F::Blank } else { F::S(s.to_string()) })
+        self.push(if s.is_empty() {
+            F::Blank
+        } else {
+            F::S(s.to_string())
+        })
     }
 
     pub(super) fn dofs(&mut self, d: Dofs) -> &mut Entry {
@@ -87,7 +98,7 @@ impl Entry {
 
     /// Blank-fills to the start of the next continuation line.
     pub(super) fn new_line(&mut self) -> &mut Entry {
-        while self.fields.len() % 8 != 0 {
+        while !self.fields.len().is_multiple_of(8) {
             self.fields.push(F::Blank);
         }
         self
@@ -149,8 +160,15 @@ impl Layout {
         }
         if oversize {
             // Only text can exceed a fixed field; free field carries it whole.
-            if fields.iter().any(|f| !matches!(f, F::S(_) | F::I(_) | F::Blank)) || fields.len() > 8 {
-                return Err(Error::Write(format!("{}: a value does not fit a {width} character field", entry.name)));
+            if fields
+                .iter()
+                .any(|f| !matches!(f, F::S(_) | F::I(_) | F::Blank))
+                || fields.len() > 8
+            {
+                return Err(Error::Write(format!(
+                    "{}: a value does not fit a {width} character field",
+                    entry.name
+                )));
             }
             out.push_str(entry.name);
             for f in fields {

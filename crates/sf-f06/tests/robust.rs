@@ -13,7 +13,11 @@ use sf_model::{ResultKind, Results};
 fn finite(results: &Results) -> Result<(), String> {
     for set in &results.sets {
         let numbers = match set.kind {
-            ResultKind::Mode { frequency_hz, eigenvalue, .. } => [frequency_hz, eigenvalue],
+            ResultKind::Mode {
+                frequency_hz,
+                eigenvalue,
+                ..
+            } => [frequency_hz, eigenvalue],
             ResultKind::Buckling { factor, .. } => [factor, 0.0],
             ResultKind::Step { time } => [time, 0.0],
             ResultKind::Static => [0.0; 2],
@@ -40,7 +44,11 @@ fn mutated_f06_files_never_panic() {
             let baseline = std::sync::Arc::new(baseline);
             let seed = hash(&name) ^ u64::from(full);
             for m in mutations(text, seed, full) {
-                cases.push((format!("{name} (seed {seed:#x}): {}", m.what), m, baseline.clone()));
+                cases.push((
+                    format!("{name} (seed {seed:#x}): {}", m.what),
+                    m,
+                    baseline.clone(),
+                ));
             }
         }
     }
@@ -50,12 +58,19 @@ fn mutated_f06_files_never_panic() {
         let text = String::from_utf8_lossy(&m.bytes);
         let outcome = read_f06(&text, None);
         for e in eigenvalues(&text) {
-            let rest = [e.radians, e.cycles_hz, e.generalized_mass, e.generalized_stiffness];
+            let rest = [
+                e.radians,
+                e.cycles_hz,
+                e.generalized_mass,
+                e.generalized_stiffness,
+            ];
             if !e.eigenvalue.is_finite() || rest.iter().flatten().any(|v| !v.is_finite()) {
                 return Err(fail("non-finite eigenvalue row".into()));
             }
         }
-        if grid_point_weight(&text).is_some_and(|w| !w.mass.is_finite() || w.cg.iter().any(|v| !v.is_finite())) {
+        if grid_point_weight(&text)
+            .is_some_and(|w| !w.mass.is_finite() || w.cg.iter().any(|v| !v.is_finite()))
+        {
             return Err(fail("non-finite weight".into()));
         }
         job_status("", Some(&text));
@@ -67,7 +82,9 @@ fn mutated_f06_files_never_panic() {
                 }
                 if let Some(line) = m.garbled_line {
                     if &results != baseline.as_ref() && !names_line(&warnings, line) {
-                        return Err(fail(format!("results changed without naming the line: {warnings:?}")));
+                        return Err(fail(format!(
+                            "results changed without naming the line: {warnings:?}"
+                        )));
                     }
                 }
                 Ok(())
@@ -76,7 +93,12 @@ fn mutated_f06_files_never_panic() {
             Err(e) => Err(fail(format!("unexpected error: {e}"))),
         }
     });
-    assert!(failures.is_empty(), "{} failures:\n{}", failures.len(), failures[..failures.len().min(40)].join("\n"));
+    assert!(
+        failures.is_empty(),
+        "{} failures:\n{}",
+        failures.len(),
+        failures[..failures.len().min(40)].join("\n")
+    );
 }
 
 /// Deterministic xorshift generator.
@@ -95,7 +117,9 @@ impl Rng {
 }
 
 fn hash(text: &str) -> u64 {
-    text.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3))
+    text.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)
+    })
 }
 
 /// The fixture outputs with one of the extensions.
@@ -104,11 +128,19 @@ fn fixtures(extension: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();
     for case in std::fs::read_dir(&root).unwrap().flatten() {
         for solver in ["mystran", "calculix"] {
-            let Ok(files) = std::fs::read_dir(case.path().join(solver)) else { continue };
+            let Ok(files) = std::fs::read_dir(case.path().join(solver)) else {
+                continue;
+            };
             for file in files.flatten().map(|f| f.path()) {
-                if file.extension().is_some_and(|e| e.eq_ignore_ascii_case(extension)) {
+                if file
+                    .extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case(extension))
+                {
                     let name = file.file_name().unwrap().to_string_lossy().into_owned();
-                    out.push((name, String::from_utf8_lossy(&std::fs::read(&file).unwrap()).into_owned()));
+                    out.push((
+                        name,
+                        String::from_utf8_lossy(&std::fs::read(&file).unwrap()).into_owned(),
+                    ));
                 }
             }
         }
@@ -126,7 +158,9 @@ fn condense(text: &str) -> String {
     let is_row = |l: &str| {
         let t = l.trim_start();
         t.is_empty() || t.starts_with("-1 ") || t.starts_with("-2 ") || t.starts_with("GRD") || {
-            t.starts_with(|c: char| c.is_ascii_digit() || c == '-') && !l.starts_with("    1") && !t.starts_with("-3")
+            t.starts_with(|c: char| c.is_ascii_digit() || c == '-')
+                && !l.starts_with("    1")
+                && !t.starts_with("-3")
         }
     };
     if text.len() < 30_000 {
@@ -193,7 +227,12 @@ struct Mutation {
 }
 
 fn mutation(what: impl Into<String>, bytes: impl Into<Vec<u8>>) -> Mutation {
-    Mutation { what: what.into(), bytes: bytes.into(), garbled_line: None, same_results: false }
+    Mutation {
+        what: what.into(),
+        bytes: bytes.into(),
+        garbled_line: None,
+        same_results: false,
+    }
 }
 
 fn join(lines: &[String]) -> String {
@@ -214,7 +253,10 @@ fn mutations(text: &str, seed: u64, full: bool) -> Vec<Mutation> {
     }
     for _ in 0..count(500) {
         let cut = rng.below(bytes.len());
-        out.push(mutation(format!("truncated at random {cut}"), &bytes[..cut]));
+        out.push(mutation(
+            format!("truncated at random {cut}"),
+            &bytes[..cut],
+        ));
     }
     for k in 0..count(30) {
         let (mut fewer, mut more) = (lines.clone(), lines.clone());
@@ -235,7 +277,11 @@ fn mutations(text: &str, seed: u64, full: bool) -> Vec<Mutation> {
         ("minus doubled", |c| c == '-', "--"),
     ];
     for (name, wanted, with) in edits {
-        let places: Vec<usize> = text.char_indices().filter(|&(_, c)| wanted(c)).map(|(i, _)| i).collect();
+        let places: Vec<usize> = text
+            .char_indices()
+            .filter(|&(_, c)| wanted(c))
+            .map(|(i, _)| i)
+            .collect();
         for _ in 0..count(25).min(places.len()) {
             let at = places[rng.below(places.len())];
             let mut t = text.to_string();
@@ -243,8 +289,17 @@ fn mutations(text: &str, seed: u64, full: bool) -> Vec<Mutation> {
             out.push(mutation(format!("{name} at {at}"), t));
         }
     }
-    let with_numbers: Vec<usize> = (0..lines.len()).filter(|&i| !numbers(&lines[i]).is_empty()).collect();
-    for bad in ["NaN", "Infinity", "1.0E+999", "********", "", "99999999999999999999"] {
+    let with_numbers: Vec<usize> = (0..lines.len())
+        .filter(|&i| !numbers(&lines[i]).is_empty())
+        .collect();
+    for bad in [
+        "NaN",
+        "Infinity",
+        "1.0E+999",
+        "********",
+        "",
+        "99999999999999999999",
+    ] {
         // The last is an id beyond u64; as a value it would simply be a big number.
         let ids_only = bad.starts_with("999");
         for _ in 0..count(60).min(with_numbers.len()) {
@@ -257,7 +312,15 @@ fn mutations(text: &str, seed: u64, full: bool) -> Vec<Mutation> {
             let mut changed = lines.clone();
             // Right-justified in the old width, so fixed columns stay put.
             changed[i].replace_range(a..b, &format!("{bad:>width$}", width = b - a));
-            let mut m = mutation(format!("line {}: '{}' replaced by '{bad}' in {:?}", i + 1, &lines[i][a..b], lines[i].trim()), join(&changed));
+            let mut m = mutation(
+                format!(
+                    "line {}: '{}' replaced by '{bad}' in {:?}",
+                    i + 1,
+                    &lines[i][a..b],
+                    lines[i].trim()
+                ),
+                join(&changed),
+            );
             m.garbled_line = Some(i + 1);
             out.push(m);
         }
@@ -267,7 +330,10 @@ fn mutations(text: &str, seed: u64, full: bool) -> Vec<Mutation> {
         let mut changed = lines.clone();
         let filler = [" ", "x", "9", " 1.0E+00", "*", "A "][k % 6];
         changed[i].push_str(&filler.repeat(10_000 / filler.len()));
-        out.push(mutation(format!("line {} made long with '{filler}'", i + 1), join(&changed)));
+        out.push(mutation(
+            format!("line {} made long with '{filler}'", i + 1),
+            join(&changed),
+        ));
     }
     for k in 0..count(40) {
         let mut b = bytes.to_vec();
@@ -284,12 +350,19 @@ fn mutations(text: &str, seed: u64, full: bool) -> Vec<Mutation> {
     }
     out.push(mutation("empty file", Vec::new()));
     out.push(mutation("whitespace only", " \t \r\n\n   \r".repeat(50)));
-    let headings: Vec<String> = lines.iter().filter(|l| numbers(l).len() < 3).cloned().collect();
+    let headings: Vec<String> = lines
+        .iter()
+        .filter(|l| numbers(l).len() < 3)
+        .cloned()
+        .collect();
     out.push(mutation("headings without data", join(&headings)));
     for k in 0..count(20) {
         let i = rng.below(lines.len());
         let mut changed = lines.clone();
-        changed.splice(i..i, std::iter::repeat_n(lines[i].clone(), if k % 2 == 0 { 2 } else { 2000 }));
+        changed.splice(
+            i..i,
+            std::iter::repeat_n(lines[i].clone(), if k % 2 == 0 { 2 } else { 2000 }),
+        );
         out.push(mutation(format!("line {} repeated", i + 1), join(&changed)));
     }
     let huge: Vec<String> = lines
@@ -303,7 +376,10 @@ fn mutations(text: &str, seed: u64, full: bool) -> Vec<Mutation> {
         })
         .collect();
     out.push(mutation("every first id beyond u32", join(&huge)));
-    out.push(mutation("concatenated with itself", [bytes, bytes].concat()));
+    out.push(mutation(
+        "concatenated with itself",
+        [bytes, bytes].concat(),
+    ));
     out
 }
 
@@ -329,10 +405,15 @@ fn run_all<T: Sync>(cases: &[T], check: impl Fn(&T) -> Result<(), String> + Sync
             scope.spawn(|| {
                 while let Some(case) = cases.get(next.fetch_add(1, Ordering::Relaxed)) {
                     let started = Instant::now();
-                    let outcome = catch_unwind(AssertUnwindSafe(|| check(case))).unwrap_or_else(|p| {
-                        let text = p.downcast_ref::<String>().map(String::as_str);
-                        Err(format!("PANIC: {}", text.or_else(|| p.downcast_ref::<&str>().copied()).unwrap_or("?")))
-                    });
+                    let outcome =
+                        catch_unwind(AssertUnwindSafe(|| check(case))).unwrap_or_else(|p| {
+                            let text = p.downcast_ref::<String>().map(String::as_str);
+                            Err(format!(
+                                "PANIC: {}",
+                                text.or_else(|| p.downcast_ref::<&str>().copied())
+                                    .unwrap_or("?")
+                            ))
+                        });
                     let slow = started.elapsed().as_secs() >= 20;
                     let mut failures = failures.lock().unwrap();
                     if let Err(e) = outcome {

@@ -6,9 +6,18 @@ use sf_model::{OutputVector, Quantity, ResultSet};
 
 /// What kind of element an elemental vector belongs to, from its name.
 fn element_type(name: &str) -> &'static str {
-    const TYPES: [(&str, &str); 6] =
-        [("Plate", "Plate"), ("Solid", "Solid"), ("Bar", "Bar"), ("Rod", "Rod"), ("Spring", "Spring"), ("Shear", "Shear panel")];
-    TYPES.iter().find(|(p, _)| name.starts_with(p)).map_or("Element", |(_, t)| t)
+    const TYPES: [(&str, &str); 6] = [
+        ("Plate", "Plate"),
+        ("Solid", "Solid"),
+        ("Bar", "Bar"),
+        ("Rod", "Rod"),
+        ("Spring", "Spring"),
+        ("Shear", "Shear panel"),
+    ];
+    TYPES
+        .iter()
+        .find(|(p, _)| name.starts_with(p))
+        .map_or("Element", |(_, t)| t)
 }
 
 /// The group a vector is listed under, and where the group sorts.
@@ -59,16 +68,27 @@ pub struct Triple {
 /// Every complete or partial triple of nodal components in the set.
 pub fn triples(set: &ResultSet) -> Vec<Triple> {
     let mut out: Vec<Triple> = Vec::new();
-    for v in set.vectors.iter().filter(|v| v.location == sf_model::Location::Node) {
-        let Some((first, rest)) = v.name.split_once(' ') else { continue };
+    for v in set
+        .vectors
+        .iter()
+        .filter(|v| v.location == sf_model::Location::Node)
+    {
+        let Some((first, rest)) = v.name.split_once(' ') else {
+            continue;
+        };
         let mut chars = first.chars();
-        let (Some(axis @ ('T' | 'R')), Some('1'..='3'), None) = (chars.next(), chars.next(), chars.next()) else {
+        let (Some(axis @ ('T' | 'R')), Some('1'..='3'), None) =
+            (chars.next(), chars.next(), chars.next())
+        else {
             continue;
         };
         let parts = [1, 2, 3].map(|n| format!("{axis}{n} {rest}"));
         let label = format!("Total {rest}");
         if !out.iter().any(|t| t.label == label) {
-            out.push(Triple { label, names: parts });
+            out.push(Triple {
+                label,
+                names: parts,
+            });
         }
     }
     out
@@ -85,7 +105,12 @@ pub fn deform_set(set: &ResultSet, chosen: &[String; 3]) -> Option<ResultSet> {
     let vectors: Vec<OutputVector> = chosen
         .iter()
         .zip(translation_names())
-        .filter_map(|(from, to)| set.vector(from).map(|v| OutputVector { name: to, ..v.clone() }))
+        .filter_map(|(from, to)| {
+            set.vector(from).map(|v| OutputVector {
+                name: to,
+                ..v.clone()
+            })
+        })
         .collect();
     (!vectors.is_empty()).then(|| ResultSet {
         title: set.title.clone(),
@@ -101,7 +126,13 @@ mod tests {
     use sf_model::{Location, ResultKind};
 
     fn v(name: &str, quantity: Quantity, location: Location) -> OutputVector {
-        OutputVector { name: name.into(), quantity, location, ids: vec![1], values: vec![2.0] }
+        OutputVector {
+            name: name.into(),
+            quantity,
+            location,
+            ids: vec![1],
+            values: vec![2.0],
+        }
     }
 
     fn set() -> ResultSet {
@@ -125,7 +156,10 @@ mod tests {
 
     #[test]
     fn vectors_are_grouped_by_quantity_and_element_type() {
-        let groups: Vec<(String, usize)> = grouped(&set()).into_iter().map(|(g, v)| (g, v.len())).collect();
+        let groups: Vec<(String, usize)> = grouped(&set())
+            .into_iter()
+            .map(|(g, v)| (g, v.len()))
+            .collect();
         let expected = [
             ("Displacements", 2),
             ("Constraint forces", 1),
@@ -143,7 +177,10 @@ mod tests {
         assert_eq!(labels, ["Total Translation", "Total Constraint Force"]);
         let t = &triples(&s)[1];
         let d = deform_set(&s, &t.names);
-        assert_eq!(d.and_then(|d| d.vector(names::T1).map(|v| v.values.clone())), Some(vec![2.0]));
+        assert_eq!(
+            d.and_then(|d| d.vector(names::T1).map(|v| v.values.clone())),
+            Some(vec![2.0])
+        );
         assert_eq!(deform_set(&s, &["a".into(), "b".into(), "c".into()]), None);
     }
 }

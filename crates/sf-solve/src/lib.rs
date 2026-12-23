@@ -42,5 +42,8 @@ pub use mystran::Mystran;
 pub use options::{MassFormulation, SolutionOptions};
 pub use preflight::{has_errors, preflight, preflight_with, Issue};
 pub use process::Stream;
-pub use registry::{AnalysisFamily, Availability, DeckText, MethodField, MethodOption, Registry, RunFiles, Solver, SolverDef};
+pub use registry::{
+    AnalysisFamily, Availability, DeckText, MethodField, MethodOption, Registry, RunFiles, Solver,
+    SolverDef,
+};
 pub use sf_model::validate::Severity;

@@ -85,7 +85,9 @@ impl<'a> ContourValues<'a> {
                 if group != 0 {
                     groups.insert(e.id, group);
                 }
-                let Some(v) = vector.get(e.id).filter(|v| v.is_finite()) else { continue };
+                let Some(v) = vector.get(e.id).filter(|v| v.is_finite()) else {
+                    continue;
+                };
                 // A node listed twice by one element counts once.
                 for (i, node) in e.nodes.iter().enumerate() {
                     if e.nodes[..i].contains(node) {
@@ -105,18 +107,26 @@ impl<'a> ContourValues<'a> {
                 }
             }
             let mean = conversion == Conversion::Average;
-            nodal = Some(sums.into_iter().map(|(k, (s, n))| (k, if mean { s / f64::from(n) } else { s })).collect());
+            nodal = Some(
+                sums.into_iter()
+                    .map(|(k, (s, n))| (k, if mean { s / f64::from(n) } else { s }))
+                    .collect(),
+            );
         }
-        ContourValues { vector, nodal, groups }
+        ContourValues {
+            vector,
+            nodal,
+            groups,
+        }
     }
 
     /// The value at the corner of `element` sitting on `node`.
     pub fn at(&self, element: Id, node: Id) -> Option<f64> {
         let v = match (self.vector.location, &self.nodal) {
             (Location::Node, _) => self.vector.get(node),
-            (Location::Element, Some(nodal)) => {
-                nodal.get(&(node, self.groups.get(&element).copied().unwrap_or(0))).copied()
-            }
+            (Location::Element, Some(nodal)) => nodal
+                .get(&(node, self.groups.get(&element).copied().unwrap_or(0)))
+                .copied(),
             (Location::Element, None) => self.vector.get(element),
         };
         v.filter(|v| v.is_finite())
@@ -126,7 +136,10 @@ impl<'a> ContourValues<'a> {
     /// A nodal vector on a model with no drawn element lists all its nodes.
     pub fn shown(&self, model: &Model, visible: &dyn Fn(&Element) -> bool) -> Vec<(ValueAt, f64)> {
         let elements = || {
-            model.elements.values().filter(|e| visible(e) && e.kind.shape() != Shape::Constraint)
+            model
+                .elements
+                .values()
+                .filter(|e| visible(e) && e.kind.shape() != Shape::Constraint)
         };
         let finite = |v: Option<f64>| v.filter(|v| v.is_finite());
         match (self.vector.location, &self.nodal) {
@@ -141,8 +154,13 @@ impl<'a> ContourValues<'a> {
                     .collect()
             }
             (Location::Element, Some(nodal)) => {
-                let ordered: BTreeMap<(Id, Id), f64> = nodal.iter().map(|(k, v)| (*k, *v)).collect();
-                ordered.into_iter().filter(|(_, v)| v.is_finite()).map(|((n, _), v)| (ValueAt::Node(n), v)).collect()
+                let ordered: BTreeMap<(Id, Id), f64> =
+                    nodal.iter().map(|(k, v)| (*k, *v)).collect();
+                ordered
+                    .into_iter()
+                    .filter(|(_, v)| v.is_finite())
+                    .map(|((n, _), v)| (ValueAt::Node(n), v))
+                    .collect()
             }
             (Location::Element, None) => elements()
                 .filter_map(|e| finite(self.vector.get(e.id)).map(|v| (ValueAt::Element(e.id), v)))
@@ -156,7 +174,10 @@ impl<'a> ContourValues<'a> {
 pub fn extremes(shown: &[(ValueAt, f64)]) -> Option<((ValueAt, f64), (ValueAt, f64))> {
     let first = *shown.first()?;
     Some(shown.iter().fold((first, first), |(lo, hi), x| {
-        (if x.1 < lo.1 { *x } else { lo }, if x.1 > hi.1 { *x } else { hi })
+        (
+            if x.1 < lo.1 { *x } else { lo },
+            if x.1 > hi.1 { *x } else { hi },
+        )
     }))
 }
 
@@ -168,7 +189,16 @@ mod tests {
     fn two_triangles() -> (Model, OutputVector) {
         let mut m = Model::default();
         for (id, pid, nodes) in [(1, 1, vec![1, 2, 3]), (2, 2, vec![2, 4, 3])] {
-            m.elements.insert(id, Element { id, kind: ElementKind::Tria3, pid, nodes, extra: ElementExtra::None });
+            m.elements.insert(
+                id,
+                Element {
+                    id,
+                    kind: ElementKind::Tria3,
+                    pid,
+                    nodes,
+                    extra: ElementExtra::None,
+                },
+            );
         }
         let v = OutputVector {
             name: "s".into(),
@@ -184,15 +214,24 @@ mod tests {
     fn conversions_combine_at_shared_nodes() {
         let (m, v) = two_triangles();
         let all = |_: &Element| true;
-        for (c, shared) in [(Conversion::Average, 20.0), (Conversion::Max, 30.0), (Conversion::Min, 10.0)] {
+        for (c, shared) in [
+            (Conversion::Average, 20.0),
+            (Conversion::Max, 30.0),
+            (Conversion::Min, 10.0),
+        ] {
             let x = ContourValues::new(&m, &v, c, Split::None, &all);
-            assert_eq!((x.at(1, 2), x.at(1, 1), x.at(2, 4)), (Some(shared), Some(10.0), Some(30.0)), "{c:?}");
+            assert_eq!(
+                (x.at(1, 2), x.at(1, 1), x.at(2, 4)),
+                (Some(shared), Some(10.0), Some(30.0)),
+                "{c:?}"
+            );
         }
         let x = ContourValues::new(&m, &v, Conversion::None, Split::None, &all);
         assert_eq!((x.at(1, 2), x.at(2, 2)), (Some(10.0), Some(30.0)));
         let x = ContourValues::new(&m, &v, Conversion::Average, Split::Property, &all);
         assert_eq!((x.at(1, 2), x.at(2, 2)), (Some(10.0), Some(30.0)));
-        let ((_, lo), (at, hi)) = extremes(&x.shown(&m, &all)).unwrap_or(((ValueAt::Node(0), 0.0), (ValueAt::Node(0), 0.0)));
+        let ((_, lo), (at, hi)) = extremes(&x.shown(&m, &all))
+            .unwrap_or(((ValueAt::Node(0), 0.0), (ValueAt::Node(0), 0.0)));
         assert_eq!((lo, hi, at), (10.0, 30.0, ValueAt::Node(2)));
     }
 

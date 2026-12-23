@@ -48,7 +48,10 @@ impl fmt::Display for MeshError {
             MeshError::Invalid(s) | MeshError::Degenerate(s) | MeshError::Ids(s) => f.write_str(s),
             MeshError::Missing(what, id) => write!(f, "{what} {id} does not exist"),
             MeshError::TooLarge { wanted, limit } => {
-                write!(f, "that would make {wanted} new entities; the limit is {limit}")
+                write!(
+                    f,
+                    "that would make {wanted} new entities; the limit is {limit}"
+                )
             }
         }
     }
@@ -172,10 +175,17 @@ impl Alloc {
 
     /// Fails unless `count` more ids can certainly be handed out.
     pub(crate) fn room<T>(&self, map: &BTreeMap<Id, T>, count: u64) -> Result<()> {
-        let used_above = map.range(Id::try_from(self.next).unwrap_or(Id::MAX)..).count() as u64;
-        let free = (u64::from(Id::MAX) + 1).saturating_sub(self.next).saturating_sub(used_above);
+        let used_above = map
+            .range(Id::try_from(self.next).unwrap_or(Id::MAX)..)
+            .count() as u64;
+        let free = (u64::from(Id::MAX) + 1)
+            .saturating_sub(self.next)
+            .saturating_sub(used_above);
         if count > free {
-            return Err(MeshError::Ids(format!("there are not {count} free {} ids left", self.what)));
+            return Err(MeshError::Ids(format!(
+                "there are not {count} free {} ids left",
+                self.what
+            )));
         }
         Ok(())
     }
@@ -188,16 +198,26 @@ pub(crate) struct Geo {
 
 impl Geo {
     pub(crate) fn new(model: &Model) -> Geo {
-        Geo { frames: Frames::new(model).0 }
+        Geo {
+            frames: Frames::new(model).0,
+        }
     }
 
     pub(crate) fn pos(&self, model: &Model, node: Id) -> Result<V3> {
-        let n = model.nodes.get(&node).ok_or(MeshError::Missing("node", node))?;
-        let p = self.frames.point_to_basic(n.cs, n.xyz).ok_or(MeshError::Missing("coordinate system", n.cs))?;
+        let n = model
+            .nodes
+            .get(&node)
+            .ok_or(MeshError::Missing("node", node))?;
+        let p = self
+            .frames
+            .point_to_basic(n.cs, n.xyz)
+            .ok_or(MeshError::Missing("coordinate system", n.cs))?;
         if p.iter().all(|v| v.is_finite()) {
             Ok(p)
         } else {
-            Err(MeshError::Degenerate(format!("node {node} has a position that is not a number")))
+            Err(MeshError::Degenerate(format!(
+                "node {node} has a position that is not a number"
+            )))
         }
     }
 
@@ -206,15 +226,22 @@ impl Geo {
     }
 
     pub(crate) fn has_cs(&self, cs: Id) -> Result<()> {
-        self.frames.get(cs).map(|_| ()).ok_or(MeshError::Missing("coordinate system", cs))
+        self.frames
+            .get(cs)
+            .map(|_| ())
+            .ok_or(MeshError::Missing("coordinate system", cs))
     }
 
     pub(crate) fn local_of(&self, cs: Id, p: V3) -> Result<V3> {
-        self.frames.point_from_basic(cs, p).ok_or(MeshError::Missing("coordinate system", cs))
+        self.frames
+            .point_from_basic(cs, p)
+            .ok_or(MeshError::Missing("coordinate system", cs))
     }
 
     pub(crate) fn to_basic(&self, cs: Id, p: V3) -> Result<V3> {
-        self.frames.point_to_basic(cs, p).ok_or(MeshError::Missing("coordinate system", cs))
+        self.frames
+            .point_to_basic(cs, p)
+            .ok_or(MeshError::Missing("coordinate system", cs))
     }
 }
 
@@ -250,9 +277,16 @@ pub fn stations(n: u32, bias: f64) -> Result<Vec<f64>> {
         return invalid("the bias must be a number above zero");
     }
     if n > 10_000_000 {
-        return Err(MeshError::TooLarge { wanted: u64::from(n), limit: 10_000_000 });
+        return Err(MeshError::TooLarge {
+            wanted: u64::from(n),
+            limit: 10_000_000,
+        });
     }
-    let ratio = if n > 1 { bias.powf(1.0 / f64::from(n - 1)) } else { 1.0 };
+    let ratio = if n > 1 {
+        bias.powf(1.0 / f64::from(n - 1))
+    } else {
+        1.0
+    };
     let mut at = Vec::with_capacity(n as usize + 1);
     at.push(0.0);
     let (mut length, mut total) = (1.0, 0.0);

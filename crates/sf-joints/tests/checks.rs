@@ -9,14 +9,29 @@ fn close(a: f64, b: f64) {
 #[test]
 fn strength_ratio_lands_on_the_curve() {
     for (m, n) in [(2.0, 2.0), (3.0, 2.0), (1.0, 1.0), (2.5, 1.5), (1.2, 2.0)] {
-        for (v, t) in [(100.0, 900.0), (2000.0, 50.0), (700.0, 700.0), (0.0, 10.0), (10.0, 0.0)] {
+        for (v, t) in [
+            (100.0, 900.0),
+            (2000.0, 50.0),
+            (700.0, 700.0),
+            (0.0, 10.0),
+            (10.0, 0.0),
+        ] {
             let mut a = FastenerAllowables::new(5000.0, 6000.0);
             (a.shear_exponent, a.tension_exponent) = (m, n);
-            let f = Factors { safety: 1.5, fitting: 1.15 };
-            let loads = FastenerLoads { shear: [v * 0.6, v * 0.8], tension: t };
+            let f = Factors {
+                safety: 1.5,
+                fitting: 1.15,
+            };
+            let loads = FastenerLoads {
+                shear: [v * 0.6, v * 0.8],
+                tension: t,
+            };
             let r = check_fastener(&loads, &a, f).unwrap();
             let s = r.strength_ratio.unwrap();
-            let scaled = FastenerLoads { shear: [v * 0.6 * s, v * 0.8 * s], tension: t * s };
+            let scaled = FastenerLoads {
+                shear: [v * 0.6 * s, v * 0.8 * s],
+                tension: t * s,
+            };
             let on = check_fastener(&scaled, &a, f).unwrap();
             assert!((on.interaction - 1.0).abs() < 1e-12, "{}", on.interaction);
             close(r.margin.unwrap(), s - 1.0);
@@ -30,9 +45,15 @@ fn fastener_hand_case() {
     let mut a = FastenerAllowables::new(1000.0, 2000.0);
     a.pull_through = Some(1600.0);
     let r = check_fastener(
-        &FastenerLoads { shear: [300.0, 400.0], tension: 800.0 },
+        &FastenerLoads {
+            shear: [300.0, 400.0],
+            tension: 800.0,
+        },
         &a,
-        Factors { safety: 1.5, fitting: 1.0 },
+        Factors {
+            safety: 1.5,
+            fitting: 1.0,
+        },
     )
     .unwrap();
     close(r.shear_resultant, 500.0);
@@ -43,7 +64,10 @@ fn fastener_hand_case() {
     close(r.shear_margin.unwrap(), 1.0 / 0.75 - 1.0);
     close(r.pull_through_margin.unwrap(), 1600.0 / 1200.0 - 1.0);
     let c = check_fastener(
-        &FastenerLoads { shear: [0.0, 0.0], tension: -500.0 },
+        &FastenerLoads {
+            shear: [0.0, 0.0],
+            tension: -500.0,
+        },
         &a,
         Factors::default(),
     )
@@ -53,7 +77,10 @@ fn fastener_hand_case() {
 
 #[test]
 fn bearing_net_section_shear_out_hand_cases() {
-    let f = Factors { safety: 1.5, fitting: 1.0 };
+    let f = Factors {
+        safety: 1.5,
+        fitting: 1.0,
+    };
     let b = bearing(2400.0, 4.8, 2.0, 600.0, f).unwrap();
     close(b.stress, 250.0);
     close(b.margin.unwrap(), 600.0 / 375.0 - 1.0);
@@ -68,7 +95,10 @@ fn bearing_net_section_shear_out_hand_cases() {
     let s = shear_out(3840.0, 9.6, 4.8, 2.0, ShearOutLength::HoleCentre, 300.0, f).unwrap();
     close(s.stress, 100.0);
     let s = shear_out(100.0, 9.6, 4.8, 2.0, ShearOutLength::Angle(40.0), 300.0, f).unwrap();
-    close(s.stress, 100.0 / (4.0 * (9.6 - 2.4 * 40f64.to_radians().cos())));
+    close(
+        s.stress,
+        100.0 / (4.0 * (9.6 - 2.4 * 40f64.to_radians().cos())),
+    );
 }
 
 #[test]
@@ -87,14 +117,30 @@ fn bearing_bypass_envelope() {
     close(run(3000.0, 0.0).unwrap().strength_ratio.unwrap(), 2.0);
     close(run(0.0, -400.0).unwrap().strength_ratio.unwrap(), 2.0);
     assert_eq!(run(0.0, 0.0).unwrap().margin, None);
-    let strain = bearing_bypass(0.0, 5.0, 2.0, 400.0, BypassMeasure::Strain { modulus: 50_000.0 },
-        &[[0.008, 0.0], [0.0, 600.0]], f)
+    let strain = bearing_bypass(
+        0.0,
+        5.0,
+        2.0,
+        400.0,
+        BypassMeasure::Strain { modulus: 50_000.0 },
+        &[[0.008, 0.0], [0.0, 600.0]],
+        f,
+    )
     .unwrap();
     close(strain.bypass, 0.004);
     close(strain.margin.unwrap(), 1.0);
     close(bypass_running_load(500.0, 2400.0, 24.0).unwrap(), 400.0);
     // Envelope that never meets the ray.
-    assert!(bearing_bypass(10.0, 5.0, 2.0, -10.0, BypassMeasure::Stress, &[[400.0, 0.0], [0.0, 600.0]], f).is_err());
+    assert!(bearing_bypass(
+        10.0,
+        5.0,
+        2.0,
+        -10.0,
+        BypassMeasure::Stress,
+        &[[400.0, 0.0], [0.0, 600.0]],
+        f
+    )
+    .is_err());
 }
 
 #[test]
@@ -107,5 +153,10 @@ fn invalid_input_is_reported() {
     assert!(bearing_bypass(1.0, 1.0, 1.0, 1.0, BypassMeasure::Stress, &[], f).is_err());
     let a = FastenerAllowables::new(0.0, 1.0);
     assert!(check_fastener(&FastenerLoads::default(), &a, f).is_err());
-    assert!(Factors { safety: 0.0, fitting: 1.0 }.total().is_err());
+    assert!(Factors {
+        safety: 0.0,
+        fitting: 1.0
+    }
+    .total()
+    .is_err());
 }

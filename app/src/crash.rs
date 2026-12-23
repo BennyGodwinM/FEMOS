@@ -23,7 +23,11 @@ struct Config {
     log_lines: usize,
 }
 
-static CONFIG: Mutex<Config> = Mutex::new(Config { dir: None, open_file: None, log_lines: 200 });
+static CONFIG: Mutex<Config> = Mutex::new(Config {
+    dir: None,
+    open_file: None,
+    log_lines: 200,
+});
 static WORKERS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static LAST: Mutex<String> = Mutex::new(String::new());
 static MAIN: OnceLock<ThreadId> = OnceLock::new();
@@ -59,15 +63,28 @@ impl Test {
     #[allow(clippy::panic)]
     pub fn run(self, s: &mut crate::state::AppState) -> Option<Test> {
         s.doc.edit("Crash test", None, |m| {
-            let id = m.nodes.keys().next_back().map_or(1, |i| i.saturating_add(1));
-            m.nodes.insert(id, sf_model::Node { id, ..Default::default() });
+            let id = m
+                .nodes
+                .keys()
+                .next_back()
+                .map_or(1, |i| i.saturating_add(1));
+            m.nodes.insert(
+                id,
+                sf_model::Node {
+                    id,
+                    ..Default::default()
+                },
+            );
         });
         match self {
             Test::Ui => panic!("crash test: ui"),
             Test::Worker => {
-                let started = std::thread::Builder::new().name("crash-test".into()).spawn(|| panic!("crash test: worker"));
+                let started = std::thread::Builder::new()
+                    .name("crash-test".into())
+                    .spawn(|| panic!("crash test: worker"));
                 if let Err(e) = started {
-                    s.log.error(format!("The crash test thread did not start: {e}"));
+                    s.log
+                        .error(format!("The crash test thread did not start: {e}"));
                 }
                 None
             }
@@ -156,13 +173,15 @@ fn show(text: &str) {
         return;
     }
     let text = text.to_string();
-    let shown = std::thread::Builder::new().name("crash-message".into()).spawn(move || {
-        rfd::MessageDialog::new()
-            .set_level(rfd::MessageLevel::Error)
-            .set_title("Stressfield has stopped")
-            .set_description(text)
-            .show();
-    });
+    let shown = std::thread::Builder::new()
+        .name("crash-message".into())
+        .spawn(move || {
+            rfd::MessageDialog::new()
+                .set_level(rfd::MessageLevel::Error)
+                .set_title("Stressfield has stopped")
+                .set_description(text)
+                .show();
+        });
     if let Ok(t) = shown {
         let _ = t.join();
     }
@@ -180,22 +199,38 @@ fn hook(info: &PanicHookInfo<'_>) {
     let thread = std::thread::current();
     let name = thread.name().unwrap_or("unnamed").to_string();
     let message = payload(info);
-    let place = info.location().map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column())).unwrap_or_default();
+    let place = info
+        .location()
+        .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()))
+        .unwrap_or_default();
     let (dir, open_file, lines) = {
         let c = lock(&CONFIG);
         (c.dir.clone(), c.open_file.clone(), c.log_lines)
     };
     let trace = std::backtrace::Backtrace::force_capture().to_string();
-    let report = report(&name, &message, &place, open_file.as_deref(), &log::recent_lines(lines), &trace);
+    let report = report(
+        &name,
+        &message,
+        &place,
+        open_file.as_deref(),
+        &log::recent_lines(lines),
+        &trace,
+    );
     let written = write_report(dir.as_deref(), &report);
     let where_ = match &written {
         Ok(p) => format!("A crash report was written to:\n{}", p.display()),
         Err(e) => format!("A crash report could not be written: {e}"),
     };
     // Console runs still see it; a windowed program has nowhere to print.
-    let _ = std::io::Write::write_all(&mut std::io::stderr(), format!("panic: {message} at {place}\n").as_bytes());
+    let _ = std::io::Write::write_all(
+        &mut std::io::stderr(),
+        format!("panic: {message} at {place}\n").as_bytes(),
+    );
     if MAIN.get() != Some(&thread.id()) {
-        lock(&WORKERS).push(format!("Internal error in the background task '{name}': {message} ({place}). {}", where_.replace('\n', " ")));
+        lock(&WORKERS).push(format!(
+            "Internal error in the background task '{name}': {message} ({place}). {}",
+            where_.replace('\n', " ")
+        ));
         if let Some(wake) = WAKER.get() {
             wake();
         }
@@ -208,13 +243,32 @@ fn hook(info: &PanicHookInfo<'_>) {
     }
 }
 
-fn report(thread: &str, message: &str, place: &str, open_file: Option<&Path>, log: &[String], trace: &str) -> String {
+fn report(
+    thread: &str,
+    message: &str,
+    place: &str,
+    open_file: Option<&Path>,
+    log: &[String],
+    trace: &str,
+) -> String {
     let mut r = String::from("Stressfield crash report\r\n\r\n");
     let _ = write!(r, "{}", system_info());
-    let _ = write!(r, "Thread:    {thread}\r\nPanic:     {message}\r\nLocation:  {place}\r\n");
+    let _ = write!(
+        r,
+        "Thread:    {thread}\r\nPanic:     {message}\r\nLocation:  {place}\r\n"
+    );
     let file = open_file.map_or_else(|| "none".into(), |p| p.display().to_string());
-    let _ = write!(r, "Open file: {file}\r\n\r\nBacktrace:\r\n{}\r\n", trace.replace('\n', "\r\n"));
-    let _ = write!(r, "Last {} log lines:\r\n{}\r\n", log.len(), log.join("\r\n"));
+    let _ = write!(
+        r,
+        "Open file: {file}\r\n\r\nBacktrace:\r\n{}\r\n",
+        trace.replace('\n', "\r\n")
+    );
+    let _ = write!(
+        r,
+        "Last {} log lines:\r\n{}\r\n",
+        log.len(),
+        log.join("\r\n")
+    );
     r
 }
 
@@ -232,14 +286,20 @@ fn write_report(dir: Option<&Path>, text: &str) -> Result<PathBuf, String> {
         Ok(path)
     };
     match dir {
-        Some(d) => try_in(d).or_else(|first| try_in(&std::env::temp_dir()).map_err(|second| format!("{first}; {second}"))),
+        Some(d) => try_in(d).or_else(|first| {
+            try_in(&std::env::temp_dir()).map_err(|second| format!("{first}; {second}"))
+        }),
         None => try_in(&std::env::temp_dir()),
     }
 }
 
 /// Program, build and system, as lines for a report.
 pub fn system_info() -> String {
-    let build = if cfg!(debug_assertions) { "debug" } else { "release" };
+    let build = if cfg!(debug_assertions) {
+        "debug"
+    } else {
+        "release"
+    };
     let built = std::env::current_exe()
         .and_then(std::fs::metadata)
         .ok()
@@ -273,7 +333,10 @@ fn os_version() -> String {
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn GetModuleHandleA(name: *const u8) -> *mut core::ffi::c_void;
-        fn GetProcAddress(module: *mut core::ffi::c_void, name: *const u8) -> *mut core::ffi::c_void;
+        fn GetProcAddress(
+            module: *mut core::ffi::c_void,
+            name: *const u8,
+        ) -> *mut core::ffi::c_void;
     }
     type RtlGetVersion = unsafe extern "system" fn(*mut VersionInfo) -> i32;
     let mut v = VersionInfo {
@@ -287,8 +350,12 @@ fn os_version() -> String {
     // SAFETY: ntdll is always loaded; RtlGetVersion has this signature and only
     // fills the structure whose size it is given.
     let ok = unsafe {
-        let proc = GetProcAddress(GetModuleHandleA(c"ntdll.dll".as_ptr().cast()), c"RtlGetVersion".as_ptr().cast());
-        !proc.is_null() && std::mem::transmute::<*mut core::ffi::c_void, RtlGetVersion>(proc)(&mut v) == 0
+        let proc = GetProcAddress(
+            GetModuleHandleA(c"ntdll.dll".as_ptr().cast()),
+            c"RtlGetVersion".as_ptr().cast(),
+        );
+        !proc.is_null()
+            && std::mem::transmute::<*mut core::ffi::c_void, RtlGetVersion>(proc)(&mut v) == 0
     };
     if ok {
         format!("Windows {}.{} build {}", v.major, v.minor, v.build)
@@ -325,8 +392,23 @@ mod tests {
     #[test]
     fn a_report_is_written_with_what_is_needed() {
         let d = TestDir::new("crash");
-        let text = report("main", "boom", "a.rs:1:2", Some(Path::new("part.sfm")), &["one".into()], "trace");
-        for want in ["boom", "a.rs:1:2", "part.sfm", "Version:", "System:    Windows", "one", "trace"] {
+        let text = report(
+            "main",
+            "boom",
+            "a.rs:1:2",
+            Some(Path::new("part.sfm")),
+            &["one".into()],
+            "trace",
+        );
+        for want in [
+            "boom",
+            "a.rs:1:2",
+            "part.sfm",
+            "Version:",
+            "System:    Windows",
+            "one",
+            "trace",
+        ] {
             assert!(text.contains(want), "{want} in {text}");
         }
         let first = write_report(Some(&d.0), &text).unwrap_or_else(|e| panic!("{e}"));

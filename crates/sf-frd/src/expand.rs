@@ -44,7 +44,12 @@ fn layout(line: bool, originals: usize, expanded: usize) -> Option<Vec<(usize, P
         (false, k @ (6 | 8), e) if 2 * e == 5 * k => {
             let c = k / 2;
             let mids = |part: Part| (c..k).map(move |i| (i, part));
-            run(c, Bottom).chain(run(c, Top)).chain(mids(Bottom)).chain(mids(Top)).chain(run(c, Mid)).collect()
+            run(c, Bottom)
+                .chain(run(c, Top))
+                .chain(mids(Bottom))
+                .chain(mids(Top))
+                .chain(run(c, Mid))
+                .collect()
         }
         _ => return None,
     })
@@ -63,14 +68,25 @@ pub(crate) fn from_log(text: &str, present: &BTreeMap<Id, V3>, warnings: &mut Ve
     for (n, line) in text.lines().chain(std::iter::once("")).enumerate() {
         let trimmed = line.trim();
         if trimmed.starts_with("ELEMENT") && trimmed.contains("with label") {
-            label = trimmed.split('"').nth(1).unwrap_or("").trim().chars().take(20).collect();
+            label = trimmed
+                .split('"')
+                .nth(1)
+                .unwrap_or("")
+                .trim()
+                .chars()
+                .take(20)
+                .collect();
             originals.clear();
             expanded.clear();
             state = 1;
         } else if trimmed.starts_with("is expanded into") {
             state = 2;
         } else if state > 0 && !trimmed.is_empty() {
-            let into = if state == 1 { &mut originals } else { &mut expanded };
+            let into = if state == 1 {
+                &mut originals
+            } else {
+                &mut expanded
+            };
             for token in trimmed.split_whitespace() {
                 match token.parse::<Id>() {
                     Ok(0) => {}
@@ -95,13 +111,19 @@ pub(crate) fn from_log(text: &str, present: &BTreeMap<Id, V3>, warnings: &mut Ve
     skips.report(warnings);
     if !unknown.is_empty() {
         let list: Vec<String> = unknown.into_iter().collect();
-        warnings.push(format!("expansion log: element types not understood: {}", list.join(", ")));
+        warnings.push(format!(
+            "expansion log: element types not understood: {}",
+            list.join(", ")
+        ));
     }
     map
 }
 
 fn is_line(kind: ElementKind) -> bool {
-    matches!(kind, ElementKind::Rod | ElementKind::Bar | ElementKind::Beam)
+    matches!(
+        kind,
+        ElementKind::Rod | ElementKind::Bar | ElementKind::Beam
+    )
 }
 
 pub(crate) fn corner_total(kind: ElementKind) -> usize {
@@ -143,7 +165,9 @@ pub(crate) fn normal(points: &[V3]) -> Option<V3> {
 /// the nearest node of the element.
 pub(crate) fn from_model(frd: &Frd, model: &Model, positions: &BTreeMap<Id, V3>, map: &mut Map) {
     for solid in &frd.elements {
-        let Some(element) = model.elements.get(&solid.id) else { continue };
+        let Some(element) = model.elements.get(&solid.id) else {
+            continue;
+        };
         let line = is_line(element.kind);
         if !line && corner_total(element.kind) == 0 {
             continue;
@@ -151,21 +175,42 @@ pub(crate) fn from_model(frd: &Frd, model: &Model, positions: &BTreeMap<Id, V3>,
         if solid.nodes.iter().all(|n| element.nodes.contains(n)) {
             continue; // 2D output: the original element
         }
-        let own: Vec<(Id, V3)> = element.nodes.iter().filter_map(|&n| positions.get(&n).map(|&p| (n, p))).collect();
-        let corners: Vec<V3> = own.iter().take(corner_total(element.kind)).map(|c| c.1).collect();
+        let own: Vec<(Id, V3)> = element
+            .nodes
+            .iter()
+            .filter_map(|&n| positions.get(&n).map(|&p| (n, p)))
+            .collect();
+        let corners: Vec<V3> = own
+            .iter()
+            .take(corner_total(element.kind))
+            .map(|c| c.1)
+            .collect();
         let up = if line { None } else { normal(&corners) };
         let mut groups: BTreeMap<Id, (V3, Vec<(Id, V3)>)> = BTreeMap::new();
         for &id in &solid.nodes {
-            let Some(&p) = frd.nodes.get(&id) else { continue };
+            let Some(&p) = frd.nodes.get(&id) else {
+                continue;
+            };
             let distance = |q: V3| dot(sub(p, q), sub(p, q));
-            if let Some(&(node, at)) = own.iter().min_by(|a, b| distance(a.1).total_cmp(&distance(b.1))) {
-                groups.entry(node).or_insert((at, Vec::new())).1.push((id, p));
+            if let Some(&(node, at)) = own
+                .iter()
+                .min_by(|a, b| distance(a.1).total_cmp(&distance(b.1)))
+            {
+                groups
+                    .entry(node)
+                    .or_insert((at, Vec::new()))
+                    .1
+                    .push((id, p));
             }
         }
         for (node, (_, members)) in groups {
             let count = members.len() as f64;
-            let mean: V3 = std::array::from_fn(|k| members.iter().map(|m| m.1[k]).sum::<f64>() / count);
-            let heights: Vec<f64> = members.iter().map(|m| up.map_or(0.0, |u| dot(sub(m.1, mean), u))).collect();
+            let mean: V3 =
+                std::array::from_fn(|k| members.iter().map(|m| m.1[k]).sum::<f64>() / count);
+            let heights: Vec<f64> = members
+                .iter()
+                .map(|m| up.map_or(0.0, |u| dot(sub(m.1, mean), u)))
+                .collect();
             let tol = heights.iter().fold(0.0f64, |a, h| a.max(h.abs())) * 0.5;
             for ((id, _), h) in members.iter().zip(&heights) {
                 let part = if line {

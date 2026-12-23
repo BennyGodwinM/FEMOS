@@ -1,12 +1,12 @@
 //! The Data Table: one row per selected entity, columns by entity kind.
 
 use crate::commands::Command;
-use crate::post::{table as results, Action};
 use crate::document::Document;
 use crate::entity::{self, num, EntityRef, Kind};
+use crate::post::{table as results, Action};
 use crate::state::AppState;
-use eframe::egui;
 use crate::theme::rgb;
+use eframe::egui;
 use egui_extras::{Column, TableBuilder};
 use std::cmp::Ordering;
 
@@ -71,24 +71,57 @@ fn location(elements: bool) -> sf_model::Location {
 
 /// The results listing for the current output set; `None` without results.
 pub fn results_rows(s: &mut AppState) -> Option<std::sync::Arc<Built>> {
-    let view = s.views.get(s.active_view.min(s.views.len().saturating_sub(1)));
+    let view = s
+        .views
+        .get(s.active_view.min(s.views.len().saturating_sub(1)));
     let shown = view.map(|v| &v.viewport.display);
-    let id = shown.and_then(|d| d.output_set).or(s.doc.active.output_set).unwrap_or(1);
+    let id = shown
+        .and_then(|d| d.output_set)
+        .or(s.doc.active.output_set)
+        .unwrap_or(1);
     let set = s.doc.results.sets.get((id as usize).checked_sub(1)?)?;
     let r = &mut s.table.results;
     let at = location(r.elements);
-    let mut names: Vec<String> =
-        r.chosen.iter().filter(|n| set.vector(n).is_some_and(|v| v.location == at)).cloned().collect();
+    let mut names: Vec<String> = r
+        .chosen
+        .iter()
+        .filter(|n| set.vector(n).is_some_and(|v| v.location == at))
+        .cloned()
+        .collect();
     if names.is_empty() {
-        let contoured = shown.and_then(|d| d.vector.as_deref()).and_then(|n| set.vector(n));
+        let contoured = shown
+            .and_then(|d| d.vector.as_deref())
+            .and_then(|n| set.vector(n));
         let first = set.vectors.iter().find(|v| v.location == at);
-        names.extend(contoured.filter(|v| v.location == at).or(first).map(|v| v.name.clone()));
+        names.extend(
+            contoured
+                .filter(|v| v.location == at)
+                .or(first)
+                .map(|v| v.name.clone()),
+        );
     }
-    let kind = if r.elements { Kind::Element } else { Kind::Node };
+    let kind = if r.elements {
+        Kind::Element
+    } else {
+        Kind::Node
+    };
     let only = (!r.all).then(|| {
-        s.doc.selection.items.iter().filter(|e| e.kind == kind).map(|e| e.id).collect()
+        s.doc
+            .selection
+            .items
+            .iter()
+            .filter(|e| e.kind == kind)
+            .map(|e| e.id)
+            .collect()
     });
-    let key = ResultsKey { revision: s.doc.revision(), set: id, elements: r.elements, only, names, sort: r.sort };
+    let key = ResultsKey {
+        revision: s.doc.revision(),
+        set: id,
+        elements: r.elements,
+        only,
+        names,
+        sort: r.sort,
+    };
     if let Some((k, built)) = &r.cache {
         if *k == key {
             return Some(built.clone());
@@ -137,10 +170,16 @@ fn text(s: impl Into<String>) -> Cell {
 }
 
 /// Column headings and rows for entities of one kind.
-pub fn table(doc: &Document, kind: Kind, items: &[EntityRef]) -> (Vec<&'static str>, Vec<Vec<Cell>>) {
+pub fn table(
+    doc: &Document,
+    kind: Kind,
+    items: &[EntityRef],
+) -> (Vec<&'static str>, Vec<Vec<Cell>>) {
     let m = &doc.model;
     let headers: Vec<&'static str> = match kind {
-        Kind::CoordSys => vec!["ID", "Title", "Type", "Ref CS", "Origin X", "Origin Y", "Origin Z"],
+        Kind::CoordSys => vec![
+            "ID", "Title", "Type", "Ref CS", "Origin X", "Origin Y", "Origin Z",
+        ],
         Kind::Node => vec!["ID", "CS", "X", "Y", "Z", "Output CS", "Perm. SPC"],
         Kind::Element => vec!["ID", "Type", "Property", "Nodes"],
         Kind::Material => vec!["ID", "Title", "Type", "E / E1", "Poisson", "Density"],
@@ -160,17 +199,38 @@ pub fn table(doc: &Document, kind: Kind, items: &[EntityRef]) -> (Vec<&'static s
             Kind::CoordSys => {
                 let c = m.coord_systems.get(&r.id)?;
                 let [x, y, z] = c.origin;
-                vec![id, text(c.title.clone()), text(format!("{:?}", c.kind)), Cell::Int(c.ref_cs), Cell::Num(x), Cell::Num(y), Cell::Num(z)]
+                vec![
+                    id,
+                    text(c.title.clone()),
+                    text(format!("{:?}", c.kind)),
+                    Cell::Int(c.ref_cs),
+                    Cell::Num(x),
+                    Cell::Num(y),
+                    Cell::Num(z),
+                ]
             }
             Kind::Node => {
                 let n = m.nodes.get(&r.id)?;
                 let [x, y, z] = n.xyz;
-                vec![id, Cell::Int(n.cs), Cell::Num(x), Cell::Num(y), Cell::Num(z), Cell::Int(n.out_cs), text(n.permanent_spc.digits())]
+                vec![
+                    id,
+                    Cell::Int(n.cs),
+                    Cell::Num(x),
+                    Cell::Num(y),
+                    Cell::Num(z),
+                    Cell::Int(n.out_cs),
+                    text(n.permanent_spc.digits()),
+                ]
             }
             Kind::Element => {
                 let e = m.elements.get(&r.id)?;
                 let nodes: Vec<String> = e.nodes.iter().map(u32::to_string).collect();
-                vec![id, text(entity::element_kind_name(e.kind)), Cell::Int(e.pid), text(nodes.join(" "))]
+                vec![
+                    id,
+                    text(entity::element_kind_name(e.kind)),
+                    Cell::Int(e.pid),
+                    text(nodes.join(" ")),
+                ]
             }
             Kind::Material => {
                 use sf_model::MaterialData as D;
@@ -178,30 +238,52 @@ pub fn table(doc: &Document, kind: Kind, items: &[EntityRef]) -> (Vec<&'static s
                 let opt = |v: Option<f64>| v.map(Cell::Num).unwrap_or_else(|| text("-"));
                 let (e, nu, rho) = match &x.data {
                     D::Isotropic { e, nu, rho, .. } => (opt(*e), opt(*nu), *rho),
-                    D::Orthotropic2d { e1, nu12, rho, .. } => (Cell::Num(*e1), Cell::Num(*nu12), *rho),
+                    D::Orthotropic2d { e1, nu12, rho, .. } => {
+                        (Cell::Num(*e1), Cell::Num(*nu12), *rho)
+                    }
                     D::Anisotropic2d { rho, .. } => (text("-"), text("-"), *rho),
-                    D::Orthotropic3d { e, nu, rho, .. } => (Cell::Num(e[0]), Cell::Num(nu[0]), *rho),
+                    D::Orthotropic3d { e, nu, rho, .. } => {
+                        (Cell::Num(e[0]), Cell::Num(nu[0]), *rho)
+                    }
                 };
-                vec![id, text(x.title.clone()), text(entity::material_type_name(&x.data)), e, nu, Cell::Num(rho)]
+                vec![
+                    id,
+                    text(x.title.clone()),
+                    text(entity::material_type_name(&x.data)),
+                    e,
+                    nu,
+                    Cell::Num(rho),
+                ]
             }
             Kind::Property => {
                 use sf_model::PropertyData as P;
                 let p = m.properties.get(&r.id)?;
                 let summary = match &p.data {
                     P::Rod { mid, area, .. } => format!("material {mid}, area {}", num(*area)),
-                    P::Bar { mid, section, .. } => format!("material {mid}, area {}", num(section.area)),
+                    P::Bar { mid, section, .. } => {
+                        format!("material {mid}, area {}", num(section.area))
+                    }
                     P::Beam { mid, a, .. } => format!("material {mid}, area {}", num(a.area)),
                     P::Shell { mid, thickness, .. } | P::Shear { mid, thickness, .. } => {
                         format!("material {mid}, thickness {}", num(*thickness))
                     }
                     P::Laminate { plies, .. } => {
-                        format!("{} plies, thickness {}", plies.len(), num(plies.iter().map(|p| p.thickness).sum()))
+                        format!(
+                            "{} plies, thickness {}",
+                            plies.len(),
+                            num(plies.iter().map(|p| p.thickness).sum())
+                        )
                     }
                     P::Solid { mid, .. } => format!("material {mid}"),
                     P::Spring { k, .. } => format!("stiffness {}", num(*k)),
                     P::Bush { k, .. } => format!("K1 {}", num(k[0])),
                 };
-                vec![id, text(p.title.clone()), text(entity::property_type_name(&p.data)), text(summary)]
+                vec![
+                    id,
+                    text(p.title.clone()),
+                    text(entity::property_type_name(&p.data)),
+                    text(summary),
+                ]
             }
             Kind::LoadSet => {
                 let l = m.load_sets.get(&r.id)?;
@@ -209,33 +291,74 @@ pub fn table(doc: &Document, kind: Kind, items: &[EntityRef]) -> (Vec<&'static s
             }
             Kind::LoadCombination => {
                 let c = m.load_combinations.get(&r.id)?;
-                let terms: Vec<String> = c.terms.iter().map(|(f, set)| format!("{} x set {set}", num(*f))).collect();
-                vec![id, text(c.title.clone()), text(num(c.scale)), text(terms.join(", "))]
+                let terms: Vec<String> = c
+                    .terms
+                    .iter()
+                    .map(|(f, set)| format!("{} x set {set}", num(*f)))
+                    .collect();
+                vec![
+                    id,
+                    text(c.title.clone()),
+                    text(num(c.scale)),
+                    text(terms.join(", ")),
+                ]
             }
             Kind::Load => {
                 let l = m.load_sets.get(&r.id)?.loads.get(r.sub as usize)?;
-                vec![id, Cell::Int(r.sub + 1), text(entity::load_type_name(l)), text(entity::load_description(l))]
+                vec![
+                    id,
+                    Cell::Int(r.sub + 1),
+                    text(entity::load_type_name(l)),
+                    text(entity::load_description(l)),
+                ]
             }
             Kind::ConstraintSet => {
                 let c = m.constraint_sets.get(&r.id)?;
-                vec![id, text(c.title.clone()), Cell::Int(c.spcs.len() as u32), Cell::Int(c.equations.len() as u32)]
+                vec![
+                    id,
+                    text(c.title.clone()),
+                    Cell::Int(c.spcs.len() as u32),
+                    Cell::Int(c.equations.len() as u32),
+                ]
             }
             Kind::Group => {
                 let g = m.groups.get(&r.id)?;
-                vec![id, text(g.title.clone()), Cell::Int(g.nodes.len() as u32), Cell::Int(g.elements.len() as u32)]
+                vec![
+                    id,
+                    text(g.title.clone()),
+                    Cell::Int(g.nodes.len() as u32),
+                    Cell::Int(g.elements.len() as u32),
+                ]
             }
             Kind::Analysis => {
                 let a = m.analyses.get(&r.id)?;
-                vec![id, text(a.title.clone()), text(entity::analysis_kind_name(&a.kind)), text(a.solver.clone()), Cell::Int(a.subcases.len() as u32)]
+                vec![
+                    id,
+                    text(a.title.clone()),
+                    text(entity::analysis_kind_name(&a.kind)),
+                    text(a.solver.clone()),
+                    Cell::Int(a.subcases.len() as u32),
+                ]
             }
             Kind::OutputSet => {
                 let s = entity::result_set(doc, r.id)?;
-                vec![id, text(s.title.clone()), Cell::Int(s.subcase), Cell::Int(s.vectors.len() as u32)]
+                vec![
+                    id,
+                    text(s.title.clone()),
+                    Cell::Int(s.subcase),
+                    Cell::Int(s.vectors.len() as u32),
+                ]
             }
             Kind::OutputVector => {
                 let v = entity::result_set(doc, r.id)?.vectors.get(r.sub as usize)?;
                 let (lo, hi) = v.range().unwrap_or((0.0, 0.0));
-                vec![id, text(v.name.clone()), Cell::Int(v.values.len() as u32), Cell::Num(lo), Cell::Num(hi)]
+                vec![
+                    id,
+                    text(v.name.clone()),
+                    Cell::Int(v.values.len() as u32),
+                    Cell::Num(lo),
+                    Cell::Num(hi),
+                ]
             }
         })
     };
@@ -251,26 +374,48 @@ fn kinds(doc: &Document) -> Vec<Kind> {
 /// The kind on screen: the chosen one if still selected, else the primary's.
 fn current_kind(doc: &Document, state: &TableState) -> Option<Kind> {
     let have = kinds(doc);
-    state.kind.filter(|k| have.contains(k)).or_else(|| doc.selection.primary.map(|r| r.kind))
+    state
+        .kind
+        .filter(|k| have.contains(k))
+        .or_else(|| doc.selection.primary.map(|r| r.kind))
 }
 
 fn current(doc: &Document, state: &TableState) -> Option<(Vec<&'static str>, Vec<Vec<Cell>>)> {
     let kind = current_kind(doc, state)?;
-    let items: Vec<EntityRef> = doc.selection.items.iter().copied().filter(|r| r.kind == kind).collect();
+    let items: Vec<EntityRef> = doc
+        .selection
+        .items
+        .iter()
+        .copied()
+        .filter(|r| r.kind == kind)
+        .collect();
     let (headers, mut rows) = table(doc, kind, &items);
     if let Some((col, up)) = state.sort.filter(|(c, _)| *c < headers.len()) {
-        rows.sort_by(|a, b| if up { a[col].cmp(&b[col]) } else { b[col].cmp(&a[col]) });
+        rows.sort_by(|a, b| {
+            if up {
+                a[col].cmp(&b[col])
+            } else {
+                b[col].cmp(&a[col])
+            }
+        });
     }
     Some((headers, rows))
 }
 
 /// The table as tab-separated text with a heading line.
 pub fn selection_tsv(doc: &Document, state: &TableState) -> String {
-    let Some((headers, rows)) = current(doc, state) else { return String::new() };
+    let Some((headers, rows)) = current(doc, state) else {
+        return String::new();
+    };
     let mut out = headers.join("\t");
     for row in rows {
         out.push_str("\r\n");
-        out.push_str(&row.iter().map(|c| c.text().replace(['\t', '\r', '\n'], " ")).collect::<Vec<_>>().join("\t"));
+        out.push_str(
+            &row.iter()
+                .map(|c| c.text().replace(['\t', '\r', '\n'], " "))
+                .collect::<Vec<_>>()
+                .join("\t"),
+        );
     }
     out
 }
@@ -288,7 +433,14 @@ fn band(ui: &egui::Ui, fill: Option<egui::Color32>, line: egui::Color32) {
 }
 
 fn cached(s: &mut AppState, kind: Kind) -> Option<std::sync::Arc<Rows>> {
-    let items: Vec<EntityRef> = s.doc.selection.items.iter().copied().filter(|r| r.kind == kind).collect();
+    let items: Vec<EntityRef> = s
+        .doc
+        .selection
+        .items
+        .iter()
+        .copied()
+        .filter(|r| r.kind == kind)
+        .collect();
     let key = (s.doc.revision(), kind, s.table.sort);
     if let Some(c) = &s.table.cached {
         if c.key == key && c.items == items {
@@ -296,7 +448,11 @@ fn cached(s: &mut AppState, kind: Kind) -> Option<std::sync::Arc<Rows>> {
         }
     }
     let rows = std::sync::Arc::new(current(&s.doc, &s.table)?);
-    s.table.cached = Some(Box::new(Cached { key, items, rows: rows.clone() }));
+    s.table.cached = Some(Box::new(Cached {
+        key,
+        items,
+        rows: rows.clone(),
+    }));
     Some(rows)
 }
 
@@ -331,41 +487,45 @@ fn show_results(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
         let set = set_id.and_then(|i| s.doc.results.sets.get((i as usize).checked_sub(1)?));
         if let Some(set) = set {
             let at = location(r.elements);
-            let now: Vec<String> = built.as_ref().map_or_else(Vec::new, |b| b.data.headers[1..].to_vec());
+            let now: Vec<String> = built
+                .as_ref()
+                .map_or_else(Vec::new, |b| b.data.headers[1..].to_vec());
             let close = egui::PopupCloseBehavior::CloseOnClickOutside;
             egui::containers::menu::MenuButton::new(format!("Vectors ({})", now.len()))
                 .config(egui::containers::menu::MenuConfig::new().close_behavior(close))
                 .ui(ui, |ui| {
-                    egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-                        let mut any = false;
-                        for (group, list) in crate::post::vectors::grouped(set) {
-                            let here: Vec<&str> = list
-                                .iter()
-                                .filter_map(|&i| set.vectors.get(i))
-                                .filter(|v| v.location == at)
-                                .map(|v| v.name.as_str())
-                                .collect();
-                            if here.is_empty() {
-                                continue;
-                            }
-                            any = true;
-                            ui.weak(group);
-                            for name in here {
-                                let mut on = now.iter().any(|n| n == name);
-                                if ui.checkbox(&mut on, name).changed() {
-                                    r.chosen.clone_from(&now);
-                                    r.chosen.retain(|n| n != name);
-                                    if on {
-                                        r.chosen.push(name.to_string());
+                    egui::ScrollArea::vertical()
+                        .max_height(320.0)
+                        .show(ui, |ui| {
+                            let mut any = false;
+                            for (group, list) in crate::post::vectors::grouped(set) {
+                                let here: Vec<&str> = list
+                                    .iter()
+                                    .filter_map(|&i| set.vectors.get(i))
+                                    .filter(|v| v.location == at)
+                                    .map(|v| v.name.as_str())
+                                    .collect();
+                                if here.is_empty() {
+                                    continue;
+                                }
+                                any = true;
+                                ui.weak(group);
+                                for name in here {
+                                    let mut on = now.iter().any(|n| n == name);
+                                    if ui.checkbox(&mut on, name).changed() {
+                                        r.chosen.clone_from(&now);
+                                        r.chosen.retain(|n| n != name);
+                                        if on {
+                                            r.chosen.push(name.to_string());
+                                        }
+                                        r.sort = None;
                                     }
-                                    r.sort = None;
                                 }
                             }
-                        }
-                        if !any {
-                            ui.weak("None of this kind in the output set.");
-                        }
-                    });
+                            if !any {
+                                ui.weak("None of this kind in the output set.");
+                            }
+                        });
                 });
             ui.weak(&set.title);
         }
@@ -408,83 +568,114 @@ fn show_results(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
     let mut picked = None;
     // Where each column sits, so the footer lines up under it.
     let mut columns: Vec<egui::Rangef> = Vec::new();
-    egui::ScrollArea::horizontal().id_salt("results-x").auto_shrink([false, false]).show(ui, |ui| {
-        TableBuilder::new(ui)
-            .id_salt(("results", b.data.headers.len()))
-            .striped(true)
-            .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
-            .column(Column::initial(80.0).at_least(60.0))
-            .columns(Column::initial(170.0).at_least(80.0).resizable(true).clip(true), b.data.columns.len())
-            .min_scrolled_height(0.0)
-            .max_scroll_height(available)
-            .header(row_h, |mut header| {
-                for (i, h) in b.data.headers.iter().enumerate() {
-                    header.col(|ui| {
-                        columns.push(ui.max_rect().x_range());
-                        band(ui, Some(rgb(palette.header)), rgb(palette.gridline));
-                        let mark = match s.table.results.sort {
-                            Some((c, true)) if c == i => " ▲",
-                            Some((c, false)) if c == i => " ▼",
-                            _ => "",
-                        };
-                        let title = egui::RichText::new(format!("{h}{mark}")).strong();
-                        if ui.add(egui::Button::new(title).frame(false)).clicked() {
-                            clicked = Some(i);
-                        }
-                    });
-                }
-            })
-            .body(|body| {
-                body.rows(row_h, b.order.len(), |mut row| {
-                    let r = b.order.get(row.index()).map_or(0, |&r| r as usize);
-                    let id = b.data.ids.get(r).copied().unwrap_or(0);
-                    row.col(|ui| {
-                        band(ui, None, rgb(palette.gridline));
-                        if ui.add(egui::Label::new(id.to_string()).sense(egui::Sense::click())).clicked() {
-                            picked = Some(id);
-                        }
-                    });
-                    for column in &b.data.columns {
-                        let v = column.get(r).copied().unwrap_or(f64::NAN);
-                        row.col(|ui| {
-                            band(ui, None, rgb(palette.gridline));
-                            ui.add(egui::Label::new(format.value(v)).extend());
+    egui::ScrollArea::horizontal()
+        .id_salt("results-x")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            TableBuilder::new(ui)
+                .id_salt(("results", b.data.headers.len()))
+                .striped(true)
+                .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
+                .column(Column::initial(80.0).at_least(60.0))
+                .columns(
+                    Column::initial(170.0)
+                        .at_least(80.0)
+                        .resizable(true)
+                        .clip(true),
+                    b.data.columns.len(),
+                )
+                .min_scrolled_height(0.0)
+                .max_scroll_height(available)
+                .header(row_h, |mut header| {
+                    for (i, h) in b.data.headers.iter().enumerate() {
+                        header.col(|ui| {
+                            columns.push(ui.max_rect().x_range());
+                            band(ui, Some(rgb(palette.header)), rgb(palette.gridline));
+                            let mark = match s.table.results.sort {
+                                Some((c, true)) if c == i => " ▲",
+                                Some((c, false)) if c == i => " ▼",
+                                _ => "",
+                            };
+                            let title = egui::RichText::new(format!("{h}{mark}")).strong();
+                            if ui.add(egui::Button::new(title).frame(false)).clicked() {
+                                clicked = Some(i);
+                            }
                         });
                     }
+                })
+                .body(|body| {
+                    body.rows(row_h, b.order.len(), |mut row| {
+                        let r = b.order.get(row.index()).map_or(0, |&r| r as usize);
+                        let id = b.data.ids.get(r).copied().unwrap_or(0);
+                        row.col(|ui| {
+                            band(ui, None, rgb(palette.gridline));
+                            if ui
+                                .add(egui::Label::new(id.to_string()).sense(egui::Sense::click()))
+                                .clicked()
+                            {
+                                picked = Some(id);
+                            }
+                        });
+                        for column in &b.data.columns {
+                            let v = column.get(r).copied().unwrap_or(f64::NAN);
+                            row.col(|ui| {
+                                band(ui, None, rgb(palette.gridline));
+                                ui.add(egui::Label::new(format.value(v)).extend());
+                            });
+                        }
+                    });
                 });
-            });
-        // Footer under the same columns.
-        type Pick = fn(&results::Stats) -> f64;
-        let lines: [(&str, Pick); 4] =
-            [("Min", |s| s.min), ("Max", |s| s.max), ("Sum", |s| s.sum), ("Average", |s| s.average)];
-        let width = ui.available_width();
-        let (area, _) = ui.allocate_exact_size(egui::vec2(width, row_h * 4.0), egui::Sense::hover());
-        let font = egui::TextStyle::Body.resolve(ui.style());
-        for (line, (name, pick)) in lines.into_iter().enumerate() {
-            let y = area.top() + row_h * (line as f32 + 0.5);
-            for (i, x) in columns.iter().enumerate() {
-                let text = match i.checked_sub(1) {
-                    None => name.to_string(),
-                    Some(k) => {
-                        let st = b.stats.get(k).and_then(Option::as_ref);
-                        st.map_or_else(|| "-".to_string(), |st| format.value(pick(st)))
-                    }
-                };
-                let clip = egui::Rect::from_x_y_ranges(*x, area.y_range());
-                let at = egui::pos2(x.min, y);
-                let painter = ui.painter().with_clip_rect(clip.intersect(ui.clip_rect()));
-                painter.text(at, egui::Align2::LEFT_CENTER, text, font.clone(), rgb(palette.text));
+            // Footer under the same columns.
+            type Pick = fn(&results::Stats) -> f64;
+            let lines: [(&str, Pick); 4] = [
+                ("Min", |s| s.min),
+                ("Max", |s| s.max),
+                ("Sum", |s| s.sum),
+                ("Average", |s| s.average),
+            ];
+            let width = ui.available_width();
+            let (area, _) =
+                ui.allocate_exact_size(egui::vec2(width, row_h * 4.0), egui::Sense::hover());
+            let font = egui::TextStyle::Body.resolve(ui.style());
+            for (line, (name, pick)) in lines.into_iter().enumerate() {
+                let y = area.top() + row_h * (line as f32 + 0.5);
+                for (i, x) in columns.iter().enumerate() {
+                    let text = match i.checked_sub(1) {
+                        None => name.to_string(),
+                        Some(k) => {
+                            let st = b.stats.get(k).and_then(Option::as_ref);
+                            st.map_or_else(|| "-".to_string(), |st| format.value(pick(st)))
+                        }
+                    };
+                    let clip = egui::Rect::from_x_y_ranges(*x, area.y_range());
+                    let at = egui::pos2(x.min, y);
+                    let painter = ui.painter().with_clip_rect(clip.intersect(ui.clip_rect()));
+                    painter.text(
+                        at,
+                        egui::Align2::LEFT_CENTER,
+                        text,
+                        font.clone(),
+                        rgb(palette.text),
+                    );
+                }
             }
-        }
-        ui.painter().hline(area.x_range(), area.top(), egui::Stroke::new(1.0, rgb(palette.gridline)));
-    });
+            ui.painter().hline(
+                area.x_range(),
+                area.top(),
+                egui::Stroke::new(1.0, rgb(palette.gridline)),
+            );
+        });
     if let Some(i) = clicked {
         let up = !matches!(s.table.results.sort, Some((c, true)) if c == i);
         s.table.results.sort = Some((i, up));
     }
     // Clicking an id marks it in the graphics window, without shrinking the list.
     if let Some(id) = picked.filter(|_| s.table.results.all) {
-        let kind = if s.table.results.elements { Kind::Element } else { Kind::Node };
+        let kind = if s.table.results.elements {
+            Kind::Element
+        } else {
+            Kind::Node
+        };
         s.doc.selection.set(EntityRef::new(kind, id));
     }
     command
@@ -497,7 +688,9 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
     let Some(kind) = current_kind(&s.doc, &s.table) else {
         ui.horizontal(|ui| mode_switch(ui, s));
         ui.add_space(8.0);
-        ui.vertical_centered(|ui| ui.weak("Nothing selected. Pick entities in Model Info to list them here."));
+        ui.vertical_centered(|ui| {
+            ui.weak("Nothing selected. Pick entities in Model Info to list them here.")
+        });
         return None;
     };
     let listed = cached(s, kind)?;
@@ -526,43 +719,49 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
     let row_h = ui.spacing().interact_size.y;
     let available = ui.available_height();
     let mut clicked = None;
-    egui::ScrollArea::horizontal().id_salt("table-x").auto_shrink([false, false]).show(ui, |ui| {
-        TableBuilder::new(ui)
-            .id_salt(("data", kind.key()))
-            .striped(true)
-            .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
-            .columns(Column::auto().at_least(50.0).resizable(true), headers.len() - 1)
-            .column(Column::remainder().at_least(120.0).clip(true))
-            .min_scrolled_height(0.0)
-            .max_scroll_height(available)
-            .header(row_h, |mut header| {
-                for (i, h) in headers.iter().enumerate() {
-                    header.col(|ui| {
-                        band(ui, Some(rgb(palette.header)), rgb(palette.gridline));
-                        let mark = match s.table.sort {
-                            Some((c, true)) if c == i => " ▲",
-                            Some((c, false)) if c == i => " ▼",
-                            _ => "",
-                        };
-                        let title = egui::RichText::new(format!("{h}{mark}")).strong();
-                        if ui.add(egui::Button::new(title).frame(false)).clicked() {
-                            clicked = Some(i);
-                        }
-                    });
-                }
-            })
-            .body(|body| {
-                body.rows(row_h, rows.len(), |mut row| {
-                    let cells = &rows[row.index()];
-                    for cell in cells {
-                        row.col(|ui| {
-                            band(ui, None, rgb(palette.gridline));
-                            ui.add(egui::Label::new(cell.text()).extend());
+    egui::ScrollArea::horizontal()
+        .id_salt("table-x")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            TableBuilder::new(ui)
+                .id_salt(("data", kind.key()))
+                .striped(true)
+                .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
+                .columns(
+                    Column::auto().at_least(50.0).resizable(true),
+                    headers.len() - 1,
+                )
+                .column(Column::remainder().at_least(120.0).clip(true))
+                .min_scrolled_height(0.0)
+                .max_scroll_height(available)
+                .header(row_h, |mut header| {
+                    for (i, h) in headers.iter().enumerate() {
+                        header.col(|ui| {
+                            band(ui, Some(rgb(palette.header)), rgb(palette.gridline));
+                            let mark = match s.table.sort {
+                                Some((c, true)) if c == i => " ▲",
+                                Some((c, false)) if c == i => " ▼",
+                                _ => "",
+                            };
+                            let title = egui::RichText::new(format!("{h}{mark}")).strong();
+                            if ui.add(egui::Button::new(title).frame(false)).clicked() {
+                                clicked = Some(i);
+                            }
                         });
                     }
+                })
+                .body(|body| {
+                    body.rows(row_h, rows.len(), |mut row| {
+                        let cells = &rows[row.index()];
+                        for cell in cells {
+                            row.col(|ui| {
+                                band(ui, None, rgb(palette.gridline));
+                                ui.add(egui::Label::new(cell.text()).extend());
+                            });
+                        }
+                    });
                 });
-            });
-    });
+        });
     if let Some(i) = clicked {
         let up = !matches!(s.table.sort, Some((c, true)) if c == i);
         s.table.sort = Some((i, up));
@@ -577,7 +776,12 @@ mod tests {
     #[test]
     fn every_kind_in_the_example_has_matching_columns() {
         let mut model = crate::demo::model();
-        crate::model_ops::create(&mut model, Kind::LoadCombination, crate::model_ops::PropKind::Shell, 0);
+        crate::model_ops::create(
+            &mut model,
+            Kind::LoadCombination,
+            crate::model_ops::PropKind::Shell,
+            0,
+        );
         let mut doc = Document::new(model, 1);
         doc.results = crate::demo::sample_results(&doc.model);
         for kind in Kind::ALL {
@@ -614,8 +818,14 @@ mod tests {
     #[test]
     fn copied_text_is_sorted_and_tab_separated() {
         let mut doc = Document::new(crate::demo::model(), 1);
-        doc.selection.set_many([EntityRef::new(Kind::Material, 1), EntityRef::new(Kind::Material, 2)]);
-        let state = TableState { sort: Some((0, false)), ..TableState::default() };
+        doc.selection.set_many([
+            EntityRef::new(Kind::Material, 1),
+            EntityRef::new(Kind::Material, 2),
+        ]);
+        let state = TableState {
+            sort: Some((0, false)),
+            ..TableState::default()
+        };
         let tsv = selection_tsv(&doc, &state);
         let lines: Vec<&str> = tsv.lines().collect();
         assert_eq!(lines.len(), 3);

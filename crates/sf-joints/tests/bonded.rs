@@ -84,7 +84,7 @@ fn spring_chain(i: &VolkersenInput, n: usize) -> Vec<f64> {
         add(r, p, -s);
     }
     f[2 * n + 1] += q; // adherend 2 pulled at +L/2 (adherend 1 reacts at -L/2)
-    // Hold adherend 1 at x = -L/2 (removes the rigid-body translation).
+                       // Hold adherend 1 at x = -L/2 (removes the rigid-body translation).
     a[0] = vec![0.0; 2 * bw + 1];
     a[0][bw] = 1.0;
     for r in 1..=bw {
@@ -97,13 +97,25 @@ fn spring_chain(i: &VolkersenInput, n: usize) -> Vec<f64> {
 
 #[test]
 fn volkersen_integral_and_symmetry() {
-    for (kind, t2) in [(LapKind::Single, 2.0), (LapKind::Single, 1.0), (LapKind::Double, 4.0), (LapKind::Double, 2.0)] {
+    for (kind, t2) in [
+        (LapKind::Single, 2.0),
+        (LapKind::Single, 1.0),
+        (LapKind::Double, 4.0),
+        (LapKind::Double, 2.0),
+    ] {
         let i = lap(kind, 2.0, t2);
         let v = volkersen(&i).unwrap();
         let total = integrate(2000, -12.5, 12.5, |x| v.tau(x));
-        assert!((total / v.bond_load - 1.0).abs() < 1e-8, "{total} {}", v.bond_load);
+        assert!(
+            (total / v.bond_load - 1.0).abs() < 1e-8,
+            "{total} {}",
+            v.bond_load
+        );
     }
-    for i in [lap(LapKind::Single, 2.0, 2.0), lap(LapKind::Double, 2.0, 4.0)] {
+    for i in [
+        lap(LapKind::Single, 2.0, 2.0),
+        lap(LapKind::Double, 2.0, 4.0),
+    ] {
         let v = volkersen(&i).unwrap();
         for x in [0.0, 3.0, 7.7, 12.5] {
             assert!((v.tau(x) - v.tau(-x)).abs() < 1e-10 * v.peak);
@@ -116,21 +128,34 @@ fn volkersen_integral_and_symmetry() {
 
 #[test]
 fn volkersen_matches_spring_chain() {
-    let thermal = Some(Thermal { alpha1: 23e-6, alpha2: 9e-6, delta_t: -100.0 });
+    let thermal = Some(Thermal {
+        alpha1: 23e-6,
+        alpha2: 9e-6,
+        delta_t: -100.0,
+    });
     for i in [
         lap(LapKind::Single, 2.0, 2.0),
         lap(LapKind::Single, 3.0, 1.0),
         lap(LapKind::Double, 1.5, 4.0),
-        VolkersenInput { thermal, ..lap(LapKind::Single, 3.0, 1.5) },
+        VolkersenInput {
+            thermal,
+            ..lap(LapKind::Single, 3.0, 1.5)
+        },
     ] {
         let v = volkersen(&i).unwrap();
         let n = 1000;
         let fe = spring_chain(&i, n);
-        let peak = fe.iter().fold(0.0f64, |m, t| if t.abs() > m.abs() { *t } else { m });
+        let peak = fe
+            .iter()
+            .fold(0.0f64, |m, t| if t.abs() > m.abs() { *t } else { m });
         assert!((peak / v.peak - 1.0).abs() < 0.01, "peak {peak} {}", v.peak);
         for (k, t) in fe.iter().enumerate().step_by(50) {
             let x = -12.5 + 25.0 * k as f64 / n as f64;
-            assert!((t - v.tau(x)).abs() < 0.01 * v.peak.abs(), "x {x}: {t} {}", v.tau(x));
+            assert!(
+                (t - v.tau(x)).abs() < 0.01 * v.peak.abs(),
+                "x {x}: {t} {}",
+                v.tau(x)
+            );
         }
     }
 }
@@ -145,13 +170,20 @@ fn volkersen_hand_value() {
 
 #[test]
 fn volkersen_long_overlap_does_not_overflow() {
-    let v = volkersen(&VolkersenInput { overlap: 1e5, ..lap(LapKind::Single, 2.0, 2.0) }).unwrap();
+    let v = volkersen(&VolkersenInput {
+        overlap: 1e5,
+        ..lap(LapKind::Single, 2.0, 2.0)
+    })
+    .unwrap();
     assert!((v.peak / (0.5 * v.omega * 200.0) - 1.0).abs() < 1e-12);
 }
 
 fn gr(load: f64) -> GolandReissnerInput {
     GolandReissnerInput {
-        adherend: Adherend { e: 70_000.0, t: 2.0 },
+        adherend: Adherend {
+            e: 70_000.0,
+            t: 2.0,
+        },
         poisson: 0.33,
         shear_modulus: 1000.0,
         peel_modulus: 3000.0,
@@ -203,13 +235,20 @@ fn goland_reissner_k_and_k_prime_match_beam_column() {
             let left = (load / d, 0.0);
             let mid = (load / (8.0 * d), 0.5 * t);
             let right = (load / d, t);
-            let parts = if node < mo { [left, left] }
-                else if node == mo { [left, mid] }
-                else if node < mo + 2 * m { [mid, mid] }
-                else if node == mo + 2 * m { [mid, right] }
-                else { [right, right] };
+            let parts = if node < mo {
+                [left, left]
+            } else if node == mo {
+                [left, mid]
+            } else if node < mo + 2 * m {
+                [mid, mid]
+            } else if node == mo + 2 * m {
+                [mid, right]
+            } else {
+                [right, right]
+            };
             let q = 0.5 * (parts[0].0 + parts[1].0);
-            let s = 0.5 * (parts[0].0 * (parts[0].1 - z_load(x)) + parts[1].0 * (parts[1].1 - z_load(x)));
+            let s = 0.5
+                * (parts[0].0 * (parts[0].1 - z_load(x)) + parts[1].0 * (parts[1].1 - z_load(x)));
             a[row] = vec![1.0 / (h * h), -2.0 / (h * h) - q, 1.0 / (h * h)];
             b[row] = s;
         }
@@ -223,7 +262,11 @@ fn goland_reissner_k_and_k_prime_match_beam_column() {
         let y1 = z_load(x0 - h) - at(mo - 1);
         let y2 = z_load(x0 - 2.0 * h) - at(mo - 2);
         let v = load * (3.0 * y0 - 4.0 * y1 + y2) / (2.0 * h);
-        assert!((v / r.edge_shear_force - 1.0).abs() < 5e-3, "P {load}: V {v} {}", r.edge_shear_force);
+        assert!(
+            (v / r.edge_shear_force - 1.0).abs() < 5e-3,
+            "P {load}: V {v} {}",
+            r.edge_shear_force
+        );
     }
 }
 
@@ -233,7 +276,10 @@ fn goland_reissner_k_and_k_prime_match_beam_column() {
 #[test]
 fn goland_reissner_peel_matches_beams_on_elastic_foundation() {
     for (load, overlap) in [(200.0, 25.0), (800.0, 12.0)] {
-        let i = GolandReissnerInput { overlap, ..gr(load) };
+        let i = GolandReissnerInput {
+            overlap,
+            ..gr(load)
+        };
         let r = goland_reissner(&i).unwrap();
         let ne = 240;
         let h = overlap / ne as f64;
@@ -263,7 +309,11 @@ fn goland_reissner_peel_matches_beams_on_elastic_foundation() {
                     let f = found[p][q] * h / 420.0;
                     for b1 in 0..2 {
                         for b2 in 0..2 {
-                            let v = if b1 == b2 { s + (kf + ground) * f } else { -kf * f };
+                            let v = if b1 == b2 {
+                                s + (kf + ground) * f
+                            } else {
+                                -kf * f
+                            };
                             let (row, col) = (dof(b1, p), dof(b2, q));
                             a[row][col + bw - row] += v;
                         }
@@ -281,7 +331,11 @@ fn goland_reissner_peel_matches_beams_on_elastic_foundation() {
         for k in 0..=ne {
             let x = -0.5 * overlap + k as f64 * h;
             let fe = kf * (u[4 * k] - u[4 * k + 2]);
-            assert!((fe - r.peel(x)).abs() < 0.01 * r.peak_peel, "x {x}: {fe} {}", r.peel(x));
+            assert!(
+                (fe - r.peel(x)).abs() < 0.01 * r.peak_peel,
+                "x {x}: {fe} {}",
+                r.peel(x)
+            );
         }
     }
 }
@@ -294,7 +348,11 @@ fn goland_reissner_shear_and_peel_resultants() {
         assert!((s / load - 1.0).abs() < 1e-8, "{s}");
         // Peel resultant equals the edge transverse force (not zero).
         let n = integrate(4000, -12.5, 12.5, |x| r.peel(x));
-        assert!((n / r.edge_shear_force - 1.0).abs() < 1e-7, "{n} {}", r.edge_shear_force);
+        assert!(
+            (n / r.edge_shear_force - 1.0).abs() < 1e-7,
+            "{n} {}",
+            r.edge_shear_force
+        );
         // The moment-driven part alone is self-equilibrated.
         let m = GolandReissner { k_prime: 0.0, ..r };
         let z = integrate(4000, -12.5, 12.5, |x| m.peel(x));
@@ -328,18 +386,29 @@ fn goland_reissner_shear_matches_finite_differences() {
         }
     }
     let u = solve_banded(a, b, 1);
-    let total: f64 = (0..=n).map(|k| u[k] * h * if k == 0 || k == n { 0.5 } else { 1.0 }).sum();
+    let total: f64 = (0..=n)
+        .map(|k| u[k] * h * if k == 0 || k == n { 0.5 } else { 1.0 })
+        .sum();
     let offset = (300.0 - total) / (2.0 * c);
     for k in (0..=n).step_by(100) {
         let x = -c + k as f64 * h;
-        assert!((u[k] + offset - r.shear(x)).abs() < 1e-3 * r.peak_shear, "x {x}");
+        assert!(
+            (u[k] + offset - r.shear(x)).abs() < 1e-3 * r.peak_shear,
+            "x {x}"
+        );
     }
 }
 
 fn hs(plastic: f64, overlap: f64, inner_t: f64) -> HartSmithInput {
     HartSmithInput {
-        outer: Adherend { e: 70_000.0, t: 2.0 },
-        inner: Adherend { e: 70_000.0, t: inner_t },
+        outer: Adherend {
+            e: 70_000.0,
+            t: 2.0,
+        },
+        inner: Adherend {
+            e: 70_000.0,
+            t: inner_t,
+        },
         shear_modulus: 1000.0,
         adhesive_thickness: 0.15,
         shear_strength: 30.0,
@@ -350,11 +419,20 @@ fn hs(plastic: f64, overlap: f64, inner_t: f64) -> HartSmithInput {
 
 #[test]
 fn hart_smith_elastic_case_is_volkersen() {
-    for (l, ti) in [(5.0, 4.0), (25.0, 4.0), (25.0, 2.0), (25.0, 8.0), (200.0, 3.0)] {
+    for (l, ti) in [
+        (5.0, 4.0),
+        (25.0, 4.0),
+        (25.0, 2.0),
+        (25.0, 8.0),
+        (200.0, 3.0),
+    ] {
         let r = hart_smith(&hs(0.0, l, ti)).unwrap();
         let v = volkersen(&VolkersenInput {
             kind: LapKind::Double,
-            adherend1: Adherend { e: 70_000.0, t: 2.0 },
+            adherend1: Adherend {
+                e: 70_000.0,
+                t: 2.0,
+            },
             adherend2: Adherend { e: 70_000.0, t: ti },
             shear_modulus: 1000.0,
             adhesive_thickness: 0.15,
@@ -363,7 +441,11 @@ fn hart_smith_elastic_case_is_volkersen() {
             thermal: None,
         })
         .unwrap();
-        assert!((v.peak / 30.0 - 1.0).abs() < 1e-9, "L {l} ti {ti}: {}", v.peak);
+        assert!(
+            (v.peak / 30.0 - 1.0).abs() < 1e-9,
+            "L {l} ti {ti}: {}",
+            v.peak
+        );
         assert!((r.strength / r.elastic_strength - 1.0).abs() < 1e-9);
     }
 }
@@ -374,8 +456,13 @@ fn hart_smith_elastic_case_is_volkersen() {
 fn hart_smith_matches_nonlinear_integration() {
     let mut states = Vec::new();
     for (gp, l, ti) in [
-        (0.1, 40.0, 4.0), (0.1, 40.0, 2.0), (0.02, 25.0, 6.0), (0.3, 8.0, 4.0),
-        (0.005, 25.0, 4.0), (0.01, 30.0, 8.0), (0.5, 60.0, 3.0),
+        (0.1, 40.0, 4.0),
+        (0.1, 40.0, 2.0),
+        (0.02, 25.0, 6.0),
+        (0.3, 8.0, 4.0),
+        (0.005, 25.0, 4.0),
+        (0.01, 30.0, 8.0),
+        (0.5, 60.0, 3.0),
     ] {
         let i = hs(gp, l, ti);
         let r = hart_smith(&i).unwrap();
@@ -410,13 +497,25 @@ fn hart_smith_matches_nonlinear_integration() {
         let (mut lo, mut hi) = (-de, de * (2.0 + gp / ge));
         for _ in 0..100 {
             let mid = 0.5 * (lo + hi);
-            if run(mid).0 > q / c2 { hi = mid } else { lo = mid }
+            if run(mid).0 > q / c2 {
+                hi = mid
+            } else {
+                lo = mid
+            }
         }
         let max = run(0.5 * (lo + hi)).1;
         let want = de * (1.0 + gp / ge);
-        assert!((max / want - 1.0).abs() < 1e-3, "gp {gp} L {l} ti {ti} {:?}: {max} {want}", r.state);
+        assert!(
+            (max / want - 1.0).abs() < 1e-3,
+            "gp {gp} L {l} ti {ti} {:?}: {max} {want}",
+            r.state
+        );
     }
-    for s in [YieldState::OneEnd, YieldState::BothEnds, YieldState::FullOverlap] {
+    for s in [
+        YieldState::OneEnd,
+        YieldState::BothEnds,
+        YieldState::FullOverlap,
+    ] {
         assert!(states.contains(&s), "{s:?} not exercised: {states:?}");
     }
 }
@@ -426,7 +525,9 @@ fn hart_smith_monotonic_and_plateau() {
     for ti in [4.0, 2.0, 7.0] {
         let mut last = 0.0;
         for k in 0..60 {
-            let p = hart_smith(&hs(0.005 * k as f64, 30.0, ti)).unwrap().strength;
+            let p = hart_smith(&hs(0.005 * k as f64, 30.0, ti))
+                .unwrap()
+                .strength;
             assert!(p >= last - 1e-9, "gp step {k}: {p} < {last}");
             last = p;
         }
@@ -440,14 +541,21 @@ fn hart_smith_monotonic_and_plateau() {
     // Hart-Smith balanced plateau: P = sqrt(8 Ei ti ta τp (γe/2 + γp)).
     let r = hart_smith(&hs(0.1, 500.0, 4.0)).unwrap();
     let want = (8.0f64 * 70_000.0 * 4.0 * 0.15 * 30.0 * (0.015 + 0.1)).sqrt();
-    assert!((r.strength / want - 1.0).abs() < 1e-9, "{} {want}", r.strength);
+    assert!(
+        (r.strength / want - 1.0).abs() < 1e-9,
+        "{} {want}",
+        r.strength
+    );
 }
 
 #[test]
 fn margins_and_invalid_input() {
     let mut a = BondAllowables::new(40.0, 20.0);
     a.adherend_ilt = Some(30.0);
-    let f = Factors { safety: 1.0, fitting: 2.0 };
+    let f = Factors {
+        safety: 1.0,
+        fitting: 2.0,
+    };
     let c = check_bond(10.0, 5.0, &a, f).unwrap();
     assert!((c.shear_margin.unwrap() - 1.0).abs() < 1e-12);
     assert!((c.peel_margin.unwrap() - 1.0).abs() < 1e-12);
@@ -458,10 +566,22 @@ fn margins_and_invalid_input() {
     assert!(s.margin.unwrap().abs() < 1e-12);
 
     let l = lap(LapKind::Single, 2.0, 2.0);
-    assert!(volkersen(&VolkersenInput { adhesive_thickness: 0.0, ..l }).is_err());
-    assert!(volkersen(&VolkersenInput { shear_modulus: -1.0, ..l }).is_err());
+    assert!(volkersen(&VolkersenInput {
+        adhesive_thickness: 0.0,
+        ..l
+    })
+    .is_err());
+    assert!(volkersen(&VolkersenInput {
+        shear_modulus: -1.0,
+        ..l
+    })
+    .is_err());
     assert!(volkersen(&lap(LapKind::Single, 0.0, 2.0)).is_err());
-    assert!(goland_reissner(&GolandReissnerInput { overlap: 0.0, ..gr(1.0) }).is_err());
+    assert!(goland_reissner(&GolandReissnerInput {
+        overlap: 0.0,
+        ..gr(1.0)
+    })
+    .is_err());
     assert!(goland_reissner(&gr(-1.0)).is_err());
     assert!(hart_smith(&hs(-0.1, 25.0, 4.0)).is_err());
     assert!(hart_smith(&hs(0.1, 25.0, 0.0)).is_err());

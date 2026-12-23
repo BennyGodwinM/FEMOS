@@ -6,7 +6,10 @@
 //! is along x, `b` along y. Compression is positive inside this module.
 
 use super::geometry::{dot, Geometry, ShellFrame};
-use super::{element, format_number as num, margin_of, value, CheckDef, Eval, Evaluator, Field, Inputs, Picked, Trail};
+use super::{
+    element, format_number as num, margin_of, value, CheckDef, Eval, Evaluator, Field, Inputs,
+    Picked, Trail,
+};
 use sf_laminate::{laminate_from_property, ShellResultants};
 use sf_metallic::material::{Plasticity, PlasticityReduction, RambergOsgood};
 use sf_metallic::plate as mp;
@@ -20,8 +23,17 @@ use std::f64::consts::PI;
 
 const MATERIALS: &[&str] = &["Metallic (isotropic)", "Laminate or orthotropic"];
 const EDGES: &[&str] = &["Simply supported", "Clamped", "Free"];
-const REDUCTIONS: &[&str] = &["None (elastic)", "Long plate, simply supported", "Long plate, clamped", "Long flange, clamped"];
-const MEMBRANE: [&str; 3] = ["Plate X Membrane Force", "Plate Y Membrane Force", "Plate XY Membrane Force"];
+const REDUCTIONS: &[&str] = &[
+    "None (elastic)",
+    "Long plate, simply supported",
+    "Long plate, clamped",
+    "Long flange, clamped",
+];
+const MEMBRANE: [&str; 3] = [
+    "Plate X Membrane Force",
+    "Plate Y Membrane Force",
+    "Plate XY Membrane Force",
+];
 /// Half-waves tried by the simply supported closed form.
 const HALF_WAVES: usize = 60;
 
@@ -33,8 +45,18 @@ pub fn fields(def: &CheckDef, model: &Model) -> Vec<Field> {
     let text = |key: &str| def.values.get(key).map_or("", String::as_str);
     let mut f = vec![
         Field::choice("Panel", "plate", "Plate type", MATERIALS),
-        Field::number("Panel", "a", "Length a along panel x (blank: from the elements)", ""),
-        Field::number("Panel", "b", "Width b along panel y (blank: from the elements)", ""),
+        Field::number(
+            "Panel",
+            "a",
+            "Length a along panel x (blank: from the elements)",
+            "",
+        ),
+        Field::number(
+            "Panel",
+            "b",
+            "Width b along panel y (blank: from the elements)",
+            "",
+        ),
         Field::number("Panel", "angle", "Panel x from element x (deg)", "0"),
         Field::choice("Edges", "edge_x0", "Edge x = 0", EDGES),
         Field::choice("Edges", "edge_x1", "Edge x = a", EDGES),
@@ -53,22 +75,62 @@ pub fn fields(def: &CheckDef, model: &Model) -> Vec<Field> {
             field.from_model = v.map(num);
             f.push(field);
         }
-        f.push(Field::choice("Plasticity", "reduction", "Plasticity reduction", REDUCTIONS));
+        f.push(Field::choice(
+            "Plasticity",
+            "reduction",
+            "Plasticity reduction",
+            REDUCTIONS,
+        ));
         if !matches!(text("reduction"), "" | "None (elastic)") {
-            f.push(Field::number("Plasticity", "yield", "Compressive yield strength", ""));
-            f.push(Field::number("Plasticity", "ro_n", "Ramberg-Osgood exponent n", ""));
+            f.push(Field::number(
+                "Plasticity",
+                "yield",
+                "Compressive yield strength",
+                "",
+            ));
+            f.push(Field::number(
+                "Plasticity",
+                "ro_n",
+                "Ramberg-Osgood exponent n",
+                "",
+            ));
         }
-        f.push(Field::number("In-plane bending", "bending_stress", "In-plane bending stress (blank: none)", ""));
+        f.push(Field::number(
+            "In-plane bending",
+            "bending_stress",
+            "In-plane bending stress (blank: none)",
+            "",
+        ));
         if !text("bending_stress").is_empty() {
             let k = mp::BENDING_K_SIMPLY_SUPPORTED.to_string();
-            f.push(Field::number("In-plane bending", "bending_k", "Bending buckling coefficient on b", k));
+            f.push(Field::number(
+                "In-plane bending",
+                "bending_k",
+                "Bending buckling coefficient on b",
+                k,
+            ));
             let q = mp::PlateInteraction::default().bending.to_string();
-            f.push(Field::number("In-plane bending", "q", "Interaction exponent on bending", q));
+            f.push(Field::number(
+                "In-plane bending",
+                "q",
+                "Interaction exponent on bending",
+                q,
+            ));
         }
     }
     f.extend([
-        Field::number("Interaction", "p", "Exponent on compression", mp::PlateInteraction::default().compression.to_string()),
-        Field::number("Interaction", "r", "Exponent on shear", mp::PlateInteraction::default().shear.to_string()),
+        Field::number(
+            "Interaction",
+            "p",
+            "Exponent on compression",
+            mp::PlateInteraction::default().compression.to_string(),
+        ),
+        Field::number(
+            "Interaction",
+            "r",
+            "Exponent on shear",
+            mp::PlateInteraction::default().shear.to_string(),
+        ),
         Field::number("Factors", "fs", "Factor of safety", ""),
         Field::number("Factors", "fitting", "Fitting factor", ""),
     ]);
@@ -86,7 +148,12 @@ fn panel_elements(def: &CheckDef, model: &Model) -> Result<BTreeSet<Id>, String>
     let Picked { elements, .. } = def.selection.resolve(model)?;
     let shells: BTreeSet<Id> = elements
         .into_iter()
-        .filter(|e| model.elements.get(e).is_some_and(|e| e.kind.shape() == Shape::Surface))
+        .filter(|e| {
+            model
+                .elements
+                .get(e)
+                .is_some_and(|e| e.kind.shape() == Shape::Surface)
+        })
         .collect();
     if shells.is_empty() {
         return Err("the panel selection holds no shell elements".into());
@@ -98,21 +165,30 @@ fn panel_elements(def: &CheckDef, model: &Model) -> Result<BTreeSet<Id>, String>
 fn section(def: &CheckDef, model: &Model) -> Result<Section, String> {
     let mut found: BTreeSet<(u64, u64, u64)> = BTreeSet::new();
     for id in panel_elements(def, model)? {
-        let Some(PropertyData::Shell { mid, thickness, .. }) =
-            model.elements.get(&id).and_then(|e| model.properties.get(&e.pid)).map(|p| &p.data)
+        let Some(PropertyData::Shell { mid, thickness, .. }) = model
+            .elements
+            .get(&id)
+            .and_then(|e| model.properties.get(&e.pid))
+            .map(|p| &p.data)
         else {
             return Ok(Section::default());
         };
-        let Some(c) = model.materials.get(mid).and_then(|m| m.data.isotropic_constants()) else {
+        let Some(c) = model
+            .materials
+            .get(mid)
+            .and_then(|m| m.data.isotropic_constants())
+        else {
             return Ok(Section::default());
         };
         found.insert((thickness.to_bits(), c.e.to_bits(), c.nu.to_bits()));
     }
     let mut it = found.into_iter();
     Ok(match (it.next(), it.next()) {
-        (Some((t, e, nu)), None) => {
-            Section { t: Some(f64::from_bits(t)), e: Some(f64::from_bits(e)), nu: Some(f64::from_bits(nu)) }
-        }
+        (Some((t, e, nu)), None) => Section {
+            t: Some(f64::from_bits(t)),
+            e: Some(f64::from_bits(e)),
+            nu: Some(f64::from_bits(nu)),
+        },
         _ => Section::default(),
     })
 }
@@ -165,7 +241,12 @@ pub fn prepare(def: &CheckDef, model: &Model, inputs: &Inputs) -> Result<Bucklin
     let mut warnings = BTreeSet::new();
     let mut frames = BTreeMap::new();
     for &id in &ids {
-        frames.insert(id, geometry.shell(element(model, id)?).map_err(|e| format!("element {id}: {e}"))?);
+        frames.insert(
+            id,
+            geometry
+                .shell(element(model, id)?)
+                .map_err(|e| format!("element {id}: {e}"))?,
+        );
     }
     let first = *frames.values().next().ok_or("the panel is empty")?;
     let angle = inputs.num("angle")?;
@@ -179,7 +260,9 @@ pub fn prepare(def: &CheckDef, model: &Model, inputs: &Inputs) -> Result<Bucklin
         );
     }
     if frames.values().any(|f| dot(f.z, first.z) < 0.0) {
-        return Err("the panel's element normals point both ways; its forces cannot be averaged".into());
+        return Err(
+            "the panel's element normals point both ways; its forces cannot be averaged".into(),
+        );
     }
 
     let (mut a, mut b) = (inputs.opt_positive("a")?, inputs.opt_positive("b")?);
@@ -197,9 +280,14 @@ pub fn prepare(def: &CheckDef, model: &Model, inputs: &Inputs) -> Result<Bucklin
         }
         a = a.or(Some(hi[0] - lo[0]));
         b = b.or(Some(hi[1] - lo[1]));
-        warnings.insert("Panel dimensions left blank were taken from the extent of the selected elements.".to_string());
+        warnings.insert(
+            "Panel dimensions left blank were taken from the extent of the selected elements."
+                .to_string(),
+        );
     }
-    let (Some(a), Some(b)) = (a, b) else { return Err("panel dimensions are missing".into()) };
+    let (Some(a), Some(b)) = (a, b) else {
+        return Err("panel dimensions are missing".into());
+    };
     if !(a > 0.0 && b > 0.0) {
         return Err("the panel has no size in one direction".into());
     }
@@ -212,15 +300,24 @@ pub fn prepare(def: &CheckDef, model: &Model, inputs: &Inputs) -> Result<Bucklin
     };
 
     let (stiffness, metal) = if inputs.text("plate") == MATERIALS[1] {
-        let pids: BTreeSet<Id> = ids.iter().filter_map(|e| model.elements.get(e)).map(|e| e.pid).collect();
+        let pids: BTreeSet<Id> = ids
+            .iter()
+            .filter_map(|e| model.elements.get(e))
+            .map(|e| e.pid)
+            .collect();
         let [pid] = pids.iter().copied().collect::<Vec<_>>()[..] else {
             return Err("a laminate panel needs one property over all its elements".into());
         };
-        let property = model.properties.get(&pid).ok_or_else(|| format!("property {pid} is missing"))?;
+        let property = model
+            .properties
+            .get(&pid)
+            .ok_or_else(|| format!("property {pid} is missing"))?;
         let materials = |mid: Id| model.materials.get(&mid).map(|m| &m.data);
-        let lam = laminate_from_property(&property.data, materials, &Default::default()).map_err(|e| e.to_string())?;
+        let lam = laminate_from_property(&property.data, materials, &Default::default())
+            .map_err(|e| e.to_string())?;
         // Reduced bending stiffness D - B A^-1 B, which is the inverse of the d block.
-        let d = invert3(lam.compliance.d).ok_or("the laminate bending stiffness cannot be inverted")?;
+        let d =
+            invert3(lam.compliance.d).ok_or("the laminate bending stiffness cannot be inverted")?;
         if lam.engineering_constants().is_ok_and(|c| !c.symmetric) {
             warnings.insert("The laminate is not symmetric: buckling uses the reduced stiffness D - B A^-1 B, an approximation.".into());
         }
@@ -241,7 +338,10 @@ pub fn prepare(def: &CheckDef, model: &Model, inputs: &Inputs) -> Result<Bucklin
         let get = |key: &str, from_model: Option<f64>| -> Result<f64, String> {
             match inputs.opt_positive(key)?.or(from_model) {
                 Some(v) => Ok(v),
-                None => Err(format!("{} is required: the panel's properties do not give one value", inputs.label(key))),
+                None => Err(format!(
+                    "{} is required: the panel's properties do not give one value",
+                    inputs.label(key)
+                )),
             }
         };
         let t = get("t", found.t)?;
@@ -249,7 +349,12 @@ pub fn prepare(def: &CheckDef, model: &Model, inputs: &Inputs) -> Result<Bucklin
         let nu = match inputs.opt("nu")?.or(found.nu) {
             Some(v) if v > -1.0 && v < 0.5 + 1e-9 => v,
             Some(_) => return Err("Poisson's ratio must be between -1 and 0.5".into()),
-            None => return Err("Poisson's ratio is required: the panel's properties do not give one value".into()),
+            None => {
+                return Err(
+                    "Poisson's ratio is required: the panel's properties do not give one value"
+                        .into(),
+                )
+            }
         };
         let reduction = match inputs.text("reduction") {
             x if x == REDUCTIONS[1] => Some(PlasticityReduction::LongPlateSimplySupported),
@@ -262,7 +367,9 @@ pub fn prepare(def: &CheckDef, model: &Model, inputs: &Inputs) -> Result<Bucklin
         };
         let plasticity = match reduction {
             Some(reduction) => {
-                let curve = RambergOsgood::new(e, inputs.positive("yield")?, inputs.positive("ro_n")?).map_err(|e| e.to_string())?;
+                let curve =
+                    RambergOsgood::new(e, inputs.positive("yield")?, inputs.positive("ro_n")?)
+                        .map_err(|e| e.to_string())?;
                 Some(Plasticity::new(curve, reduction))
             }
             None => None,
@@ -272,7 +379,15 @@ pub fn prepare(def: &CheckDef, model: &Model, inputs: &Inputs) -> Result<Bucklin
             None => None,
         };
         let d = e * t.powi(3) / (12.0 * (1.0 - nu * nu));
-        (Stiffness::isotropic(d, nu), Some(Metal { t, mat: mp::PlateMaterial { e, nu }, plasticity, bending }))
+        (
+            Stiffness::isotropic(d, nu),
+            Some(Metal {
+                t,
+                mat: mp::PlateMaterial { e, nu },
+                plasticity,
+                bending,
+            }),
+        )
     };
 
     let fs = inputs.positive("fs")?;
@@ -315,7 +430,10 @@ fn angle_between(
             Some(f) => {
                 let d = (turn - f + 180.0).rem_euclid(360.0) - 180.0;
                 if d.abs() > 1.0 {
-                    return Err("the material axes of the panel's elements differ by more than 1 degree".into());
+                    return Err(
+                        "the material axes of the panel's elements differ by more than 1 degree"
+                            .into(),
+                    );
                 }
             }
         }
@@ -330,8 +448,16 @@ fn rotate(d: Stiffness, angle: f64) -> Stiffness {
         return clean(d);
     }
     // Curvature transformation; stiffness follows by congruence.
-    let t = [[c * c, s * s, -c * s], [s * s, c * c, c * s], [2.0 * c * s, -2.0 * c * s, c * c - s * s]];
-    let m = [[d.d11, d.d12, d.d16], [d.d12, d.d22, d.d26], [d.d16, d.d26, d.d66]];
+    let t = [
+        [c * c, s * s, -c * s],
+        [s * s, c * c, c * s],
+        [2.0 * c * s, -2.0 * c * s, c * c - s * s],
+    ];
+    let m = [
+        [d.d11, d.d12, d.d16],
+        [d.d12, d.d22, d.d26],
+        [d.d16, d.d26, d.d66],
+    ];
     let out = |i: usize, j: usize| {
         let mut v = 0.0;
         for k in 0..3 {
@@ -341,7 +467,14 @@ fn rotate(d: Stiffness, angle: f64) -> Stiffness {
         }
         v
     };
-    clean(Stiffness { d11: out(0, 0), d12: out(0, 1), d22: out(1, 1), d66: out(2, 2), d16: out(0, 2), d26: out(1, 2) })
+    clean(Stiffness {
+        d11: out(0, 0),
+        d12: out(0, 1),
+        d22: out(1, 1),
+        d66: out(2, 2),
+        d16: out(0, 2),
+        d26: out(1, 2),
+    })
 }
 
 /// Drops coupling terms that are only rounding.
@@ -363,23 +496,34 @@ fn invert3(m: [[f64; 3]; 3]) -> Option<[[f64; 3]; 3]> {
         m[a][c] * m[b][d] - m[a][d] * m[b][c]
     };
     let det: f64 = (0..3).map(|j| m[0][j] * cof(0, j)).sum();
-    (det != 0.0 && det.is_finite()).then(|| std::array::from_fn(|i| std::array::from_fn(|j| cof(j, i) / det)))
+    (det != 0.0 && det.is_finite())
+        .then(|| std::array::from_fn(|i| std::array::from_fn(|j| cof(j, i) / det)))
 }
 
 impl Buckling {
     /// Critical load of the given unit loading by Rayleigh-Ritz; `None` when
     /// these loads cannot buckle the plate.
     fn ritz(&self, loads: ritz::PanelLoads) -> Result<Option<f64>, String> {
-        let plate = Plate { a: self.a, b: self.b, stiffness: self.stiffness };
-        let r = ritz::buckling(&plate, &self.edges, &loads, &ritz::RitzOptions::default()).map_err(|e| e.to_string())?;
+        let plate = Plate {
+            a: self.a,
+            b: self.b,
+            stiffness: self.stiffness,
+        };
+        let r = ritz::buckling(&plate, &self.edges, &loads, &ritz::RitzOptions::default())
+            .map_err(|e| e.to_string())?;
         Ok(r.load_factor)
     }
 
     /// Compression and shear panel loads to the interaction and the margin.
     /// `n` is Nx, Ny (compression positive) and Nxy.
+    #[allow(clippy::neg_cmp_op_on_partial_ord)] // `!(x > 0.0)` also rejects NaN
     fn solve(&mut self, n: [f64; 3], t: &mut Trail) -> Result<Eval, String> {
         let [nx, ny, nxy] = n;
-        let plate = Plate { a: self.a, b: self.b, stiffness: self.stiffness };
+        let plate = Plate {
+            a: self.a,
+            b: self.b,
+            stiffness: self.stiffness,
+        };
         let e = self.edges;
         let simple = e == ritz::Edges::all(ritz::Edge::Simple);
         let orthotropic = self.stiffness.d16 == 0.0 && self.stiffness.d26 == 0.0;
@@ -389,10 +533,22 @@ impl Buckling {
         let mut rc = 0.0;
         if nx > 0.0 || ny > 0.0 {
             let lambda = if simple && orthotropic {
-                t.text("Compression method", "Simply supported closed form (sf-panels)");
-                biaxial_compression(&plate, nx, ny, HALF_WAVES).map_err(|e| e.to_string())?.load_factor
-            } else if metallic && ny <= 0.0 && e.x0 == ritz::Edge::Simple && e.x1 == ritz::Edge::Simple {
-                t.text("Compression method", "Levy solution coefficient (sf-metallic)");
+                t.text(
+                    "Compression method",
+                    "Simply supported closed form (sf-panels)",
+                );
+                biaxial_compression(&plate, nx, ny, HALF_WAVES)
+                    .map_err(|e| e.to_string())?
+                    .load_factor
+            } else if metallic
+                && ny <= 0.0
+                && e.x0 == ritz::Edge::Simple
+                && e.x1 == ritz::Edge::Simple
+            {
+                t.text(
+                    "Compression method",
+                    "Levy solution coefficient (sf-metallic)",
+                );
                 let k = mp::compression_coefficient(
                     self.a,
                     self.b,
@@ -402,8 +558,15 @@ impl Buckling {
                 .map_err(|e| e.to_string())?;
                 t.num("Compression coefficient k on b", k.k);
                 Some(k.k * PI * PI * self.stiffness.d11 / (self.b * self.b) / nx)
-            } else if metallic && nx <= 0.0 && e.y0 == ritz::Edge::Simple && e.y1 == ritz::Edge::Simple {
-                t.text("Compression method", "Levy solution coefficient (sf-metallic), loaded along y");
+            } else if metallic
+                && nx <= 0.0
+                && e.y0 == ritz::Edge::Simple
+                && e.y1 == ritz::Edge::Simple
+            {
+                t.text(
+                    "Compression method",
+                    "Levy solution coefficient (sf-metallic), loaded along y",
+                );
                 let k = mp::compression_coefficient(
                     self.b,
                     self.a,
@@ -431,16 +594,28 @@ impl Buckling {
         if nxy != 0.0 {
             let all_clamped = e == ritz::Edges::all(ritz::Edge::Clamped);
             let critical = if metallic && (simple || all_clamped) {
-                let c = if simple { mp::ShearCoefficients::simply_supported() } else { mp::ShearCoefficients::clamped() };
+                let c = if simple {
+                    mp::ShearCoefficients::simply_supported()
+                } else {
+                    mp::ShearCoefficients::clamped()
+                };
                 let ks = c.k(self.a, self.b).map_err(|e| e.to_string())?;
                 let short = self.a.min(self.b);
-                t.text("Shear method", "ks = constant + term (short/long)^2 (sf-metallic)");
+                t.text(
+                    "Shear method",
+                    "ks = constant + term (short/long)^2 (sf-metallic)",
+                );
                 t.num("Shear coefficient ks on the short side", ks);
                 Some(ks * PI * PI * self.stiffness.d11 / (short * short))
             } else {
                 t.text("Shear method", "Rayleigh-Ritz (sf-panels)");
                 self.warnings.insert(RITZ_NOTE.to_string());
-                self.ritz(ritz::PanelLoads { nx: 0.0, ny: 0.0, nxy: nxy.abs() })?.map(|l| l * nxy.abs())
+                self.ritz(ritz::PanelLoads {
+                    nx: 0.0,
+                    ny: 0.0,
+                    nxy: nxy.abs(),
+                })?
+                .map(|l| l * nxy.abs())
             };
             if let Some(c) = critical {
                 rs = nxy.abs() / c;
@@ -455,24 +630,29 @@ impl Buckling {
             // Plasticity: each elastic ratio is re-expressed as a coefficient and reduced.
             if let Some(p) = &m.plasticity {
                 let side = self.b;
-                let scale = PI * PI * m.mat.e / (12.0 * (1.0 - m.mat.nu * m.mat.nu)) * (thickness / side).powi(2);
+                let scale = PI * PI * m.mat.e / (12.0 * (1.0 - m.mat.nu * m.mat.nu))
+                    * (thickness / side).powi(2);
                 if rc > 0.0 {
                     let applied = nx.max(ny) / thickness;
                     let k = applied / rc / scale;
-                    let r = mp::buckling_stress(k, side, thickness, m.mat, Some(p), None).map_err(|e| e.to_string())?;
+                    let r = mp::buckling_stress(k, side, thickness, m.mat, Some(p), None)
+                        .map_err(|e| e.to_string())?;
                     t.num("Compression plasticity factor eta", r.eta);
                     rc = applied / r.stress;
                 }
                 if rs > 0.0 {
                     let applied = nxy.abs() / thickness;
                     let k = applied / rs / scale;
-                    let r = mp::shear_buckling_stress(k, side, thickness, m.mat, Some(p), None).map_err(|e| e.to_string())?;
+                    let r = mp::shear_buckling_stress(k, side, thickness, m.mat, Some(p), None)
+                        .map_err(|e| e.to_string())?;
                     t.num("Shear plasticity factor eta", r.eta);
                     rs = applied / r.stress;
                 }
             }
             if let Some((f, k, exponent)) = m.bending {
-                let r = mp::buckling_stress(k, self.b, thickness, m.mat, m.plasticity.as_ref(), None).map_err(|e| e.to_string())?;
+                let r =
+                    mp::buckling_stress(k, self.b, thickness, m.mat, m.plasticity.as_ref(), None)
+                        .map_err(|e| e.to_string())?;
                 t.num("Critical in-plane bending stress", r.stress);
                 rb = f / r.stress;
                 q = exponent;
@@ -497,14 +677,36 @@ impl Buckling {
         t.num("Factor of safety x fitting factor", self.factor);
         let margin = margin_of(ratio, self.factor);
         t.num("Margin of safety", margin);
-        let largest = [(rc, "Compression buckling"), (rs, "Shear buckling"), (rb, "Bending buckling")]
-            .into_iter()
-            .fold((0.0, "No compression or shear"), |best, x| if x.0 > best.0 { x } else { best });
+        let largest = [
+            (rc, "Compression buckling"),
+            (rs, "Shear buckling"),
+            (rb, "Bending buckling"),
+        ]
+        .into_iter()
+        .fold((0.0, "No compression or shear"), |best, x| {
+            if x.0 > best.0 {
+                x
+            } else {
+                best
+            }
+        });
         let combined = [rc, rs, rb].iter().filter(|r| **r > 0.0).count() > 1;
-        let mode = if combined && largest.0 < 0.9 * i.value { "Combined buckling" } else { largest.1 };
-        Ok(Eval { margin, ratio, index: i.value, ply: 0, mode, place: "Panel" })
+        let mode = if combined && largest.0 < 0.9 * i.value {
+            "Combined buckling"
+        } else {
+            largest.1
+        };
+        Ok(Eval {
+            margin,
+            ratio,
+            index: i.value,
+            ply: 0,
+            mode,
+            place: "Panel",
+        })
     }
 
+    #[allow(clippy::neg_cmp_op_on_partial_ord)] // `!(x > 0.0)` also rejects NaN
     fn panel(&mut self, set: u32, r: &ResultSet) -> Result<(Eval, Trail), String> {
         let mut trail = Trail::default();
         let mut sum = [0.0; 3];
@@ -536,10 +738,16 @@ impl Buckling {
         trail.list("Panel y direction", &self.panel_y);
         trail.text(
             "Edges x=0, x=a, y=0, y=b",
-            format!("{:?}, {:?}, {:?}, {:?}", self.edges.x0, self.edges.x1, self.edges.y0, self.edges.y1),
+            format!(
+                "{:?}, {:?}, {:?}, {:?}",
+                self.edges.x0, self.edges.x1, self.edges.y0, self.edges.y1
+            ),
         );
         let d = self.stiffness;
-        trail.list("D11, D12, D22, D66, D16, D26", &[d.d11, d.d12, d.d22, d.d66, d.d16, d.d26]);
+        trail.list(
+            "D11, D12, D22, D66, D16, D26",
+            &[d.d11, d.d12, d.d22, d.d66, d.d16, d.d26],
+        );
         if let Some(m) = &self.metal {
             trail.num("Thickness", m.t);
             trail.num("Young's modulus", m.mat.e);
@@ -566,8 +774,19 @@ impl Evaluator for Buckling {
         Ok((Location::Element, self.elements.clone()))
     }
 
-    fn eval(&mut self, set: u32, _r: &ResultSet, _id: Id, trail: Option<&mut Trail>) -> Result<Eval, String> {
-        let (eval, working) = self.cache.get(&set).ok_or("the output set was not prepared")?.as_ref().map_err(Clone::clone)?;
+    fn eval(
+        &mut self,
+        set: u32,
+        _r: &ResultSet,
+        _id: Id,
+        trail: Option<&mut Trail>,
+    ) -> Result<Eval, String> {
+        let (eval, working) = self
+            .cache
+            .get(&set)
+            .ok_or("the output set was not prepared")?
+            .as_ref()
+            .map_err(Clone::clone)?;
         if let Some(t) = trail {
             t.0.clone_from(&working.0);
         }

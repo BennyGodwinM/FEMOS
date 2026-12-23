@@ -54,5 +54,7 @@ pub(crate) fn largest_eigenvalue(mut a: Vec<f64>, n: usize) -> f64 {
             }
         }
     }
-    (0..n).map(|i| a[i * n + i]).fold(f64::NEG_INFINITY, f64::max)
+    (0..n)
+        .map(|i| a[i * n + i])
+        .fold(f64::NEG_INFINITY, f64::max)
 }

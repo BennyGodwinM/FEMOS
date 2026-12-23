@@ -104,8 +104,8 @@ impl RambergOsgood {
     }
 
     fn tangent(&self, s: f64) -> f64 {
-        let slope = self.offset * self.n / self.yield_stress
-            * (s / self.yield_stress).powf(self.n - 1.0);
+        let slope =
+            self.offset * self.n / self.yield_stress * (s / self.yield_stress).powf(self.n - 1.0);
         1.0 / (1.0 / self.e + slope)
     }
 
@@ -214,7 +214,9 @@ impl StressStrain for ElasticPlastic {
     fn stress_at(&self, strain: f64) -> Result<f64, MetallicError> {
         self.validate()?;
         finite("strain", strain)?;
-        Ok((self.e * strain.abs()).min(self.yield_stress).copysign(strain))
+        Ok((self.e * strain.abs())
+            .min(self.yield_stress)
+            .copysign(strain))
     }
 
     fn stress_moment(&self, strain: f64) -> Result<f64, MetallicError> {
@@ -222,8 +224,7 @@ impl StressStrain for ElasticPlastic {
         non_negative("strain", strain)?;
         let ey = self.yield_stress / self.e;
         let el = strain.min(ey);
-        Ok(self.e * el.powi(3) / 3.0
-            + self.yield_stress * (strain * strain - el * el) / 2.0)
+        Ok(self.e * el.powi(3) / 3.0 + self.yield_stress * (strain * strain - el * el) / 2.0)
     }
 }
 

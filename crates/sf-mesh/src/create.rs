@@ -15,17 +15,42 @@ pub fn node(model: &mut Model, cs: Id, xyz: V3, out_cs: Id, rules: &IdRules) -> 
         return invalid("the coordinates must be numbers");
     }
     let id = Alloc::new(&model.nodes, rules.node, "node").take(&model.nodes)?;
-    model.nodes.insert(id, Node { id, cs, xyz, out_cs, permanent_spc: Dofs::NONE });
-    Ok(Report { created_nodes: vec![id], ..Report::default() })
+    model.nodes.insert(
+        id,
+        Node {
+            id,
+            cs,
+            xyz,
+            out_cs,
+            permanent_spc: Dofs::NONE,
+        },
+    );
+    Ok(Report {
+        created_nodes: vec![id],
+        ..Report::default()
+    })
 }
 
-fn add_points(model: &mut Model, geo: &Geo, points: &[V3], cs: Id, out_cs: Id, rules: &IdRules) -> Result<Report> {
+fn add_points(
+    model: &mut Model,
+    geo: &Geo,
+    points: &[V3],
+    cs: Id,
+    out_cs: Id,
+    rules: &IdRules,
+) -> Result<Report> {
     let mut ids = Alloc::new(&model.nodes, rules.node, "node");
     ids.room(&model.nodes, points.len() as u64)?;
     let mut made = Vec::with_capacity(points.len());
     for &p in points {
         let id = ids.take(&model.nodes)?;
-        made.push(Node { id, cs, xyz: geo.local_of(cs, p)?, out_cs, permanent_spc: Dofs::NONE });
+        made.push(Node {
+            id,
+            cs,
+            xyz: geo.local_of(cs, p)?,
+            out_cs,
+            permanent_spc: Dofs::NONE,
+        });
     }
     let mut report = Report::default();
     for n in made {
@@ -36,20 +61,42 @@ fn add_points(model: &mut Model, geo: &Geo, points: &[V3], cs: Id, out_cs: Id, r
 }
 
 /// The interior nodes that divide the straight line between two nodes.
-pub fn nodes_between(model: &mut Model, a: Id, b: Id, divisions: u32, bias: f64, rules: &IdRules) -> Result<Report> {
+pub fn nodes_between(
+    model: &mut Model,
+    a: Id,
+    b: Id,
+    divisions: u32,
+    bias: f64,
+    rules: &IdRules,
+) -> Result<Report> {
     let geo = Geo::new(model);
     let (pa, pb) = (geo.pos(model, a)?, geo.pos(model, b)?);
     if divisions < 2 {
         return invalid("two or more divisions are needed to create nodes in between");
     }
     if dist(pa, pb) == 0.0 {
-        return Err(MeshError::Degenerate(format!("nodes {a} and {b} are at the same place")));
+        return Err(MeshError::Degenerate(format!(
+            "nodes {a} and {b} are at the same place"
+        )));
     }
     let at = stations(divisions, bias)?;
-    let points: Vec<V3> = at.iter().skip(1).take(divisions as usize - 1).map(|&t| lerp(pa, pb, t)).collect();
+    let points: Vec<V3> = at
+        .iter()
+        .skip(1)
+        .take(divisions as usize - 1)
+        .map(|&t| lerp(pa, pb, t))
+        .collect();
     let (cs, out) = model.nodes.get(&a).map_or((0, 0), |n| (n.cs, n.out_cs));
     // A straight line stays straight in a curved system only through basic.
-    let cs = if model.coord_systems.get(&cs).is_some_and(|c| c.kind != CoordKind::Rectangular) { 0 } else { cs };
+    let cs = if model
+        .coord_systems
+        .get(&cs)
+        .is_some_and(|c| c.kind != CoordKind::Rectangular)
+    {
+        0
+    } else {
+        cs
+    };
     add_points(model, &geo, &points, cs, out, rules)
 }
 
@@ -74,7 +121,9 @@ pub fn nodes_on_line(
     let (a, b) = (geo.to_basic(cs, start)?, geo.to_basic(cs, end)?);
     let length = dist(a, b);
     if !(length.is_finite() && length > 0.0) {
-        return Err(MeshError::Degenerate("the two ends of the line are at the same place".into()));
+        return Err(MeshError::Degenerate(
+            "the two ends of the line are at the same place".into(),
+        ));
     }
     let at = stations(count - 1, bias)?;
     let points: Vec<V3> = at.iter().map(|&t| lerp(a, b, t)).collect();
@@ -123,7 +172,9 @@ pub fn property_fits(kind: ElementKind, data: &PropertyData) -> bool {
         P::Rod { .. } => kind == K::Rod,
         P::Bar { .. } => matches!(kind, K::Bar | K::Beam),
         P::Beam { .. } => kind == K::Beam,
-        P::Shell { .. } | P::Laminate { .. } => matches!(kind, K::Tria3 | K::Quad4 | K::Tria6 | K::Quad8),
+        P::Shell { .. } | P::Laminate { .. } => {
+            matches!(kind, K::Tria3 | K::Quad4 | K::Tria6 | K::Quad8)
+        }
         P::Solid { .. } => kind.shape() == Shape::Solid,
         P::Shear { .. } => kind == K::Shear,
         P::Spring { .. } => kind == K::Spring,
@@ -154,8 +205,16 @@ pub fn default_extra(kind: ElementKind, new: &NewElement) -> ElementExtra {
             ge: 0.0,
             s: 0.0,
         },
-        K::Mass => ElementExtra::Mass { cs: 0, mass: new.mass, offset: [0.0; 3], inertia: [0.0; 6] },
-        K::Rigid => ElementExtra::Rigid { dependent_dofs: new.dofs, alpha: 0.0 },
+        K::Mass => ElementExtra::Mass {
+            cs: 0,
+            mass: new.mass,
+            offset: [0.0; 3],
+            inertia: [0.0; 6],
+        },
+        K::Rigid => ElementExtra::Rigid {
+            dependent_dofs: new.dofs,
+            alpha: 0.0,
+        },
         K::Interp => ElementExtra::Interp {
             ref_dofs: new.dofs,
             terms: vec![InterpTerm {
@@ -181,8 +240,13 @@ pub fn element(model: &mut Model, new: &NewElement, rules: &IdRules) -> Result<R
         },
     };
     if !fits {
-        let wanted = kind.node_count().map_or_else(|| "a different number of".to_string(), |c| c.to_string());
-        return invalid(format!("a {} element needs {wanted} nodes, {n} were given", kind.name()));
+        let wanted = kind
+            .node_count()
+            .map_or_else(|| "a different number of".to_string(), |c| c.to_string());
+        return invalid(format!(
+            "a {} element needs {wanted} nodes, {n} were given",
+            kind.name()
+        ));
     }
     let geo = Geo::new(model);
     let points = geo.points(model, &new.nodes)?;
@@ -193,14 +257,24 @@ pub fn element(model: &mut Model, new: &NewElement, rules: &IdRules) -> Result<R
     if !(1..=6).contains(&new.spring_dof) {
         return invalid("the spring degree of freedom must be 1 to 6");
     }
-    if !(new.mass.is_finite() && new.stiffness.is_finite() && new.orient.iter().all(|v| v.is_finite())) {
+    if !(new.mass.is_finite()
+        && new.stiffness.is_finite()
+        && new.orient.iter().all(|v| v.is_finite()))
+    {
         return invalid("the element values must be numbers");
     }
     let mut report = Report::default();
     if new.pid != 0 {
-        let p = model.properties.get(&new.pid).ok_or(MeshError::Missing("property", new.pid))?;
+        let p = model
+            .properties
+            .get(&new.pid)
+            .ok_or(MeshError::Missing("property", new.pid))?;
         if !property_fits(kind, &p.data) {
-            return invalid(format!("property {} is not of a type a {} element can use", new.pid, kind.name()));
+            return invalid(format!(
+                "property {} is not of a type a {} element can use",
+                new.pid,
+                kind.name()
+            ));
         }
     } else if !matches!(kind, K::Mass | K::Rigid | K::Interp | K::Spring) {
         report.warn("The new element has no property yet.");
@@ -210,17 +284,28 @@ pub fn element(model: &mut Model, new: &NewElement, rules: &IdRules) -> Result<R
             let report_q = crate::quality::element_quality(kind, &points);
             if report_q.is_none_or(|q| q.jacobian.is_none_or(|j| j <= 0.0)) {
                 return Err(MeshError::Degenerate(
-                    "these nodes make a flat, twisted or inside-out element; check the pick order".into(),
+                    "these nodes make a flat, twisted or inside-out element; check the pick order"
+                        .into(),
                 ));
             }
         }
         Shape::Line if matches!(kind, K::Rod | K::Bar | K::Beam) => {
-            let (Some(&a), Some(&b)) = (points.first(), points.get(1)) else { return invalid("two nodes are needed") };
-            let axis = unit(sub(b, a))
-                .ok_or_else(|| MeshError::Degenerate("the two end nodes are at the same place".into()))?;
+            let (Some(&a), Some(&b)) = (points.first(), points.get(1)) else {
+                return invalid("two nodes are needed");
+            };
+            let axis = unit(sub(b, a)).ok_or_else(|| {
+                MeshError::Degenerate("the two end nodes are at the same place".into())
+            })?;
             if kind != K::Rod {
-                let out = new.nodes.first().and_then(|i| model.nodes.get(i)).map_or(0, |n| n.out_cs);
-                let v = geo.frames.vector_to_basic(out, a, new.orient).and_then(unit);
+                let out = new
+                    .nodes
+                    .first()
+                    .and_then(|i| model.nodes.get(i))
+                    .map_or(0, |n| n.out_cs);
+                let v = geo
+                    .frames
+                    .vector_to_basic(out, a, new.orient)
+                    .and_then(unit);
                 if v.is_none_or(|v| norm(cross(v, axis)) < 1e-6) {
                     return Err(MeshError::Degenerate(
                         "the orientation vector is zero or along the element".into(),
@@ -231,7 +316,13 @@ pub fn element(model: &mut Model, new: &NewElement, rules: &IdRules) -> Result<R
         _ => {}
     }
     let id = Alloc::new(&model.elements, rules.element, "element").take(&model.elements)?;
-    let e = Element { id, kind, pid: new.pid, nodes: new.nodes.clone(), extra: default_extra(kind, new) };
+    let e = Element {
+        id,
+        kind,
+        pid: new.pid,
+        nodes: new.nodes.clone(),
+        extra: default_extra(kind, new),
+    };
     model.elements.insert(id, e);
     report.created_elements.push(id);
     Ok(report)

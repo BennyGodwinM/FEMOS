@@ -28,7 +28,11 @@ fn one_line(s: &str) -> String {
     s.replace(['\r', '\n'], " ")
 }
 
-pub(crate) fn write(model: &Model, analysis: Option<&Analysis>, opts: &Options) -> Result<Written, Error> {
+pub(crate) fn write(
+    model: &Model,
+    analysis: Option<&Analysis>,
+    opts: &Options,
+) -> Result<Written, Error> {
     write_solution(model, analysis, opts, None)
 }
 
@@ -39,10 +43,26 @@ pub(crate) fn write_solution(
     buckling_method: Option<&str>,
 ) -> Result<Written, Error> {
     let traits = flavor::traits(opts.flavor);
-    let layout = Layout { format: opts.field, auto_large: opts.auto_large, named: traits.named_continuations, counter: 0 };
-    let mut w = Writer { model, opts, buckling_method, traits, layout, out: String::new(), warnings: Warnings::default() };
+    let layout = Layout {
+        format: opts.field,
+        auto_large: opts.auto_large,
+        named: traits.named_continuations,
+        counter: 0,
+    };
+    let mut w = Writer {
+        model,
+        opts,
+        buckling_method,
+        traits,
+        layout,
+        out: String::new(),
+        warnings: Warnings::default(),
+    };
     w.deck(analysis)?;
-    Ok(Written { text: w.out, warnings: w.warnings.finish() })
+    Ok(Written {
+        text: w.out,
+        warnings: w.warnings.finish(),
+    })
 }
 
 impl Writer<'_> {
@@ -60,7 +80,10 @@ impl Writer<'_> {
     /// Writes one bulk entry.
     fn emit(&mut self, entry: &Entry) -> Result<(), Error> {
         if self.traits.unknown_cards.contains(&entry.name) {
-            self.warnings.add(format!("{}: {} does not run this card, written unchanged", entry.name, self.traits.name));
+            self.warnings.add(format!(
+                "{}: {} does not run this card, written unchanged",
+                entry.name, self.traits.name
+            ));
         }
         self.layout.render(entry, &mut self.out)
     }
@@ -115,9 +138,16 @@ impl Writer<'_> {
     fn free_method_id(&self) -> Id {
         let mut used: Vec<Id> = Vec::new();
         let mut fields = deck::Fields::default();
-        for p in self.model.passthrough.iter().filter(|p| p.dialect == Dialect::Nastran) {
+        for p in self
+            .model
+            .passthrough
+            .iter()
+            .filter(|p| p.dialect == Dialect::Nastran)
+        {
             let lines = deck::from_text(&p.text);
-            let Ok(cards) = deck::cards(&lines) else { continue };
+            let Ok(cards) = deck::cards(&lines) else {
+                continue;
+            };
             for k in (0..cards.len()).filter(|&k| cards.name(k).starts_with("EIG")) {
                 cards.fields(k, &mut fields);
                 used.extend(fields.get(0).parse::<Id>().ok());
@@ -127,10 +157,17 @@ impl Writer<'_> {
     }
 
     fn executive(&mut self, a: &Analysis) -> Result<(), Error> {
-        let extra: Vec<&str> = a.extra_lines.iter().filter_map(|l| l.strip_prefix("EXEC:")).collect();
+        let extra: Vec<&str> = a
+            .extra_lines
+            .iter()
+            .filter_map(|l| l.strip_prefix("EXEC:"))
+            .collect();
         let has = |word: &str| {
             extra.iter().any(|l| {
-                l.trim().split([' ', '\t', ',']).next().is_some_and(|w| w.eq_ignore_ascii_case(word))
+                l.trim()
+                    .split([' ', '\t', ','])
+                    .next()
+                    .is_some_and(|w| w.eq_ignore_ascii_case(word))
             })
         };
         let (msc, rigid) = match a.kind {
@@ -179,7 +216,8 @@ impl Writer<'_> {
         let o = a.outputs;
         let strain = o.strain && self.traits.strain_output;
         if o.strain && !strain {
-            self.warnings.add("STRAIN output is not available in NASTRAN-95");
+            self.warnings
+                .add("STRAIN output is not available in NASTRAN-95");
         }
         let options = match self.opts.output_options.as_str() {
             "" => String::new(),
@@ -208,7 +246,13 @@ impl Writer<'_> {
             self.subcase(s, modes.then_some(method))?;
         }
         if buckling && !a.subcases.is_empty() {
-            let next = a.subcases.iter().map(|s| s.id).max().unwrap_or(0).saturating_add(1);
+            let next = a
+                .subcases
+                .iter()
+                .map(|s| s.id)
+                .max()
+                .unwrap_or(0)
+                .saturating_add(1);
             let first = a.subcases.first().cloned().unwrap_or_default();
             let eigen = Subcase {
                 id: next,
@@ -254,19 +298,35 @@ impl Writer<'_> {
             }
             self.emit(&e)?;
         }
-        let count_field = |count: u32| if count == 0 { F::Blank } else { F::I(i64::from(count)) };
+        let count_field = |count: u32| {
+            if count == 0 {
+                F::Blank
+            } else {
+                F::I(i64::from(count))
+            }
+        };
         match &a.kind {
-            AnalysisKind::Modes { count, f_min, f_max, method: how } => {
+            AnalysisKind::Modes {
+                count,
+                f_min,
+                f_max,
+                method: how,
+            } => {
                 let lanczos = how.is_empty() || how.eq_ignore_ascii_case("LANCZOS");
                 if lanczos && self.traits.lanczos {
                     let mut e = Entry::new("EIGRL");
-                    e.id(method).maybe_real(*f_min).maybe_real(*f_max).push(count_field(*count));
+                    e.id(method)
+                        .maybe_real(*f_min)
+                        .maybe_real(*f_max)
+                        .push(count_field(*count));
                     self.emit(&e)?;
                 } else {
                     let how = if self.traits.rigid_formats && lanczos {
-                        self.warnings.add("NASTRAN-95 has no Lanczos method: EIGR FEER written");
+                        self.warnings
+                            .add("NASTRAN-95 has no Lanczos method: EIGR FEER written");
                         if f_max.is_some() {
-                            self.warnings.add("EIGR FEER takes no upper frequency: check F1 / F2");
+                            self.warnings
+                                .add("EIGR FEER takes no upper frequency: check F1 / F2");
                         }
                         "FEER".to_string()
                     } else if how.is_empty() {
@@ -275,7 +335,12 @@ impl Writer<'_> {
                         how.to_ascii_uppercase()
                     };
                     let mut e = Entry::new("EIGR");
-                    e.id(method).text(&how).maybe_real(*f_min).maybe_real(*f_max).blanks(1).push(count_field(*count));
+                    e.id(method)
+                        .text(&how)
+                        .maybe_real(*f_min)
+                        .maybe_real(*f_max)
+                        .blanks(1)
+                        .push(count_field(*count));
                     if self.traits.rigid_formats {
                         e.new_line().text("MASS");
                     }
@@ -283,19 +348,29 @@ impl Writer<'_> {
                 }
             }
             AnalysisKind::Buckling { count } => {
-                let chosen = self.buckling_method.map(str::trim).filter(|m| !m.is_empty() && !m.eq_ignore_ascii_case("LANCZOS"));
+                let chosen = self
+                    .buckling_method
+                    .map(str::trim)
+                    .filter(|m| !m.is_empty() && !m.eq_ignore_ascii_case("LANCZOS"));
                 if let (Some(how), false) = (chosen, self.traits.rigid_formats) {
                     let mut e = Entry::new("EIGR");
-                    e.id(method).text(&how.to_ascii_uppercase()).blanks(3).push(count_field(*count));
+                    e.id(method)
+                        .text(&how.to_ascii_uppercase())
+                        .blanks(3)
+                        .push(count_field(*count));
                     self.emit(&e)?;
                 } else if self.traits.lanczos {
                     let mut e = Entry::new("EIGRL");
                     e.id(method).blanks(2).push(count_field(*count));
                     self.emit(&e)?;
                 } else {
-                    self.warnings.add("NASTRAN-95 buckling: EIGB FEER written, check its range fields");
+                    self.warnings
+                        .add("NASTRAN-95 buckling: EIGB FEER written, check its range fields");
                     let mut e = Entry::new("EIGB");
-                    e.id(method).text("FEER").blanks(3).push(count_field(*count));
+                    e.id(method)
+                        .text("FEER")
+                        .blanks(3)
+                        .push(count_field(*count));
                     e.new_line().text("MAX");
                     self.emit(&e)?;
                 }
@@ -308,14 +383,18 @@ impl Writer<'_> {
     fn groups(&mut self) {
         if !self.opts.comments {
             if !self.model.groups.is_empty() {
-                self.warnings.add("groups are stored in comments and comments are off: not written");
+                self.warnings
+                    .add("groups are stored in comments and comments are off: not written");
             }
             return;
         }
         let model = self.model;
         for (id, group) in &model.groups {
             self.comment(&format!("Stressfield Group {id} : {}", group.title));
-            for (kind, ids) in [("GroupNodes", &group.nodes), ("GroupElements", &group.elements)] {
+            for (kind, ids) in [
+                ("GroupNodes", &group.nodes),
+                ("GroupElements", &group.elements),
+            ] {
                 let ids: Vec<Id> = ids.iter().copied().collect();
                 let mut text = String::new();
                 let mut i = 0;

@@ -19,7 +19,10 @@ pub(crate) fn sub(a: &V3, b: &V3) -> V3 {
 
 /// Inverse of an N x N matrix. The matrix is first equilibrated by its
 /// diagonal so that blocks of very different magnitude (A and D) pivot well.
-pub(crate) fn invert<const N: usize>(m: &[[f64; N]; N], what: &str) -> Result<[[f64; N]; N], LamError> {
+pub(crate) fn invert<const N: usize>(
+    m: &[[f64; N]; N],
+    what: &str,
+) -> Result<[[f64; N]; N], LamError> {
     let singular = || LamError::Singular(what.to_string());
     let mut scale = [0.0; N];
     for i in 0..N {
@@ -29,8 +32,10 @@ pub(crate) fn invert<const N: usize>(m: &[[f64; N]; N], what: &str) -> Result<[[
         }
         scale[i] = 1.0 / d.sqrt();
     }
-    let mut a: [[f64; N]; N] = std::array::from_fn(|i| std::array::from_fn(|j| m[i][j] * scale[i] * scale[j]));
-    let mut inv: [[f64; N]; N] = std::array::from_fn(|i| std::array::from_fn(|j| if i == j { 1.0 } else { 0.0 }));
+    let mut a: [[f64; N]; N] =
+        std::array::from_fn(|i| std::array::from_fn(|j| m[i][j] * scale[i] * scale[j]));
+    let mut inv: [[f64; N]; N] =
+        std::array::from_fn(|i| std::array::from_fn(|j| if i == j { 1.0 } else { 0.0 }));
     for col in 0..N {
         let mut pivot = col;
         for row in col + 1..N {
@@ -59,5 +64,7 @@ pub(crate) fn invert<const N: usize>(m: &[[f64; N]; N], what: &str) -> Result<[[
             }
         }
     }
-    Ok(std::array::from_fn(|i| std::array::from_fn(|j| inv[i][j] * scale[i] * scale[j])))
+    Ok(std::array::from_fn(|i| {
+        std::array::from_fn(|j| inv[i][j] * scale[i] * scale[j])
+    }))
 }

@@ -12,7 +12,13 @@ pub(crate) type Column = BTreeMap<Id, f64>;
 
 pub(crate) fn vector(name: impl Into<String>, quantity: Quantity, column: Column) -> OutputVector {
     let (ids, values) = column.into_iter().unzip();
-    OutputVector { name: name.into(), quantity, location: Location::Node, ids, values }
+    OutputVector {
+        name: name.into(),
+        quantity,
+        location: Location::Node,
+        ids,
+        values,
+    }
 }
 
 /// What a result set was built from, needed to match `.dat` tables.
@@ -43,13 +49,26 @@ impl Forces {
             }
         }
         let known = map.values().any(|&b| b != 0);
-        Forces { constrained: known.then_some(map) }
+        Forces {
+            constrained: known.then_some(map),
+        }
     }
 
     pub fn names(&self) -> ([&'static str; 4], Quantity) {
         match self.constrained {
-            Some(_) => ([names::CF1, names::CF2, names::CF3, names::CF_TOTAL], Quantity::ConstraintForce),
-            None => (["T1 Nodal Force", "T2 Nodal Force", "T3 Nodal Force", "Total Nodal Force"], Quantity::Other),
+            Some(_) => (
+                [names::CF1, names::CF2, names::CF3, names::CF_TOTAL],
+                Quantity::ConstraintForce,
+            ),
+            None => (
+                [
+                    "T1 Nodal Force",
+                    "T2 Nodal Force",
+                    "T3 Nodal Force",
+                    "Total Nodal Force",
+                ],
+                Quantity::Other,
+            ),
         }
     }
 
@@ -68,11 +87,24 @@ impl Forces {
 }
 
 /// Three component vectors and their magnitude.
-pub(crate) fn triple(rows: &BTreeMap<Id, V3>, names: [&str; 4], quantity: Quantity) -> Vec<OutputVector> {
+pub(crate) fn triple(
+    rows: &BTreeMap<Id, V3>,
+    names: [&str; 4],
+    quantity: Quantity,
+) -> Vec<OutputVector> {
     let mut out: Vec<OutputVector> = (0..3)
-        .map(|k| vector(names[k], quantity, rows.iter().map(|(&i, v)| (i, v[k])).collect()))
+        .map(|k| {
+            vector(
+                names[k],
+                quantity,
+                rows.iter().map(|(&i, v)| (i, v[k])).collect(),
+            )
+        })
         .collect();
-    let total = rows.iter().map(|(&i, v)| (i, (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt())).collect();
+    let total = rows
+        .iter()
+        .map(|(&i, v)| (i, (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()))
+        .collect();
     out.push(vector(names[3], quantity, total));
     out
 }
@@ -94,7 +126,13 @@ pub(crate) struct Builder<'a> {
 }
 
 impl<'a> Builder<'a> {
-    pub fn new(frd: &'a Frd, model: Option<&'a Model>, map: Map, forces: &'a Forces, section_forces: bool) -> Self {
+    pub fn new(
+        frd: &'a Frd,
+        model: Option<&'a Model>,
+        map: Map,
+        forces: &'a Forces,
+        section_forces: bool,
+    ) -> Self {
         let mut b = Builder {
             frd,
             model,
@@ -113,7 +151,13 @@ impl<'a> Builder<'a> {
                 11 | 12 => &mut b.line,
                 _ => &mut b.solid,
             };
-            into.extend(element.nodes.iter().copied().filter(|n| !b.map.contains_key(n)));
+            into.extend(
+                element
+                    .nodes
+                    .iter()
+                    .copied()
+                    .filter(|n| !b.map.contains_key(n)),
+            );
         }
         // Nodes in no element (none in CalculiX output) are treated as solid.
         for &id in frd.nodes.keys() {
@@ -152,17 +196,30 @@ impl<'a> Builder<'a> {
         let positions = model.node_positions();
         let mut sums: BTreeMap<Id, V3> = BTreeMap::new();
         for element in model.elements.values() {
-            let corners: Vec<V3> =
-                element.nodes.iter().take(expand::corner_total(element.kind)).filter_map(|n| positions.get(n).copied()).collect();
-            let Some(n) = expand::normal(&corners) else { continue };
+            let corners: Vec<V3> = element
+                .nodes
+                .iter()
+                .take(expand::corner_total(element.kind))
+                .filter_map(|n| positions.get(n).copied())
+                .collect();
+            let Some(n) = expand::normal(&corners) else {
+                continue;
+            };
             for id in &element.nodes {
                 let sum = sums.entry(*id).or_insert([0.0; 3]);
                 // Neighbours with opposite node order must not cancel.
-                let sign = if (0..3).map(|k| sum[k] * n[k]).sum::<f64>() < 0.0 { -1.0 } else { 1.0 };
+                let sign = if (0..3).map(|k| sum[k] * n[k]).sum::<f64>() < 0.0 {
+                    -1.0
+                } else {
+                    1.0
+                };
                 *sum = std::array::from_fn(|k| sum[k] + sign * n[k]);
             }
         }
-        out.extend(sums.into_iter().filter_map(|(id, s)| expand::unit(s).map(|n| (id, n))));
+        out.extend(
+            sums.into_iter()
+                .filter_map(|(id, s)| expand::unit(s).map(|n| (id, n))),
+        );
         out
     }
 
@@ -183,9 +240,13 @@ impl<'a> Builder<'a> {
     fn gather(&mut self, block: &Block, sum: bool) -> BTreeMap<Id, Vec<f64>> {
         let mut acc: BTreeMap<Id, (Vec<f64>, f64, bool)> = BTreeMap::new();
         for (id, row) in &block.rows {
-            let Some((node, part)) = self.origin(*id) else { continue };
+            let Some((node, part)) = self.origin(*id) else {
+                continue;
+            };
             let direct = part.is_none();
-            let entry = acc.entry(node).or_insert_with(|| (vec![0.0; row.len()], 0.0, direct));
+            let entry = acc
+                .entry(node)
+                .or_insert_with(|| (vec![0.0; row.len()], 0.0, direct));
             if !sum && direct != entry.2 {
                 if !direct {
                     continue;
@@ -209,31 +270,45 @@ impl<'a> Builder<'a> {
 
     pub fn block(&mut self, block: &Block, out: &mut Vec<OutputVector>) {
         let triples = |rows: BTreeMap<Id, Vec<f64>>| -> BTreeMap<Id, V3> {
-            rows.into_iter().filter_map(|(i, v)| Some((i, [*v.first()?, *v.get(1)?, *v.get(2)?]))).collect()
+            rows.into_iter()
+                .filter_map(|(i, v)| Some((i, [*v.first()?, *v.get(1)?, *v.get(2)?])))
+                .collect()
         };
         match block.name.as_str() {
             "DISP" if block.comps.len() == 3 => {
                 let rows = triples(self.gather(block, false));
-                out.extend(triple(&rows, [names::T1, names::T2, names::T3, names::T_TOTAL], Quantity::Displacement));
+                out.extend(triple(
+                    &rows,
+                    [names::T1, names::T2, names::T3, names::T_TOTAL],
+                    Quantity::Displacement,
+                ));
             }
             "FORC" if block.comps.len() == 3 => {
                 let forces = self.forces;
                 let mut rows = triples(self.gather(block, true));
-                rows.iter_mut().for_each(|(&id, f)| *f = forces.mask(id, *f));
+                rows.iter_mut()
+                    .for_each(|(&id, f)| *f = forces.mask(id, *f));
                 let (names, quantity) = forces.names();
                 out.extend(triple(&rows, names, quantity));
             }
-            "STRESS" | "TOSTRAIN" if block.comps.len() == 6 => self.tensors(block, block.name == "TOSTRAIN", out),
+            "STRESS" | "TOSTRAIN" if block.comps.len() == 6 => {
+                self.tensors(block, block.name == "TOSTRAIN", out)
+            }
             name => {
                 let rows = self.gather(block, false);
                 for (k, comp) in block.comps.iter().enumerate() {
                     let (label, quantity) = match (name, comp.as_str()) {
                         ("NDTEMP", _) => (names::TEMPERATURE.to_string(), Quantity::Temperature),
-                        ("ERROR", "STR(%)") => ("Stress Error Estimate (%)".to_string(), Quantity::Other),
+                        ("ERROR", "STR(%)") => {
+                            ("Stress Error Estimate (%)".to_string(), Quantity::Other)
+                        }
                         ("ENER", _) => ("Strain Energy Density".to_string(), Quantity::Energy),
                         _ => (format!("{name} {comp}"), Quantity::Other),
                     };
-                    let column = rows.iter().filter_map(|(&i, v)| v.get(k).map(|&x| (i, x))).collect();
+                    let column = rows
+                        .iter()
+                        .filter_map(|(&i, v)| v.get(k).map(|&x| (i, x)))
+                        .collect();
                     out.push(vector(label, quantity, column));
                 }
             }
@@ -248,12 +323,17 @@ impl<'a> Builder<'a> {
             e.0 = std::array::from_fn(|k| e.0[k] + t[k]);
             e.1 += 1.0;
         }
-        let (mut solid, mut top, mut bottom, mut mid) = (Sums::new(), Sums::new(), Sums::new(), Sums::new());
+        let (mut solid, mut top, mut bottom, mut mid) =
+            (Sums::new(), Sums::new(), Sums::new(), Sums::new());
         let mut lines: BTreeMap<Id, Vec<[f64; 6]>> = BTreeMap::new();
         let mut section: Sums = Sums::new();
         for (id, row) in &block.rows {
-            let Ok(t) = <[f64; 6]>::try_from(row.as_slice()) else { continue };
-            let Some((node, part)) = self.origin(*id) else { continue };
+            let Ok(t) = <[f64; 6]>::try_from(row.as_slice()) else {
+                continue;
+            };
+            let Some((node, part)) = self.origin(*id) else {
+                continue;
+            };
             match part {
                 Some(Part::Top) => add(&mut top, node, t),
                 Some(Part::Bottom) => add(&mut bottom, node, t),
@@ -273,13 +353,26 @@ impl<'a> Builder<'a> {
             }
         }
         let mean = |sums: Sums| -> BTreeMap<Id, [f64; 6]> {
-            sums.into_iter().map(|(i, (t, n))| (i, t.map(|x| x / n))).collect()
+            sums.into_iter()
+                .map(|(i, (t, n))| (i, t.map(|x| x / n)))
+                .collect()
         };
-        let quantity = if strain { Quantity::Strain } else { Quantity::Stress };
+        let quantity = if strain {
+            Quantity::Strain
+        } else {
+            Quantity::Stress
+        };
         let what = if strain { "Strain" } else { "Stress" };
         let shear = if strain { "Tensor Shear" } else { "Shear" };
-        let invariants = [format!("VonMises {what}"), format!("MajorPrn {what}"), format!("MinorPrn {what}")];
-        let components = |prefix: &str, labels: [String; 6], rows: &BTreeMap<Id, [f64; 6]>, out: &mut Vec<OutputVector>| {
+        let invariants = [
+            format!("VonMises {what}"),
+            format!("MajorPrn {what}"),
+            format!("MinorPrn {what}"),
+        ];
+        let components = |prefix: &str,
+                          labels: [String; 6],
+                          rows: &BTreeMap<Id, [f64; 6]>,
+                          out: &mut Vec<OutputVector>| {
             for (k, label) in labels.iter().enumerate() {
                 let column = rows.iter().map(|(&i, t)| (i, t[k])).collect();
                 out.push(vector(format!("{prefix} {label}"), quantity, column));
@@ -304,16 +397,29 @@ impl<'a> Builder<'a> {
                 format!("ZX {shear} {what}"),
             ];
             components("Solid", labels, &solid, out);
-            scalars("Solid", solid.iter().map(|(&i, t)| (i, spatial(t))).collect(), out);
+            scalars(
+                "Solid",
+                solid.iter().map(|(&i, t)| (i, spatial(t))).collect(),
+                out,
+            );
         }
         let global = ["XX", "YY", "ZZ", "XY", "YZ", "ZX"];
-        for (face, sums, in_plane) in [("Top", top, true), ("Bot", bottom, true), ("Mid", mid, false)] {
+        for (face, sums, in_plane) in [
+            ("Top", top, true),
+            ("Bot", bottom, true),
+            ("Mid", mid, false),
+        ] {
             let rows = mean(sums);
             if rows.is_empty() {
                 continue;
             }
             let prefix = names::plate(face, "").trim_end().to_string();
-            components(&prefix, global.map(|c| format!("Global {c} {what}")), &rows, out);
+            components(
+                &prefix,
+                global.map(|c| format!("Global {c} {what}")),
+                &rows,
+                out,
+            );
             let values = rows
                 .iter()
                 .map(|(&i, t)| match self.normals.get(&i) {
@@ -329,9 +435,18 @@ impl<'a> Builder<'a> {
                 .iter()
                 .map(|(&i, ts)| {
                     let all: Vec<[f64; 3]> = ts.iter().map(spatial).collect();
-                    let pick = |k: usize, f: fn(f64, f64) -> f64, from: f64| all.iter().map(|v| v[k]).fold(from, f);
+                    let pick = |k: usize, f: fn(f64, f64) -> f64, from: f64| {
+                        all.iter().map(|v| v[k]).fold(from, f)
+                    };
                     let von_mises = pick(0, f64::max, f64::NEG_INFINITY);
-                    (i, [von_mises, pick(1, f64::max, f64::NEG_INFINITY), pick(2, f64::min, f64::INFINITY)])
+                    (
+                        i,
+                        [
+                            von_mises,
+                            pick(1, f64::max, f64::NEG_INFINITY),
+                            pick(2, f64::min, f64::INFINITY),
+                        ],
+                    )
                 })
                 .collect::<BTreeMap<_, _>>();
             scalars("Beam Section Extreme", extremes, out);
@@ -355,7 +470,11 @@ impl<'a> Builder<'a> {
             } else {
                 let labels = global.map(|c| format!("Global {c} {what}"));
                 components("Beam Section Average", labels, &section, out);
-                scalars("Beam Section Average", section.iter().map(|(&i, t)| (i, spatial(t))).collect(), out);
+                scalars(
+                    "Beam Section Average",
+                    section.iter().map(|(&i, t)| (i, spatial(t))).collect(),
+                    out,
+                );
             }
         }
     }
@@ -368,7 +487,13 @@ pub(crate) fn result_sets(builder: &mut Builder) -> Vec<Built> {
     let mut index: BTreeMap<(u32, u32, u32, Option<u32>, u64), usize> = BTreeMap::new();
     for block in &frd.blocks {
         // Adding zero turns -0.0 into 0.0, so both give the same key.
-        let key = (block.step, block.ictype, block.numstp, block.mode, (block.value + 0.0).to_bits());
+        let key = (
+            block.step,
+            block.ictype,
+            block.numstp,
+            block.mode,
+            (block.value + 0.0).to_bits(),
+        );
         let at = *index.entry(key).or_insert(groups.len());
         match groups.get_mut(at) {
             Some(group) => group.push(block),
@@ -386,20 +511,40 @@ pub(crate) fn result_sets(builder: &mut Builder) -> Vec<Built> {
     let mut buckling: BTreeMap<u32, u32> = BTreeMap::new();
     let mut out = Vec::new();
     for group in groups {
-        let Some(first) = group.first().copied() else { continue };
+        let Some(first) = group.first().copied() else {
+            continue;
+        };
         let step = first.step;
         let (title, kind) = if is_mode(first) {
             let index = first.mode.unwrap_or(first.numstp);
-            let eigenvalue = first.eigenvalue.unwrap_or_else(|| (std::f64::consts::TAU * first.value).powi(2));
-            let kind = ResultKind::Mode { index, frequency_hz: first.value, eigenvalue };
-            (format!("Step {step} mode {index}, {:.6} Hz", first.value), kind)
+            let eigenvalue = first
+                .eigenvalue
+                .unwrap_or_else(|| (std::f64::consts::TAU * first.value).powi(2));
+            let kind = ResultKind::Mode {
+                index,
+                frequency_hz: first.value,
+                eigenvalue,
+            };
+            (
+                format!("Step {step} mode {index}, {:.6} Hz", first.value),
+                kind,
+            )
         } else if is_buckling(first) {
             let index = buckling.entry(step).or_default();
             *index += 1;
-            let kind = ResultKind::Buckling { index: *index, factor: first.value };
-            (format!("Step {step} buckling factor {index} = {:.6}", first.value), kind)
+            let kind = ResultKind::Buckling {
+                index: *index,
+                factor: first.value,
+            };
+            (
+                format!("Step {step} buckling factor {index} = {:.6}", first.value),
+                kind,
+            )
         } else if increments.get(&step).is_some_and(|&n| n > 1) {
-            (format!("Step {step}, time {}", first.value), ResultKind::Step { time: first.value })
+            (
+                format!("Step {step}, time {}", first.value),
+                ResultKind::Step { time: first.value },
+            )
         } else if first.ictype == 4 {
             (format!("Step {step} static preload"), ResultKind::Static)
         } else {
@@ -409,7 +554,15 @@ pub(crate) fn result_sets(builder: &mut Builder) -> Vec<Built> {
         for block in group {
             builder.block(block, &mut vectors);
         }
-        out.push(Built { set: ResultSet { title, subcase: step, kind, vectors }, value: first.value });
+        out.push(Built {
+            set: ResultSet {
+                title,
+                subcase: step,
+                kind,
+                vectors,
+            },
+            value: first.value,
+        });
     }
     out
 }

@@ -185,7 +185,11 @@ impl Layout {
     pub fn activate(&mut self, p: Pane) {
         self.set_shown(p, true);
         match p {
-            Pane::EntityEditor | Pane::MeshingToolbox | Pane::PostProcessing | Pane::StrengthChecks | Pane::Script => self.right_tab = p,
+            Pane::EntityEditor
+            | Pane::MeshingToolbox
+            | Pane::PostProcessing
+            | Pane::StrengthChecks
+            | Pane::Script => self.right_tab = p,
             Pane::Messages | Pane::DataTable => self.bottom_tab = p,
             Pane::ModelInfo => {}
         }
@@ -236,15 +240,21 @@ fn merge(into: &mut Value, from: &Value) {
 /// the names of the entries that did not.
 fn overlay(base: &Settings, user: &Value) -> (Settings, Vec<String>) {
     let parse = |v: &Value| serde_json::from_value::<Settings>(v.clone()).ok();
-    let Ok(mut good) = serde_json::to_value(base) else { return (base.clone(), vec!["everything".into()]) };
+    let Ok(mut good) = serde_json::to_value(base) else {
+        return (base.clone(), vec!["everything".into()]);
+    };
     let mut all = good.clone();
     merge(&mut all, user);
     if let Some(s) = parse(&all) {
         return (s, Vec::new());
     }
     let mut ignored = Vec::new();
-    let mut todo: Vec<(Vec<String>, &Value)> =
-        user.as_object().into_iter().flatten().map(|(k, v)| (vec![k.clone()], v)).collect();
+    let mut todo: Vec<(Vec<String>, &Value)> = user
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(k, v)| (vec![k.clone()], v))
+        .collect();
     while let Some((path, value)) = todo.pop() {
         let at = |root: &mut Value, new: &Value, merged: bool| {
             let mut node = root;
@@ -266,7 +276,10 @@ fn overlay(base: &Settings, user: &Value) -> (Settings, Vec<String>) {
         match (fits, value) {
             (Some(candidate), _) => good = candidate,
             (None, Value::Object(o)) if !o.is_empty() => {
-                todo.extend(o.iter().map(|(k, v)| (path.iter().cloned().chain([k.clone()]).collect(), v)));
+                todo.extend(
+                    o.iter()
+                        .map(|(k, v)| (path.iter().cloned().chain([k.clone()]).collect(), v)),
+                );
             }
             (None, _) => ignored.push(path.join(".")),
         }
@@ -313,7 +326,11 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        let solver = |key: &str, name: &str| SolverEntry { key: key.into(), name: name.into(), ..SolverEntry::default() };
+        let solver = |key: &str, name: &str| SolverEntry {
+            key: key.into(),
+            name: name.into(),
+            ..SolverEntry::default()
+        };
         Settings {
             theme: ThemeChoice::Dark,
             dark: Palette::dark(),
@@ -327,7 +344,11 @@ impl Default for Settings {
             recent: Vec::new(),
             startup: Startup::Empty,
             ask_save_imported: true,
-            solvers: vec![solver("mystran", "MYSTRAN"), solver("calculix", "CalculiX"), solver("nastran95", "NASA NASTRAN-95")],
+            solvers: vec![
+                solver("mystran", "MYSTRAN"),
+                solver("calculix", "CalculiX"),
+                solver("nastran95", "NASA NASTRAN-95"),
+            ],
             analysis: Default::default(),
             graphics: Graphics::default(),
             layout: Layout::default(),
@@ -343,7 +364,8 @@ impl Default for Settings {
 impl Settings {
     /// `%APPDATA%\Stressfield\settings.json`, if the variable is set.
     pub fn default_path() -> Option<PathBuf> {
-        std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join("Stressfield").join("settings.json"))
+        std::env::var_os("APPDATA")
+            .map(|d| PathBuf::from(d).join("Stressfield").join("settings.json"))
     }
 
     /// The built-in defaults with the company's file laid over them, as read at
@@ -362,7 +384,10 @@ impl Settings {
     }
 
     /// Built-in defaults, then the machine-wide `defaults` file, then `user`.
-    pub fn load_layered(defaults: Option<&Path>, user: Option<&Path>) -> (Settings, Option<String>) {
+    pub fn load_layered(
+        defaults: Option<&Path>,
+        user: Option<&Path>,
+    ) -> (Settings, Option<String>) {
         let mut base = Settings::default();
         let mut warnings = Vec::new();
         if let Some(path) = defaults {
@@ -371,7 +396,11 @@ impl Settings {
                     let (settings, ignored) = overlay(&base, &value);
                     base = settings;
                     if !ignored.is_empty() {
-                        warnings.push(format!("{}: ignored entries of the wrong kind: {}.", path.display(), ignored.join(", ")));
+                        warnings.push(format!(
+                            "{}: ignored entries of the wrong kind: {}.",
+                            path.display(),
+                            ignored.join(", ")
+                        ));
                     }
                 }
                 Ok(None) => {}
@@ -403,7 +432,10 @@ impl Settings {
                     }
                 }
                 Ok(None) => {}
-                Err(e) => warnings.push(format!("Settings file is damaged ({e}); using defaults, {}", keep_aside())),
+                Err(e) => warnings.push(format!(
+                    "Settings file is damaged ({e}); using defaults, {}",
+                    keep_aside()
+                )),
             }
         }
         settings.sanitise();
@@ -420,7 +452,8 @@ impl Settings {
 
     /// Keeps a hand-edited file from making the window unusable.
     pub fn sanitise(&mut self) {
-        let clamp = |v: f32, lo: f32, hi: f32, d: f32| if v.is_finite() { v.clamp(lo, hi) } else { d };
+        let clamp =
+            |v: f32, lo: f32, hi: f32, d: f32| if v.is_finite() { v.clamp(lo, hi) } else { d };
         self.meshing.sanitise();
         self.ui_scale = clamp(self.ui_scale, 0.6, 2.5, 1.0);
         self.font_size = clamp(self.font_size, 9.0, 22.0, 12.5);
@@ -428,7 +461,10 @@ impl Settings {
         l.left_width = clamp(l.left_width, 160.0, 700.0, 270.0);
         l.right_width = clamp(l.right_width, 220.0, 800.0, 340.0);
         l.bottom_height = clamp(l.bottom_height, 80.0, 600.0, 180.0);
-        l.window = [clamp(l.window[0], 800.0, 7680.0, 1440.0), clamp(l.window[1], 500.0, 4320.0, 880.0)];
+        l.window = [
+            clamp(l.window[0], 800.0, 7680.0, 1440.0),
+            clamp(l.window[1], 500.0, 4320.0, 880.0),
+        ];
         self.undo_levels = self.undo_levels.min(1000);
         self.recent_count = self.recent_count.min(30);
         self.toolbars.sanitise();
@@ -453,8 +489,14 @@ mod tests {
 
     #[test]
     fn settings_round_trip_through_a_file() {
-        let path = std::env::temp_dir().join(format!("stressfield-settings-{}.json", std::process::id()));
-        let mut s = Settings { theme: ThemeChoice::Light, font_size: 14.0, undo_levels: 7, ..Settings::default() };
+        let path =
+            std::env::temp_dir().join(format!("stressfield-settings-{}.json", std::process::id()));
+        let mut s = Settings {
+            theme: ThemeChoice::Light,
+            font_size: 14.0,
+            undo_levels: 7,
+            ..Settings::default()
+        };
         s.dark.accent = [1, 2, 3];
         s.solvers[0].path = r"C:\solvers\mystran.exe".into();
         s.layout.set_shown(Pane::Messages, false);
@@ -467,7 +509,8 @@ mod tests {
 
     #[test]
     fn a_damaged_file_is_kept_and_reported() {
-        let path = std::env::temp_dir().join(format!("stressfield-bad-{}.json", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("stressfield-bad-{}.json", std::process::id()));
         std::fs::write(&path, "{ not json").ok();
         let (s, warning) = Settings::load(&path);
         assert_eq!(s, Settings::default());
@@ -481,24 +524,40 @@ mod tests {
         let d = crate::safeio::test_dir::TestDir::new("settings-hard");
         let path = d.path("s.json");
         let write = |p: &Path, t: &str| std::fs::write(p, t).unwrap_or_else(|e| panic!("{e}"));
-        let mut s = Settings::default();
-        s.font_size = 15.0;
+        let s = Settings {
+            font_size: 15.0,
+            ..Settings::default()
+        };
         assert_eq!(s.save(&path), Ok(()));
         let full = std::fs::read_to_string(&path).unwrap_or_default();
 
         write(&path, &full[..full.len() / 2]);
         let (back, warning) = Settings::load(&path);
         assert_eq!(back, Settings::default());
-        assert!(warning.is_some_and(|w| w.contains("damaged")) && path.with_extension("json.bad").exists());
+        assert!(
+            warning.is_some_and(|w| w.contains("damaged"))
+                && path.with_extension("json.bad").exists()
+        );
 
         let text = r#"{"font_size":15.0,"undo_levels":"many","nothing_known":1,
             "safety":{"backups":4,"autosave":"yes"},"layout":{"window":7,"left_width":300}}"#;
         write(&path, text);
         let (back, warning) = Settings::load(&path);
-        assert_eq!((back.font_size, back.undo_levels, back.safety.backups), (15.0, 50, 4));
-        assert_eq!((back.safety.autosave, back.layout.left_width), (true, 300.0));
+        assert_eq!(
+            (back.font_size, back.undo_levels, back.safety.backups),
+            (15.0, 50, 4)
+        );
+        assert_eq!(
+            (back.safety.autosave, back.layout.left_width),
+            (true, 300.0)
+        );
         let w = warning.unwrap_or_default();
-        assert!(w.contains("undo_levels") && w.contains("safety.autosave") && w.contains("layout.window"), "{w}");
+        assert!(
+            w.contains("undo_levels")
+                && w.contains("safety.autosave")
+                && w.contains("layout.window"),
+            "{w}"
+        );
 
         write(&path, "\u{feff}{\"new_in_a_later_version\":true}");
         assert_eq!(Settings::load(&path), (Settings::default(), None));
@@ -509,11 +568,17 @@ mod tests {
         let d = crate::safeio::test_dir::TestDir::new("settings-layers");
         let (company, user) = (d.path(DEFAULTS_FILE), d.path("user.json"));
         let write = |p: &Path, t: &str| std::fs::write(p, t).unwrap_or_else(|e| panic!("{e}"));
-        write(&company, r#"{"undo_levels":7,"safety":{"backups":3,"autosave_seconds":30}}"#);
+        write(
+            &company,
+            r#"{"undo_levels":7,"safety":{"backups":3,"autosave_seconds":30}}"#,
+        );
         write(&user, r#"{"safety":{"backups":9}}"#);
         let (s, warning) = Settings::load_layered(Some(&company), Some(&user));
         assert_eq!(warning, None);
-        assert_eq!((s.undo_levels, s.safety.backups, s.safety.autosave_seconds), (7, 9, 30));
+        assert_eq!(
+            (s.undo_levels, s.safety.backups, s.safety.autosave_seconds),
+            (7, 9, 30)
+        );
         let (s, _) = Settings::load_layered(Some(&company), Some(&d.path("absent.json")));
         assert_eq!(s.safety.backups, 3);
     }

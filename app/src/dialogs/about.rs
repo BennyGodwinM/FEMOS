@@ -12,7 +12,11 @@ fn logo(ctx: &egui::Context) -> Option<egui::TextureHandle> {
     }
     let (w, h, data) = icons::logo(icons::LOGO_256)?;
     let image = egui::ColorImage::from_rgba_unmultiplied([w as usize, h as usize], &data);
-    let texture = ctx.load_texture("logo", image, egui::TextureOptions::LINEAR.with_mipmap_mode(Some(egui::TextureFilter::Linear)));
+    let texture = ctx.load_texture(
+        "logo",
+        image,
+        egui::TextureOptions::LINEAR.with_mipmap_mode(Some(egui::TextureFilter::Linear)),
+    );
     ctx.data_mut(|d| d.insert_temp(id, texture.clone()));
     Some(texture)
 }

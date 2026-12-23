@@ -32,14 +32,21 @@ impl Dofs {
         (1..=6).contains(&dof) && self.0 & (1 << (dof - 1)) != 0
     }
     pub fn with(self, dof: u8) -> Dofs {
-        if (1..=6).contains(&dof) { Dofs(self.0 | 1 << (dof - 1)) } else { self }
+        if (1..=6).contains(&dof) {
+            Dofs(self.0 | 1 << (dof - 1))
+        } else {
+            self
+        }
     }
     pub fn is_empty(self) -> bool {
         self.0 & 0b11_1111 == 0
     }
     /// Nastran digit string: "123456", "13", "" ...
     pub fn digits(self) -> String {
-        (1..=6u8).filter(|d| self.has(*d)).map(|d| (b'0' + d) as char).collect()
+        (1..=6u8)
+            .filter(|d| self.has(*d))
+            .map(|d| (b'0' + d) as char)
+            .collect()
     }
     /// Parses "123", " 1 3", "0" or "" (both mean none). Any other character is an error.
     pub fn from_digits(s: &str) -> Option<Dofs> {
@@ -197,16 +204,43 @@ pub enum ElementExtra {
     #[default]
     None,
     /// Bar, Beam, Bush.
-    Line { orient: Orient, offset_a: V3, offset_b: V3, pins_a: Dofs, pins_b: Dofs },
+    Line {
+        orient: Orient,
+        offset_a: V3,
+        offset_b: V3,
+        pins_a: Dofs,
+        pins_b: Dofs,
+    },
     /// Tria3, Quad4, Tria6, Quad8.
-    Shell { material_angle: MaterialAngle, z_offset: f64, corner_thickness: Option<[f64; 4]> },
+    Shell {
+        material_angle: MaterialAngle,
+        z_offset: f64,
+        corner_thickness: Option<[f64; 4]>,
+    },
     /// `dof_*` is 1..=6, or 0 for a grounded / scalar-point end. `k` is set for CELAS2 (inline stiffness).
-    Spring { dof_a: u8, dof_b: u8, k: Option<f64>, ge: f64, s: f64 },
+    Spring {
+        dof_a: u8,
+        dof_b: u8,
+        k: Option<f64>,
+        ge: f64,
+        s: f64,
+    },
     /// `inertia` is I11, I21, I22, I31, I32, I33 about the mass centre, in `cs`.
-    Mass { cs: Id, mass: f64, offset: V3, inertia: [f64; 6] },
-    Rigid { dependent_dofs: Dofs, alpha: f64 },
+    Mass {
+        cs: Id,
+        mass: f64,
+        offset: V3,
+        inertia: [f64; 6],
+    },
+    Rigid {
+        dependent_dofs: Dofs,
+        alpha: f64,
+    },
     /// `Element::nodes` is the reference node followed by every node of every term.
-    Interp { ref_dofs: Dofs, terms: Vec<InterpTerm> },
+    Interp {
+        ref_dofs: Dofs,
+        terms: Vec<InterpTerm>,
+    },
 }
 
 // -------------------------------------------------------------- properties
@@ -250,11 +284,30 @@ pub struct Ply {
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub enum PropertyData {
-    Rod { mid: Id, area: f64, j: f64, c: f64, nsm: f64 },
+    Rod {
+        mid: Id,
+        area: f64,
+        j: f64,
+        c: f64,
+        nsm: f64,
+    },
     /// `k1`, `k2`: shear area factors; `None` means infinite shear stiffness.
-    Bar { mid: Id, section: BarSection, k1: Option<f64>, k2: Option<f64>, shape: Option<SectionShape> },
+    Bar {
+        mid: Id,
+        section: BarSection,
+        k1: Option<f64>,
+        k2: Option<f64>,
+        shape: Option<SectionShape>,
+    },
     /// `b` is the far-end section of a tapered beam.
-    Beam { mid: Id, a: BarSection, b: Option<BarSection>, k1: Option<f64>, k2: Option<f64>, shape: Option<SectionShape> },
+    Beam {
+        mid: Id,
+        a: BarSection,
+        b: Option<BarSection>,
+        k1: Option<f64>,
+        k2: Option<f64>,
+        shape: Option<SectionShape>,
+    },
     /// PSHELL. `bend_ratio` is 12I/T^3 (1.0 for a solid plate), `shear_ratio` is Ts/T (0.833333).
     Shell {
         mid: Id,
@@ -279,10 +332,25 @@ pub enum PropertyData {
         ge: f64,
         layup: String,
     },
-    Solid { mid: Id, material_cs: Option<Id> },
-    Shear { mid: Id, thickness: f64, nsm: f64 },
-    Spring { k: f64, ge: f64, s: f64 },
-    Bush { k: [f64; 6], b: [f64; 6], ge: f64 },
+    Solid {
+        mid: Id,
+        material_cs: Option<Id>,
+    },
+    Shear {
+        mid: Id,
+        thickness: f64,
+        nsm: f64,
+    },
+    Spring {
+        k: f64,
+        ge: f64,
+        s: f64,
+    },
+    Bush {
+        k: [f64; 6],
+        b: [f64; 6],
+        ge: f64,
+    },
 }
 
 // --------------------------------------------------------------- materials
@@ -333,9 +401,24 @@ pub enum MaterialData {
         ge: f64,
     },
     /// MAT2. `g` is G11, G12, G13, G22, G23, G33.
-    Anisotropic2d { g: [f64; 6], rho: f64, alpha: [f64; 3], tref: f64, ge: f64, allowables: [f64; 3] },
+    Anisotropic2d {
+        g: [f64; 6],
+        rho: f64,
+        alpha: [f64; 3],
+        tref: f64,
+        ge: f64,
+        allowables: [f64; 3],
+    },
     /// Engineering constants: `e` = E1,E2,E3; `nu` = nu12,nu23,nu31; `g` = G12,G23,G31.
-    Orthotropic3d { e: [f64; 3], nu: [f64; 3], g: [f64; 3], rho: f64, alpha: [f64; 3], tref: f64, ge: f64 },
+    Orthotropic3d {
+        e: [f64; 3],
+        nu: [f64; 3],
+        g: [f64; 3],
+        rho: f64,
+        alpha: [f64; 3],
+        tref: f64,
+        ge: f64,
+    },
 }
 
 // ------------------------------------------------------ loads, constraints
@@ -359,20 +442,50 @@ pub struct LoadCombination {
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub enum Load {
     /// Components of the force in `cs` (magnitude already multiplied in).
-    Force { node: Id, cs: Id, vector: V3 },
-    Moment { node: Id, cs: Id, vector: V3 },
+    Force {
+        node: Id,
+        cs: Id,
+        vector: V3,
+    },
+    Moment {
+        node: Id,
+        cs: Id,
+        vector: V3,
+    },
     /// Normal pressure on a shell, or on the solid face holding `face` (a corner
     /// node and the diagonally opposite node, as PLOAD4 G1 and G3/G4).
     /// `direction` overrides the normal: a coordinate system and a vector in it.
-    Pressure { element: Id, pressure: f64, face: Option<(Id, Id)>, direction: Option<(Id, V3)> },
+    Pressure {
+        element: Id,
+        pressure: f64,
+        face: Option<(Id, Id)>,
+        direction: Option<(Id, V3)>,
+    },
     /// Acceleration vector in `cs`, applied to the whole model.
-    Gravity { cs: Id, accel: V3 },
-    NodalTemperature { node: Id, temperature: f64 },
-    DefaultTemperature { temperature: f64 },
+    Gravity {
+        cs: Id,
+        accel: V3,
+    },
+    NodalTemperature {
+        node: Id,
+        temperature: f64,
+    },
+    DefaultTemperature {
+        temperature: f64,
+    },
     /// Enforced motion of constrained dofs (SPCD).
-    EnforcedDisplacement { node: Id, dofs: Dofs, value: f64 },
+    EnforcedDisplacement {
+        node: Id,
+        dofs: Dofs,
+        value: f64,
+    },
     /// Spin about `axis` (in `cs`) through `node`, `omega` in revolutions per unit time (RFORCE).
-    RotationalVelocity { node: Id, cs: Id, omega: f64, axis: V3 },
+    RotationalVelocity {
+        node: Id,
+        cs: Id,
+        omega: f64,
+        axis: V3,
+    },
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -414,13 +527,33 @@ pub struct Group {
 pub enum AnalysisKind {
     Static,
     /// Normal modes. `method` is solver wording ("LANCZOS", "GIV", ...) or "" for the solver default.
-    Modes { count: u32, f_min: Option<f64>, f_max: Option<f64>, method: String },
+    Modes {
+        count: u32,
+        f_min: Option<f64>,
+        f_max: Option<f64>,
+        method: String,
+    },
     /// Linear buckling about the subcase's static load.
-    Buckling { count: u32 },
-    NonlinearStatic { large_displacement: bool, initial_increment: f64, max_increments: u32 },
+    Buckling {
+        count: u32,
+    },
+    NonlinearStatic {
+        large_displacement: bool,
+        initial_increment: f64,
+        max_increments: u32,
+    },
     SteadyHeat,
-    FrequencyResponse { f_start: f64, f_end: f64, steps: u32, damping: f64 },
-    Transient { time_step: f64, steps: u32, damping: f64 },
+    FrequencyResponse {
+        f_start: f64,
+        f_end: f64,
+        steps: u32,
+        damping: f64,
+    },
+    Transient {
+        time_step: f64,
+        steps: u32,
+        damping: f64,
+    },
 }
 
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
@@ -451,7 +584,15 @@ pub struct OutputRequests {
 
 impl Default for OutputRequests {
     fn default() -> Self {
-        OutputRequests { displacement: true, constraint_forces: true, applied_loads: false, stress: true, strain: false, element_forces: true, strain_energy: false }
+        OutputRequests {
+            displacement: true,
+            constraint_forces: true,
+            applied_loads: false,
+            stress: true,
+            strain: false,
+            element_forces: true,
+            strain_energy: false,
+        }
     }
 }
 

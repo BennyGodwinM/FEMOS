@@ -5,7 +5,9 @@ use crate::state::AppState;
 use eframe::egui;
 
 pub fn show(ctx: &egui::Context, s: &mut AppState) {
-    let Some(pending) = s.pending.clone() else { return };
+    let Some(pending) = s.pending.clone() else {
+        return;
+    };
     enum Answer {
         Save,
         Discard,

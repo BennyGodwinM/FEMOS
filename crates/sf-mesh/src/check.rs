@@ -22,7 +22,10 @@ pub fn coincident_nodes(model: &Model, tolerance: f64) -> Result<Vec<merge::Merg
 /// Sets of elements of the same shape class on the same corners, or (with a
 /// tolerance) on coincident corners. Each set is in id order.
 pub fn duplicate_elements(model: &Model, tolerance: f64) -> Result<Vec<Vec<Id>>> {
-    let same: HashMap<Id, Id> = coincident_nodes(model, tolerance)?.into_iter().map(|p| (p.remove, p.keep)).collect();
+    let same: HashMap<Id, Id> = coincident_nodes(model, tolerance)?
+        .into_iter()
+        .map(|p| (p.remove, p.keep))
+        .collect();
     let mut by_key: HashMap<(u8, Vec<Id>), Vec<Id>> = HashMap::with_capacity(model.elements.len());
     for (&id, e) in &model.elements {
         let class = match e.kind.shape() {
@@ -40,7 +43,12 @@ pub fn duplicate_elements(model: &Model, tolerance: f64) -> Result<Vec<Vec<Id>>>
             0 => e.nodes.len(),
             n => n.min(e.nodes.len()),
         };
-        let mut key: Vec<Id> = e.nodes.iter().take(n).map(|n| same.get(n).copied().unwrap_or(*n)).collect();
+        let mut key: Vec<Id> = e
+            .nodes
+            .iter()
+            .take(n)
+            .map(|n| same.get(n).copied().unwrap_or(*n))
+            .collect();
         key.sort_unstable();
         by_key.entry((class, key)).or_default().push(id);
     }
@@ -63,7 +71,10 @@ pub fn free_edges(model: &Model) -> Vec<Boundary> {
         .filter_map(|(id, i)| {
             let e = model.elements.get(&id)?;
             let edge = e.kind.edges().get(i)?;
-            let nodes = edge.iter().filter_map(|&k| e.nodes.get(k).copied()).collect();
+            let nodes = edge
+                .iter()
+                .filter_map(|&k| e.nodes.get(k).copied())
+                .collect();
             Some(Boundary { element: id, nodes })
         })
         .collect()
@@ -76,7 +87,10 @@ pub fn free_faces(model: &Model) -> Vec<Boundary> {
         .filter_map(|(id, i)| {
             let e = model.elements.get(&id)?;
             let face = e.kind.faces().get(i)?;
-            let nodes = face.iter().filter_map(|&k| e.nodes.get(k).copied()).collect();
+            let nodes = face
+                .iter()
+                .filter_map(|&k| e.nodes.get(k).copied())
+                .collect();
             Some(Boundary { element: id, nodes })
         })
         .collect()
@@ -90,8 +104,13 @@ pub fn inconsistent_normals(model: &Model) -> Vec<(Id, Id)> {
             continue;
         }
         for &[a, b] in e.kind.edges() {
-            let (Some(&a), Some(&b)) = (e.nodes.get(a), e.nodes.get(b)) else { continue };
-            edges.entry((a.min(b), a.max(b))).or_default().push((id, a < b));
+            let (Some(&a), Some(&b)) = (e.nodes.get(a), e.nodes.get(b)) else {
+                continue;
+            };
+            edges
+                .entry((a.min(b), a.max(b)))
+                .or_default()
+                .push((id, a < b));
         }
     }
     let mut out: Vec<(Id, Id)> = edges
@@ -120,10 +139,15 @@ pub fn unreferenced(model: &Model) -> Unreferenced {
     for e in model.elements.values() {
         nodes.extend(e.nodes.iter().copied());
         match &e.extra {
-            ElementExtra::Line { orient: Orient::Node(n), .. } => {
+            ElementExtra::Line {
+                orient: Orient::Node(n),
+                ..
+            } => {
                 nodes.insert(*n);
             }
-            ElementExtra::Interp { terms, .. } => nodes.extend(terms.iter().flat_map(|t| t.nodes.iter().copied())),
+            ElementExtra::Interp { terms, .. } => {
+                nodes.extend(terms.iter().flat_map(|t| t.nodes.iter().copied()))
+            }
             _ => {}
         }
     }
@@ -157,29 +181,69 @@ pub fn unreferenced(model: &Model) -> Unreferenced {
             | PropertyData::Shear { mid, .. } => {
                 mids.insert(*mid);
             }
-            PropertyData::Shell { mid, mid_bend, mid_shear, mid_coupling, .. } => {
+            PropertyData::Shell {
+                mid,
+                mid_bend,
+                mid_shear,
+                mid_coupling,
+                ..
+            } => {
                 mids.insert(*mid);
-                mids.extend([mid_bend, mid_shear, mid_coupling].into_iter().flatten().copied());
+                mids.extend(
+                    [mid_bend, mid_shear, mid_coupling]
+                        .into_iter()
+                        .flatten()
+                        .copied(),
+                );
             }
             PropertyData::Laminate { plies, .. } => mids.extend(plies.iter().map(|p| p.mid)),
             PropertyData::Spring { .. } | PropertyData::Bush { .. } => {}
         }
     }
     Unreferenced {
-        nodes: model.nodes.keys().copied().filter(|n| !nodes.contains(n)).collect(),
-        properties: model.properties.keys().copied().filter(|p| !pids.contains(p)).collect(),
-        materials: model.materials.keys().copied().filter(|m| !mids.contains(m)).collect(),
+        nodes: model
+            .nodes
+            .keys()
+            .copied()
+            .filter(|n| !nodes.contains(n))
+            .collect(),
+        properties: model
+            .properties
+            .keys()
+            .copied()
+            .filter(|p| !pids.contains(p))
+            .collect(),
+        materials: model
+            .materials
+            .keys()
+            .copied()
+            .filter(|m| !mids.contains(m))
+            .collect(),
     }
 }
 
 /// Makes a group of the given entities and returns its id.
-pub fn group_of(model: &mut Model, title: &str, nodes: &[Id], elements: &[Id], rule: IdRule) -> Result<(Report, Id)> {
+pub fn group_of(
+    model: &mut Model,
+    title: &str,
+    nodes: &[Id],
+    elements: &[Id],
+    rule: IdRule,
+) -> Result<(Report, Id)> {
     let id = Alloc::new(&model.groups, rule, "group").take(&model.groups)?;
     let group = Group {
         id,
         title: title.to_string(),
-        nodes: nodes.iter().copied().filter(|n| model.nodes.contains_key(n)).collect(),
-        elements: elements.iter().copied().filter(|e| model.elements.contains_key(e)).collect(),
+        nodes: nodes
+            .iter()
+            .copied()
+            .filter(|n| model.nodes.contains_key(n))
+            .collect(),
+        elements: elements
+            .iter()
+            .copied()
+            .filter(|e| model.elements.contains_key(e))
+            .collect(),
     };
     model.groups.insert(id, group);
     Ok((Report::default(), id))

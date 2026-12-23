@@ -2,7 +2,15 @@ use sf_joints::flexibility::*;
 
 fn typical() -> JointGeometry {
     // 2 mm + 2 mm aluminium, 4.8 mm titanium fastener; N, mm, MPa.
-    JointGeometry { t1: 2.0, e1: 72_000.0, t2: 2.0, e2: 72_000.0, d: 4.8, ef: 110_000.0, nu_f: 0.31 }
+    JointGeometry {
+        t1: 2.0,
+        e1: 72_000.0,
+        t2: 2.0,
+        e2: 72_000.0,
+        d: 4.8,
+        ef: 110_000.0,
+        nu_f: 0.31,
+    }
 }
 
 fn all() -> Vec<FlexibilityMethod> {
@@ -27,11 +35,26 @@ fn c(j: &JointGeometry, m: FlexibilityMethod) -> f64 {
 /// moduli by m must give C / (s m).
 #[test]
 fn dimensional_scaling() {
-    let j = JointGeometry { t1: 1.6, t2: 3.1, e2: 110_000.0, ..typical() };
-    for (s, m) in [(25.4, 1.0), (1.0, 145.0), (0.0393701, 145.0377), (7.0, 0.001)] {
+    let j = JointGeometry {
+        t1: 1.6,
+        t2: 3.1,
+        e2: 110_000.0,
+        ..typical()
+    };
+    for (s, m) in [
+        (25.4, 1.0),
+        (1.0, 145.0),
+        (0.0393701, 145.0377),
+        (7.0, 0.001),
+    ] {
         let k = JointGeometry {
-            t1: j.t1 * s, t2: j.t2 * s, d: j.d * s,
-            e1: j.e1 * m, e2: j.e2 * m, ef: j.ef * m, nu_f: j.nu_f,
+            t1: j.t1 * s,
+            t2: j.t2 * s,
+            d: j.d * s,
+            e1: j.e1 * m,
+            e2: j.e2 * m,
+            ef: j.ef * m,
+            nu_f: j.nu_f,
         };
         for method in all() {
             let got = c(&k, method);
@@ -43,11 +66,29 @@ fn dimensional_scaling() {
 
 #[test]
 fn plate_swap_symmetry() {
-    let j = JointGeometry { t1: 1.6, e1: 72_000.0, t2: 3.1, e2: 200_000.0, ..typical() };
-    let s = JointGeometry { t1: j.t2, e1: j.e2, t2: j.t1, e2: j.e1, ..j };
+    let j = JointGeometry {
+        t1: 1.6,
+        e1: 72_000.0,
+        t2: 3.1,
+        e2: 200_000.0,
+        ..typical()
+    };
+    let s = JointGeometry {
+        t1: j.t2,
+        e1: j.e2,
+        t2: j.t1,
+        e2: j.e1,
+        ..j
+    };
     for method in all() {
         // Huth is symmetric in single shear only (double shear has a centre plate).
-        let double = matches!(method, FlexibilityMethod::Huth { planes: ShearPlanes::Double, .. });
+        let double = matches!(
+            method,
+            FlexibilityMethod::Huth {
+                planes: ShearPlanes::Double,
+                ..
+            }
+        );
         let same = (c(&j, method) / c(&s, method) - 1.0).abs() < 1e-12;
         assert_eq!(same, !double, "{method:?}");
     }
@@ -98,8 +139,14 @@ fn terms_and_bush() {
     let s: f64 = r.terms.iter().map(|t| t.value).sum();
     assert!((s / r.compliance - 1.0).abs() < 1e-14);
     let m = FlexibilityMethod::Swift(Default::default());
-    let b = bush_stiffness(&j, m, AxialModel::Length(4.0), RotationModel::Beam { length: 4.0 }, Axis::Z)
-        .unwrap();
+    let b = bush_stiffness(
+        &j,
+        m,
+        AxialModel::Length(4.0),
+        RotationModel::Beam { length: 4.0 },
+        Axis::Z,
+    )
+    .unwrap();
     let ks = 1.0 / c(&j, m);
     let ka = 110_000.0 * std::f64::consts::PI * 4.8 * 4.8 / 4.0 / 4.0;
     assert_eq!(b.k[0], ks);
@@ -109,8 +156,17 @@ fn terms_and_bush() {
     assert!((b.k[3] / (110_000.0 * i / 4.0) - 1.0).abs() < 1e-12);
     assert_eq!(b.k[3], b.k[4]);
     assert!((b.k[5] / (110_000.0 / 2.62 * 2.0 * i / 4.0) - 1.0).abs() < 1e-12);
-    let g = bush_stiffness(&j, m, AxialModel::Given(5.0), RotationModel::Given { torsion: 1.0, bending: 2.0 }, Axis::X)
-        .unwrap();
+    let g = bush_stiffness(
+        &j,
+        m,
+        AxialModel::Given(5.0),
+        RotationModel::Given {
+            torsion: 1.0,
+            bending: 2.0,
+        },
+        Axis::X,
+    )
+    .unwrap();
     assert_eq!(g.k, [5.0, ks, ks, 1.0, 2.0, 2.0]);
 }
 
@@ -118,10 +174,22 @@ fn terms_and_bush() {
 fn invalid_input_is_reported() {
     let m = FlexibilityMethod::Swift(Default::default());
     for bad in [
-        JointGeometry { t1: 0.0, ..typical() },
-        JointGeometry { d: 0.0, ..typical() },
-        JointGeometry { e2: -1.0, ..typical() },
-        JointGeometry { ef: f64::NAN, ..typical() },
+        JointGeometry {
+            t1: 0.0,
+            ..typical()
+        },
+        JointGeometry {
+            d: 0.0,
+            ..typical()
+        },
+        JointGeometry {
+            e2: -1.0,
+            ..typical()
+        },
+        JointGeometry {
+            ef: f64::NAN,
+            ..typical()
+        },
     ] {
         let e = shear_flexibility(&bad, m).unwrap_err();
         assert!(e.to_string().contains("invalid input"), "{e}");

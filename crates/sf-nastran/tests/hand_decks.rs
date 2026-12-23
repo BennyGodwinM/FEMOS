@@ -41,12 +41,25 @@ fn small_field_deck() {
     assert_eq!(m.title, "hand deck small");
     assert_eq!(m.nodes.len(), 4);
     assert_eq!(m.nodes[&2].xyz, [100.0, 0.0, 0.0]);
-    assert_eq!((m.nodes[&2].out_cs, m.nodes[&2].permanent_spc.digits()), (7, "345".into()));
-    assert_eq!((m.nodes[&4].out_cs, m.nodes[&4].permanent_spc), (0, Dofs::ALL));
+    assert_eq!(
+        (m.nodes[&2].out_cs, m.nodes[&2].permanent_spc.digits()),
+        (7, "345".into())
+    );
+    assert_eq!(
+        (m.nodes[&4].out_cs, m.nodes[&4].permanent_spc),
+        (0, Dofs::ALL)
+    );
     assert_eq!(m.coord_systems[&7].xz_point, [1.0, 0.0, 0.0]);
     let quad = &m.elements[&100];
-    assert_eq!((quad.kind, quad.pid, quad.nodes.clone()), (ElementKind::Quad4, 10, vec![1, 2, 3, 4]));
-    let shell = ElementExtra::Shell { material_angle: MaterialAngle::Theta(15.0), z_offset: -0.5, corner_thickness: None };
+    assert_eq!(
+        (quad.kind, quad.pid, quad.nodes.clone()),
+        (ElementKind::Quad4, 10, vec![1, 2, 3, 4])
+    );
+    let shell = ElementExtra::Shell {
+        material_angle: MaterialAngle::Theta(15.0),
+        z_offset: -0.5,
+        corner_thickness: None,
+    };
     assert_eq!(quad.extra, shell);
     assert_eq!(m.properties[&10].title, "wing skin");
     assert!(matches!(
@@ -60,7 +73,14 @@ fn small_field_deck() {
             if e == 70000.0 && nu == 0.33 && rho == 2.7e-9 && alpha == 2.3e-5
     ));
     assert_eq!(m.load_sets[&5].title, "tip load");
-    assert_eq!(m.load_sets[&5].loads, vec![Load::Force { node: 2, cs: 0, vector: [0.0, 0.0, -250.0] }]);
+    assert_eq!(
+        m.load_sets[&5].loads,
+        vec![Load::Force {
+            node: 2,
+            cs: 0,
+            vector: [0.0, 0.0, -250.0]
+        }]
+    );
     assert_eq!(m.constraint_sets[&3].spcs.len(), 4);
     let a = &m.analyses[&1];
     assert_eq!(a.kind, AnalysisKind::Static);
@@ -69,7 +89,13 @@ fn small_field_deck() {
     assert!(a.outputs.displacement && a.outputs.stress && !a.outputs.element_forces);
     assert_eq!(
         a.subcases,
-        vec![Subcase { id: 1, title: "bend".into(), load_set: Some(5), constraint_set: Some(3), ..Default::default() }]
+        vec![Subcase {
+            id: 1,
+            title: "bend".into(),
+            load_set: Some(5),
+            constraint_set: Some(3),
+            ..Default::default()
+        }]
     );
 }
 
@@ -110,8 +136,13 @@ fn large_field_deck() {
     assert_eq!(m.nodes[&2].xyz, [1234.56789012345, 25.0, 0.0]);
     assert_eq!(m.nodes[&3].xyz, [0.0, 1.0, 0.0]);
     let bar = &m.elements[&11];
-    assert_eq!((bar.kind, bar.pid, bar.nodes.clone()), (ElementKind::Bar, 5, vec![1, 2]));
-    assert!(matches!(&bar.extra, ElementExtra::Line { orient: Orient::Vector(v), .. } if *v == [0.0, 0.0, 1.0]));
+    assert_eq!(
+        (bar.kind, bar.pid, bar.nodes.clone()),
+        (ElementKind::Bar, 5, vec![1, 2])
+    );
+    assert!(
+        matches!(&bar.extra, ElementExtra::Line { orient: Orient::Vector(v), .. } if *v == [0.0, 0.0, 1.0])
+    );
     let bar = &m.elements[&12];
     assert_eq!(bar.pid, 6);
     assert!(matches!(
@@ -119,14 +150,21 @@ fn large_field_deck() {
         ElementExtra::Line { orient: Orient::Vector(v), pins_a, pins_b, .. }
             if *v == [1.0, 0.0, 0.0] && pins_a.digits() == "456" && pins_b.is_empty()
     ));
-    let PropertyData::Bar { section, shape, .. } = &m.properties[&6].data else { panic!("not a bar") };
+    let PropertyData::Bar { section, shape, .. } = &m.properties[&6].data else {
+        panic!("not a bar")
+    };
     assert_eq!(shape.as_ref().unwrap().kind, "ROD");
     assert!((section.area - 16.0 * std::f64::consts::PI).abs() < 1e-9 && section.nsm == 0.5);
     assert!(matches!(m.elements[&13].extra, ElementExtra::Mass { mass, .. } if mass == 2.5));
     let a = &m.analyses[&1];
     assert_eq!(
         a.kind,
-        AnalysisKind::Modes { count: 8, f_min: Some(0.1), f_max: Some(500.0), method: "LANCZOS".into() }
+        AnalysisKind::Modes {
+            count: 8,
+            f_min: Some(0.1),
+            f_max: Some(500.0),
+            method: "LANCZOS".into()
+        }
     );
     assert_eq!(a.subcases[0].constraint_set, Some(1));
 }
@@ -178,17 +216,32 @@ fn free_field_deck() {
     assert_eq!(m.nodes.len(), 10);
     assert_eq!(m.nodes[&10].xyz, [2.0, 1.0, 0.0]);
     let hexa = &m.elements[&1];
-    assert_eq!((hexa.kind, hexa.nodes.clone()), (ElementKind::Hexa8, (1..=8).collect()));
+    assert_eq!(
+        (hexa.kind, hexa.nodes.clone()),
+        (ElementKind::Hexa8, (1..=8).collect())
+    );
     let rod = &m.elements[&2];
-    assert_eq!((rod.kind, rod.nodes.clone()), (ElementKind::Rod, vec![2, 9]));
-    assert!(matches!(m.properties[&rod.pid].data, PropertyData::Rod { mid: 2, area, .. } if area == 50.0));
+    assert_eq!(
+        (rod.kind, rod.nodes.clone()),
+        (ElementKind::Rod, vec![2, 9])
+    );
+    assert!(
+        matches!(m.properties[&rod.pid].data, PropertyData::Rod { mid: 2, area, .. } if area == 50.0)
+    );
     assert_eq!(rod.pid, 5, "first property id after those in use");
     assert_eq!(m.elements[&3].nodes, vec![9, 5, 6, 7, 8]);
-    assert!(matches!(&m.elements[&4].extra, ElementExtra::Interp { terms, .. } if terms.len() == 1 && terms[0].nodes == [1, 2, 3]));
+    assert!(
+        matches!(&m.elements[&4].extra, ElementExtra::Interp { terms, .. } if terms.len() == 1 && terms[0].nodes == [1, 2, 3])
+    );
     assert_eq!(
         m.load_sets[&2].loads,
         vec![
-            Load::Pressure { element: 1, pressure: -5.0, face: Some((1, 3)), direction: None },
+            Load::Pressure {
+                element: 1,
+                pressure: -5.0,
+                face: Some((1, 3)),
+                direction: None
+            },
             Load::DefaultTemperature { temperature: 100.0 },
         ]
     );
@@ -197,8 +250,19 @@ fn free_field_deck() {
     assert_eq!(nodes, [1, 5, 9, 2, 3, 4, 6, 7, 8, 9]);
     assert_eq!(m.passthrough.len(), 3);
     assert_eq!(m.passthrough[2].text, "ploteL,77,1,2");
-    assert!(out.warnings.contains(&"DMIG: card not recognised, kept unchanged (2 times)".to_string()), "{:?}", out.warnings);
-    assert_eq!(out.warnings.iter().filter(|w| w.starts_with("PLOTEL")).count(), 1);
+    assert!(
+        out.warnings
+            .contains(&"DMIG: card not recognised, kept unchanged (2 times)".to_string()),
+        "{:?}",
+        out.warnings
+    );
+    assert_eq!(
+        out.warnings
+            .iter()
+            .filter(|w| w.starts_with("PLOTEL"))
+            .count(),
+        1
+    );
     let a = &m.analyses[&1];
     assert_eq!(a.kind, AnalysisKind::Buckling { count: 4 });
     assert_eq!(a.subcases.len(), 1);

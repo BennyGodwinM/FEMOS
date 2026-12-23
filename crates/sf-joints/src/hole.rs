@@ -221,7 +221,9 @@ pub fn bearing_bypass(
         }
         let s = (ex * p[1] - p[0] * ey) / det;
         let along = (dx * p[1] - dy * p[0]) / det;
-        if s > 0.0 && (-1e-9..=1.0 + 1e-9).contains(&along) && out.strength_ratio.is_none_or(|b| s < b)
+        if s > 0.0
+            && (-1e-9..=1.0 + 1e-9).contains(&along)
+            && out.strength_ratio.is_none_or(|b| s < b)
         {
             out.strength_ratio = Some(s);
             out.margin = Some(s - 1.0);

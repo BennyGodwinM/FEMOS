@@ -11,7 +11,10 @@ use std::time::{Duration, Instant};
 use sf_model::{Analysis, JobStatus, Model, Results};
 
 use crate::process::{self, Ended, Stream};
-use crate::{find_executable, has_errors, preflight_with, Error, Issue, Registry, RunFiles, SolutionOptions, Solver, SolverConfig};
+use crate::{
+    find_executable, has_errors, preflight_with, Error, Issue, Registry, RunFiles, SolutionOptions,
+    Solver, SolverConfig,
+};
 
 /// Everything about a job that is not the model, the analysis or the solver.
 #[derive(Clone, Debug)]
@@ -43,7 +46,10 @@ impl Default for JobSettings {
             keep_scratch: false,
             solution: SolutionOptions::default(),
             nastran: sf_nastran::Options::default(),
-            calculix: sf_calculix::Options { print_dat: true, ..sf_calculix::Options::default() },
+            calculix: sf_calculix::Options {
+                print_dat: true,
+                ..sf_calculix::Options::default()
+            },
         }
     }
 }
@@ -51,9 +57,15 @@ impl Default for JobSettings {
 /// What a running job reports, in order.
 #[derive(Clone, PartialEq, Debug)]
 pub enum JobEvent {
-    Started { pid: u32, command: String },
+    Started {
+        pid: u32,
+        command: String,
+    },
     /// One line of the solver's console output.
-    Output { stream: Stream, line: String },
+    Output {
+        stream: Stream,
+        line: String,
+    },
 }
 
 /// How the run ended.
@@ -132,7 +144,10 @@ struct Prepared {
 }
 
 fn io(path: &std::path::Path) -> impl FnOnce(std::io::Error) -> Error + '_ {
-    move |source| Error::Io { path: path.to_path_buf(), source }
+    move |source| Error::Io {
+        path: path.to_path_buf(),
+        source,
+    }
 }
 
 impl Job {
@@ -148,14 +163,33 @@ impl Job {
         if settings.solution == SolutionOptions::default() {
             settings.solution = analysis.solution.clone();
         }
-        let key = if config.key.is_empty() { &analysis.solver } else { &config.key };
-        let solver = registry.get(key).ok_or_else(|| Error::UnknownSolver(key.clone()))?;
-        Ok(Job { solver, model: model.into(), analysis, config, settings, prepared: None })
+        let key = if config.key.is_empty() {
+            &analysis.solver
+        } else {
+            &config.key
+        };
+        let solver = registry
+            .get(key)
+            .ok_or_else(|| Error::UnknownSolver(key.clone()))?;
+        Ok(Job {
+            solver,
+            model: model.into(),
+            analysis,
+            config,
+            settings,
+            prepared: None,
+        })
     }
 
     /// [`crate::preflight`] with this job's settings.
     pub fn preflight(&self) -> Vec<Issue> {
-        preflight_with(self.solver.as_ref(), &self.model, &self.analysis, &self.config, &self.settings)
+        preflight_with(
+            self.solver.as_ref(),
+            &self.model,
+            &self.analysis,
+            &self.config,
+            &self.settings,
+        )
     }
 
     /// The job folder, once prepared.
@@ -171,16 +205,25 @@ impl Job {
     /// Makes the job folder and writes the deck; returns the writer warnings.
     pub fn prepare(&mut self) -> Result<Vec<String>, Error> {
         let def = self.solver.def();
-        let text = self.settings.name.as_deref().unwrap_or(&self.analysis.title);
+        let text = self
+            .settings
+            .name
+            .as_deref()
+            .unwrap_or(&self.analysis.title);
         let name = job_name(text);
-        let deck = self.solver.write_deck(&self.model, &self.analysis, &self.settings)?;
+        let deck = self
+            .solver
+            .write_deck(&self.model, &self.analysis, &self.settings)?;
         let root = std::path::absolute(&self.settings.folder).map_err(io(&self.settings.folder))?;
         std::fs::create_dir_all(&root).map_err(io(&root))?;
         let folder = if self.settings.overwrite {
             let folder = root.join(&name);
             std::fs::create_dir_all(&folder).map_err(io(&folder))?;
             // Old results must not pass for new ones.
-            let old = RunFiles { folder: folder.clone(), job: name.clone() };
+            let old = RunFiles {
+                folder: folder.clone(),
+                job: name.clone(),
+            };
             for extension in def.output_extensions.iter().chain(def.scratch_extensions) {
                 let path = old.file(extension);
                 match std::fs::remove_file(&path) {
@@ -192,10 +235,16 @@ impl Job {
         } else {
             let mut number = 1u32;
             loop {
-                let folder = root.join(if number == 1 { name.clone() } else { format!("{name}_{number}") });
+                let folder = root.join(if number == 1 {
+                    name.clone()
+                } else {
+                    format!("{name}_{number}")
+                });
                 match std::fs::create_dir(&folder) {
                     Ok(()) => break folder,
-                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && number < 100_000 => number += 1,
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && number < 100_000 => {
+                        number += 1
+                    }
                     Err(e) => return Err(io(&folder)(e)),
                 }
             }
@@ -203,7 +252,11 @@ impl Job {
         let files = RunFiles { folder, job: name };
         let path = files.file(def.deck_extension);
         std::fs::write(&path, &deck.text).map_err(io(&path))?;
-        self.prepared = Some(Prepared { files, deck: path, warnings: deck.warnings.clone() });
+        self.prepared = Some(Prepared {
+            files,
+            deck: path,
+            warnings: deck.warnings.clone(),
+        });
         Ok(deck.warnings)
     }
 
@@ -263,9 +316,15 @@ impl Job {
             Some(a) => a.clone(),
             None => def.arguments.iter().map(|a| a.to_string()).collect(),
         };
-        let arguments: Vec<String> =
-            template.iter().map(|a| a.replace("{job}", &files.job)).chain(self.config.extra_args.clone()).collect();
-        let shown = std::iter::once(program.display().to_string()).chain(arguments.clone()).collect::<Vec<_>>().join(" ");
+        let arguments: Vec<String> = template
+            .iter()
+            .map(|a| a.replace("{job}", &files.job))
+            .chain(self.config.extra_args.clone())
+            .collect();
+        let shown = std::iter::once(program.display().to_string())
+            .chain(arguments.clone())
+            .collect::<Vec<_>>()
+            .join(" ");
         let mut command = Command::new(&program);
         command.args(&arguments).current_dir(&files.folder);
         command.envs(self.solver.default_environment());
@@ -273,17 +332,26 @@ impl Job {
         command.envs(self.solver.environment(&self.settings));
 
         outcome.log_path = files.file("log");
-        let log = File::create(&outcome.log_path).map_err(|e| format!("{}: {e}", outcome.log_path.display()))?;
+        let log = File::create(&outcome.log_path)
+            .map_err(|e| format!("{}: {e}", outcome.log_path.display()))?;
         let mut log = BufWriter::new(log);
         let mut stdout = String::new();
-        let timeout = self.config.timeout_seconds.and_then(|s| Duration::try_from_secs_f64(s).ok());
+        let timeout = self
+            .config
+            .timeout_seconds
+            .and_then(|s| Duration::try_from_secs_f64(s).ok());
         // Events come from two callbacks, never at the same time.
         let events = std::cell::RefCell::new(on_event);
         let ended = process::run(
             command,
             cancel,
             timeout,
-            &mut |pid| (events.borrow_mut())(JobEvent::Started { pid, command: shown.clone() }),
+            &mut |pid| {
+                (events.borrow_mut())(JobEvent::Started {
+                    pid,
+                    command: shown.clone(),
+                })
+            },
             &mut |stream, line| {
                 // The log is a convenience: a full disk shows up in the results.
                 let _ = writeln!(log, "{line}");
@@ -342,7 +410,13 @@ impl Job {
 
 fn list(folder: &std::path::Path) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = std::fs::read_dir(folder)
-        .map(|entries| entries.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.is_file()).collect())
+        .map(|entries| {
+            entries
+                .filter_map(|e| e.ok())
+                .map(|e| e.path())
+                .filter(|p| p.is_file())
+                .collect()
+        })
         .unwrap_or_default();
     out.sort();
     out

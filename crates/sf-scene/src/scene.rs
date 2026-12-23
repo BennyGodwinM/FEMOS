@@ -183,7 +183,10 @@ pub(crate) fn bounds_of<I: IntoIterator<Item = Vec3>>(points: I) -> Option<(Vec3
 fn translation(set: &ResultSet, node: Id) -> Option<V3> {
     use sf_model::results::names;
     let parts = [names::T1, names::T2, names::T3].map(|n| set.vector(n).and_then(|v| v.get(node)));
-    parts.iter().any(Option::is_some).then(|| parts.map(|p| p.unwrap_or(0.0)))
+    parts
+        .iter()
+        .any(Option::is_some)
+        .then(|| parts.map(|p| p.unwrap_or(0.0)))
 }
 
 /// Deformation scale that makes the largest translation equal to
@@ -229,7 +232,9 @@ impl Scalars<'_> {
 
     /// Scalar for a vertex of element `element` sitting on node `node`.
     fn at(&self, element: Id, node: Id) -> f32 {
-        let Some((c, values)) = &self.contour else { return f32::NAN };
+        let Some((c, values)) = &self.contour else {
+            return f32::NAN;
+        };
         Self::normalise(c, values.at(element, node))
     }
 }
@@ -237,7 +242,9 @@ impl Scalars<'_> {
 fn element_color(model: &Model, element: &Element, options: &SceneOptions) -> [u8; 4] {
     let index = match options.color_mode {
         ColorMode::ByProperty => (element.pid as usize).checked_sub(1),
-        ColorMode::ByMaterial => material_of(model, element.pid).and_then(|m| (m as usize).checked_sub(1)),
+        ColorMode::ByMaterial => {
+            material_of(model, element.pid).and_then(|m| (m as usize).checked_sub(1))
+        }
         ColorMode::ByKind => Some(element.kind as usize),
         ColorMode::Single => None,
     };
@@ -261,7 +268,10 @@ fn triangulate(ring: &[(Id, Vec3, bool)]) -> Vec<[usize; 3]> {
     let quadratic = (n == 6 || n == 8) && ring.iter().enumerate().all(|(i, r)| r.2 == (i % 2 == 0));
     if quadratic {
         // One triangle at each corner, then the polygon of midside nodes.
-        let mut out: Vec<[usize; 3]> = (0..n).step_by(2).map(|i| [i, i + 1, (i + n - 1) % n]).collect();
+        let mut out: Vec<[usize; 3]> = (0..n)
+            .step_by(2)
+            .map(|i| [i, i + 1, (i + n - 1) % n])
+            .collect();
         out.extend((1..n / 2 - 1).map(|k| [1, 2 * k + 1, 2 * k + 3]));
         out
     } else {
@@ -283,14 +293,22 @@ impl Builder<'_> {
 
     fn segment(&mut self, ends: [(Vec3, f32); 2], color: [u8; 4], element: Id, kind: LineKind) {
         for (pos, scalar) in ends {
-            self.scene.lines.push(LineVertex { pos: pos.to_array(), color, scalar });
+            self.scene.lines.push(LineVertex {
+                pos: pos.to_array(),
+                color,
+                scalar,
+            });
         }
         self.scene.line_element.push(element);
         self.scene.line_kind.push(kind);
     }
 
     fn point(&mut self, pos: Vec3, color: [u8; 4], scalar: f32, node: Id, element: Id) {
-        self.scene.points.push(PointVertex { pos: pos.to_array(), color, scalar });
+        self.scene.points.push(PointVertex {
+            pos: pos.to_array(),
+            color,
+            scalar,
+        });
         self.scene.point_node.push(node);
         self.scene.point_element.push(element);
     }
@@ -298,10 +316,18 @@ impl Builder<'_> {
     fn face(&mut self, face: &Face) {
         for tri in triangulate(&face.ring) {
             let p = tri.map(|i| self.shrunk(face.ring[i].1, face.centroid));
-            let normal = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero().to_array();
+            let normal = (p[1] - p[0])
+                .cross(p[2] - p[0])
+                .normalize_or_zero()
+                .to_array();
             for (corner, pos) in tri.iter().zip(p) {
                 let scalar = self.scalars.at(face.element, face.ring[*corner].0);
-                self.scene.tris.push(Vertex { pos: pos.to_array(), normal, color: face.color, scalar });
+                self.scene.tris.push(Vertex {
+                    pos: pos.to_array(),
+                    normal,
+                    color: face.color,
+                    scalar,
+                });
             }
             self.scene.tri_element.push(face.element);
         }
@@ -321,7 +347,11 @@ impl Builder<'_> {
         let mut ring = Vec::with_capacity(ring_indices.len());
         for &i in ring_indices {
             let corner = corners.contains(&i);
-            match e.nodes.get(i).and_then(|id| self.positions.get(id).map(|p| (*id, *p))) {
+            match e
+                .nodes
+                .get(i)
+                .and_then(|id| self.positions.get(id).map(|p| (*id, *p)))
+            {
                 Some((id, p)) => ring.push((id, p, corner)),
                 // A missing midside node is allowed, a missing corner is not.
                 None if corner => return None,
@@ -329,7 +359,12 @@ impl Builder<'_> {
             }
         }
         let count = e.kind.corner_count().min(e.nodes.len());
-        Some(Face { element: e.id, color, centroid: self.centroid(&e.nodes[..count]), ring })
+        Some(Face {
+            element: e.id,
+            color,
+            centroid: self.centroid(&e.nodes[..count]),
+            ring,
+        })
     }
 }
 
@@ -416,12 +451,22 @@ pub fn build_scene(model: &Model, options: &SceneOptions, post: Option<&Post<'_>
 
     let visible = |e: &Element| {
         !options.hidden_kinds.contains(&e.kind)
-            && options.visible_elements.as_ref().is_none_or(|set| set.contains(&e.id))
+            && options
+                .visible_elements
+                .as_ref()
+                .is_none_or(|set| set.contains(&e.id))
     };
 
     let contour = post.and_then(|p| p.contour).map(|c| {
-        let conversion = if c.average_at_nodes { options.conversion } else { Conversion::None };
-        (c, ContourValues::new(model, c.vector, conversion, options.split, &visible))
+        let conversion = if c.average_at_nodes {
+            options.conversion
+        } else {
+            Conversion::None
+        };
+        (
+            c,
+            ContourValues::new(model, c.vector, conversion, options.split, &visible),
+        )
     });
 
     let mut b = Builder {
@@ -440,13 +485,20 @@ pub fn build_scene(model: &Model, options: &SceneOptions, post: Option<&Post<'_>
             .filter(|(_, e)| is_solid(e) && visible(e))
             .map(|(id, e)| (*id, e.clone()))
             .collect();
-        free_faces(&Model { elements, ..Model::default() })
+        free_faces(&Model {
+            elements,
+            ..Model::default()
+        })
     } else {
         free_faces(model)
     };
 
     let mut faces = Vec::new();
-    for e in model.elements.values().filter(|e| visible(e) && e.kind.shape() == Shape::Surface) {
+    for e in model
+        .elements
+        .values()
+        .filter(|e| visible(e) && e.kind.shape() == Shape::Surface)
+    {
         let color = element_color(model, e, options);
         faces.extend((0..e.kind.faces().len()).filter_map(|f| b.resolve_face(e, f, color)));
     }
@@ -461,17 +513,23 @@ pub fn build_scene(model: &Model, options: &SceneOptions, post: Option<&Post<'_>
     draw_edges(&mut b, &faces, options);
 
     for e in model.elements.values().filter(|e| visible(e)) {
-        let found: Vec<(Id, Vec3)> =
-            e.nodes.iter().filter_map(|id| b.positions.get(id).map(|p| (*id, *p))).collect();
+        let found: Vec<(Id, Vec3)> = e
+            .nodes
+            .iter()
+            .filter_map(|id| b.positions.get(id).map(|p| (*id, *p)))
+            .collect();
         match e.kind.shape() {
             Shape::Surface | Shape::Solid => {}
             Shape::Line => {
                 let color = element_color(model, e, options);
                 if let [first, second, ..] = found[..] {
                     let middle = (first.1 + second.1) * 0.5;
-                    let ends = [first, second].map(|(n, p)| (b.shrunk(p, middle), b.scalars.at(e.id, n)));
+                    let ends =
+                        [first, second].map(|(n, p)| (b.shrunk(p, middle), b.scalars.at(e.id, n)));
                     b.segment(ends, color, e.id, LineKind::Element);
-                } else if let ([(node, p)], 1) = (&found[..], e.nodes.iter().filter(|n| **n != 0).count()) {
+                } else if let ([(node, p)], 1) =
+                    (&found[..], e.nodes.iter().filter(|n| **n != 0).count())
+                {
                     // Grounded at the other end.
                     let scalar = b.scalars.at(e.id, *node);
                     b.point(*p, color, scalar, *node, e.id);
@@ -484,14 +542,27 @@ pub fn build_scene(model: &Model, options: &SceneOptions, post: Option<&Post<'_>
                 }
             }
             Shape::Constraint => {
-                let color = if e.kind == ElementKind::Rigid { options.rigid_color } else { options.interp_color };
-                let Some((hub_id, hub)) = e.nodes.first().and_then(|id| b.positions.get(id).map(|p| (*id, *p))) else {
+                let color = if e.kind == ElementKind::Rigid {
+                    options.rigid_color
+                } else {
+                    options.interp_color
+                };
+                let Some((hub_id, hub)) = e
+                    .nodes
+                    .first()
+                    .and_then(|id| b.positions.get(id).map(|p| (*id, *p)))
+                else {
                     continue;
                 };
                 let mut seen = HashSet::from([hub_id]);
                 for &(node, p) in &found {
                     if seen.insert(node) {
-                        b.segment([(hub, f32::NAN), (p, f32::NAN)], color, e.id, LineKind::Connector);
+                        b.segment(
+                            [(hub, f32::NAN), (p, f32::NAN)],
+                            color,
+                            e.id,
+                            LineKind::Connector,
+                        );
                     }
                 }
             }
@@ -500,7 +571,12 @@ pub fn build_scene(model: &Model, options: &SceneOptions, post: Option<&Post<'_>
 
     // Displayed nodes. Without an element filter, loose nodes show too.
     let used = |keep: bool| -> HashSet<Id> {
-        model.elements.values().filter(|e| visible(e) == keep).flat_map(|e| e.nodes.iter().copied()).collect()
+        model
+            .elements
+            .values()
+            .filter(|e| visible(e) == keep)
+            .flat_map(|e| e.nodes.iter().copied())
+            .collect()
     };
     let shown = used(true);
     let hidden = used(false);

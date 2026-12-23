@@ -12,8 +12,9 @@ use crate::error::require_finite;
 use crate::laminate::{cos_sin, stress_transform};
 use crate::math::mul;
 use crate::{
-    check_recovery, expand_layup, interlaminar_shear, recover_from_resultants, Criterion, FailureSettings, IlsResult,
-    LamError, Lamina, Laminate, LaminateStrength, PlyDef, Recovery, Strengths,
+    check_recovery, expand_layup, interlaminar_shear, recover_from_resultants, Criterion,
+    FailureSettings, IlsResult, LamError, Lamina, Laminate, LaminateStrength, PlyDef, Recovery,
+    Strengths,
 };
 
 /// Sign of the moments in the source of the resultants.
@@ -55,7 +56,10 @@ impl ShellResultants {
         ShellResultants {
             n: mul(&t, &self.n),
             m: mul(&t, &self.m),
-            q: [c * self.q[0] + s * self.q[1], -s * self.q[0] + c * self.q[1]],
+            q: [
+                c * self.q[0] + s * self.q[1],
+                -s * self.q[0] + c * self.q[1],
+            ],
         }
     }
 }
@@ -131,7 +135,10 @@ pub fn laminate_from_property<'a>(
     materials: impl Fn(Id) -> Option<&'a MaterialData>,
     strength_overrides: &BTreeMap<Id, Strengths>,
 ) -> Result<Laminate, LamError> {
-    let PropertyData::Laminate { plies, z0, layup, .. } = property else {
+    let PropertyData::Laminate {
+        plies, z0, layup, ..
+    } = property
+    else {
         return Err(LamError::InvalidInput("property is not a laminate".into()));
     };
     let mut defs = Vec::with_capacity(plies.len());
@@ -139,7 +146,10 @@ pub fn laminate_from_property<'a>(
         let data = materials(p.mid).ok_or(LamError::MissingMaterial(p.mid))?;
         defs.push(PlyDef {
             lamina: Lamina::from_material(data)?,
-            strengths: strength_overrides.get(&p.mid).copied().or_else(|| Strengths::from_material(data)),
+            strengths: strength_overrides
+                .get(&p.mid)
+                .copied()
+                .or_else(|| Strengths::from_material(data)),
             thickness: p.thickness,
             angle: p.angle,
         });
@@ -158,7 +168,13 @@ pub fn analyze_element<'a>(
     options: &BridgeOptions,
 ) -> Result<ElementResult, LamError> {
     let laminate = laminate_from_property(property, materials, &options.strengths)?;
-    let PropertyData::Laminate { allowable_shear, failure_theory, tref, .. } = property else {
+    let PropertyData::Laminate {
+        allowable_shear,
+        failure_theory,
+        tref,
+        ..
+    } = property
+    else {
         return Err(LamError::InvalidInput("property is not a laminate".into()));
     };
     require_finite(&[options.material_angle], "material angle")?;
@@ -189,8 +205,16 @@ pub fn analyze_element<'a>(
     let delta_t = temperature.map_or(0.0, |t| t - tref);
     let recovery = recover_from_resultants(&laminate, r.n, r.m, delta_t)?;
     let strength = check_recovery(&laminate, &recovery, &failure)?;
-    let allowable = options.ils_allowable.or((*allowable_shear != 0.0).then_some(*allowable_shear));
-    let ils = interlaminar_shear(&laminate, r.q[0], r.q[1], allowable, failure.factor_of_safety)?;
+    let allowable = options
+        .ils_allowable
+        .or((*allowable_shear != 0.0).then_some(*allowable_shear));
+    let ils = interlaminar_shear(
+        &laminate,
+        r.q[0],
+        r.q[1],
+        allowable,
+        failure.factor_of_safety,
+    )?;
 
     let mut margin = strength.margin;
     let mut governing = GoverningCheck::Ply(strength.critical_ply);
@@ -200,5 +224,13 @@ pub fn analyze_element<'a>(
             governing = GoverningCheck::InterlaminarShear;
         }
     }
-    Ok(ElementResult { laminate, resultants: r, recovery, strength, ils, margin, governing })
+    Ok(ElementResult {
+        laminate,
+        resultants: r,
+        recovery,
+        strength,
+        ils,
+        margin,
+        governing,
+    })
 }

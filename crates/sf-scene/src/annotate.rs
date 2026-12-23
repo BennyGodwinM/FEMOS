@@ -89,7 +89,11 @@ pub struct Annotations {
 impl Annotations {
     fn segment(&mut self, a: Vec3, b: Vec3, color: [u8; 4]) {
         for p in [a, b] {
-            self.lines.push(LineVertex { pos: p.to_array(), color, scalar: f32::NAN });
+            self.lines.push(LineVertex {
+                pos: p.to_array(),
+                color,
+                scalar: f32::NAN,
+            });
         }
     }
 
@@ -108,7 +112,11 @@ impl Annotations {
         self.segment(tail, tip, color);
         let (u, v) = dir.any_orthonormal_pair();
         let h = head * length;
-        let tips = if double { vec![tip, tip - dir * h] } else { vec![tip] };
+        let tips = if double {
+            vec![tip, tip - dir * h]
+        } else {
+            vec![tip]
+        };
         for t in tips {
             for side in [u, -u, v, -v] {
                 self.segment(t, t - dir * h + side * (0.4 * h), color);
@@ -134,7 +142,9 @@ impl Ctx<'_> {
     }
 
     fn corners(&self, e: &Element, face: &[usize]) -> Option<Vec<Vec3>> {
-        face.iter().map(|&i| self.positions.get(e.nodes.get(i)?).map(|p| vec3(*p))).collect()
+        face.iter()
+            .map(|&i| self.positions.get(e.nodes.get(i)?).map(|p| vec3(*p)))
+            .collect()
     }
 
     /// Centroid and outward (right-hand) normal of the loaded face.
@@ -197,28 +207,60 @@ fn expand_load_sets(model: &Model, ids: &[Id]) -> Vec<(f64, Id)> {
     out
 }
 
-fn add_loads(out: &mut Annotations, ctx: &Ctx<'_>, o: &AnnotationOptions, length: f32, corner: Vec3) {
+fn add_loads(
+    out: &mut Annotations,
+    ctx: &Ctx<'_>,
+    o: &AnnotationOptions,
+    length: f32,
+    corner: Vec3,
+) {
     let mut arrows = Vec::new();
     for (factor, set) in expand_load_sets(ctx.model, &o.load_sets) {
-        let Some(set) = ctx.model.load_sets.get(&set) else { continue };
+        let Some(set) = ctx.model.load_sets.get(&set) else {
+            continue;
+        };
         for load in &set.loads {
             match load {
                 Load::Force { node, cs, vector } | Load::Moment { node, cs, vector } => {
-                    let Some(&at) = ctx.positions.get(node) else { continue };
-                    let Some(v) = ctx.to_basic(*cs, at, *vector) else { continue };
+                    let Some(&at) = ctx.positions.get(node) else {
+                        continue;
+                    };
+                    let Some(v) = ctx.to_basic(*cs, at, *vector) else {
+                        continue;
+                    };
                     let v = v * factor as f32;
-                    let kind = if matches!(load, Load::Force { .. }) { Arrow::Force } else { Arrow::Moment };
-                    arrows.push(Pending { kind, at: vec3(at), dir: v.normalize_or_zero(), magnitude: f64::from(v.length()) });
+                    let kind = if matches!(load, Load::Force { .. }) {
+                        Arrow::Force
+                    } else {
+                        Arrow::Moment
+                    };
+                    arrows.push(Pending {
+                        kind,
+                        at: vec3(at),
+                        dir: v.normalize_or_zero(),
+                        magnitude: f64::from(v.length()),
+                    });
                 }
-                Load::Pressure { element, pressure, face, direction } => {
-                    let Some(e) = ctx.model.elements.get(element) else { continue };
-                    let Some((centroid, normal)) = ctx.face_geometry(e, *face) else { continue };
+                Load::Pressure {
+                    element,
+                    pressure,
+                    face,
+                    direction,
+                } => {
+                    let Some(e) = ctx.model.elements.get(element) else {
+                        continue;
+                    };
+                    let Some((centroid, normal)) = ctx.face_geometry(e, *face) else {
+                        continue;
+                    };
                     let p = pressure * factor;
                     // Positive pressure pushes along a shell's normal and into a solid.
                     let mut dir = match direction {
                         Some((cs, v)) => {
                             let at = centroid.as_dvec3().to_array();
-                            let Some(d) = ctx.to_basic(*cs, at, *v) else { continue };
+                            let Some(d) = ctx.to_basic(*cs, at, *v) else {
+                                continue;
+                            };
                             d.normalize_or_zero()
                         }
                         None if e.kind.shape() == Shape::Solid => -normal,
@@ -227,10 +269,17 @@ fn add_loads(out: &mut Annotations, ctx: &Ctx<'_>, o: &AnnotationOptions, length
                     if p < 0.0 {
                         dir = -dir;
                     }
-                    arrows.push(Pending { kind: Arrow::Pressure, at: centroid, dir, magnitude: p.abs() });
+                    arrows.push(Pending {
+                        kind: Arrow::Pressure,
+                        at: centroid,
+                        dir,
+                        magnitude: p.abs(),
+                    });
                 }
                 Load::Gravity { cs, accel } => {
-                    let Some(v) = ctx.to_basic(*cs, [0.0; 3], *accel) else { continue };
+                    let Some(v) = ctx.to_basic(*cs, [0.0; 3], *accel) else {
+                        continue;
+                    };
                     let v = v * factor as f32;
                     let dir = v.normalize_or_zero();
                     let tail = corner;
@@ -243,7 +292,11 @@ fn add_loads(out: &mut Annotations, ctx: &Ctx<'_>, o: &AnnotationOptions, length
         }
     }
     let largest = |want: fn(&Arrow) -> bool| {
-        arrows.iter().filter(|a| want(&a.kind)).map(|a| a.magnitude).fold(0.0_f64, f64::max)
+        arrows
+            .iter()
+            .filter(|a| want(&a.kind))
+            .map(|a| a.magnitude)
+            .fold(0.0_f64, f64::max)
     };
     let max = [
         largest(|k| matches!(k, Arrow::Force)),
@@ -272,21 +325,32 @@ fn add_loads(out: &mut Annotations, ctx: &Ctx<'_>, o: &AnnotationOptions, length
 
 fn add_constraints(out: &mut Annotations, ctx: &Ctx<'_>, o: &AnnotationOptions, length: f32) {
     let mut fixed: BTreeMap<Id, Dofs> = BTreeMap::new();
-    for set in o.constraint_sets.iter().filter_map(|id| ctx.model.constraint_sets.get(id)) {
+    for set in o
+        .constraint_sets
+        .iter()
+        .filter_map(|id| ctx.model.constraint_sets.get(id))
+    {
         for spc in &set.spcs {
             let d = fixed.entry(spc.node).or_default();
             d.0 |= spc.dofs.0;
         }
     }
     if o.permanent_constraints {
-        for n in ctx.model.nodes.values().filter(|n| !n.permanent_spc.is_empty()) {
+        for n in ctx
+            .model
+            .nodes
+            .values()
+            .filter(|n| !n.permanent_spc.is_empty())
+        {
             let d = fixed.entry(n.id).or_default();
             d.0 |= n.permanent_spc.0;
         }
     }
     let s = 0.5 * length;
     for (id, dofs) in fixed {
-        let (Some(node), Some(&at)) = (ctx.model.nodes.get(&id), ctx.positions.get(&id)) else { continue };
+        let (Some(node), Some(&at)) = (ctx.model.nodes.get(&id), ctx.positions.get(&id)) else {
+            continue;
+        };
         if dofs.is_empty() {
             continue;
         }
@@ -295,7 +359,9 @@ fn add_constraints(out: &mut Annotations, ctx: &Ctx<'_>, o: &AnnotationOptions, 
         let axes: [Vec3; 3] = std::array::from_fn(|i| {
             let mut unit = [0.0; 3];
             unit[i] = 1.0;
-            ctx.to_basic(node.out_cs, at, unit).unwrap_or_else(|| vec3(unit)).normalize_or_zero()
+            ctx.to_basic(node.out_cs, at, unit)
+                .unwrap_or_else(|| vec3(unit))
+                .normalize_or_zero()
         });
         for i in 0..3 {
             let (axis, u, v) = (axes[i], axes[(i + 1) % 3], axes[(i + 2) % 3]);
@@ -303,7 +369,11 @@ fn add_constraints(out: &mut Annotations, ctx: &Ctx<'_>, o: &AnnotationOptions, 
             if dofs.has(i as u8 + 1) {
                 let end = p - axis * s;
                 out.segment(p, end, o.constraint_color);
-                out.segment(end - u * (0.25 * s), end + u * (0.25 * s), o.constraint_color);
+                out.segment(
+                    end - u * (0.25 * s),
+                    end + u * (0.25 * s),
+                    o.constraint_color,
+                );
             }
             // Rotation: a diamond further out on the same axis.
             if dofs.has(i as u8 + 4) {
@@ -327,7 +397,9 @@ fn add_triads(out: &mut Annotations, ctx: &Ctx<'_>, o: &AnnotationOptions, lengt
         ids.extend(ctx.model.coord_systems.keys().copied());
     }
     for id in ids {
-        let Some(frame) = ctx.frames.get(id) else { continue };
+        let Some(frame) = ctx.frames.get(id) else {
+            continue;
+        };
         let origin = vec3(frame.origin);
         let names = match frame.kind {
             CoordKind::Rectangular => ["X", "Y", "Z"],
@@ -350,7 +422,11 @@ fn add_triads(out: &mut Annotations, ctx: &Ctx<'_>, o: &AnnotationOptions, lengt
 /// Temperatures, enforced displacements and rotation are not drawn.
 pub fn build_annotations(model: &Model, options: &AnnotationOptions) -> Annotations {
     let (frames, _) = Frames::new(model);
-    let ctx = Ctx { model, frames, positions: model.node_positions() };
+    let ctx = Ctx {
+        model,
+        frames,
+        positions: model.node_positions(),
+    };
     let bounds = bounds_of(ctx.positions.values().map(|p| vec3(*p)));
     let diagonal = bounds.map_or(0.0, |(lo, hi)| (hi - lo).length());
     // A model with no extent still gets visible glyphs.

@@ -101,7 +101,9 @@ pub fn solve_bolt_group(
     load: &GroupLoad,
 ) -> Result<BoltGroup, JointError> {
     if fasteners.is_empty() {
-        return Err(JointError::Unsolvable("the fastener pattern is empty".into()));
+        return Err(JointError::Unsolvable(
+            "the fastener pattern is empty".into(),
+        ));
     }
     for p in fasteners {
         finite("fastener x", p.x)?;

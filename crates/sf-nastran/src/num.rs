@@ -87,7 +87,12 @@ fn render(negative: bool, scientific: &str, width: usize) -> Option<String> {
     }
     // Compact exponent form: 1.2345-7
     let exp_sign = if exp < 0 { '-' } else { '+' };
-    let compact = format!("{sign}{}.{}{exp_sign}{}", &digits[..1], &digits[1..], exp.unsigned_abs());
+    let compact = format!(
+        "{sign}{}.{}{exp_sign}{}",
+        &digits[..1],
+        &digits[1..],
+        exp.unsigned_abs()
+    );
     (compact.len() <= width).then_some(compact)
 }
 
@@ -105,7 +110,9 @@ pub(crate) fn format_real(v: f64, width: usize) -> Option<String> {
     if let Some(s) = render(negative, &format!("{a:e}"), width) {
         return Some(s);
     }
-    (0..17usize).rev().find_map(|p| render(negative, &format!("{a:.p$e}"), width))
+    (0..17usize)
+        .rev()
+        .find_map(|p| render(negative, &format!("{a:.p$e}"), width))
 }
 
 /// True when `text` reads back as `v` to 1e-6 relative.
@@ -120,16 +127,36 @@ mod tests {
     #[test]
     fn parse_table() {
         let ok = [
-            ("1.0", 1.0), (".5", 0.5), ("1.", 1.0), ("1.0E3", 1000.0), ("1.0e3", 1000.0),
-            ("1.0+3", 1000.0), ("1.-3", 0.001), ("1.0D3", 1000.0), ("1.0d-3", 0.001),
-            ("-1.5-2", -0.015), ("+2.5+1", 25.0), ("7.85-9", 7.85e-9), ("42", 42.0),
-            ("-42", -42.0), ("1E3", 1000.0), ("-.5", -0.5), ("1.5E+02", 150.0), ("  3.5 ", 3.5),
+            ("1.0", 1.0),
+            (".5", 0.5),
+            ("1.", 1.0),
+            ("1.0E3", 1000.0),
+            ("1.0e3", 1000.0),
+            ("1.0+3", 1000.0),
+            ("1.-3", 0.001),
+            ("1.0D3", 1000.0),
+            ("1.0d-3", 0.001),
+            ("-1.5-2", -0.015),
+            ("+2.5+1", 25.0),
+            ("7.85-9", 7.85e-9),
+            ("42", 42.0),
+            ("-42", -42.0),
+            ("1E3", 1000.0),
+            ("-.5", -0.5),
+            ("1.5E+02", 150.0),
+            ("  3.5 ", 3.5),
         ];
         for (text, want) in ok {
             let got = parse_real(text);
-            assert!(got.is_some_and(|g| (g - want).abs() <= want.abs() * 1e-15), "{text}: {got:?}");
+            assert!(
+                got.is_some_and(|g| (g - want).abs() <= want.abs() * 1e-15),
+                "{text}: {got:?}"
+            );
         }
-        for bad in ["", ".", "abc", "1.0.0", "1.0E", "1+3", "1.0+", "--1.", "1.0X3", "inf", "nan", "1 2", "E5", "1.e+x"] {
+        for bad in [
+            "", ".", "abc", "1.0.0", "1.0E", "1+3", "1.0+", "--1.", "1.0X3", "inf", "nan", "1 2",
+            "E5", "1.e+x",
+        ] {
             assert_eq!(parse_real(bad), None, "{bad}");
         }
         assert_eq!(parse_int("17"), Some(17));
@@ -148,8 +175,18 @@ mod tests {
         assert_eq!(format_real(1.0e8, 8).as_deref(), Some("1.+8"));
         assert_eq!(format_real(f64::NAN, 8), None);
         let samples = [
-            1.0 / 3.0, -2.0 / 3.0, 12345678.9, -98765.4321, 1.2345678e-7, -6.02214076e23,
-            0.000123456789, 9.9999999999, 1e-300, -1e300, 123456789012.0, 0.1,
+            1.0 / 3.0,
+            -2.0 / 3.0,
+            12345678.9,
+            -98765.4321,
+            1.2345678e-7,
+            -6.02214076e23,
+            0.000123456789,
+            9.9999999999,
+            1e-300,
+            -1e300,
+            123456789012.0,
+            0.1,
         ];
         for v in samples {
             for (w, tol) in [(8usize, 0.05), (16, 1e-8)] {

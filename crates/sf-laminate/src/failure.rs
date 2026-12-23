@@ -79,7 +79,10 @@ impl FailureSettings {
     fn validate(&self) -> Result<(), LamError> {
         require_positive(self.knockdown, "knockdown")?;
         require_positive(self.factor_of_safety, "factor of safety")?;
-        require_finite(&[self.f12.unwrap_or(0.0), self.f12_star, self.hashin_alpha], "criterion parameter")?;
+        require_finite(
+            &[self.f12.unwrap_or(0.0), self.f12_star, self.hashin_alpha],
+            "criterion parameter",
+        )?;
         if self.hashin_alpha < 0.0 {
             return invalid("Hashin alpha must not be negative");
         }
@@ -159,7 +162,14 @@ struct Branch {
 
 impl Branch {
     fn all(mode: FailureMode, a: f64, b: f64, c: f64) -> Branch {
-        Branch { mode, a, b, c, lo: 0.0, hi: f64::INFINITY }
+        Branch {
+            mode,
+            a,
+            b,
+            c,
+            lo: 0.0,
+            hi: f64::INFINITY,
+        }
     }
 
     /// Restrict to the R where `sign * (load R + residual) >= 0`.
@@ -213,7 +223,11 @@ impl Branch {
 /// Elastic strain (1, 2, 12) from plane stress: `eps = S sigma`.
 pub fn lamina_strain(m: &Lamina, s: [f64; 3]) -> [f64; 3] {
     let nu21 = m.nu12 * m.e2 / m.e1;
-    [s[0] / m.e1 - nu21 * s[1] / m.e2, s[1] / m.e2 - m.nu12 * s[0] / m.e1, s[2] / m.g12]
+    [
+        s[0] / m.e1 - nu21 * s[1] / m.e2,
+        s[1] / m.e2 - m.nu12 * s[0] / m.e1,
+        s[2] / m.g12,
+    ]
 }
 
 /// Evaluate one criterion for load stress `load` plus residual stress
@@ -256,15 +270,35 @@ pub fn evaluate(
     // Linear modes of the maximum stress / strain criteria.
     let linear = |v: &mut Vec<Branch>, l: [f64; 3], r: [f64; 3], lim: [f64; 5]| {
         v.push(Branch::all(FibreTension, 0.0, l[0] / lim[0], r[0] / lim[0]));
-        v.push(Branch::all(FibreCompression, 0.0, -l[0] / lim[1], -r[0] / lim[1]));
-        v.push(Branch::all(MatrixTension, 0.0, l[1] / lim[2], r[1] / lim[2]));
-        v.push(Branch::all(MatrixCompression, 0.0, -l[1] / lim[3], -r[1] / lim[3]));
+        v.push(Branch::all(
+            FibreCompression,
+            0.0,
+            -l[0] / lim[1],
+            -r[0] / lim[1],
+        ));
+        v.push(Branch::all(
+            MatrixTension,
+            0.0,
+            l[1] / lim[2],
+            r[1] / lim[2],
+        ));
+        v.push(Branch::all(
+            MatrixCompression,
+            0.0,
+            -l[1] / lim[3],
+            -r[1] / lim[3],
+        ));
         v.push(Branch::all(Shear, 0.0, l[2] / lim[4], r[2] / lim[4]));
         v.push(Branch::all(Shear, 0.0, -l[2] / lim[4], -r[2] / lim[4]));
     };
 
     match settings.criterion {
-        Criterion::MaxStress => linear(&mut branches, load, residual, [st.xt, st.xc, st.yt, st.yc, st.s]),
+        Criterion::MaxStress => linear(
+            &mut branches,
+            load,
+            residual,
+            [st.xt, st.xc, st.yt, st.yc, st.s],
+        ),
         Criterion::MaxStrain => {
             let e = strengths.strain.unwrap_or(StrainAllowables {
                 e1t: strengths.xt / lamina.e1,
@@ -273,7 +307,13 @@ pub fn evaluate(
                 e2c: strengths.yc / lamina.e2,
                 g12: strengths.s / lamina.g12,
             });
-            let e = StrainAllowables { e1t: e.e1t * k, e1c: e.e1c * k, e2t: e.e2t * k, e2c: e.e2c * k, g12: e.g12 * k };
+            let e = StrainAllowables {
+                e1t: e.e1t * k,
+                e1c: e.e1c * k,
+                e2t: e.e2t * k,
+                e2c: e.e2c * k,
+                g12: e.g12 * k,
+            };
             let (le, re) = (lamina_strain(lamina, load), lamina_strain(lamina, residual));
             linear(&mut branches, le, re, [e.e1t, e.e1c, e.e2t, e.e2c, e.g12]);
             load_strain = Some(le);
@@ -287,10 +327,20 @@ pub fn evaluate(
                     let y = if s2 > 0.0 { st.yt } else { st.yc };
                     let (ix, iy, is) = (1.0 / (x * x), 1.0 / (y * y), 1.0 / (st.s * st.s));
                     let a = ix * m1 * m1 - ix * m1 * m2 + iy * m2 * m2 + is * m6 * m6;
-                    let b = ix * 2.0 * m1 * r1 - ix * (m1 * r2 + m2 * r1) + iy * 2.0 * m2 * r2 + is * 2.0 * m6 * r6;
+                    let b = ix * 2.0 * m1 * r1 - ix * (m1 * r2 + m2 * r1)
+                        + iy * 2.0 * m2 * r2
+                        + is * 2.0 * m6 * r6;
                     let c = ix * r1 * r1 - ix * r1 * r2 + iy * r2 * r2 + is * r6 * r6;
-                    let mode = if s1 > 0.0 { FibreTension } else { FibreCompression };
-                    branches.push(Branch::all(mode, a, b, c).where_sign(s1, m1, r1).where_sign(s2, m2, r2));
+                    let mode = if s1 > 0.0 {
+                        FibreTension
+                    } else {
+                        FibreCompression
+                    };
+                    branches.push(
+                        Branch::all(mode, a, b, c)
+                            .where_sign(s1, m1, r1)
+                            .where_sign(s2, m2, r2),
+                    );
                 }
             }
         }
@@ -300,9 +350,13 @@ pub fn evaluate(
             let f12 = if settings.criterion == Criterion::Hoffman {
                 -0.5 * f11
             } else {
-                let f12 = settings.f12.unwrap_or(settings.f12_star * (f11 * f22).sqrt());
+                let f12 = settings
+                    .f12
+                    .unwrap_or(settings.f12_star * (f11 * f22).sqrt());
                 if f12 * f12 >= f11 * f22 {
-                    return invalid("Tsai-Wu F12 gives an open failure surface (needs F12^2 < F11 F22)");
+                    return invalid(
+                        "Tsai-Wu F12 gives an open failure surface (needs F12^2 < F11 F22)",
+                    );
                 }
                 f12
             };
@@ -317,7 +371,11 @@ pub fn evaluate(
             let a = t.f11 * m1 * m1 + t.f22 * m2 * m2 + t.f66 * m6 * m6 + 2.0 * t.f12 * m1 * m2;
             let b = t.f1 * m1
                 + t.f2 * m2
-                + 2.0 * (t.f11 * m1 * r1 + t.f22 * m2 * r2 + t.f66 * m6 * r6 + t.f12 * (m1 * r2 + m2 * r1));
+                + 2.0
+                    * (t.f11 * m1 * r1
+                        + t.f22 * m2 * r2
+                        + t.f66 * m6 * r6
+                        + t.f12 * (m1 * r2 + m2 * r1));
             let c = t.f1 * r1
                 + t.f2 * r2
                 + t.f11 * r1 * r1
@@ -330,19 +388,28 @@ pub fn evaluate(
         Criterion::Hashin => {
             let is = 1.0 / (st.s * st.s);
             let shear = |w: f64| (w * is * m6 * m6, w * is * 2.0 * m6 * r6, w * is * r6 * r6);
-            let sq = |m: f64, r: f64, x: f64| (m * m / (x * x), 2.0 * m * r / (x * x), r * r / (x * x));
+            let sq =
+                |m: f64, r: f64, x: f64| (m * m / (x * x), 2.0 * m * r / (x * x), r * r / (x * x));
             let (a, b, c) = sq(m1, r1, st.xt);
             let (sa, sb, sc) = shear(settings.hashin_alpha);
-            branches.push(Branch::all(FibreTension, a + sa, b + sb, c + sc).where_sign(1.0, m1, r1));
+            branches
+                .push(Branch::all(FibreTension, a + sa, b + sb, c + sc).where_sign(1.0, m1, r1));
             let (a, b, c) = sq(m1, r1, st.xc);
             branches.push(Branch::all(FibreCompression, a, b, c).where_sign(-1.0, m1, r1));
             let (sa, sb, sc) = shear(1.0);
             let (a, b, c) = sq(m2, r2, st.yt);
-            branches.push(Branch::all(MatrixTension, a + sa, b + sb, c + sc).where_sign(1.0, m2, r2));
+            branches
+                .push(Branch::all(MatrixTension, a + sa, b + sb, c + sc).where_sign(1.0, m2, r2));
             let (a, b, c) = sq(m2, r2, 2.0 * s23);
             let lin = ((st.yc / (2.0 * s23)).powi(2) - 1.0) / st.yc;
             branches.push(
-                Branch::all(MatrixCompression, a + sa, b + sb + lin * m2, c + sc + lin * r2).where_sign(-1.0, m2, r2),
+                Branch::all(
+                    MatrixCompression,
+                    a + sa,
+                    b + sb + lin * m2,
+                    c + sc + lin * r2,
+                )
+                .where_sign(-1.0, m2, r2),
             );
         }
     }
@@ -355,7 +422,10 @@ pub fn evaluate(
             strength_ratio: br.ratio(),
         })
         .collect();
-    let failure_index = modes.iter().filter_map(|m| m.index).fold(f64::NEG_INFINITY, f64::max);
+    let failure_index = modes
+        .iter()
+        .filter_map(|m| m.index)
+        .fold(f64::NEG_INFINITY, f64::max);
 
     // Smallest ratio; when nothing can fail, the largest current index.
     let mut best = 0;
@@ -369,7 +439,11 @@ pub fn evaluate(
     let strength_ratio = modes[best].strength_ratio;
     let mode = match settings.criterion {
         Criterion::TsaiHill | Criterion::TsaiWu | Criterion::Hoffman => {
-            let r = if strength_ratio.is_finite() { strength_ratio } else { 1.0 };
+            let r = if strength_ratio.is_finite() {
+                strength_ratio
+            } else {
+                1.0
+            };
             dominant_direction(&st, [r * m1 + r1, r * m2 + r2, r * m6 + r6])
         }
         _ => modes[best].mode,
@@ -393,8 +467,16 @@ pub fn evaluate(
 }
 
 fn dominant_direction(st: &Strengths, s: [f64; 3]) -> FailureMode {
-    let r1 = if s[0] >= 0.0 { s[0] / st.xt } else { -s[0] / st.xc };
-    let r2 = if s[1] >= 0.0 { s[1] / st.yt } else { -s[1] / st.yc };
+    let r1 = if s[0] >= 0.0 {
+        s[0] / st.xt
+    } else {
+        -s[0] / st.xc
+    };
+    let r2 = if s[1] >= 0.0 {
+        s[1] / st.yt
+    } else {
+        -s[1] / st.yc
+    };
     let r6 = s[2].abs() / st.s;
     if r6 > r1 && r6 > r2 {
         FailureMode::Shear

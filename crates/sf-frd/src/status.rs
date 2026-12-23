@@ -13,7 +13,11 @@ pub fn job_status(stdout: &str, exit_code: Option<i32>) -> JobStatus {
     let mut block: Option<(bool, String)> = None;
     let flush = |block: &mut Option<(bool, String)>, status: &mut JobStatus| {
         if let Some((error, text)) = block.take() {
-            let list = if error { &mut status.errors } else { &mut status.warnings };
+            let list = if error {
+                &mut status.errors
+            } else {
+                &mut status.warnings
+            };
             if !list.contains(&text) {
                 list.push(text);
             }

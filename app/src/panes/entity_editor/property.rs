@@ -28,7 +28,10 @@ fn shape(ui: &mut egui::Ui, s: &mut Option<SectionShape>) {
     row(ui, "Library shape", |ui| {
         let mut has = s.is_some();
         if ui.checkbox(&mut has, "").changed() {
-            *s = has.then(|| SectionShape { kind: "BAR".into(), dims: vec![0.0, 0.0] });
+            *s = has.then(|| SectionShape {
+                kind: "BAR".into(),
+                dims: vec![0.0, 0.0],
+            });
         }
         match s {
             Some(x) => {
@@ -58,7 +61,11 @@ fn ply_table(ui: &mut egui::Ui, plies: &mut Vec<Ply>, ids: &Ids) {
     ui.horizontal(|ui| {
         ui.add_space(4.0);
         let total: f64 = plies.iter().map(|p| p.thickness).sum();
-        ui.weak(format!("{} plies, total thickness {}", plies.len(), num(total)));
+        ui.weak(format!(
+            "{} plies, total thickness {}",
+            plies.len(),
+            num(total)
+        ));
     });
     enum Act {
         Up(usize),
@@ -124,13 +131,25 @@ fn ply_table(ui: &mut egui::Ui, plies: &mut Vec<Ply>, ids: &Ids) {
                         });
                         r.col(|ui| {
                             ui.spacing_mut().item_spacing.x = 0.0;
-                            if ui.add_enabled(i > 0, egui::Button::new("▲").frame(false)).on_hover_text("Move ply up").clicked() {
+                            if ui
+                                .add_enabled(i > 0, egui::Button::new("▲").frame(false))
+                                .on_hover_text("Move ply up")
+                                .clicked()
+                            {
                                 act = Some(Act::Up(i));
                             }
-                            if ui.add_enabled(i + 1 < count, egui::Button::new("▼").frame(false)).on_hover_text("Move ply down").clicked() {
+                            if ui
+                                .add_enabled(i + 1 < count, egui::Button::new("▼").frame(false))
+                                .on_hover_text("Move ply down")
+                                .clicked()
+                            {
                                 act = Some(Act::Down(i));
                             }
-                            if ui.add_enabled(count > 1, egui::Button::new("×").frame(false)).on_hover_text("Remove ply").clicked() {
+                            if ui
+                                .add_enabled(count > 1, egui::Button::new("×").frame(false))
+                                .on_hover_text("Remove ply")
+                                .clicked()
+                            {
                                 act = Some(Act::Remove(i));
                             }
                         });
@@ -188,7 +207,9 @@ pub fn show(ui: &mut egui::Ui, x: &mut Property, ids: &Ids) {
             combo(ui, "type", current.to_string(), |ui| {
                 for k in PropKind::ALL {
                     let name = property_type_name(&k.blank(0));
-                    if ui.selectable_label(name == current, name).clicked() && k != PropKind::of(&x.data) {
+                    if ui.selectable_label(name == current, name).clicked()
+                        && k != PropKind::of(&x.data)
+                    {
                         let mid = match material_of(&x.data) {
                             0 => mats.first().map_or(0, |m| m.0),
                             m => m,
@@ -200,26 +221,48 @@ pub fn show(ui: &mut egui::Ui, x: &mut Property, ids: &Ids) {
         });
         category(ui, "Property values");
         match &mut x.data {
-            PropertyData::Rod { mid, area, j, c, nsm } => {
+            PropertyData::Rod {
+                mid,
+                area,
+                j,
+                c,
+                nsm,
+            } => {
                 row(ui, "Material", |ui| material_picker(ui, "mid", mid, mats));
                 number(ui, "Area", area);
                 number(ui, "Torsion J", j);
                 number(ui, "Torsion stress C", c);
                 number(ui, "Nonstructural mass", nsm);
             }
-            PropertyData::Bar { mid, section: s, k1, k2, shape: sh } => {
+            PropertyData::Bar {
+                mid,
+                section: s,
+                k1,
+                k2,
+                shape: sh,
+            } => {
                 row(ui, "Material", |ui| material_picker(ui, "mid", mid, mats));
                 section(ui, "", s);
                 optional(ui, "Shear factor K1", k1, 1.0, "infinite stiffness");
                 optional(ui, "Shear factor K2", k2, 1.0, "infinite stiffness");
                 shape(ui, sh);
             }
-            PropertyData::Beam { mid, a, b, k1, k2, shape: sh } => {
+            PropertyData::Beam {
+                mid,
+                a,
+                b,
+                k1,
+                k2,
+                shape: sh,
+            } => {
                 row(ui, "Material", |ui| material_picker(ui, "mid", mid, mats));
                 section(ui, "", a);
                 row(ui, "Taper", |ui| {
                     let mut tapered = b.is_some();
-                    if ui.checkbox(&mut tapered, "Separate end B section").changed() {
+                    if ui
+                        .checkbox(&mut tapered, "Separate end B section")
+                        .changed()
+                    {
                         *b = tapered.then(|| a.clone());
                     }
                 });
@@ -230,8 +273,21 @@ pub fn show(ui: &mut egui::Ui, x: &mut Property, ids: &Ids) {
                 optional(ui, "Shear factor K2", k2, 1.0, "infinite stiffness");
                 shape(ui, sh);
             }
-            PropertyData::Shell { mid, thickness, mid_bend, bend_ratio, mid_shear, shear_ratio, nsm, z1, z2, mid_coupling } => {
-                row(ui, "Membrane material", |ui| material_picker(ui, "mid", mid, mats));
+            PropertyData::Shell {
+                mid,
+                thickness,
+                mid_bend,
+                bend_ratio,
+                mid_shear,
+                shear_ratio,
+                nsm,
+                z1,
+                z2,
+                mid_coupling,
+            } => {
+                row(ui, "Membrane material", |ui| {
+                    material_picker(ui, "mid", mid, mats)
+                });
                 number(ui, "Thickness", thickness);
                 optional_material(ui, "Bending material", "mid2", mid_bend, mats);
                 number(ui, "12I / T^3", bend_ratio);
@@ -242,25 +298,50 @@ pub fn show(ui: &mut egui::Ui, x: &mut Property, ids: &Ids) {
                 optional(ui, "Fibre distance Z2", z2, 0.0, "+T/2");
                 optional_material(ui, "Coupling material", "mid4", mid_coupling, mats);
             }
-            PropertyData::Laminate { z0, nsm, allowable_shear, failure_theory, tref, ge, layup, .. } => {
+            PropertyData::Laminate {
+                z0,
+                nsm,
+                allowable_shear,
+                failure_theory,
+                tref,
+                ge,
+                layup,
+                ..
+            } => {
                 optional(ui, "Bottom offset Z0", z0, 0.0, "-T/2");
                 number(ui, "Nonstructural mass", nsm);
                 number(ui, "Bond shear allowable", allowable_shear);
                 row(ui, "Failure theory", |ui| {
-                    let shown = if failure_theory.is_empty() { "None".to_string() } else { failure_theory.clone() };
+                    let shown = if failure_theory.is_empty() {
+                        "None".to_string()
+                    } else {
+                        failure_theory.clone()
+                    };
                     combo(ui, "failure", shown, |ui| {
                         for t in ["", "HILL", "HOFF", "TSAI", "STRN"] {
-                            ui.selectable_value(failure_theory, t.to_string(), if t.is_empty() { "None" } else { t });
+                            ui.selectable_value(
+                                failure_theory,
+                                t.to_string(),
+                                if t.is_empty() { "None" } else { t },
+                            );
                         }
                     });
                 });
                 number(ui, "Reference temp.", tref);
                 number(ui, "Damping GE", ge);
                 row(ui, "Layup option", |ui| {
-                    let shown = if layup.is_empty() { "All plies".to_string() } else { layup.clone() };
+                    let shown = if layup.is_empty() {
+                        "All plies".to_string()
+                    } else {
+                        layup.clone()
+                    };
                     combo(ui, "layup", shown, |ui| {
                         for t in ["", "SYM", "MEM", "BEND", "SMEAR", "SMCORE"] {
-                            ui.selectable_value(layup, t.to_string(), if t.is_empty() { "All plies" } else { t });
+                            ui.selectable_value(
+                                layup,
+                                t.to_string(),
+                                if t.is_empty() { "All plies" } else { t },
+                            );
                         }
                     });
                 });
@@ -282,7 +363,11 @@ pub fn show(ui: &mut egui::Ui, x: &mut Property, ids: &Ids) {
                     });
                 });
             }
-            PropertyData::Shear { mid, thickness, nsm } => {
+            PropertyData::Shear {
+                mid,
+                thickness,
+                nsm,
+            } => {
                 row(ui, "Material", |ui| material_picker(ui, "mid", mid, mats));
                 number(ui, "Thickness", thickness);
                 number(ui, "Nonstructural mass", nsm);

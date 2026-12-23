@@ -33,8 +33,9 @@ mod tree {
     use std::process::{Child, Command};
     use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
     use windows_sys::Win32::System::JobObjects::{
-        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject,
-        TerminateJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
+        SetInformationJobObject, TerminateJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
     };
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -106,7 +107,9 @@ mod tree {
         }
 
         pub(super) fn kill(&self) {
-            let _ = Command::new("kill").args(["-KILL", "--", &format!("-{}", self.0)]).status();
+            let _ = Command::new("kill")
+                .args(["-KILL", "--", &format!("-{}", self.0)])
+                .status();
         }
     }
 }
@@ -149,7 +152,10 @@ pub(crate) fn run(
     on_start: &mut dyn FnMut(u32),
     on_line: &mut dyn FnMut(Stream, String),
 ) -> std::io::Result<Ended> {
-    command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     tree::prepare(&mut command);
     let started = Instant::now();
     let mut child = command.spawn()?;

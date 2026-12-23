@@ -4,7 +4,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::invalid;
 use crate::{
-    evaluate, recover_from_resultants, CriterionResult, FailureSettings, LamError, Laminate, PlyLocation, Recovery,
+    evaluate, recover_from_resultants, CriterionResult, FailureSettings, LamError, Laminate,
+    PlyLocation, Recovery,
 };
 
 /// The critical point of one ply.
@@ -33,20 +34,36 @@ pub struct LaminateStrength {
 
 /// Apply the criterion at the bottom, middle and top of every ply of a
 /// recovered state. Every ply needs strengths.
-pub fn check_recovery(lam: &Laminate, rec: &Recovery, settings: &FailureSettings) -> Result<LaminateStrength, LamError> {
+pub fn check_recovery(
+    lam: &Laminate,
+    rec: &Recovery,
+    settings: &FailureSettings,
+) -> Result<LaminateStrength, LamError> {
     if rec.plies.len() != lam.plies.len() || lam.plies.is_empty() {
         return invalid("recovery does not belong to this laminate");
     }
     let mut plies = Vec::with_capacity(rec.plies.len());
     for (state, layer) in rec.plies.iter().zip(&lam.plies) {
         let Some(strengths) = layer.def.strengths else {
-            return Err(LamError::MissingData(format!("strengths of ply {}", state.ply + 1)));
+            return Err(LamError::MissingData(format!(
+                "strengths of ply {}",
+                state.ply + 1
+            )));
         };
         let check = |i: usize| -> Result<PlyStrength, LamError> {
             let p = &state.points[i];
-            let result =
-                evaluate(&layer.def.lamina, &strengths, settings, p.load_stress_12, p.residual_stress_12)?;
-            Ok(PlyStrength { ply: state.ply, location: p.location, result })
+            let result = evaluate(
+                &layer.def.lamina,
+                &strengths,
+                settings,
+                p.load_stress_12,
+                p.residual_stress_12,
+            )?;
+            Ok(PlyStrength {
+                ply: state.ply,
+                location: p.location,
+                result,
+            })
         };
         let mut worst = check(0)?;
         for i in 1..3 {
@@ -64,7 +81,12 @@ pub fn check_recovery(lam: &Laminate, rec: &Recovery, settings: &FailureSettings
         }
     }
     let (load_factor, margin) = (plies[crit].result.strength_ratio, plies[crit].result.margin);
-    Ok(LaminateStrength { plies, critical_ply: crit, load_factor, margin })
+    Ok(LaminateStrength {
+        plies,
+        critical_ply: crit,
+        load_factor,
+        margin,
+    })
 }
 
 fn worse(a: &CriterionResult, b: &CriterionResult) -> bool {
@@ -118,16 +140,30 @@ pub struct Envelope {
 }
 
 /// Worst margin per ply and overall over many load cases; the first case wins a tie.
-pub fn envelope(lam: &Laminate, cases: &[LoadCase], settings: &FailureSettings) -> Result<Envelope, LamError> {
+pub fn envelope(
+    lam: &Laminate,
+    cases: &[LoadCase],
+    settings: &FailureSettings,
+) -> Result<Envelope, LamError> {
     let mut plies: Vec<PlyEnvelope> = Vec::new();
     for case in cases {
         let res = check_laminate(lam, case, settings)?;
         if plies.is_empty() {
-            plies = res.plies.into_iter().map(|strength| PlyEnvelope { case_id: case.id, strength }).collect();
+            plies = res
+                .plies
+                .into_iter()
+                .map(|strength| PlyEnvelope {
+                    case_id: case.id,
+                    strength,
+                })
+                .collect();
         } else {
             for (e, strength) in plies.iter_mut().zip(res.plies) {
                 if worse(&strength.result, &e.strength.result) {
-                    *e = PlyEnvelope { case_id: case.id, strength };
+                    *e = PlyEnvelope {
+                        case_id: case.id,
+                        strength,
+                    };
                 }
             }
         }
@@ -142,5 +178,10 @@ pub fn envelope(lam: &Laminate, cases: &[LoadCase], settings: &FailureSettings) 
         }
     }
     let (governing_case, margin) = (plies[crit].case_id, plies[crit].strength.result.margin);
-    Ok(Envelope { plies, critical_ply: crit, governing_case, margin })
+    Ok(Envelope {
+        plies,
+        critical_ply: crit,
+        governing_case,
+        margin,
+    })
 }

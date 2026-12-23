@@ -11,36 +11,77 @@ fn swatch(ui: &mut egui::Ui, label: &str, c: &mut [u8; 3]) {
     });
 }
 
-fn combo<T: Copy + PartialEq>(ui: &mut egui::Ui, id: &str, value: &mut T, all: &[T], label: fn(T) -> &'static str) {
-    egui::ComboBox::from_id_salt(id).selected_text(label(*value)).show_ui(ui, |ui| {
-        for v in all {
-            ui.selectable_value(value, *v, label(*v));
-        }
-    });
+fn combo<T: Copy + PartialEq>(
+    ui: &mut egui::Ui,
+    id: &str,
+    value: &mut T,
+    all: &[T],
+    label: fn(T) -> &'static str,
+) {
+    egui::ComboBox::from_id_salt(id)
+        .selected_text(label(*value))
+        .show_ui(ui, |ui| {
+            for v in all {
+                ui.selectable_value(value, *v, label(*v));
+            }
+        });
 }
 
-fn number(ui: &mut egui::Ui, label: &str, v: &mut f32, range: std::ops::RangeInclusive<f32>, speed: f64) {
+fn number(
+    ui: &mut egui::Ui,
+    label: &str,
+    v: &mut f32,
+    range: std::ops::RangeInclusive<f32>,
+    speed: f64,
+) {
     ui.label(label);
     ui.add(egui::DragValue::new(v).range(range).speed(speed));
     ui.end_row();
 }
 
-fn choose<T: Copy + PartialEq>(ui: &mut egui::Ui, label: &str, value: &mut T, all: &[T], name: fn(T) -> &'static str) {
+fn choose<T: Copy + PartialEq>(
+    ui: &mut egui::Ui,
+    label: &str,
+    value: &mut T,
+    all: &[T],
+    name: fn(T) -> &'static str,
+) {
     ui.label(label);
     combo(ui, label, value, all, name);
     ui.end_row();
 }
 
 fn grid(ui: &mut egui::Ui, id: &str, body: impl FnOnce(&mut egui::Ui)) {
-    egui::Grid::new(id).num_columns(2).spacing([10.0, 4.0]).show(ui, body);
+    egui::Grid::new(id)
+        .num_columns(2)
+        .spacing([10.0, 4.0])
+        .show(ui, body);
 }
 
 fn display(ui: &mut egui::Ui, v: &mut ViewConfig) {
     ui.strong("Display");
     grid(ui, "display", |ui| {
-        choose(ui, "Model style", &mut v.display_mode, DisplayMode::ALL, DisplayMode::label);
-        choose(ui, "Colour elements by", &mut v.color_by, ColorBy::ALL, ColorBy::label);
-        choose(ui, "Load / constraint sets", &mut v.symbol_sets, SymbolSets::ALL, SymbolSets::label);
+        choose(
+            ui,
+            "Model style",
+            &mut v.display_mode,
+            DisplayMode::ALL,
+            DisplayMode::label,
+        );
+        choose(
+            ui,
+            "Colour elements by",
+            &mut v.color_by,
+            ColorBy::ALL,
+            ColorBy::label,
+        );
+        choose(
+            ui,
+            "Load / constraint sets",
+            &mut v.symbol_sets,
+            SymbolSets::ALL,
+            SymbolSets::label,
+        );
     });
     for (on, label) in [
         (&mut v.show_elements, "Elements"),
@@ -65,9 +106,19 @@ fn display(ui: &mut egui::Ui, v: &mut ViewConfig) {
         number(ui, "Element shrink", &mut v.shrink, 0.0..=0.9, 0.01);
         number(ui, "Symbol size", &mut v.symbol_size, 0.005..=0.5, 0.002);
         number(ui, "Arrow head", &mut v.arrow_head, 0.05..=0.6, 0.01);
-        number(ui, "Opacity of hidden symbols", &mut v.hidden_opacity, 0.0..=1.0, 0.01);
+        number(
+            ui,
+            "Opacity of hidden symbols",
+            &mut v.hidden_opacity,
+            0.0..=1.0,
+            0.01,
+        );
         ui.label("Most labels on screen");
-        ui.add(egui::DragValue::new(&mut v.label_limit).range(0..=100_000).speed(10));
+        ui.add(
+            egui::DragValue::new(&mut v.label_limit)
+                .range(0..=100_000)
+                .speed(10),
+        );
         ui.end_row();
         number(ui, "Label size", &mut v.label_size, 6.0..=30.0, 0.1);
         number(ui, "View axes size", &mut v.axes_size, 10.0..=120.0, 0.5);
@@ -79,31 +130,79 @@ fn sizes(ui: &mut egui::Ui, v: &mut ViewConfig) {
     grid(ui, "sizes", |ui| {
         number(ui, "Element edges", &mut v.edge_width, 0.5..=12.0, 0.05);
         number(ui, "Line elements", &mut v.line_width, 0.5..=12.0, 0.05);
-        number(ui, "Rigid / interpolation", &mut v.connector_width, 0.5..=12.0, 0.05);
-        number(ui, "Load and constraint symbols", &mut v.symbol_width, 0.5..=12.0, 0.05);
-        number(ui, "Highlight outline", &mut v.highlight_width, 0.5..=12.0, 0.05);
+        number(
+            ui,
+            "Rigid / interpolation",
+            &mut v.connector_width,
+            0.5..=12.0,
+            0.05,
+        );
+        number(
+            ui,
+            "Load and constraint symbols",
+            &mut v.symbol_width,
+            0.5..=12.0,
+            0.05,
+        );
+        number(
+            ui,
+            "Highlight outline",
+            &mut v.highlight_width,
+            0.5..=12.0,
+            0.05,
+        );
         number(ui, "Nodes", &mut v.node_size, 1.0..=30.0, 0.1);
-        number(ui, "Selected nodes", &mut v.selected_node_size, 1.0..=40.0, 0.1);
+        number(
+            ui,
+            "Selected nodes",
+            &mut v.selected_node_size,
+            1.0..=40.0,
+            0.1,
+        );
         number(ui, "Mass points", &mut v.mass_size, 1.0..=40.0, 0.1);
-        number(ui, "Selected face tint", &mut v.highlight_fill, 0.0..=1.0, 0.01);
+        number(
+            ui,
+            "Selected face tint",
+            &mut v.highlight_fill,
+            0.0..=1.0,
+            0.01,
+        );
     });
     ui.add_space(6.0);
     ui.strong("Lighting");
     grid(ui, "light", |ui| {
         number(ui, "Ambient", &mut v.ambient, 0.0..=1.0, 0.01);
         number(ui, "Directional", &mut v.diffuse, 0.0..=1.0, 0.01);
-        number(ui, "On contour colours", &mut v.contour_lighting, 0.0..=1.0, 0.01);
+        number(
+            ui,
+            "On contour colours",
+            &mut v.contour_lighting,
+            0.0..=1.0,
+            0.01,
+        );
     });
     ui.add_space(6.0);
     ui.strong("Contour and deformation");
     grid(ui, "contour", |ui| {
-        choose(ui, "Colour map", &mut v.contour_map, MapChoice::ALL, MapChoice::label);
+        choose(
+            ui,
+            "Colour map",
+            &mut v.contour_map,
+            MapChoice::ALL,
+            MapChoice::label,
+        );
         ui.label("Colour bands (0 = smooth)");
         ui.add(egui::DragValue::new(&mut v.contour_levels).range(0..=64));
         ui.end_row();
         number(ui, "Legend width", &mut v.legend_width, 6.0..=60.0, 0.2);
         number(ui, "Legend height", &mut v.legend_height, 0.2..=0.9, 0.01);
-        number(ui, "Auto deflection", &mut v.deform_fraction, 0.0..=1.0, 0.002);
+        number(
+            ui,
+            "Auto deflection",
+            &mut v.deform_fraction,
+            0.0..=1.0,
+            0.002,
+        );
     });
     ui.checkbox(&mut v.contour_reversed, "Reverse the colour map");
     ui.checkbox(&mut v.contour_average, "Average element values at nodes");
@@ -114,21 +213,57 @@ fn sizes(ui: &mut egui::Ui, v: &mut ViewConfig) {
 fn camera_and_selection(ui: &mut egui::Ui, v: &mut ViewConfig) {
     ui.strong("Camera");
     grid(ui, "camera", |ui| {
-        choose(ui, "View of a new window", &mut v.default_view, View::ALL, View::label);
+        choose(
+            ui,
+            "View of a new window",
+            &mut v.default_view,
+            View::ALL,
+            View::label,
+        );
         number(ui, "Perspective angle", &mut v.fov_deg, 5.0..=120.0, 0.2);
-        number(ui, "Rotation speed", &mut v.rotate_speed, 0.0005..=0.1, 0.0002);
+        number(
+            ui,
+            "Rotation speed",
+            &mut v.rotate_speed,
+            0.0005..=0.1,
+            0.0002,
+        );
         number(ui, "Wheel zoom step", &mut v.zoom_step, 1.01..=3.0, 0.005);
-        number(ui, "Drag zoom speed", &mut v.drag_zoom_speed, 0.0005..=0.1, 0.0002);
+        number(
+            ui,
+            "Drag zoom speed",
+            &mut v.drag_zoom_speed,
+            0.0005..=0.1,
+            0.0002,
+        );
         number(ui, "Autoscale margin", &mut v.fit_margin, 1.0..=2.0, 0.005);
-        number(ui, "Rotate window step", &mut v.rotate_step_deg, 1.0..=180.0, 1.0);
+        number(
+            ui,
+            "Rotate window step",
+            &mut v.rotate_step_deg,
+            1.0..=180.0,
+            1.0,
+        );
     });
     ui.checkbox(&mut v.perspective, "Perspective projection");
     ui.checkbox(&mut v.rotate_about_center, "Rotate about the model centre");
     ui.add_space(6.0);
     ui.strong("Selection");
     grid(ui, "selection", |ui| {
-        choose(ui, "Pick", &mut v.select_mode, SelectMode::ALL, SelectMode::label);
-        number(ui, "Pick tolerance, points", &mut v.pick_tolerance, 1.0..=50.0, 0.1);
+        choose(
+            ui,
+            "Pick",
+            &mut v.select_mode,
+            SelectMode::ALL,
+            SelectMode::label,
+        );
+        number(
+            ui,
+            "Pick tolerance, points",
+            &mut v.pick_tolerance,
+            1.0..=50.0,
+            0.1,
+        );
     });
     ui.checkbox(&mut v.box_touching, "Box takes what it touches");
     ui.checkbox(&mut v.box_visible_only, "Box takes only what is visible");
@@ -136,17 +271,21 @@ fn camera_and_selection(ui: &mut egui::Ui, v: &mut ViewConfig) {
 
 fn mouse(ui: &mut egui::Ui, m: &mut Mouse) {
     ui.strong("Mouse (drag)");
-    egui::Grid::new("mouse").num_columns(6).spacing([8.0, 4.0]).striped(true).show(ui, |ui| {
-        for (label, chord) in m.slots() {
-            ui.label(label);
-            combo(ui, label, &mut chord.button, Button::ALL, Button::label);
-            ui.checkbox(&mut chord.ctrl, "Ctrl");
-            ui.checkbox(&mut chord.shift, "Shift");
-            ui.checkbox(&mut chord.alt, "Alt");
-            ui.weak(chord.text());
-            ui.end_row();
-        }
-    });
+    egui::Grid::new("mouse")
+        .num_columns(6)
+        .spacing([8.0, 4.0])
+        .striped(true)
+        .show(ui, |ui| {
+            for (label, chord) in m.slots() {
+                ui.label(label);
+                combo(ui, label, &mut chord.button, Button::ALL, Button::label);
+                ui.checkbox(&mut chord.ctrl, "Ctrl");
+                ui.checkbox(&mut chord.shift, "Shift");
+                ui.checkbox(&mut chord.alt, "Alt");
+                ui.weak(chord.text());
+                ui.end_row();
+            }
+        });
     ui.weak("The wheel zooms about the pointer. Ctrl with a pick or a box adds or removes.");
     ui.checkbox(&mut m.wheel_reverse, "Reverse the wheel");
 }

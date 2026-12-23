@@ -21,14 +21,32 @@ pub enum ColorMap {
 
 impl ColorMap {
     /// Every map, for pickers.
-    pub const ALL: [ColorMap; 6] =
-        [ColorMap::Rainbow, ColorMap::Viridis, ColorMap::Turbo, ColorMap::Grey, ColorMap::CoolWarm, ColorMap::Femap];
+    pub const ALL: [ColorMap; 6] = [
+        ColorMap::Rainbow,
+        ColorMap::Viridis,
+        ColorMap::Turbo,
+        ColorMap::Grey,
+        ColorMap::CoolWarm,
+        ColorMap::Femap,
+    ];
 
     /// Evenly spaced colour stops.
     fn stops(self) -> &'static [[u8; 3]] {
         match self {
-            ColorMap::Rainbow => &[[0, 0, 255], [0, 255, 255], [0, 255, 0], [255, 255, 0], [255, 0, 0]],
-            ColorMap::Viridis => &[[68, 1, 84], [59, 82, 139], [33, 145, 140], [94, 201, 98], [253, 231, 37]],
+            ColorMap::Rainbow => &[
+                [0, 0, 255],
+                [0, 255, 255],
+                [0, 255, 0],
+                [255, 255, 0],
+                [255, 0, 0],
+            ],
+            ColorMap::Viridis => &[
+                [68, 1, 84],
+                [59, 82, 139],
+                [33, 145, 140],
+                [94, 201, 98],
+                [253, 231, 37],
+            ],
             ColorMap::Turbo => &[
                 [48, 18, 59],
                 [70, 107, 227],
@@ -83,7 +101,11 @@ pub struct ColorScale {
 
 impl Default for ColorScale {
     fn default() -> Self {
-        ColorScale { map: ColorMap::default(), reversed: false, no_data: [128, 128, 128, 255] }
+        ColorScale {
+            map: ColorMap::default(),
+            reversed: false,
+            no_data: [128, 128, 128, 255],
+        }
     }
 }
 
@@ -109,7 +131,11 @@ impl ColorScale {
                         let n = u64::from(n.max(1));
                         // Band of the texel centre, in integers to stay exact.
                         let band = ((2 * i as u64 + 1) * n / (2 * width as u64)).min(n - 1);
-                        if n == 1 { 0.5 } else { band as f32 / (n - 1) as f32 }
+                        if n == 1 {
+                            0.5
+                        } else {
+                            band as f32 / (n - 1) as f32
+                        }
                     }
                     None if width > 1 => i as f32 / (width - 1) as f32,
                     None => 0.5,

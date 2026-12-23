@@ -133,7 +133,10 @@ pub enum Action {
     Run(Box<Op>),
     Preview(Box<Op>),
     Check(CheckKind),
-    Quality { elements: Option<Vec<Id>>, metric: Metric },
+    Quality {
+        elements: Option<Vec<Id>>,
+        metric: Metric,
+    },
     /// A form that cannot be used, and why.
     Problem(String),
     SelectFindings,
@@ -228,12 +231,16 @@ pub fn run(s: &mut AppState, action: Action) {
         Action::Quality { elements, metric } => run_quality(s, elements.as_deref(), metric),
         Action::SelectFindings => {
             if let Some(f) = &s.meshing.findings {
-                let items = refs(Kind::Node, &f.nodes).into_iter().chain(refs(Kind::Element, &f.elements));
+                let items = refs(Kind::Node, &f.nodes)
+                    .into_iter()
+                    .chain(refs(Kind::Element, &f.elements));
                 s.doc.selection.set_many(items);
             }
         }
         Action::GroupFindings => {
-            let Some(f) = s.meshing.findings.clone() else { return };
+            let Some(f) = s.meshing.findings.clone() else {
+                return;
+            };
             let rule = s.settings.meshing.rules().group;
             let mut made = None;
             s.doc.edit("Group Offenders", None, |m| {
@@ -265,7 +272,9 @@ fn report(s: &mut AppState, f: Findings) {
             s.log.warn(format!("{}: {line}", f.title));
         }
     }
-    let items = refs(Kind::Node, &f.nodes).into_iter().chain(refs(Kind::Element, &f.elements));
+    let items = refs(Kind::Node, &f.nodes)
+        .into_iter()
+        .chain(refs(Kind::Element, &f.elements));
     s.doc.selection.set_many(items);
     s.meshing.findings = Some(f);
 }
@@ -278,44 +287,73 @@ fn some_ids(ids: &[Id]) -> String {
 
 fn run_check(s: &mut AppState, kind: CheckKind) {
     let tolerance = s.settings.meshing.tolerance;
-    let mut f = Findings { title: kind.label().to_string(), ..Findings::default() };
+    let mut f = Findings {
+        title: kind.label().to_string(),
+        ..Findings::default()
+    };
     let model = &s.doc.model;
     let boundary = |list: Vec<check::Boundary>| -> (usize, Vec<Id>, Vec<Id>) {
         let nodes: BTreeSet<Id> = list.iter().flat_map(|b| b.nodes.iter().copied()).collect();
         let elements: BTreeSet<Id> = list.iter().map(|b| b.element).collect();
-        (list.len(), nodes.into_iter().collect(), elements.into_iter().collect())
+        (
+            list.len(),
+            nodes.into_iter().collect(),
+            elements.into_iter().collect(),
+        )
     };
     let outcome: Result<(), sf_mesh::MeshError> = (|| {
         match kind {
             CheckKind::FreeEdges => {
                 let (count, nodes, elements) = boundary(check::free_edges(model));
-                f.lines.push(format!("{count} free edge(s) on {} shell element(s).", elements.len()));
+                f.lines.push(format!(
+                    "{count} free edge(s) on {} shell element(s).",
+                    elements.len()
+                ));
                 f.nodes = nodes;
             }
             CheckKind::FreeFaces => {
                 let (count, _, elements) = boundary(check::free_faces(model));
-                f.lines.push(format!("{count} free face(s) on {} solid element(s).", elements.len()));
+                f.lines.push(format!(
+                    "{count} free face(s) on {} solid element(s).",
+                    elements.len()
+                ));
                 f.elements = elements;
             }
             CheckKind::Coincident => {
                 let pairs = check::coincident_nodes(model, tolerance)?;
-                f.lines.push(format!("{} coincident node(s) within {}.", pairs.len(), num(tolerance)));
+                f.lines.push(format!(
+                    "{} coincident node(s) within {}.",
+                    pairs.len(),
+                    num(tolerance)
+                ));
                 let nodes: BTreeSet<Id> = pairs.iter().flat_map(|p| [p.keep, p.remove]).collect();
                 f.nodes = nodes.into_iter().collect();
             }
             CheckKind::Duplicates => {
                 let sets = check::duplicate_elements(model, tolerance)?;
-                f.lines.push(format!("{} set(s) of duplicate elements.", sets.len()));
-                f.lines.extend(sets.iter().take(10).map(|v| format!("Same nodes: elements {}", some_ids(v))));
+                f.lines
+                    .push(format!("{} set(s) of duplicate elements.", sets.len()));
+                f.lines.extend(
+                    sets.iter()
+                        .take(10)
+                        .map(|v| format!("Same nodes: elements {}", some_ids(v))),
+                );
                 // The extra copies, so that deleting them leaves one of each.
-                f.elements = sets.iter().flat_map(|v| v.iter().skip(1).copied()).collect();
+                f.elements = sets
+                    .iter()
+                    .flat_map(|v| v.iter().skip(1).copied())
+                    .collect();
             }
             CheckKind::Normals => {
                 let pairs = check::inconsistent_normals(model);
-                f.lines.push(format!("{} neighbouring pair(s) of shells face opposite ways.", pairs.len()));
+                f.lines.push(format!(
+                    "{} neighbouring pair(s) of shells face opposite ways.",
+                    pairs.len()
+                ));
                 let (turn, one_sided) = sf_mesh::refine::misaligned(model, None);
                 if one_sided {
-                    f.lines.push("Part of the surface is one-sided or branches.".into());
+                    f.lines
+                        .push("Part of the surface is one-sided or branches.".into());
                 }
                 f.elements = turn;
             }
@@ -328,21 +366,31 @@ fn run_check(s: &mut AppState, kind: CheckKind) {
                     u.materials.len()
                 ));
                 if !u.properties.is_empty() {
-                    f.lines.push(format!("Properties: {}", some_ids(&u.properties)));
+                    f.lines
+                        .push(format!("Properties: {}", some_ids(&u.properties)));
                 }
                 if !u.materials.is_empty() {
-                    f.lines.push(format!("Materials: {}", some_ids(&u.materials)));
+                    f.lines
+                        .push(format!("Materials: {}", some_ids(&u.materials)));
                 }
                 f.nodes = u.nodes;
             }
             CheckKind::Mass => {
                 let m = check::mass_summary(model);
                 f.lines.push(format!("Mass {}", num(m.mass)));
-                f.lines.push(format!("Centre of gravity {}, {}, {}", num(m.cg[0]), num(m.cg[1]), num(m.cg[2])));
+                f.lines.push(format!(
+                    "Centre of gravity {}, {}, {}",
+                    num(m.cg[0]),
+                    num(m.cg[1]),
+                    num(m.cg[2])
+                ));
                 let i = &m.inertia_cg;
                 f.lines.push(format!("Inertia about CG (basic) {i:?}"));
                 if !m.skipped.is_empty() {
-                    f.lines.push(format!("{} element(s) had no mass that could be worked out.", m.skipped.len()));
+                    f.lines.push(format!(
+                        "{} element(s) had no mass that could be worked out.",
+                        m.skipped.len()
+                    ));
                 }
             }
         }
@@ -352,7 +400,8 @@ fn run_check(s: &mut AppState, kind: CheckKind) {
         Ok(()) => {
             if kind == CheckKind::FreeEdges {
                 s.settings.graphics.view.free_edges_only = true;
-                s.log.info("Showing free edges only (View Options turns this off).");
+                s.log
+                    .info("Showing free edges only (View Options turns this off).");
             }
             report(s, f);
         }
@@ -368,13 +417,18 @@ fn run_quality(s: &mut AppState, elements: Option<&[Id]>, metric: Metric) {
         Err(e) => return s.log.error(format!("Mesh quality: {e}.")),
     };
     if measured.values.is_empty() {
-        return s.log.warn("Mesh quality: there are no shell or solid elements to measure.");
+        return s
+            .log
+            .warn("Mesh quality: there are no shell or solid elements to measure.");
     }
     let vectors: Vec<OutputVector> = Metric::ALL
         .iter()
         .filter_map(|m| {
-            let (ids, values): (Vec<Id>, Vec<f64>) =
-                measured.values.iter().filter_map(|(id, q)| m.of(q).map(|v| (*id, v))).unzip();
+            let (ids, values): (Vec<Id>, Vec<f64>) = measured
+                .values
+                .iter()
+                .filter_map(|(id, q)| m.of(q).map(|v| (*id, v)))
+                .unzip();
             (!ids.is_empty()).then(|| OutputVector {
                 name: m.label().to_string(),
                 quantity: Quantity::Other,
@@ -389,9 +443,17 @@ fn run_quality(s: &mut AppState, elements: Option<&[Id]>, metric: Metric) {
     } else {
         vectors.first().map(|v| v.name.clone()).unwrap_or_default()
     };
-    let set = ResultSet { title: QUALITY_TITLE.into(), subcase: 0, kind: ResultKind::Static, vectors };
+    let set = ResultSet {
+        title: QUALITY_TITLE.into(),
+        subcase: 0,
+        kind: ResultKind::Static,
+        vectors,
+    };
     let sets = &mut s.doc.results.sets;
-    let at = match sets.iter().position(|r| r.subcase == 0 && r.title == QUALITY_TITLE) {
+    let at = match sets
+        .iter()
+        .position(|r| r.subcase == 0 && r.title == QUALITY_TITLE)
+    {
         Some(i) => {
             if let Some(slot) = sets.get_mut(i) {
                 *slot = set;
@@ -415,8 +477,12 @@ fn run_quality(s: &mut AppState, elements: Option<&[Id]>, metric: Metric) {
         v.display.range = Range::Auto;
     }
 
-    let mut f = Findings { title: QUALITY_TITLE.into(), ..Findings::default() };
-    f.lines.push(format!("{} element(s) measured.", measured.values.len()));
+    let mut f = Findings {
+        title: QUALITY_TITLE.into(),
+        ..Findings::default()
+    };
+    f.lines
+        .push(format!("{} element(s) measured.", measured.values.len()));
     for (m, failed) in Metric::ALL.iter().zip(&measured.failed) {
         if let Some((id, worst)) = measured.worst(*m) {
             let limit = if m.low_is_bad() { "below" } else { "above" };
@@ -430,13 +496,18 @@ fn run_quality(s: &mut AppState, elements: Option<&[Id]>, metric: Metric) {
         }
     }
     if !measured.unreadable.is_empty() {
-        f.lines.push(format!("Could not measure elements {}", some_ids(&measured.unreadable)));
+        f.lines.push(format!(
+            "Could not measure elements {}",
+            some_ids(&measured.unreadable)
+        ));
     }
     f.elements = measured.offenders();
     let offenders = f.elements.len();
     for line in &f.lines {
         s.log.info(format!("{}: {line}", f.title));
     }
-    s.log.info(format!("{QUALITY_TITLE}: {offenders} element(s) beyond a threshold."));
+    s.log.info(format!(
+        "{QUALITY_TITLE}: {offenders} element(s) beyond a threshold."
+    ));
     s.meshing.findings = Some(f);
 }

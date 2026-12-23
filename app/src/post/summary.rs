@@ -31,8 +31,18 @@ pub fn extremes(set: &ResultSet) -> Vec<Line> {
                         min = Some((x, id));
                     }
                 }
-                let entity = if v.location == Location::Node { "node" } else { "element" };
-                Some(Line { group: group.clone(), vector: v.name.clone(), entity, max, min })
+                let entity = if v.location == Location::Node {
+                    "node"
+                } else {
+                    "element"
+                };
+                Some(Line {
+                    group: group.clone(),
+                    vector: v.name.clone(),
+                    entity,
+                    max,
+                    min,
+                })
             })
         })
         .collect()
@@ -45,7 +55,12 @@ pub fn totals(set: &ResultSet, quantity: [Quantity; 2]) -> Vec<(String, f64)> {
         .filter(|v| v.location == Location::Node && quantity.contains(&v.quantity))
         // Components only; the magnitudes of a "Total" vector do not add up.
         .filter(|v| !v.name.starts_with("Total"))
-        .map(|v| (v.name.clone(), v.values.iter().filter(|x| x.is_finite()).sum()))
+        .map(|v| {
+            (
+                v.name.clone(),
+                v.values.iter().filter(|x| x.is_finite()).sum(),
+            )
+        })
         .collect()
 }
 
@@ -66,11 +81,22 @@ pub fn text(id: u32, set: &ResultSet, format: NumberFormat) -> Vec<String> {
             Some((v, id)) => format!("{} at {} {id}", format.value(v), l.entity),
             None => "no data".into(),
         };
-        out.push(format!("    {}: max {}, min {}", l.vector, at(l.max), at(l.min)));
+        out.push(format!(
+            "    {}: max {}, min {}",
+            l.vector,
+            at(l.max),
+            at(l.min)
+        ));
     }
     let kinds = [
-        ("Applied load totals", [Quantity::AppliedForce, Quantity::AppliedMoment]),
-        ("Reaction totals", [Quantity::ConstraintForce, Quantity::ConstraintMoment]),
+        (
+            "Applied load totals",
+            [Quantity::AppliedForce, Quantity::AppliedMoment],
+        ),
+        (
+            "Reaction totals",
+            [Quantity::ConstraintForce, Quantity::ConstraintMoment],
+        ),
     ];
     for (title, quantity) in kinds {
         let sums = totals(set, quantity);
@@ -108,17 +134,31 @@ mod tests {
             subcase: 1,
             kind: ResultKind::Static,
             vectors: vec![
-                v("T3 Constraint Force", Quantity::ConstraintForce, vec![2.0, f64::NAN, -0.5]),
-                v("Total Constraint Force", Quantity::ConstraintForce, vec![2.0, 0.5]),
+                v(
+                    "T3 Constraint Force",
+                    Quantity::ConstraintForce,
+                    vec![2.0, f64::NAN, -0.5],
+                ),
+                v(
+                    "Total Constraint Force",
+                    Quantity::ConstraintForce,
+                    vec![2.0, 0.5],
+                ),
                 v("T1 Translation", Quantity::Displacement, vec![f64::NAN]),
             ],
         };
         let lines = extremes(&set);
         assert_eq!(lines[0].vector, "T1 Translation");
-        assert_eq!((lines[0].max, lines[1].max, lines[1].min), (None, Some((2.0, 1)), Some((-0.5, 3))));
+        assert_eq!(
+            (lines[0].max, lines[1].max, lines[1].min),
+            (None, Some((2.0, 1)), Some((-0.5, 3)))
+        );
         let r = [Quantity::ConstraintForce, Quantity::ConstraintMoment];
         assert_eq!(totals(&set, r), [("T3 Constraint Force".to_string(), 1.5)]);
         let text = text(1, &set, NumberFormat::default()).join("\n");
-        assert!(text.contains("max no data") && text.contains("Applied load totals: not in this output set."));
+        assert!(
+            text.contains("max no data")
+                && text.contains("Applied load totals: not in this output set.")
+        );
     }
 }

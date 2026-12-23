@@ -30,7 +30,10 @@ impl Loads {
         self.default_temp.is_some() || !self.temps.is_empty()
     }
     fn has_mechanical(&self) -> bool {
-        !self.cload.is_empty() || !self.pressure.is_empty() || self.gravity.is_some() || !self.spins.is_empty()
+        !self.cload.is_empty()
+            || !self.pressure.is_empty()
+            || self.gravity.is_some()
+            || !self.spins.is_empty()
     }
 }
 
@@ -56,7 +59,9 @@ impl<'a> Writer<'a> {
         for &(factor, set) in &c.terms {
             match model.load_sets.get(&set) {
                 Some(s) => out.extend(s.loads.iter().map(|l| (c.scale * factor, l))),
-                None => self.warn(format!("load combination {id} refers to the missing load set {set}")),
+                None => self.warn(format!(
+                    "load combination {id} refers to the missing load set {set}"
+                )),
             }
         }
         out
@@ -74,21 +79,38 @@ impl<'a> Writer<'a> {
             .collect();
         let mut needed = BTreeSet::new();
         for &n in &references {
-            if model.nodes.get(&n).is_some_and(|node| node.permanent_spc.0 & Dofs::ROTATIONS.0 != 0) {
+            if model
+                .nodes
+                .get(&n)
+                .is_some_and(|node| node.permanent_spc.0 & Dofs::ROTATIONS.0 != 0)
+            {
                 needed.insert(n);
             }
         }
         let held = model.constraint_sets.values();
         for set in held {
-            needed.extend(set.spcs.iter().filter(|s| s.dofs.0 & Dofs::ROTATIONS.0 != 0).map(|s| s.node));
-            needed.extend(set.equations.iter().flat_map(|e| &e.terms).filter(|t| t.1 > 3).map(|t| t.0));
+            needed.extend(
+                set.spcs
+                    .iter()
+                    .filter(|s| s.dofs.0 & Dofs::ROTATIONS.0 != 0)
+                    .map(|s| s.node),
+            );
+            needed.extend(
+                set.equations
+                    .iter()
+                    .flat_map(|e| &e.terms)
+                    .filter(|t| t.1 > 3)
+                    .map(|t| t.0),
+            );
         }
         for load in model.load_sets.values().flat_map(|s| &s.loads) {
             match load {
                 Load::Moment { node, .. } => {
                     needed.insert(*node);
                 }
-                Load::EnforcedDisplacement { node, dofs, .. } if dofs.0 & Dofs::ROTATIONS.0 != 0 => {
+                Load::EnforcedDisplacement { node, dofs, .. }
+                    if dofs.0 & Dofs::ROTATIONS.0 != 0 =>
+                {
                     needed.insert(*node);
                 }
                 _ => {}
@@ -110,7 +132,13 @@ impl<'a> Writer<'a> {
     }
 
     /// Permanent constraints, the constraint set and enforced values.
-    fn boundary_values(&mut self, plan: &Plan, set: Option<Id>, enforced: &Values, heat: bool) -> Values {
+    fn boundary_values(
+        &mut self,
+        plan: &Plan,
+        set: Option<Id>,
+        enforced: &Values,
+        heat: bool,
+    ) -> Values {
         let model = self.model;
         let mut all = Values::new();
         for n in model.nodes.values() {
@@ -164,7 +192,11 @@ impl<'a> Writer<'a> {
                 i += 1;
             }
             i += 1;
-            let tail = if value != 0.0 { format!(", {}", self.real(value)) } else { String::new() };
+            let tail = if value != 0.0 {
+                format!(", {}", self.real(value))
+            } else {
+                String::new()
+            };
             self.line(format!("{node}, {from}, {to}{tail}"));
         }
     }
@@ -194,10 +226,17 @@ impl<'a> Writer<'a> {
             let before = temps.len();
             let temps: Vec<_> = temps
                 .into_iter()
-                .filter(|(_, l)| matches!(l, Load::NodalTemperature { .. } | Load::DefaultTemperature { .. }))
+                .filter(|(_, l)| {
+                    matches!(
+                        l,
+                        Load::NodalTemperature { .. } | Load::DefaultTemperature { .. }
+                    )
+                })
                 .collect();
             if temps.len() < before {
-                self.warn(format!("temperature set {id} holds other loads, which are not written"));
+                self.warn(format!(
+                    "temperature set {id} holds other loads, which are not written"
+                ));
             }
             list.extend(temps);
         }
@@ -205,7 +244,11 @@ impl<'a> Writer<'a> {
         for (factor, load) in list {
             match load {
                 Load::Force { node, cs, vector } | Load::Moment { node, cs, vector } => {
-                    let first = if matches!(load, Load::Force { .. }) { 1 } else { 4 };
+                    let first = if matches!(load, Load::Force { .. }) {
+                        1
+                    } else {
+                        4
+                    };
                     let Some(v) = self.local_vector(*node, *cs, *vector) else {
                         self.count("forces on missing nodes or coordinate systems are not written");
                         continue;
@@ -217,43 +260,84 @@ impl<'a> Writer<'a> {
                         }
                     }
                 }
-                Load::Pressure { element, pressure, face, direction } => {
+                Load::Pressure {
+                    element,
+                    pressure,
+                    face,
+                    direction,
+                } => {
                     if direction.is_some() {
                         self.count("pressures with a direction vector cannot be expressed");
                         continue;
                     }
-                    let found = self.model.elements.get(element).filter(|e| plan.emitted.contains(&e.id)).and_then(|e| {
-                        use ElementKind::*;
-                        match e.kind {
-                            Tria3 | Quad4 | Tria6 | Quad8 => Some(0),
-                            _ => face.and_then(|f| order::face_from_pair(e.kind, &e.nodes, f)).map(|f| f as u8 + 1),
-                        }
-                    });
+                    let found = self
+                        .model
+                        .elements
+                        .get(element)
+                        .filter(|e| plan.emitted.contains(&e.id))
+                        .and_then(|e| {
+                            use ElementKind::*;
+                            match e.kind {
+                                Tria3 | Quad4 | Tria6 | Quad8 => Some(0),
+                                _ => face
+                                    .and_then(|f| order::face_from_pair(e.kind, &e.nodes, f))
+                                    .map(|f| f as u8 + 1),
+                            }
+                        });
                     match found {
-                        Some(f) => *out.pressure.entry((*element, f)).or_default() += factor * pressure,
-                        None => self.count("pressures without a matching element face are not written"),
+                        Some(f) => {
+                            *out.pressure.entry((*element, f)).or_default() += factor * pressure
+                        }
+                        None => {
+                            self.count("pressures without a matching element face are not written")
+                        }
                     }
                 }
                 Load::Gravity { cs, accel } => {
                     let at = [0.0; 3];
-                    let basic = if *cs == 0 { Some(*accel) } else { self.frames.vector_to_basic(*cs, at, *accel) };
+                    let basic = if *cs == 0 {
+                        Some(*accel)
+                    } else {
+                        self.frames.vector_to_basic(*cs, at, *accel)
+                    };
                     match basic {
-                        Some(a) => gravity = Some(order::add(gravity.unwrap_or_default(), order::scale(a, factor))),
+                        Some(a) => {
+                            gravity = Some(order::add(
+                                gravity.unwrap_or_default(),
+                                order::scale(a, factor),
+                            ))
+                        }
                         None => self.count("gravity in a missing coordinate system is not written"),
                     }
                 }
-                Load::RotationalVelocity { node, cs, omega, axis } => {
-                    let point = if *node == 0 { Some([0.0; 3]) } else { self.positions.get(node).copied() };
+                Load::RotationalVelocity {
+                    node,
+                    cs,
+                    omega,
+                    axis,
+                } => {
+                    let point = if *node == 0 {
+                        Some([0.0; 3])
+                    } else {
+                        self.positions.get(node).copied()
+                    };
                     let basic = point.and_then(|p| {
-                        let a = if *cs == 0 { Some(*axis) } else { self.frames.vector_to_basic(*cs, p, *axis) };
+                        let a = if *cs == 0 {
+                            Some(*axis)
+                        } else {
+                            self.frames.vector_to_basic(*cs, p, *axis)
+                        };
                         a.map(|a| (p, a))
                     });
-                    match basic.and_then(|(p, a)| order::unit(a).map(|n| (p, n, order::dot(a, a).sqrt()))) {
+                    match basic
+                        .and_then(|(p, a)| order::unit(a).map(|n| (p, n, order::dot(a, a).sqrt())))
+                    {
                         Some((p, n, size)) => {
                             let w = 2.0 * PI * omega * factor * size;
                             out.spins.push((w * w, p, n));
                         }
-                        None => self.count("rotational loads with a missing node or axis are not written"),
+                        None => self
+                            .count("rotational loads with a missing node or axis are not written"),
                     }
                 }
                 Load::NodalTemperature { node, temperature } => {
@@ -350,7 +434,9 @@ impl<'a> Writer<'a> {
                 let mut values = self.boundary_values(plan, s.constraint_set, &l.enforced, heat);
                 if heat {
                     if l.default_temp.is_some() {
-                        self.count("a default temperature cannot be prescribed in a heat transfer step");
+                        self.count(
+                            "a default temperature cannot be prescribed in a heat transfer step",
+                        );
                     }
                     values.extend(l.temps.iter().map(|(&n, &t)| ((n, 11), t)));
                 }
@@ -358,22 +444,33 @@ impl<'a> Writer<'a> {
             })
             .collect();
         if analysis.is_none() {
-            let only = model.constraint_sets.keys().next().copied().filter(|_| model.constraint_sets.len() == 1);
+            let only = model
+                .constraint_sets
+                .keys()
+                .next()
+                .copied()
+                .filter(|_| model.constraint_sets.len() == 1);
             boundaries = vec![self.boundary_values(plan, only, &Values::new(), false)];
             if model.constraint_sets.len() > 1 {
                 self.warn("no analysis: none of the several constraint sets is written");
             }
         }
-        let shared = boundaries.windows(2).all(|w| w[0] == w[1]) && loads.iter().all(|l| l.enforced.is_empty());
+        let shared = boundaries.windows(2).all(|w| w[0] == w[1])
+            && loads.iter().all(|l| l.enforced.is_empty());
 
         let equation_sets: Vec<Id> = match analysis {
             None => model.constraint_sets.keys().copied().collect(),
             Some(_) => {
                 for s in subcases {
                     let unapplied = s.mpc_set.is_none()
-                        && s.constraint_set.and_then(|c| model.constraint_sets.get(&c)).is_some_and(|c| !c.equations.is_empty());
+                        && s.constraint_set
+                            .and_then(|c| model.constraint_sets.get(&c))
+                            .is_some_and(|c| !c.equations.is_empty());
                     if unapplied {
-                        self.warn(format!("subcase {}: the constraint set holds equations but mpc_set is not set", s.id));
+                        self.warn(format!(
+                            "subcase {}: the constraint set holds equations but mpc_set is not set",
+                            s.id
+                        ));
                     }
                 }
                 let sets: BTreeSet<Option<Id>> = subcases.iter().map(|s| s.mpc_set).collect();
@@ -393,7 +490,11 @@ impl<'a> Writer<'a> {
         }
 
         let thermal = !heat && loads.iter().any(Loads::has_temps);
-        let reference = if thermal { self.reference_temperature() } else { 0.0 };
+        let reference = if thermal {
+            self.reference_temperature()
+        } else {
+            0.0
+        };
         if initial.is_some() || thermal {
             self.line("*INITIAL CONDITIONS, TYPE=TEMPERATURE");
             match initial {
@@ -428,12 +529,18 @@ impl<'a> Writer<'a> {
         if let Some(a) = analysis {
             if !a.params.is_empty() {
                 let names: Vec<&str> = a.params.keys().map(String::as_str).collect();
-                self.warn(format!("solver parameters are not written: {}", names.join(", ")));
+                self.warn(format!(
+                    "solver parameters are not written: {}",
+                    names.join(", ")
+                ));
             }
             if a.subcases.is_empty() {
                 self.warn("the analysis has no subcases, so no step is written");
             }
-            let needs_all = loads.iter().any(|l| l.gravity.is_some() || !l.spins.is_empty()) || self.opts.print_dat;
+            let needs_all = loads
+                .iter()
+                .any(|l| l.gravity.is_some() || !l.spins.is_empty())
+                || self.opts.print_dat;
             if needs_all && !plan.loaded.is_empty() {
                 self.line("*ELSET, ELSET=SF_ALL");
                 self.id_lines(&plan.loaded);
@@ -442,8 +549,11 @@ impl<'a> Writer<'a> {
             // Constraints persist from step to step; `OP=NEW` is needed only to
             // remove one.
             let mut held = Values::new();
-            let quirk = plan.has_couplings(self) && self.model.nodes.values().any(|n| n.out_cs != 0);
-            for (i, ((sub, load), values)) in subcases.iter().zip(&loads).zip(&boundaries).enumerate() {
+            let quirk =
+                plan.has_couplings(self) && self.model.nodes.values().any(|n| n.out_cs != 0);
+            for (i, ((sub, load), values)) in
+                subcases.iter().zip(&loads).zip(&boundaries).enumerate()
+            {
                 let own = (!shared).then(|| {
                     let removes = held.keys().any(|k| !values.contains_key(k));
                     let lines: Values = values
@@ -460,11 +570,22 @@ impl<'a> Writer<'a> {
                     }
                     (removes, lines)
                 });
-                self.step(plan, a, i, sub, load, own.as_ref(), thermal.then_some(reference), &mut written);
+                self.step(
+                    plan,
+                    a,
+                    i,
+                    sub,
+                    load,
+                    own.as_ref(),
+                    thermal.then_some(reference),
+                    &mut written,
+                );
             }
         }
         for n in std::mem::take(&mut self.passthrough.steps).into_keys() {
-            self.warn(format!("kept keywords of step {n} are not written: there is no such step"));
+            self.warn(format!(
+                "kept keywords of step {n} are not written: there is no such step"
+            ));
         }
     }
 
@@ -479,9 +600,17 @@ impl<'a> Writer<'a> {
                 }
             }
         }
-        let idle = model.load_sets.keys().filter(|&&id| !used.contains(&id) && Some(id) != initial).count();
+        let idle = model
+            .load_sets
+            .keys()
+            .filter(|&&id| !used.contains(&id) && Some(id) != initial)
+            .count();
         if idle > 0 {
-            let why = if self.analysis.is_some() { "not used by this analysis" } else { "not written without an analysis" };
+            let why = if self.analysis.is_some() {
+                "not used by this analysis"
+            } else {
+                "not written without an analysis"
+            };
             self.warn(format!("{idle} load set(s) {why}"));
         }
     }
@@ -517,7 +646,11 @@ impl<'a> Writer<'a> {
                 self.line("*STEP");
                 self.line(self.procedure("*STATIC"));
             }
-            AnalysisKind::NonlinearStatic { large_displacement, initial_increment, max_increments } => {
+            AnalysisKind::NonlinearStatic {
+                large_displacement,
+                initial_increment,
+                max_increments,
+            } => {
                 let nlgeom = if *large_displacement { ", NLGEOM" } else { "" };
                 self.line(format!("*STEP, INC={max_increments}{nlgeom}"));
                 self.line(self.procedure("*STATIC"));
@@ -526,7 +659,12 @@ impl<'a> Writer<'a> {
                     self.line(line);
                 }
             }
-            AnalysisKind::Modes { count, f_min, f_max, method } => {
+            AnalysisKind::Modes {
+                count,
+                f_min,
+                f_max,
+                method,
+            } => {
                 mechanical = false;
                 if !method.is_empty() && !method.eq_ignore_ascii_case("LANCZOS") {
                     self.warn(format!("eigenvalue method {method} is not available; CalculiX uses Lanczos (ARPACK)"));
@@ -576,7 +714,11 @@ impl<'a> Writer<'a> {
         let applied = if mechanical { load } else { &empty };
         // Loads persist from step to step in CalculiX, so later steps replace them.
         if written.cload || !applied.cload.is_empty() {
-            self.line(if written.cload { "*CLOAD, OP=NEW" } else { "*CLOAD" });
+            self.line(if written.cload {
+                "*CLOAD, OP=NEW"
+            } else {
+                "*CLOAD"
+            });
             written.cload = true;
             for (&(node, dof), &v) in &applied.cload {
                 let v = self.real(v);
@@ -586,23 +728,41 @@ impl<'a> Writer<'a> {
         if plan.loaded.is_empty() && (applied.gravity.is_some() || !applied.spins.is_empty()) {
             self.count("gravity and rotation loads are not written: no element carries mass");
         }
-        let any_dload = !applied.pressure.is_empty() || applied.gravity.is_some() || !applied.spins.is_empty();
+        let any_dload =
+            !applied.pressure.is_empty() || applied.gravity.is_some() || !applied.spins.is_empty();
         if written.dload || any_dload {
-            self.line(if written.dload { "*DLOAD, OP=NEW" } else { "*DLOAD" });
+            self.line(if written.dload {
+                "*DLOAD, OP=NEW"
+            } else {
+                "*DLOAD"
+            });
             written.dload = true;
             for (&(element, face), &p) in &applied.pressure {
-                let label = if face == 0 { "P".to_string() } else { format!("P{face}") };
+                let label = if face == 0 {
+                    "P".to_string()
+                } else {
+                    format!("P{face}")
+                };
                 let p = self.real(p);
                 self.line(format!("{element}, {label}, {p}"));
             }
             if !plan.loaded.is_empty() {
                 if let Some(g) = applied.gravity {
                     let size = order::dot(g, g).sqrt();
-                    let line = format!("SF_ALL, GRAV, {}, {}", self.real(size), self.reals(&order::scale(g, 1.0 / size)));
+                    let line = format!(
+                        "SF_ALL, GRAV, {}, {}",
+                        self.real(size),
+                        self.reals(&order::scale(g, 1.0 / size))
+                    );
                     self.line(line);
                 }
                 for &(w2, p, n) in &applied.spins {
-                    let line = format!("SF_ALL, CENTRIF, {}, {}, {}", self.real(w2), self.reals(&p), self.reals(&n));
+                    let line = format!(
+                        "SF_ALL, CENTRIF, {}, {}, {}",
+                        self.real(w2),
+                        self.reals(&p),
+                        self.reals(&n)
+                    );
                     self.line(line);
                 }
             }
@@ -620,7 +780,12 @@ impl<'a> Writer<'a> {
                 }
             }
         }
-        for block in self.passthrough.steps.remove(&(index + 1)).unwrap_or_default() {
+        for block in self
+            .passthrough
+            .steps
+            .remove(&(index + 1))
+            .unwrap_or_default()
+        {
             self.line(block);
         }
         if index + 1 == a.subcases.len() {
@@ -634,12 +799,20 @@ impl<'a> Writer<'a> {
 
     fn output_requests(&mut self, plan: &Plan, a: &Analysis, heat: bool) {
         let o = a.outputs;
-        let beams = self.model.elements.values().any(|e| matches!(e.kind, ElementKind::Bar | ElementKind::Beam));
+        let beams = self
+            .model
+            .elements
+            .values()
+            .any(|e| matches!(e.kind, ElementKind::Bar | ElementKind::Beam));
         if o.applied_loads {
             self.count("applied load output is not available");
         }
         let pick = |list: &[(bool, &'static str)]| -> String {
-            list.iter().filter(|v| v.0).map(|v| v.1).collect::<Vec<_>>().join(", ")
+            list.iter()
+                .filter(|v| v.0)
+                .map(|v| v.1)
+                .collect::<Vec<_>>()
+                .join(", ")
         };
         let section_forces = !heat && o.element_forces && !o.stress && beams;
         if !heat && o.element_forces && o.stress && beams {
@@ -653,15 +826,27 @@ impl<'a> Writer<'a> {
         } else {
             (
                 pick(&[(o.displacement, "U"), (o.constraint_forces, "RF")]),
-                pick(&[(o.stress || section_forces, "S"), (o.strain, "E"), (o.strain_energy, "ENER")]),
+                pick(&[
+                    (o.stress || section_forces, "S"),
+                    (o.strain, "E"),
+                    (o.strain_energy, "ENER"),
+                ]),
             )
         };
         if !node.is_empty() {
-            self.line(if section_forces { "*NODE FILE, OUTPUT=2D" } else { "*NODE FILE" });
+            self.line(if section_forces {
+                "*NODE FILE, OUTPUT=2D"
+            } else {
+                "*NODE FILE"
+            });
             self.line(&node);
         }
         if !element.is_empty() {
-            self.line(if section_forces { "*EL FILE, SECTION FORCES" } else { "*EL FILE" });
+            self.line(if section_forces {
+                "*EL FILE, SECTION FORCES"
+            } else {
+                "*EL FILE"
+            });
             self.line(&element);
         }
         if self.opts.print_dat {

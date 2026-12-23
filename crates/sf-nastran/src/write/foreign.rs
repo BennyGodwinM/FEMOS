@@ -16,20 +16,42 @@ impl LeftOut {
     /// Names a kept block by its first keyword.
     pub(super) fn block(&mut self, p: &Passthrough) {
         let lines = p.text.lines().map(str::trim);
-        let first = lines.filter(|l| !l.is_empty() && !l.starts_with("**")).map(keyword).next();
-        let name = first.unwrap_or_else(|| if p.dialect == Dialect::CalculiX { "comment".into() } else { "text".into() });
+        let first = lines
+            .filter(|l| !l.is_empty() && !l.starts_with("**"))
+            .map(keyword)
+            .next();
+        let name = first.unwrap_or_else(|| {
+            if p.dialect == Dialect::CalculiX {
+                "comment".into()
+            } else {
+                "text".into()
+            }
+        });
         self.add(name);
     }
 
     pub(super) fn message(&self) -> Option<String> {
-        let names: Vec<String> = self.0.iter().map(|(name, n)| format!("{name} ({n})")).collect();
-        (!names.is_empty()).then(|| format!("text kept from another solver's deck was not written: {}", names.join(", ")))
+        let names: Vec<String> = self
+            .0
+            .iter()
+            .map(|(name, n)| format!("{name} ({n})"))
+            .collect();
+        (!names.is_empty()).then(|| {
+            format!(
+                "text kept from another solver's deck was not written: {}",
+                names.join(", ")
+            )
+        })
     }
 }
 
 /// "*NODE PRINT" of "*node print, nset=a".
 fn keyword(line: &str) -> String {
-    line.split(',').next().unwrap_or("").trim().to_ascii_uppercase()
+    line.split(',')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_uppercase()
 }
 
 /// The user's lines that belong in a Nastran deck. Executive and case control
@@ -52,7 +74,9 @@ pub(super) fn bulk_lines<'a>(a: &'a Analysis, left_out: &mut LeftOut) -> Vec<&'a
         }
         let t = line.trim_start();
         // A large-field continuation also starts with `*`.
-        let large = out.last().and_then(|l| l.split([' ', '\t', ',']).find(|w| !w.is_empty()));
+        let large = out
+            .last()
+            .and_then(|l| l.split([' ', '\t', ',']).find(|w| !w.is_empty()));
         let large = large.is_some_and(|w| w.starts_with('*') || w.ends_with('*'));
         let mut after = t.chars().skip(1);
         if t.starts_with("**") {
@@ -63,7 +87,9 @@ pub(super) fn bulk_lines<'a>(a: &'a Analysis, left_out: &mut LeftOut) -> Vec<&'a
             keyword_data = true;
             continue;
         }
-        if keyword_data && (calculix || t.starts_with(|c: char| c.is_ascii_digit() || c == '-' || c == '.')) {
+        if keyword_data
+            && (calculix || t.starts_with(|c: char| c.is_ascii_digit() || c == '-' || c == '.'))
+        {
             continue;
         }
         keyword_data = false;

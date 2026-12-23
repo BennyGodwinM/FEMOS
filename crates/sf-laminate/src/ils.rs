@@ -87,7 +87,9 @@ impl PlyShear {
         // Half the derivative of tau_xz^2 + tau_yz^2 (a cubic in u).
         let slope = |u: f64| {
             let t = self.at(u);
-            (0..2).map(|i| t[i] * (self.g0[i] + self.g1[i] * u)).sum::<f64>()
+            (0..2)
+                .map(|i| t[i] * (self.g0[i] + self.g1[i] * u))
+                .sum::<f64>()
         };
         const N: usize = 64;
         for k in 0..N {
@@ -150,19 +152,30 @@ pub fn interlaminar_shear(
         let h = p.z_top - p.z_bottom;
         let g0 = grad(p.z_bottom);
         let top = grad(p.z_top);
-        let shear = PlyShear { t0: tau, g0, g1: std::array::from_fn(|i| (top[i] - g0[i]) / h) };
+        let shear = PlyShear {
+            t0: tau,
+            g0,
+            g1: std::array::from_fn(|i| (top[i] - g0[i]) / h),
+        };
         if k == 0 {
             stations.push(station(p.z_bottom, 0, StationKind::FreeSurface, tau));
         }
-        let mut inner: Vec<(f64, StationKind)> =
-            shear.extrema(h).into_iter().map(|u| (u, StationKind::Extremum)).collect();
+        let mut inner: Vec<(f64, StationKind)> = shear
+            .extrema(h)
+            .into_iter()
+            .map(|u| (u, StationKind::Extremum))
+            .collect();
         inner.push((h / 2.0, StationKind::PlyMiddle));
         inner.sort_by(|a, b| a.0.total_cmp(&b.0));
         for (u, kind) in inner {
             stations.push(station(p.z_bottom + u, k, kind, shear.at(u)));
         }
         tau = shear.at(h);
-        let kind = if k + 1 == n { StationKind::FreeSurface } else { StationKind::Interface };
+        let kind = if k + 1 == n {
+            StationKind::FreeSurface
+        } else {
+            StationKind::Interface
+        };
         stations.push(station(p.z_top, k, kind, tau));
     }
 
@@ -176,7 +189,13 @@ pub fn interlaminar_shear(
         return Err(LamError::InvalidInput("laminate has no plies".into()));
     };
     let peak_interface = largest(&mut stations.iter().filter(|s| s.kind == StationKind::Interface));
-    let strength_ratio = allowable.map(|f| if peak.resultant > 0.0 { f / peak.resultant } else { f64::INFINITY });
+    let strength_ratio = allowable.map(|f| {
+        if peak.resultant > 0.0 {
+            f / peak.resultant
+        } else {
+            f64::INFINITY
+        }
+    });
     Ok(IlsResult {
         qx,
         qy,

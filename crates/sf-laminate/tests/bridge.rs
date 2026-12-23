@@ -36,7 +36,15 @@ fn mat8() -> MaterialData {
 
 fn pcomp(mid: u32, thickness: f64, angles: &[f64], theory: &str, layup: &str) -> PropertyData {
     PropertyData::Laminate {
-        plies: angles.iter().map(|&angle| Ply { mid, thickness, angle, output: true }).collect(),
+        plies: angles
+            .iter()
+            .map(|&angle| Ply {
+                mid,
+                thickness,
+                angle,
+                output: true,
+            })
+            .collect(),
         z0: None,
         nsm: 0.0,
         allowable_shear: 70.0,
@@ -53,7 +61,11 @@ fn pcomp(mid: u32, thickness: f64, angles: &[f64], theory: &str, layup: &str) ->
 fn mystran_moment_sign_reproduces_printed_top_stresses() {
     let mat = iso();
     let prop = pcomp(1, 2.0, &[0.0], "", "");
-    let forces = ShellResultants { n: [0.0; 3], m: [-47.5, -8.943403, -2.474672], q: [-0.25, 0.3921179] };
+    let forces = ShellResultants {
+        n: [0.0; 3],
+        m: [-47.5, -8.943403, -2.474672],
+        q: [-0.25, 0.3921179],
+    };
     let opts = BridgeOptions::new(MomentSign::PositiveCompressionTop, Criterion::MaxStress);
     let r = analyze_element(&prop, |id| (id == 1).then_some(&mat), &forces, None, &opts).unwrap();
     let top = r.recovery.plies[0].points[2].stress_xy;
@@ -66,7 +78,11 @@ fn mystran_moment_sign_reproduces_printed_top_stresses() {
 fn property_material_and_rotation() {
     let mat = mat8();
     let lookup = |id: u32| (id == 3).then_some(&mat);
-    let forces = ShellResultants { n: [120.0, -30.0, 15.0], m: [3.0, 1.0, -0.5], q: [8.0, -5.0] };
+    let forces = ShellResultants {
+        n: [120.0, -30.0, 15.0],
+        m: [3.0, 1.0, -0.5],
+        q: [8.0, -5.0],
+    };
     let opts = BridgeOptions::new(MomentSign::PositiveTensionTop, Criterion::MaxStress);
     let prop = pcomp(3, 0.2, &[0.0, 45.0], "TSAI", "SYM");
     let r = analyze_element(&prop, lookup, &forces, Some(-55.0), &opts).unwrap();
@@ -80,8 +96,14 @@ fn property_material_and_rotation() {
     let mut turned = opts.clone();
     turned.material_angle = 30.0;
     let a = analyze_element(&prop, lookup, &forces, None, &turned).unwrap();
-    let b = analyze_element(&pcomp(3, 0.2, &[30.0, 75.0, 75.0, 30.0], "TSAI", ""), lookup, &forces, None, &opts)
-        .unwrap();
+    let b = analyze_element(
+        &pcomp(3, 0.2, &[30.0, 75.0, 75.0, 30.0], "TSAI", ""),
+        lookup,
+        &forces,
+        None,
+        &opts,
+    )
+    .unwrap();
     for (p, q) in a.recovery.plies.iter().zip(&b.recovery.plies) {
         for (x, y) in p.points.iter().zip(&q.points) {
             for i in 0..3 {
@@ -99,7 +121,11 @@ fn mid_plane_moments_and_governing_shear() {
     let mat = mat8();
     let mut prop = pcomp(3, 0.5, &[0.0, 0.0], "", "");
     let mut opts = BridgeOptions::new(MomentSign::PositiveTensionTop, Criterion::Hashin);
-    let f = ShellResultants { n: [10.0, 0.0, 0.0], m: [0.0; 3], q: [200.0, 0.0] };
+    let f = ShellResultants {
+        n: [10.0, 0.0, 0.0],
+        m: [0.0; 3],
+        q: [200.0, 0.0],
+    };
     let a = analyze_element(&prop, |_| Some(&mat), &f, None, &opts).unwrap();
     assert_eq!(a.governing, GoverningCheck::InterlaminarShear);
     if let PropertyData::Laminate { z0, .. } = &mut prop {
@@ -114,12 +140,19 @@ fn mid_plane_moments_and_governing_shear() {
 #[test]
 fn errors_and_overrides() {
     let mat = mat8();
-    let f = ShellResultants { n: [1.0, 0.0, 0.0], ..Default::default() };
+    let f = ShellResultants {
+        n: [1.0, 0.0, 0.0],
+        ..Default::default()
+    };
     let opts = BridgeOptions::new(MomentSign::PositiveTensionTop, Criterion::MaxStress);
     let prop = pcomp(9, 0.2, &[0.0], "", "");
     let r = analyze_element(&prop, |_| None, &f, None, &opts);
     assert_eq!(r.unwrap_err(), LamError::MissingMaterial(9));
-    let shell = PropertyData::Shear { mid: 1, thickness: 1.0, nsm: 0.0 };
+    let shell = PropertyData::Shear {
+        mid: 1,
+        thickness: 1.0,
+        nsm: 0.0,
+    };
     assert!(analyze_element(&shell, |_| Some(&mat), &f, None, &opts).is_err());
     let bad = pcomp(9, 0.2, &[0.0], "XYZ", "");
     assert!(analyze_element(&bad, |_| Some(&mat), &f, None, &opts).is_err());

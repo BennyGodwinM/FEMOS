@@ -91,7 +91,8 @@ pub(crate) struct IdRange {
 
 impl IdRange {
     pub(crate) fn count(&self) -> usize {
-        usize::try_from((self.last.saturating_sub(self.first)) / self.step).map_or(usize::MAX, |n| n.saturating_add(1))
+        usize::try_from((self.last.saturating_sub(self.first)) / self.step)
+            .map_or(usize::MAX, |n| n.saturating_add(1))
     }
 }
 
@@ -114,7 +115,10 @@ impl Budget {
             }
             None => {
                 self.left = 0;
-                Err(format!("the deck generates more than {} entries (ReadOptions::max_generated)", self.limit))
+                Err(format!(
+                    "the deck generates more than {} entries (ReadOptions::max_generated)",
+                    self.limit
+                ))
             }
         }
     }
@@ -146,11 +150,21 @@ pub(crate) fn id_ranges(tokens: &[&str]) -> Option<Vec<IdRange>> {
                 if step <= 0 || b < a || b.checked_sub(a).is_none() {
                     return None;
                 }
-                out.push(IdRange { first: a, last: b, step, ranged: true });
+                out.push(IdRange {
+                    first: a,
+                    last: b,
+                    step,
+                    ranged: true,
+                });
                 i = end + 1;
             }
             _ => {
-                out.push(IdRange { first: a, last: a, step: 1, ranged: false });
+                out.push(IdRange {
+                    first: a,
+                    last: a,
+                    step: 1,
+                    ranged: false,
+                });
                 i += 1;
             }
         }
@@ -178,7 +192,9 @@ fn matches(word: &str, full: &str) -> bool {
 /// Splits a case control statement into (keyword, parenthesised part, value).
 fn statement(code: &str) -> (String, String, String) {
     let upper = code.trim().to_ascii_uppercase();
-    let end = upper.find(|c: char| !c.is_ascii_alphanumeric()).unwrap_or(upper.len());
+    let end = upper
+        .find(|c: char| !c.is_ascii_alphanumeric())
+        .unwrap_or(upper.len());
     let word = upper[..end].to_string();
     let mut rest = code.trim()[end..].trim_start();
     let mut paren = String::new();
@@ -191,7 +207,11 @@ fn statement(code: &str) -> (String, String, String) {
     (word, paren, value)
 }
 
-pub(crate) fn parse(lines: &[Line], warnings: &mut Warnings, budget: &mut Budget) -> Result<Control, Error> {
+pub(crate) fn parse(
+    lines: &[Line],
+    warnings: &mut Warnings,
+    budget: &mut Budget,
+) -> Result<Control, Error> {
     let mut seen: HashSet<String> = HashSet::new();
     let mut control = Control {
         solution: Solution::Static,
@@ -211,13 +231,20 @@ pub(crate) fn parse(lines: &[Line], warnings: &mut Warnings, budget: &mut Budget
         set_use: BTreeMap::new(),
         sets: BTreeMap::new(),
     };
-    let cend = lines.iter().position(|l| l.code().trim().eq_ignore_ascii_case("CEND"));
+    let cend = lines
+        .iter()
+        .position(|l| l.code().trim().eq_ignore_ascii_case("CEND"));
     let is_exec = |l: &Line| {
         let code = l.code().to_ascii_uppercase();
-        matches!(code.split_whitespace().next(), Some("SOL" | "ID" | "APP" | "TIME" | "DIAG" | "NASTRAN"))
+        matches!(
+            code.split_whitespace().next(),
+            Some("SOL" | "ID" | "APP" | "TIME" | "DIAG" | "NASTRAN")
+        )
     };
 
-    let nastran95 = lines.iter().any(|l| l.code().trim().eq_ignore_ascii_case(N95_APP));
+    let nastran95 = lines
+        .iter()
+        .any(|l| l.code().trim().eq_ignore_ascii_case(N95_APP));
     let mut sol_seen = false;
     let mut case_lines: Vec<&Line> = Vec::new();
     for (i, line) in lines.iter().enumerate() {
@@ -234,7 +261,9 @@ pub(crate) fn parse(lines: &[Line], warnings: &mut Warnings, budget: &mut Budget
             continue;
         }
         let upper = code.to_ascii_uppercase();
-        let mut words = upper.split(|c: char| c.is_whitespace() || c == ',').filter(|w| !w.is_empty());
+        let mut words = upper
+            .split(|c: char| c.is_whitespace() || c == ',')
+            .filter(|w| !w.is_empty());
         if words.next() == Some("SOL") {
             sol_seen = true;
             control.solution = match words.next() {
@@ -243,14 +272,21 @@ pub(crate) fn parse(lines: &[Line], warnings: &mut Warnings, budget: &mut Budget
                 Some("105" | "5" | "SEBUCKL") => Solution::Buckling,
                 other => {
                     let other = other.unwrap_or("(none)");
-                    warnings.add(format!("SOL {other} is not supported: read as a static analysis, statement kept"));
+                    warnings.add(format!(
+                        "SOL {other} is not supported: read as a static analysis, statement kept"
+                    ));
                     control.extra.push(format!("EXEC:{code}"));
                     Solution::Static
                 }
             };
         } else {
             let n95_header = upper == N95_ID || upper == N95_APP;
-            if nastran95 && (n95_header || upper.strip_prefix("TIME").is_some_and(|n| num::parse_int(n).is_some())) {
+            if nastran95
+                && (n95_header
+                    || upper
+                        .strip_prefix("TIME")
+                        .is_some_and(|n| num::parse_int(n).is_some()))
+            {
                 continue;
             }
             warnings.add("executive control statements kept unchanged");
@@ -269,14 +305,24 @@ pub(crate) fn parse(lines: &[Line], warnings: &mut Warnings, budget: &mut Budget
         let line = case_lines[i];
         i += 1;
         let (word, _, _) = statement(line.text);
-        let title_like = ["TITLE", "SUBTITLE", "LABEL"].iter().any(|f| matches(&word, f));
+        let title_like = ["TITLE", "SUBTITLE", "LABEL"]
+            .iter()
+            .any(|f| matches(&word, f));
         // Titles may contain `$`; other statements may not.
-        let mut code = if title_like { line.text.trim().to_string() } else { line.code().trim().to_string() };
+        let mut code = if title_like {
+            line.text.trim().to_string()
+        } else {
+            line.code().trim().to_string()
+        };
         while !title_like && code.ends_with(',') && i < case_lines.len() {
             code.push_str(case_lines[i].code().trim());
             i += 1;
         }
-        if include_rest(line.text).is_some() || output_section || word == "OUTPUT" || word == "OUTPUT4" {
+        if include_rest(line.text).is_some()
+            || output_section
+            || word == "OUTPUT"
+            || word == "OUTPUT4"
+        {
             output_section |= word == "OUTPUT" || word == "OUTPUT4";
             warnings.add("case control statements kept unchanged");
             control.extra.push(format!("CASE:{code}"));
@@ -319,49 +365,61 @@ pub(crate) fn parse(lines: &[Line], warnings: &mut Warnings, budget: &mut Budget
             scope.mpc = Some(id_value()?);
         } else if matches(&word, "METHOD") && paren.is_empty() {
             scope.method = Some(id_value()?);
-        } else if matches(&word, "TEMPERATURE") && !paren.starts_with("INIT") && !paren.starts_with("MAT") {
+        } else if matches(&word, "TEMPERATURE")
+            && !paren.starts_with("INIT")
+            && !paren.starts_with("MAT")
+        {
             scope.temperature = Some(id_value()?);
         } else if word == "PARAM" {
-            let mut parts = value_upper.split(',').map(str::trim).filter(|p| !p.is_empty());
+            let mut parts = value_upper
+                .split(',')
+                .map(str::trim)
+                .filter(|p| !p.is_empty());
             if let Some(name) = parts.next() {
-                control.params.insert(name.to_string(), parts.collect::<Vec<_>>().join(","));
+                control
+                    .params
+                    .insert(name.to_string(), parts.collect::<Vec<_>>().join(","));
             }
         } else if word == "SET" {
             if let Some((id, list)) = value_upper.split_once('=') {
                 let tokens: Vec<&str> = list.split([',', ' ', '\t']).collect();
                 if let (Ok(id), Some(ranges)) = (id.trim().parse::<Id>(), id_ranges(&tokens)) {
                     let ids = expand(&ranges, budget).map_err(|e| line.error(&word, e))?;
-                    control.sets.insert(id, ids.into_iter().map(|(n, _)| n).collect());
+                    control
+                        .sets
+                        .insert(id, ids.into_iter().map(|(n, _)| n).collect());
                 }
             }
             control.extra.push(format!("CASE:{code}"));
         } else {
             let o = &mut control.outputs;
-            let (flag, nodal) = if matches(&word, "DISPLACEMENT") || word == "DISP" || matches(&word, "VECTOR") {
-                (&mut o.displacement, true)
-            } else if matches(&word, "SPCFORCES") {
-                (&mut o.constraint_forces, true)
-            } else if matches(&word, "OLOAD") {
-                (&mut o.applied_loads, true)
-            } else if matches(&word, "STRESS") || matches(&word, "ELSTRESS") {
-                (&mut o.stress, false)
-            } else if matches(&word, "STRAIN") {
-                (&mut o.strain, false)
-            } else if matches(&word, "FORCE") || matches(&word, "ELFORCE") {
-                (&mut o.element_forces, false)
-            } else if word == "ESE" {
-                (&mut o.strain_energy, false)
-            } else {
-                warnings.add("case control statements kept unchanged");
-                if !subcases.is_empty() {
-                    warnings.add("a statement inside a subcase was moved above the first subcase");
-                }
-                let kept = format!("CASE:{code}");
-                if seen.insert(kept.clone()) {
-                    control.extra.push(kept);
-                }
-                continue;
-            };
+            let (flag, nodal) =
+                if matches(&word, "DISPLACEMENT") || word == "DISP" || matches(&word, "VECTOR") {
+                    (&mut o.displacement, true)
+                } else if matches(&word, "SPCFORCES") {
+                    (&mut o.constraint_forces, true)
+                } else if matches(&word, "OLOAD") {
+                    (&mut o.applied_loads, true)
+                } else if matches(&word, "STRESS") || matches(&word, "ELSTRESS") {
+                    (&mut o.stress, false)
+                } else if matches(&word, "STRAIN") {
+                    (&mut o.strain, false)
+                } else if matches(&word, "FORCE") || matches(&word, "ELFORCE") {
+                    (&mut o.element_forces, false)
+                } else if word == "ESE" {
+                    (&mut o.strain_energy, false)
+                } else {
+                    warnings.add("case control statements kept unchanged");
+                    if !subcases.is_empty() {
+                        warnings
+                            .add("a statement inside a subcase was moved above the first subcase");
+                    }
+                    let kept = format!("CASE:{code}");
+                    if seen.insert(kept.clone()) {
+                        control.extra.push(kept);
+                    }
+                    continue;
+                };
             if value_upper != "NONE" {
                 *flag = true;
                 if let Ok(set) = value_upper.parse::<Id>() {
@@ -371,7 +429,9 @@ pub(crate) fn parse(lines: &[Line], warnings: &mut Warnings, budget: &mut Budget
                     } else {
                         used.1 = true;
                     }
-                    warnings.add(format!("output request limited to SET {set} is written as ALL"));
+                    warnings.add(format!(
+                        "output request limited to SET {set} is written as ALL"
+                    ));
                 }
             }
         }
@@ -382,10 +442,16 @@ pub(crate) fn parse(lines: &[Line], warnings: &mut Warnings, budget: &mut Budget
             control.cases.push(global.entry(1, &Scope::default()));
         } else if global.method.is_some() {
             // Only METHOD: remember it without inventing a load case.
-            control.cases.push(CaseEntry { subcase: Subcase::default(), method: global.method });
+            control.cases.push(CaseEntry {
+                subcase: Subcase::default(),
+                method: global.method,
+            });
         }
     } else {
-        control.cases = subcases.iter().map(|(id, s)| s.entry(*id, &global)).collect();
+        control.cases = subcases
+            .iter()
+            .map(|(id, s)| s.entry(*id, &global))
+            .collect();
     }
     Ok(control)
 }

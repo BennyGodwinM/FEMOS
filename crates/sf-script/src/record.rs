@@ -34,7 +34,10 @@ pub fn changes(old: &Model, new: &Model) -> Vec<String> {
     for kind in KINDS {
         for id in entities::ids(old, kind) {
             if !entities::exists(new, kind, id) {
-                out.push(format!("model.remove({}, {id});", convert::quote(kind.name())));
+                out.push(format!(
+                    "model.remove({}, {id});",
+                    convert::quote(kind.name())
+                ));
             }
         }
     }
@@ -44,7 +47,11 @@ pub fn changes(old: &Model, new: &Model) -> Vec<String> {
                 continue;
             }
             if let Ok(Some(v)) = entities::get(new, kind, id) {
-                out.push(format!("model.put({}, {});", convert::quote(kind.name()), convert::literal(&v)));
+                out.push(format!(
+                    "model.put({}, {});",
+                    convert::quote(kind.name()),
+                    convert::literal(&v)
+                ));
             }
         }
     }

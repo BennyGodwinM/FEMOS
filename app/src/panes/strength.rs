@@ -3,7 +3,9 @@
 
 use crate::checks::calc::{self, Calculator};
 use crate::checks::report::{self, Entry};
-use crate::checks::{self, CheckDef, CheckResult, CheckType, Field, FieldKind, Progress, Selection, Value};
+use crate::checks::{
+    self, CheckDef, CheckResult, CheckType, Field, FieldKind, Progress, Selection, Value,
+};
 use crate::entity::{EntityRef, Kind};
 use crate::state::AppState;
 use crate::theme::{rgb, Palette};
@@ -81,7 +83,11 @@ impl Default for StrengthState {
 impl StrengthState {
     /// Forgets answers that belonged to another document.
     pub fn reset(&mut self) {
-        *self = StrengthState { tab: self.tab, calculator: self.calculator, ..StrengthState::default() };
+        *self = StrengthState {
+            tab: self.tab,
+            calculator: self.calculator,
+            ..StrengthState::default()
+        };
     }
 
     #[cfg_attr(not(test), allow(dead_code))]
@@ -90,7 +96,9 @@ impl StrengthState {
     }
 
     fn stale(&self, id: u32, def: &CheckDef, revision: u64) -> bool {
-        self.runs.get(&id).is_some_and(|r| r.revision != revision || matches!(&r.answer, Ok(a) if a.def != *def))
+        self.runs
+            .get(&id)
+            .is_some_and(|r| r.revision != revision || matches!(&r.answer, Ok(a) if a.def != *def))
     }
 }
 
@@ -98,23 +106,29 @@ impl StrengthState {
 
 pub fn add(s: &mut AppState, kind: CheckType) -> u32 {
     let id = s.doc.checks.iter().map(|c| c.id).max().unwrap_or(0) + 1;
-    s.doc.edit_checks("Add strength check", None, |c| c.push(CheckDef::new(id, kind)));
+    s.doc.edit_checks("Add strength check", None, |c| {
+        c.push(CheckDef::new(id, kind))
+    });
     s.strength.selected = Some(id);
     s.strength.shown = None;
     id
 }
 
 fn duplicate(s: &mut AppState, id: u32) {
-    let Some(mut copy) = s.doc.checks.iter().find(|c| c.id == id).cloned() else { return };
+    let Some(mut copy) = s.doc.checks.iter().find(|c| c.id == id).cloned() else {
+        return;
+    };
     copy.id = s.doc.checks.iter().map(|c| c.id).max().unwrap_or(0) + 1;
     copy.name.push_str(" (copy)");
     let new = copy.id;
-    s.doc.edit_checks("Duplicate strength check", None, |c| c.push(copy));
+    s.doc
+        .edit_checks("Duplicate strength check", None, |c| c.push(copy));
     s.strength.selected = Some(new);
 }
 
 fn delete(s: &mut AppState, id: u32) {
-    s.doc.edit_checks("Delete strength check", None, |c| c.retain(|x| x.id != id));
+    s.doc
+        .edit_checks("Delete strength check", None, |c| c.retain(|x| x.id != id));
     s.strength.runs.remove(&id);
     s.strength.selected = s.doc.checks.first().map(|c| c.id);
     s.strength.shown = None;
@@ -125,34 +139,62 @@ pub fn run(s: &mut AppState, ids: &[u32]) {
     if s.strength.job.is_some() {
         return;
     }
-    let defs: Vec<CheckDef> = s.doc.checks.iter().filter(|c| ids.contains(&c.id)).cloned().collect();
+    let defs: Vec<CheckDef> = s
+        .doc
+        .checks
+        .iter()
+        .filter(|c| ids.contains(&c.id))
+        .cloned()
+        .collect();
     if defs.is_empty() {
         return;
     }
     let progress = Arc::new(Progress::default());
     let revision = s.doc.revision();
     if !s.background {
-        let answers = defs.iter().map(|d| (d.id, checks::run(d, &s.doc.model, &s.doc.results, &progress))).collect();
+        let answers = defs
+            .iter()
+            .map(|d| {
+                (
+                    d.id,
+                    checks::run(d, &s.doc.model, &s.doc.results, &progress),
+                )
+            })
+            .collect();
         finish(s, answers, revision);
         return;
     }
     let (send, receive) = mpsc::channel();
     let (model, results): (Model, Results) = (s.doc.model.clone(), s.doc.results.clone());
     let shared = progress.clone();
-    let spawned = std::thread::Builder::new().name("strength".into()).spawn(move || {
-        let answers = defs.iter().map(|d| (d.id, checks::run(d, &model, &results, &shared))).collect();
-        let _ = send.send(answers);
-    });
+    let spawned = std::thread::Builder::new()
+        .name("strength".into())
+        .spawn(move || {
+            let answers = defs
+                .iter()
+                .map(|d| (d.id, checks::run(d, &model, &results, &shared)))
+                .collect();
+            let _ = send.send(answers);
+        });
     match spawned {
-        Ok(_) => s.strength.job = Some(Job { answers: receive, progress, revision }),
-        Err(e) => s.log.error(format!("The strength run could not start: {e}")),
+        Ok(_) => {
+            s.strength.job = Some(Job {
+                answers: receive,
+                progress,
+                revision,
+            })
+        }
+        Err(e) => s
+            .log
+            .error(format!("The strength run could not start: {e}")),
     }
 }
 
 /// Puts finished answers into the document.
 fn finish(s: &mut AppState, answers: Vec<(u32, Answer)>, revision: u64) {
     if s.doc.revision() != revision {
-        s.log.warn("The model changed while the checks ran: run them again.");
+        s.log
+            .warn("The model changed while the checks ran: run them again.");
         return;
     }
     let mut changed = false;
@@ -162,11 +204,23 @@ fn finish(s: &mut AppState, answers: Vec<(u32, Answer)>, revision: u64) {
                 checks::apply(&mut s.doc.results, r);
                 changed = true;
                 let worst = r.critical().map_or_else(String::new, |c| {
-                    format!(" Minimum margin {} at {} {}.", margin(c.eval.margin), r.entity_word().to_lowercase(), c.id)
+                    format!(
+                        " Minimum margin {} at {} {}.",
+                        margin(c.eval.margin),
+                        r.entity_word().to_lowercase(),
+                        c.id
+                    )
                 });
-                s.log.info(format!("Check {id} '{}': {} checked.{worst}", r.def.name, r.outcomes.len()));
+                s.log.info(format!(
+                    "Check {id} '{}': {} checked.{worst}",
+                    r.def.name,
+                    r.outcomes.len()
+                ));
                 if !r.warnings.is_empty() {
-                    s.log.warn(format!("Check {id} has {} warning(s); see the Strength Checks pane.", r.warnings.len()));
+                    s.log.warn(format!(
+                        "Check {id} has {} warning(s); see the Strength Checks pane.",
+                        r.warnings.len()
+                    ));
                 }
             }
             Err(why) => s.log.error(format!("Check {id} did not run: {why}")),
@@ -177,11 +231,21 @@ fn finish(s: &mut AppState, answers: Vec<(u32, Answer)>, revision: u64) {
         s.doc.results_changed();
         // Earlier answers stay current: only derived sets were added.
         let now = s.doc.revision();
-        s.strength.runs.values_mut().filter(|r| r.revision == before).for_each(|r| r.revision = now);
+        s.strength
+            .runs
+            .values_mut()
+            .filter(|r| r.revision == before)
+            .for_each(|r| r.revision = now);
     }
     let now = s.doc.revision();
     for (id, answer) in answers {
-        s.strength.runs.insert(id, Run { answer, revision: now });
+        s.strength.runs.insert(
+            id,
+            Run {
+                answer,
+                revision: now,
+            },
+        );
     }
     s.strength.shown = None;
 }
@@ -203,7 +267,11 @@ pub fn poll(s: &mut AppState, ctx: &egui::Context) {
             let progress = job.progress.clone();
             egui::Modal::new(egui::Id::unique("strength-job")).show(ctx, |ui| {
                 ui.label("Running strength checks");
-                ui.add(egui::ProgressBar::new(progress.fraction()).desired_width(260.0).show_percentage());
+                ui.add(
+                    egui::ProgressBar::new(progress.fraction())
+                        .desired_width(260.0)
+                        .show_percentage(),
+                );
                 if ui.button("Cancel").clicked() {
                     progress.cancel.store(true, Ordering::Relaxed);
                 }
@@ -217,13 +285,21 @@ pub fn poll(s: &mut AppState, ctx: &egui::Context) {
 pub fn show_result(s: &mut AppState, id: u32) {
     s.strength.selected = Some(id);
     s.strength.shown = None;
-    let Some(Run { answer: Ok(r), .. }) = s.strength.runs.get(&id) else { return };
+    let Some(Run { answer: Ok(r), .. }) = s.strength.runs.get(&id) else {
+        return;
+    };
     let (location, critical) = (r.location, r.critical().map(|c| c.id));
     if let Some(entity) = critical {
-        let kind = if location == Location::Node { Kind::Node } else { Kind::Element };
+        let kind = if location == Location::Node {
+            Kind::Node
+        } else {
+            Kind::Element
+        };
         s.doc.selection.set(EntityRef::new(kind, entity));
     }
-    let Some(set) = checks::derived_set(&s.doc.results, id) else { return };
+    let Some(set) = checks::derived_set(&s.doc.results, id) else {
+        return;
+    };
     s.doc.active.output_set = Some(set);
     if let Some(v) = s.viewport_mut() {
         v.display.output_set = Some(set);
@@ -241,19 +317,27 @@ pub fn export_report(s: &AppState, path: &Path) -> Result<(), String> {
         .iter()
         .map(|def| {
             let result = match s.strength.runs.get(&def.id) {
-                Some(r) if !s.strength.stale(def.id, def, s.doc.revision()) => r.answer.as_ref().map_err(String::as_str),
+                Some(r) if !s.strength.stale(def.id, def, s.doc.revision()) => {
+                    r.answer.as_ref().map_err(String::as_str)
+                }
                 _ => Err(missing.as_str()),
             };
             Entry { def, result }
         })
         .collect();
-    let source = s.doc.path.as_ref().or(s.doc.source.as_ref()).map_or_else(|| "not saved".to_string(), |p| p.display().to_string());
+    let source = s
+        .doc
+        .path
+        .as_ref()
+        .or(s.doc.source.as_ref())
+        .map_or_else(|| "not saved".to_string(), |p| p.display().to_string());
     let page = report::html(&s.doc.file_name(), &source, &s.doc.model, &entries);
     // As a model is saved: the report being replaced is kept, then renamed over.
     let write = |path: &Path, text: &str| -> Result<(), String> {
         crate::safeio::check_writable(path)?;
-        crate::safeio::rotate_backups(path, &[], s.settings.safety.backups)
-            .map_err(|e| format!("the previous report could not be backed up, so nothing was written: {e}"))?;
+        crate::safeio::rotate_backups(path, &[], s.settings.safety.backups).map_err(|e| {
+            format!("the previous report could not be backed up, so nothing was written: {e}")
+        })?;
         crate::safeio::write_atomic(path, text.as_bytes())
     };
     write(path, &page)?;
@@ -261,10 +345,17 @@ pub fn export_report(s: &AppState, path: &Path) -> Result<(), String> {
 }
 
 fn export_dialog(s: &mut AppState) {
-    let dialog = rfd::FileDialog::new().add_filter("HTML report", &["html"]).set_file_name("strength-report.html");
-    let Some(path) = dialog.save_file() else { return };
+    let dialog = rfd::FileDialog::new()
+        .add_filter("HTML report", &["html"])
+        .set_file_name("strength-report.html");
+    let Some(path) = dialog.save_file() else {
+        return;
+    };
     match export_report(s, &path) {
-        Ok(()) => s.log.info(format!("Strength report written to {} (summary CSV beside it).", path.display())),
+        Ok(()) => s.log.info(format!(
+            "Strength report written to {} (summary CSV beside it).",
+            path.display()
+        )),
         Err(e) => s.log.error(format!("The report was not written: {e}")),
     }
 }
@@ -282,7 +373,9 @@ pub enum Script {
 }
 
 pub fn script(s: &mut AppState, what: &Script) {
-    s.settings.layout.activate(crate::settings::Pane::StrengthChecks);
+    s.settings
+        .layout
+        .activate(crate::settings::Pane::StrengthChecks);
     s.settings.layout.right_width = s.settings.layout.right_width.max(520.0);
     match what {
         Script::Load(path) => match crate::checks::store::load(Path::new(path)) {
@@ -358,7 +451,10 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) {
 }
 
 fn checks_tab(ui: &mut egui::Ui, s: &mut AppState, p: &Palette) {
-    let selected = s.strength.selected.filter(|id| s.doc.checks.iter().any(|c| c.id == *id));
+    let selected = s
+        .strength
+        .selected
+        .filter(|id| s.doc.checks.iter().any(|c| c.id == *id));
     let selected = selected.or_else(|| s.doc.checks.first().map(|c| c.id));
     s.strength.selected = selected;
     ui.horizontal_wrapped(|ui| {
@@ -371,7 +467,10 @@ fn checks_tab(ui: &mut egui::Ui, s: &mut AppState, p: &Palette) {
             }
         });
         let one = selected.is_some();
-        if ui.add_enabled(one, egui::Button::new("Duplicate")).clicked() {
+        if ui
+            .add_enabled(one, egui::Button::new("Duplicate"))
+            .clicked()
+        {
             selected.into_iter().for_each(|id| duplicate(s, id));
         }
         if ui.add_enabled(one, egui::Button::new("Delete")).clicked() {
@@ -384,7 +483,10 @@ fn checks_tab(ui: &mut egui::Ui, s: &mut AppState, p: &Palette) {
             let ids: Vec<u32> = s.doc.checks.iter().map(|c| c.id).collect();
             run(s, &ids);
         }
-        if ui.add_enabled(one, egui::Button::new("Export report…")).clicked() {
+        if ui
+            .add_enabled(one, egui::Button::new("Export report…"))
+            .clicked()
+        {
             export_dialog(s);
         }
     });
@@ -395,12 +497,17 @@ fn checks_tab(ui: &mut egui::Ui, s: &mut AppState, p: &Palette) {
     }
     summary(ui, s, p);
     ui.separator();
-    egui::ScrollArea::vertical().id_salt("strength-detail").auto_shrink([false, false]).show(ui, |ui| {
-        let Some(id) = s.strength.selected else { return };
-        status(ui, s, p, id);
-        editor(ui, s, p, id);
-        working(ui, s, p, id);
-    });
+    egui::ScrollArea::vertical()
+        .id_salt("strength-detail")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            let Some(id) = s.strength.selected else {
+                return;
+            };
+            status(ui, s, p, id);
+            editor(ui, s, p, id);
+            working(ui, s, p, id);
+        });
 }
 
 fn summary(ui: &mut egui::Ui, s: &mut AppState, p: &Palette) {
@@ -432,7 +539,11 @@ fn summary(ui: &mut egui::Ui, s: &mut AppState, p: &Palette) {
                 Some(Ok(r)) => {
                     if let Some(o) = r.critical() {
                         row.entity = Some(o.id);
-                        row.word = if r.location == Location::Node { "N" } else { "E" };
+                        row.word = if r.location == Location::Node {
+                            "N"
+                        } else {
+                            "E"
+                        };
                         row.margin = Some(o.eval.margin);
                         row.mode = o.eval.mode.into();
                         if o.eval.ply > 0 {
@@ -455,7 +566,10 @@ fn summary(ui: &mut egui::Ui, s: &mut AppState, p: &Palette) {
             let o = match column {
                 0 => a.id.cmp(&b.id),
                 1 => a.entity.cmp(&b.entity),
-                2 => a.margin.unwrap_or(f64::NAN).total_cmp(&b.margin.unwrap_or(f64::NAN)),
+                2 => a
+                    .margin
+                    .unwrap_or(f64::NAN)
+                    .total_cmp(&b.margin.unwrap_or(f64::NAN)),
                 _ => a.mode.cmp(&b.mode),
             };
             if up {
@@ -472,13 +586,21 @@ fn summary(ui: &mut egui::Ui, s: &mut AppState, p: &Palette) {
         .striped(true)
         .sense(egui::Sense::click())
         .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
-        .column(Column::initial(170.0).at_least(90.0).resizable(true).clip(true))
+        .column(
+            Column::initial(170.0)
+                .at_least(90.0)
+                .resizable(true)
+                .clip(true),
+        )
         .column(Column::auto().at_least(52.0))
         .column(Column::auto().at_least(62.0))
         .column(Column::remainder().at_least(100.0).clip(true))
         .max_scroll_height(150.0)
         .header(height, |mut header| {
-            for (i, title) in ["Check", "Critical", "Min MS", "Governing mode"].iter().enumerate() {
+            for (i, title) in ["Check", "Critical", "Min MS", "Governing mode"]
+                .iter()
+                .enumerate()
+            {
                 header.col(|ui| {
                     let mark = match s.strength.sort {
                         Some((c, up)) if c == i => {
@@ -490,7 +612,13 @@ fn summary(ui: &mut egui::Ui, s: &mut AppState, p: &Palette) {
                         }
                         _ => "",
                     };
-                    if ui.add(egui::Button::new(RichText::new(format!("{title}{mark}")).strong()).frame(false)).clicked() {
+                    if ui
+                        .add(
+                            egui::Button::new(RichText::new(format!("{title}{mark}")).strong())
+                                .frame(false),
+                        )
+                        .clicked()
+                    {
                         s.strength.sort = match s.strength.sort {
                             Some((c, up)) if c == i => Some((i, !up)),
                             _ => Some((i, true)),
@@ -501,7 +629,9 @@ fn summary(ui: &mut egui::Ui, s: &mut AppState, p: &Palette) {
         })
         .body(|body| {
             body.rows(height, rows.len(), |mut table| {
-                let Some(row) = rows.get(table.index()) else { return };
+                let Some(row) = rows.get(table.index()) else {
+                    return;
+                };
                 table.set_selected(s.strength.selected == Some(row.id));
                 table.col(|ui| {
                     ui.add(egui::Label::new(&row.name).selectable(false).truncate());
@@ -514,12 +644,20 @@ fn summary(ui: &mut egui::Ui, s: &mut AppState, p: &Palette) {
                 table.col(|ui| {
                     if let Some(m) = row.margin {
                         let text = RichText::new(margin(m));
-                        let text = if m < 0.0 { text.color(rgb(p.error)).strong() } else { text };
+                        let text = if m < 0.0 {
+                            text.color(rgb(p.error)).strong()
+                        } else {
+                            text
+                        };
                         ui.add(egui::Label::new(text).selectable(false));
                     }
                 });
                 table.col(|ui| {
-                    let mark = if row.warnings > 0 { format!("{}  ▲{}", row.mode, row.warnings) } else { row.mode.clone() };
+                    let mark = if row.warnings > 0 {
+                        format!("{}  ▲{}", row.mode, row.warnings)
+                    } else {
+                        row.mode.clone()
+                    };
                     ui.add(egui::Label::new(mark).selectable(false).truncate());
                 });
                 if table.response().clicked() {
@@ -551,10 +689,19 @@ fn status(ui: &mut egui::Ui, s: &AppState, p: &Palette, id: u32) {
 
 fn band(ui: &mut egui::Ui, p: &Palette, title: &str) {
     let height = ui.spacing().interact_size.y + 1.0;
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height), egui::Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width(), height),
+        egui::Sense::hover(),
+    );
     ui.painter().rect_filled(rect, 0.0, rgb(p.category));
     let font = egui::TextStyle::Body.resolve(ui.style());
-    ui.painter().text(egui::pos2(rect.left() + 8.0, rect.center().y), egui::Align2::LEFT_CENTER, title, font, rgb(p.text));
+    ui.painter().text(
+        egui::pos2(rect.left() + 8.0, rect.center().y),
+        egui::Align2::LEFT_CENTER,
+        title,
+        font,
+        rgb(p.text),
+    );
 }
 
 /// One property row: name, then the control.
@@ -564,14 +711,23 @@ fn row(ui: &mut egui::Ui, p: &Palette, width: f32, label: &str, add: impl FnOnce
     let done = ui.horizontal(|ui| {
         let height = ui.spacing().interact_size.y + 4.0;
         ui.set_min_height(height);
-        ui.allocate_ui_with_layout(egui::vec2(lw, height), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-            ui.set_min_width(lw);
-            ui.add_space(8.0);
-            ui.add(egui::Label::new(label).truncate()).on_hover_text(label);
-        });
+        ui.allocate_ui_with_layout(
+            egui::vec2(lw, height),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                ui.set_min_width(lw);
+                ui.add_space(8.0);
+                ui.add(egui::Label::new(label).truncate())
+                    .on_hover_text(label);
+            },
+        );
         add(ui);
     });
-    ui.painter().hline(done.response.rect.x_range(), done.response.rect.bottom(), egui::Stroke::new(1.0, rgb(p.gridline)));
+    ui.painter().hline(
+        done.response.rect.x_range(),
+        done.response.rect.bottom(),
+        egui::Stroke::new(1.0, rgb(p.gridline)),
+    );
 }
 
 /// Draws fields over a value map and returns the changes.
@@ -589,7 +745,10 @@ fn field_rows(
             group = f.group;
             band(ui, p, group);
         }
-        let current = values.get(&f.key).cloned().unwrap_or_else(|| f.default.clone().into_owned());
+        let current = values
+            .get(&f.key)
+            .cloned()
+            .unwrap_or_else(|| f.default.clone().into_owned());
         row(ui, p, width, &f.label, |ui| match &f.kind {
             FieldKind::Choice(options) => {
                 let mut chosen = current.clone();
@@ -613,7 +772,10 @@ fn field_rows(
             }
             FieldKind::Number => {
                 let mut text = current.clone();
-                let hint = f.from_model.as_ref().map_or_else(String::new, |v| format!("{v} (model)"));
+                let hint = f
+                    .from_model
+                    .as_ref()
+                    .map_or_else(String::new, |v| format!("{v} (model)"));
                 let edit = egui::TextEdit::singleline(&mut text)
                     .id_salt(&f.key)
                     .hint_text(hint)
@@ -632,20 +794,30 @@ fn change(s: &mut AppState, id: u32, key: &str, f: impl FnOnce(&mut CheckDef)) {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     ("strength", id, key).hash(&mut h);
-    s.doc.edit_checks("Edit strength check", Some(h.finish()), |list| {
-        if let Some(c) = list.iter_mut().find(|c| c.id == id) {
-            f(c);
-        }
-    });
+    s.doc
+        .edit_checks("Edit strength check", Some(h.finish()), |list| {
+            if let Some(c) = list.iter_mut().find(|c| c.id == id) {
+                f(c);
+            }
+        });
 }
 
 fn editor(ui: &mut egui::Ui, s: &mut AppState, p: &Palette, id: u32) {
-    let Some(def) = s.doc.checks.iter().find(|c| c.id == id).cloned() else { return };
+    let Some(def) = s.doc.checks.iter().find(|c| c.id == id).cloned() else {
+        return;
+    };
     let width = s.settings.chrome.property_label_width + 70.0;
     band(ui, p, &format!("Check {id}: {}", def.kind().label()));
     row(ui, p, width, "Name", |ui| {
         let mut name = def.name.clone();
-        if ui.add(egui::TextEdit::singleline(&mut name).id_salt("name").desired_width(250.0)).changed() {
+        if ui
+            .add(
+                egui::TextEdit::singleline(&mut name)
+                    .id_salt("name")
+                    .desired_width(250.0),
+            )
+            .changed()
+        {
             change(s, id, "name", |c| c.name = name);
         }
     });
@@ -658,13 +830,20 @@ fn editor(ui: &mut egui::Ui, s: &mut AppState, p: &Palette, id: u32) {
     };
     row(ui, p, width, "Selection", |ui| {
         let mut chosen = current;
-        egui::ComboBox::from_id_salt("selection-kind").selected_text(kinds[current]).show_ui(ui, |ui| {
-            for (i, k) in kinds.iter().enumerate() {
-                ui.selectable_value(&mut chosen, i, *k);
-            }
-        });
+        egui::ComboBox::from_id_salt("selection-kind")
+            .selected_text(kinds[current])
+            .show_ui(ui, |ui| {
+                for (i, k) in kinds.iter().enumerate() {
+                    ui.selectable_value(&mut chosen, i, *k);
+                }
+            });
         if chosen != current {
-            let group = s.doc.active.group.or_else(|| s.doc.model.groups.keys().next().copied()).unwrap_or(0);
+            let group = s
+                .doc
+                .active
+                .group
+                .or_else(|| s.doc.model.groups.keys().next().copied())
+                .unwrap_or(0);
             let selection = match chosen {
                 1 => Selection::Group(group),
                 2 => Selection::Elements(Vec::new()),
@@ -677,41 +856,81 @@ fn editor(ui: &mut egui::Ui, s: &mut AppState, p: &Palette, id: u32) {
     });
     match &def.selection {
         Selection::Group(g) => row(ui, p, width, "Group", |ui| {
-            let title = |g: u32| s.doc.model.groups.get(&g).map_or_else(|| format!("{g} (missing)"), |x| format!("{g} {}", x.title));
+            let title = |g: u32| {
+                s.doc
+                    .model
+                    .groups
+                    .get(&g)
+                    .map_or_else(|| format!("{g} (missing)"), |x| format!("{g} {}", x.title))
+            };
             let mut chosen = *g;
-            egui::ComboBox::from_id_salt("group").selected_text(title(chosen)).show_ui(ui, |ui| {
-                for &k in s.doc.model.groups.keys() {
-                    ui.selectable_value(&mut chosen, k, title(k));
-                }
-            });
+            egui::ComboBox::from_id_salt("group")
+                .selected_text(title(chosen))
+                .show_ui(ui, |ui| {
+                    for &k in s.doc.model.groups.keys() {
+                        ui.selectable_value(&mut chosen, k, title(k));
+                    }
+                });
             if chosen != *g {
                 change(s, id, "group", |c| c.selection = Selection::Group(chosen));
             }
         }),
         Selection::Elements(v) | Selection::Nodes(v) => {
             let nodes = matches!(def.selection, Selection::Nodes(_));
-            let make = move |v: Vec<u32>| if nodes { Selection::Nodes(v) } else { Selection::Elements(v) };
-            row(ui, p, width, if nodes { "Node ids" } else { "Element ids" }, |ui| {
-                let mut text = s
-                    .strength
-                    .id_text
-                    .get(&id)
-                    .filter(|t| checks::parse_ids(t).ok().as_ref() == Some(v) || checks::parse_ids(t).is_err())
-                    .cloned()
-                    .unwrap_or_else(|| v.iter().map(u32::to_string).collect::<Vec<_>>().join(", "));
-                if ui.add(egui::TextEdit::singleline(&mut text).id_salt("ids").hint_text("1, 4-9").desired_width(170.0)).changed() {
-                    if let Ok(ids) = checks::parse_ids(&text) {
-                        change(s, id, "ids", |c| c.selection = make(ids));
+            let make = move |v: Vec<u32>| {
+                if nodes {
+                    Selection::Nodes(v)
+                } else {
+                    Selection::Elements(v)
+                }
+            };
+            row(
+                ui,
+                p,
+                width,
+                if nodes { "Node ids" } else { "Element ids" },
+                |ui| {
+                    let mut text = s
+                        .strength
+                        .id_text
+                        .get(&id)
+                        .filter(|t| {
+                            checks::parse_ids(t).ok().as_ref() == Some(v)
+                                || checks::parse_ids(t).is_err()
+                        })
+                        .cloned()
+                        .unwrap_or_else(|| {
+                            v.iter().map(u32::to_string).collect::<Vec<_>>().join(", ")
+                        });
+                    if ui
+                        .add(
+                            egui::TextEdit::singleline(&mut text)
+                                .id_salt("ids")
+                                .hint_text("1, 4-9")
+                                .desired_width(170.0),
+                        )
+                        .changed()
+                    {
+                        if let Ok(ids) = checks::parse_ids(&text) {
+                            change(s, id, "ids", |c| c.selection = make(ids));
+                        }
+                        s.strength.id_text.insert(id, text);
                     }
-                    s.strength.id_text.insert(id, text);
-                }
-                if ui.button("Use selected").clicked() {
-                    let kind = if nodes { Kind::Node } else { Kind::Element };
-                    let ids: Vec<u32> = s.doc.selection.items.iter().filter(|r| r.kind == kind).map(|r| r.id).collect();
-                    s.strength.id_text.remove(&id);
-                    change(s, id, "ids-selected", |c| c.selection = make(ids));
-                }
-            });
+                    if ui.button("Use selected").clicked() {
+                        let kind = if nodes { Kind::Node } else { Kind::Element };
+                        let ids: Vec<u32> = s
+                            .doc
+                            .selection
+                            .items
+                            .iter()
+                            .filter(|r| r.kind == kind)
+                            .map(|r| r.id)
+                            .collect();
+                        s.strength.id_text.remove(&id);
+                        change(s, id, "ids-selected", |c| c.selection = make(ids));
+                    }
+                },
+            );
         }
         Selection::All => {}
     }
@@ -728,14 +947,24 @@ fn editor(ui: &mut egui::Ui, s: &mut AppState, p: &Palette, id: u32) {
         let label = if def.sets.is_empty() {
             "All static and step sets".to_string()
         } else {
-            format!("Envelope of {}", def.sets.iter().map(u32::to_string).collect::<Vec<_>>().join(", "))
+            format!(
+                "Envelope of {}",
+                def.sets
+                    .iter()
+                    .map(u32::to_string)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
         };
         egui::ComboBox::from_id_salt("sets")
             .selected_text(label)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show_ui(ui, |ui| {
                 let mut chosen = def.sets.clone();
-                if ui.selectable_label(chosen.is_empty(), "All static and step sets").clicked() {
+                if ui
+                    .selectable_label(chosen.is_empty(), "All static and step sets")
+                    .clicked()
+                {
                     chosen.clear();
                 }
                 for (n, title) in &sets {
@@ -788,7 +1017,9 @@ fn trail_rows(ui: &mut egui::Ui, p: &Palette, width: f32, trail: &checks::Trail)
 /// The intermediate values of the critical entity, or of one asked for.
 fn working(ui: &mut egui::Ui, s: &mut AppState, p: &Palette, id: u32) {
     let width = s.settings.chrome.property_label_width + 70.0;
-    let Some(Run { answer: Ok(r), .. }) = s.strength.runs.get(&id) else { return };
+    let Some(Run { answer: Ok(r), .. }) = s.strength.runs.get(&id) else {
+        return;
+    };
     ui.add_space(6.0);
     let critical = r.critical().map(|c| c.id);
     let word = r.entity_word();
@@ -796,9 +1027,20 @@ fn working(ui: &mut egui::Ui, s: &mut AppState, p: &Palette, id: u32) {
     ui.horizontal(|ui| {
         ui.label(format!("Working for {}", word.to_lowercase()));
         let hint = critical.map_or_else(String::new, |c| c.to_string());
-        ui.add(egui::TextEdit::singleline(&mut s.strength.entity_text).id_salt("working-id").hint_text(hint).desired_width(60.0));
+        ui.add(
+            egui::TextEdit::singleline(&mut s.strength.entity_text)
+                .id_salt("working-id")
+                .hint_text(hint)
+                .desired_width(60.0),
+        );
         if ui.button("Show").clicked() {
-            wanted = s.strength.entity_text.trim().parse::<u32>().ok().or(critical);
+            wanted = s
+                .strength
+                .entity_text
+                .trim()
+                .parse::<u32>()
+                .ok()
+                .or(critical);
         }
     });
     if let Some(entity) = wanted {
@@ -827,11 +1069,14 @@ fn calculators_tab(ui: &mut egui::Ui, s: &mut AppState, p: &Palette) {
     let mut c = s.strength.calculator;
     ui.horizontal(|ui| {
         ui.label("Calculator");
-        egui::ComboBox::from_id_salt("calculator").width(220.0).selected_text(c.label()).show_ui(ui, |ui| {
-            for x in Calculator::ALL {
-                ui.selectable_value(&mut c, x, x.label());
-            }
-        });
+        egui::ComboBox::from_id_salt("calculator")
+            .width(220.0)
+            .selected_text(c.label())
+            .show_ui(ui, |ui| {
+                for x in Calculator::ALL {
+                    ui.selectable_value(&mut c, x, x.label());
+                }
+            });
     });
     if c != s.strength.calculator {
         s.strength.calculator = c;
@@ -849,33 +1094,36 @@ fn calculators_tab(ui: &mut egui::Ui, s: &mut AppState, p: &Palette) {
             s.strength.calc_output = None;
         }
     });
-    egui::ScrollArea::vertical().id_salt("calculator-scroll").auto_shrink([false, false]).show(ui, |ui| {
-        let values = s.strength.calc_values.entry(c.key()).or_default();
-        let fields = c.fields(values);
-        // The result comes first so that it is in view without scrolling.
-        match &s.strength.calc_output {
-            Some(Ok(out)) => {
-                for w in &out.warnings {
-                    note(ui, p.warning, &format!("▲ {w}"));
+    egui::ScrollArea::vertical()
+        .id_salt("calculator-scroll")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            let values = s.strength.calc_values.entry(c.key()).or_default();
+            let fields = c.fields(values);
+            // The result comes first so that it is in view without scrolling.
+            match &s.strength.calc_output {
+                Some(Ok(out)) => {
+                    for w in &out.warnings {
+                        note(ui, p.warning, &format!("▲ {w}"));
+                    }
+                    trail_rows(ui, p, width, &out.steps);
+                    if let Some(k) = out.stiffness {
+                        write_back(ui, s, p, width, k);
+                    }
+                    ui.add_space(8.0);
                 }
-                trail_rows(ui, p, width, &out.steps);
-                if let Some(k) = out.stiffness {
-                    write_back(ui, s, p, width, k);
+                Some(Err(e)) => note(ui, p.error, e),
+                None => {}
+            }
+            let values = s.strength.calc_values.entry(c.key()).or_default();
+            let changes = field_rows(ui, p, width, &fields, values);
+            if !changes.is_empty() {
+                for (key, value) in changes {
+                    c.set(values, key, value);
                 }
-                ui.add_space(8.0);
+                s.strength.calc_output = None;
             }
-            Some(Err(e)) => note(ui, p.error, e),
-            None => {}
-        }
-        let values = s.strength.calc_values.entry(c.key()).or_default();
-        let changes = field_rows(ui, p, width, &fields, values);
-        if !changes.is_empty() {
-            for (key, value) in changes {
-                c.set(values, key, value);
-            }
-            s.strength.calc_output = None;
-        }
-    });
+        });
 }
 
 fn write_back(ui: &mut egui::Ui, s: &mut AppState, p: &Palette, width: f32, k: f64) {
@@ -884,23 +1132,37 @@ fn write_back(ui: &mut egui::Ui, s: &mut AppState, p: &Palette, width: f32, k: f
         .model
         .properties
         .values()
-        .filter(|x| matches!(x.data, PropertyData::Spring { .. } | PropertyData::Bush { .. }))
+        .filter(|x| {
+            matches!(
+                x.data,
+                PropertyData::Spring { .. } | PropertyData::Bush { .. }
+            )
+        })
         .map(|x| (x.id, format!("{} {}", x.id, x.title)))
         .collect();
     if properties.is_empty() {
-        note(ui, p.weak, "The model has no spring or bush property to write this stiffness to.");
+        note(
+            ui,
+            p.weak,
+            "The model has no spring or bush property to write this stiffness to.",
+        );
         return;
     }
     if !properties.iter().any(|x| x.0 == s.strength.calc_property) {
         s.strength.calc_property = properties[0].0;
     }
     row(ui, p, width, "Write to property", |ui| {
-        let current = properties.iter().find(|x| x.0 == s.strength.calc_property).map_or("", |x| x.1.as_str());
-        egui::ComboBox::from_id_salt("write-property").selected_text(current).show_ui(ui, |ui| {
-            for (id, title) in &properties {
-                ui.selectable_value(&mut s.strength.calc_property, *id, title);
-            }
-        });
+        let current = properties
+            .iter()
+            .find(|x| x.0 == s.strength.calc_property)
+            .map_or("", |x| x.1.as_str());
+        egui::ComboBox::from_id_salt("write-property")
+            .selected_text(current)
+            .show_ui(ui, |ui| {
+                for (id, title) in &properties {
+                    ui.selectable_value(&mut s.strength.calc_property, *id, title);
+                }
+            });
     });
     row(ui, p, width, "Bush axis of the fastener", |ui| {
         for (i, a) in ["X", "Y", "Z"].iter().enumerate() {
@@ -909,9 +1171,14 @@ fn write_back(ui: &mut egui::Ui, s: &mut AppState, p: &Palette, width: f32, k: f
         if ui.button("Write stiffness").clicked() {
             let (pid, axis) = (s.strength.calc_property, s.strength.calc_axis);
             let mut outcome = Ok(());
-            s.doc.edit("Write fastener stiffness", None, |m| outcome = calc::write_stiffness(m, pid, axis, k));
+            s.doc.edit("Write fastener stiffness", None, |m| {
+                outcome = calc::write_stiffness(m, pid, axis, k)
+            });
             match outcome {
-                Ok(()) => s.log.info(format!("Wrote shear stiffness {} to property {pid}.", checks::format_number(k))),
+                Ok(()) => s.log.info(format!(
+                    "Wrote shear stiffness {} to property {pid}.",
+                    checks::format_number(k)
+                )),
                 Err(e) => s.log.error(e),
             }
         }

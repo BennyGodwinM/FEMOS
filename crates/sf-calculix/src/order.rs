@@ -5,7 +5,9 @@ use sf_model::{ElementKind, Id, V3};
 /// `p` with `nastran[i] = abaqus[p[i]]`; `None` when both orders agree.
 pub(crate) fn permutation(kind: ElementKind) -> Option<&'static [usize]> {
     match kind {
-        ElementKind::Hexa20 => Some(&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 18, 19, 12, 13, 14, 15]),
+        ElementKind::Hexa20 => Some(&[
+            0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 18, 19, 12, 13, 14, 15,
+        ]),
         ElementKind::Penta15 => Some(&[0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 13, 14, 9, 10, 11]),
         _ => None,
     }
@@ -34,13 +36,24 @@ pub(crate) fn to_abaqus(kind: ElementKind, nastran: &[Id]) -> Vec<Id> {
 /// Abaqus solid faces P1, P2, ... as corner indices.
 pub(crate) fn solid_faces(kind: ElementKind) -> &'static [&'static [usize]] {
     match kind {
-        ElementKind::Hexa8 | ElementKind::Hexa20 => {
-            &[&[0, 1, 2, 3], &[4, 7, 6, 5], &[0, 4, 5, 1], &[1, 5, 6, 2], &[2, 6, 7, 3], &[3, 7, 4, 0]]
+        ElementKind::Hexa8 | ElementKind::Hexa20 => &[
+            &[0, 1, 2, 3],
+            &[4, 7, 6, 5],
+            &[0, 4, 5, 1],
+            &[1, 5, 6, 2],
+            &[2, 6, 7, 3],
+            &[3, 7, 4, 0],
+        ],
+        ElementKind::Tetra4 | ElementKind::Tetra10 => {
+            &[&[0, 1, 2], &[0, 3, 1], &[1, 3, 2], &[2, 3, 0]]
         }
-        ElementKind::Tetra4 | ElementKind::Tetra10 => &[&[0, 1, 2], &[0, 3, 1], &[1, 3, 2], &[2, 3, 0]],
-        ElementKind::Penta6 | ElementKind::Penta15 => {
-            &[&[0, 1, 2], &[3, 5, 4], &[0, 3, 4, 1], &[1, 4, 5, 2], &[2, 5, 3, 0]]
-        }
+        ElementKind::Penta6 | ElementKind::Penta15 => &[
+            &[0, 1, 2],
+            &[3, 5, 4],
+            &[0, 3, 4, 1],
+            &[1, 4, 5, 2],
+            &[2, 5, 3, 0],
+        ],
         _ => &[],
     }
 }
@@ -71,14 +84,15 @@ pub(crate) fn face_from_pair(kind: ElementKind, nodes: &[Id], pair: (Id, Id)) ->
         return faces.iter().position(|f| f.contains(&a) && !f.contains(&b));
     }
     if let Some(b) = b {
-        let diagonal = |f: &&[usize]| {
-            f.len() == 4 && (0..4).any(|i| f[i] == a && f[(i + 2) % 4] == b)
-        };
+        let diagonal =
+            |f: &&[usize]| f.len() == 4 && (0..4).any(|i| f[i] == a && f[(i + 2) % 4] == b);
         if let Some(i) = faces.iter().position(diagonal) {
             return Some(i);
         }
     }
-    faces.iter().position(|f| f.len() == 3 && f.contains(&a) && b.is_none_or(|b| f.contains(&b)))
+    faces
+        .iter()
+        .position(|f| f.len() == 3 && f.contains(&a) && b.is_none_or(|b| f.contains(&b)))
 }
 
 pub(crate) fn sub(a: V3, b: V3) -> V3 {
@@ -94,7 +108,11 @@ pub(crate) fn dot(a: V3, b: V3) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 pub(crate) fn cross(a: V3, b: V3) -> V3 {
-    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
 }
 pub(crate) fn unit(a: V3) -> Option<V3> {
     let n = dot(a, a).sqrt();

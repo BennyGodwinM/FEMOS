@@ -28,12 +28,18 @@ struct Plain {
 }
 
 fn plain(p: &Path) -> Option<Plain> {
-    let mut out = Plain { drive: String::new(), rooted: false, names: Vec::new() };
+    let mut out = Plain {
+        drive: String::new(),
+        rooted: false,
+        names: Vec::new(),
+    };
     for c in p.components() {
         match c {
             Component::Prefix(x) => {
                 out.drive = match x.kind() {
-                    Prefix::Disk(d) | Prefix::VerbatimDisk(d) => format!("{}:", char::from(d).to_ascii_uppercase()),
+                    Prefix::Disk(d) | Prefix::VerbatimDisk(d) => {
+                        format!("{}:", char::from(d).to_ascii_uppercase())
+                    }
                     Prefix::UNC(s, h) | Prefix::VerbatimUNC(s, h) => {
                         format!(r"\\{}\{}", s.to_string_lossy(), h.to_string_lossy()).to_uppercase()
                     }
@@ -43,9 +49,7 @@ fn plain(p: &Path) -> Option<Plain> {
             Component::RootDir => out.rooted = true,
             Component::CurDir => {}
             Component::ParentDir => {
-                if out.names.pop().is_none() {
-                    return None;
-                }
+                out.names.pop()?;
             }
             Component::Normal(n) => out.names.push(n.to_os_string()),
         }
@@ -65,7 +69,9 @@ fn absolute(p: &Path) -> PathBuf {
 /// Whether `target` (already joined to its including file's folder) stays in
 /// `root`. Both absolute; anything that cannot be worked out is outside.
 fn inside(root: &Path, target: &Path) -> bool {
-    let (Some(r), Some(t)) = (plain(root), plain(&absolute(target))) else { return false };
+    let (Some(r), Some(t)) = (plain(root), plain(&absolute(target))) else {
+        return false;
+    };
     r.drive == t.drive
         && r.rooted == t.rooted
         && t.names.len() > r.names.len()
@@ -76,7 +82,8 @@ fn nastran_rest(line: &str) -> Option<&str> {
     let t = line.trim_start();
     let head = t.get(..7)?;
     let rest = &t[7..];
-    (head.eq_ignore_ascii_case("INCLUDE") && rest.starts_with([' ', '\t', '\'', '"'])).then(|| rest.trim())
+    (head.eq_ignore_ascii_case("INCLUDE") && rest.starts_with([' ', '\t', '\'', '"']))
+        .then(|| rest.trim())
 }
 
 /// The file named at `lines[start]`, which may run over several lines.
@@ -109,12 +116,20 @@ fn calculix_target(line: &str) -> Option<String> {
     if !t.starts_with('*') || t.starts_with("**") {
         return None;
     }
-    let normal = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ").to_ascii_uppercase();
+    let normal = |s: &str| {
+        s.split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_ascii_uppercase()
+    };
     let mut parts = t.trim_start_matches('*').split(',');
     if normal(parts.next().unwrap_or("")) != "INCLUDE" {
         return None;
     }
-    parts.filter_map(|p| p.split_once('=')).find(|(k, _)| normal(k) == "INPUT").map(|(_, v)| v.trim().trim_matches('"').to_string())
+    parts
+        .filter_map(|p| p.split_once('='))
+        .find(|(k, _)| normal(k) == "INPUT")
+        .map(|(_, v)| v.trim().trim_matches('"').to_string())
 }
 
 /// The targets one deck file includes, as written.
@@ -122,7 +137,9 @@ fn targets(text: &str, format: Format) -> Vec<String> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
     match format {
-        Format::Nastran => (0..lines.len()).filter_map(|i| nastran_target(&lines, i)).collect(),
+        Format::Nastran => (0..lines.len())
+            .filter_map(|i| nastran_target(&lines, i))
+            .collect(),
         Format::CalculiX => lines.iter().filter_map(|l| calculix_target(l)).collect(),
     }
 }
@@ -144,7 +161,9 @@ pub fn check(deck: &Path, format: Format, allow: bool) -> Result<(), String> {
             continue;
         }
         // A file that cannot be read is left for the reader to report.
-        let Ok(bytes) = std::fs::read(&file) else { continue };
+        let Ok(bytes) = std::fs::read(&file) else {
+            continue;
+        };
         let here = file.parent().map(Path::to_path_buf).unwrap_or_default();
         for name in targets(&String::from_utf8_lossy(&bytes), format) {
             let mut child = here.join(&name);
@@ -168,7 +187,11 @@ pub fn check(deck: &Path, format: Format, allow: bool) -> Result<(), String> {
     let list: Vec<PathBuf> = blocked.iter().take(5).map(PathBuf::from).collect();
     let list: Vec<String> = list.iter().map(|p| p.display().to_string()).collect();
     let more = blocked.len().saturating_sub(list.len());
-    let more = if more > 0 { format!(" and {more} more") } else { String::new() };
+    let more = if more > 0 {
+        format!(" and {more} more")
+    } else {
+        String::new()
+    };
     Err(format!(
         "blocked include(s) outside the deck's folder tree: {}{more}. If you trust this deck, turn on \
          \"Allow includes outside the deck's folder tree\" in Preferences > Safety",
@@ -203,7 +226,10 @@ mod tests {
         ] {
             assert!(refused(&d, Format::Nastran, line), "{line}");
         }
-        for line in [r"*INCLUDE, INPUT=\\server\share\x.inp", "* include , input = \"//server/share/x.inp\""] {
+        for line in [
+            r"*INCLUDE, INPUT=\\server\share\x.inp",
+            "* include , input = \"//server/share/x.inp\"",
+        ] {
             assert!(refused(&d, Format::CalculiX, line), "{line}");
         }
         let deck = d.path("main.bdf");
@@ -216,9 +242,14 @@ mod tests {
         for folder in ["model/parts/wing", "model/common"] {
             std::fs::create_dir_all(d.path(folder)).unwrap_or_else(|e| panic!("{e}"));
         }
-        let write = |name: &str, text: &str| std::fs::write(d.path(name), text).unwrap_or_else(|e| panic!("{e}"));
+        let write = |name: &str, text: &str| {
+            std::fs::write(d.path(name), text).unwrap_or_else(|e| panic!("{e}"))
+        };
         write("model/common/mat.bdf", "$ materials\n");
-        write("model/parts/wing/w.bdf", "INCLUDE '..\\..\\common\\mat.bdf'\n");
+        write(
+            "model/parts/wing/w.bdf",
+            "INCLUDE '..\\..\\common\\mat.bdf'\n",
+        );
         write("model/main.bdf", "INCLUDE 'parts/../parts/wing/w.bdf'\n");
         let deck = d.path("model").join("main.bdf");
         assert_eq!(check(&deck, Format::Nastran, false), Ok(()));
@@ -235,11 +266,16 @@ mod tests {
     fn a_relative_include_is_allowed_and_followed() {
         let d = TestDir::new("includes-ok");
         std::fs::create_dir_all(d.path("sub")).unwrap_or_else(|e| panic!("{e}"));
-        std::fs::write(d.path("sub").join("a.bdf"), "GRID,1,,0.,0.,0.\n").unwrap_or_else(|e| panic!("{e}"));
+        std::fs::write(d.path("sub").join("a.bdf"), "GRID,1,,0.,0.,0.\n")
+            .unwrap_or_else(|e| panic!("{e}"));
         assert!(!refused(&d, Format::Nastran, r"INCLUDE 'sub\a.bdf'"));
         assert!(!refused(&d, Format::CalculiX, "*INCLUDE, INPUT=sub/a.bdf"));
         // A share named by an included file is found too.
-        std::fs::write(d.path("sub").join("a.bdf"), "INCLUDE '\\\\server\\share\\y.bdf'\n").unwrap_or_else(|e| panic!("{e}"));
+        std::fs::write(
+            d.path("sub").join("a.bdf"),
+            "INCLUDE '\\\\server\\share\\y.bdf'\n",
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
         assert!(refused(&d, Format::Nastran, r"INCLUDE 'sub\a.bdf'"));
     }
 }

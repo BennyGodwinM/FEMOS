@@ -39,7 +39,10 @@ impl fmt::Display for JointError {
                 name,
                 value,
                 requirement,
-            } => write!(f, "invalid input: {name} = {value}, it must be {requirement}"),
+            } => write!(
+                f,
+                "invalid input: {name} = {value}, it must be {requirement}"
+            ),
             JointError::Unsolvable(why) => write!(f, "cannot be solved: {why}"),
         }
     }

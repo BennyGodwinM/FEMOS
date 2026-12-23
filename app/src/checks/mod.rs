@@ -19,7 +19,9 @@ pub mod store;
 mod tests;
 
 use serde::{Deserialize, Serialize};
-use sf_model::{Element, Id, Location, Model, OutputVector, Quantity, ResultKind, ResultSet, Results};
+use sf_model::{
+    Element, Id, Location, Model, OutputVector, Quantity, ResultKind, ResultSet, Results,
+};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -39,7 +41,12 @@ pub enum CheckType {
 }
 
 impl CheckType {
-    pub const ALL: [CheckType; 4] = [CheckType::Laminate, CheckType::Isotropic, CheckType::Buckling, CheckType::Fastener];
+    pub const ALL: [CheckType; 4] = [
+        CheckType::Laminate,
+        CheckType::Isotropic,
+        CheckType::Buckling,
+        CheckType::Fastener,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -49,7 +56,6 @@ impl CheckType {
             CheckType::Fastener => "Fasteners",
         }
     }
-
 }
 
 #[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
@@ -82,27 +88,54 @@ impl Selection {
 
     pub fn resolve(&self, model: &Model) -> Result<Picked, String> {
         let nodes_of = |elements: &BTreeSet<Id>| -> BTreeSet<Id> {
-            elements.iter().filter_map(|e| model.elements.get(e)).flat_map(|e| e.nodes.iter().copied()).collect()
+            elements
+                .iter()
+                .filter_map(|e| model.elements.get(e))
+                .flat_map(|e| e.nodes.iter().copied())
+                .collect()
         };
         let picked = match self {
             Selection::All => {
                 let elements = model.elements.keys().copied().collect();
-                Picked { nodes: model.nodes.keys().copied().collect(), elements }
+                Picked {
+                    nodes: model.nodes.keys().copied().collect(),
+                    elements,
+                }
             }
             Selection::Group(g) => {
-                let group = model.groups.get(g).ok_or_else(|| format!("group {g} is not in the model"))?;
-                let elements: BTreeSet<Id> = group.elements.iter().copied().filter(|e| model.elements.contains_key(e)).collect();
+                let group = model
+                    .groups
+                    .get(g)
+                    .ok_or_else(|| format!("group {g} is not in the model"))?;
+                let elements: BTreeSet<Id> = group
+                    .elements
+                    .iter()
+                    .copied()
+                    .filter(|e| model.elements.contains_key(e))
+                    .collect();
                 let mut nodes = nodes_of(&elements);
                 nodes.extend(group.nodes.iter().copied());
                 Picked { elements, nodes }
             }
             Selection::Elements(v) => {
-                let elements: BTreeSet<Id> = v.iter().copied().filter(|e| model.elements.contains_key(e)).collect();
-                Picked { nodes: nodes_of(&elements), elements }
+                let elements: BTreeSet<Id> = v
+                    .iter()
+                    .copied()
+                    .filter(|e| model.elements.contains_key(e))
+                    .collect();
+                Picked {
+                    nodes: nodes_of(&elements),
+                    elements,
+                }
             }
             Selection::Nodes(v) => {
                 let nodes: BTreeSet<Id> = v.iter().copied().collect();
-                let elements = model.elements.values().filter(|e| e.nodes.iter().any(|n| nodes.contains(n))).map(|e| e.id).collect();
+                let elements = model
+                    .elements
+                    .values()
+                    .filter(|e| e.nodes.iter().any(|n| nodes.contains(n)))
+                    .map(|e| e.id)
+                    .collect();
                 Picked { elements, nodes }
             }
         };
@@ -124,11 +157,15 @@ fn list(v: &[Id]) -> String {
 /// "1, 4-9 12" to ids.
 pub fn parse_ids(text: &str) -> Result<Vec<Id>, String> {
     let mut out = BTreeSet::new();
-    for part in text.split([',', ' ', ';', '\n', '\t']).filter(|p| !p.is_empty()) {
+    for part in text
+        .split([',', ' ', ';', '\n', '\t'])
+        .filter(|p| !p.is_empty())
+    {
         let bad = || format!("'{part}' is not an id or a range such as 4-9");
         match part.split_once('-') {
             Some((a, b)) => {
-                let (a, b): (Id, Id) = (a.parse().map_err(|_| bad())?, b.parse().map_err(|_| bad())?);
+                let (a, b): (Id, Id) =
+                    (a.parse().map_err(|_| bad())?, b.parse().map_err(|_| bad())?);
                 if b < a || b - a > 2_000_000 {
                     return Err(bad());
                 }
@@ -158,7 +195,12 @@ pub struct CheckDef {
 
 impl CheckDef {
     pub fn new(id: u32, kind: CheckType) -> CheckDef {
-        CheckDef { id, name: kind.label().to_string(), kind: Some(kind), ..CheckDef::default() }
+        CheckDef {
+            id,
+            name: kind.label().to_string(),
+            kind: Some(kind),
+            ..CheckDef::default()
+        }
     }
 
     pub fn kind(&self) -> CheckType {
@@ -173,7 +215,10 @@ impl CheckDef {
 
     /// The text of an input, or its default.
     pub fn text(&self, field: &Field) -> String {
-        self.values.get(&field.key).cloned().unwrap_or_else(|| field.default.to_string())
+        self.values
+            .get(&field.key)
+            .cloned()
+            .unwrap_or_else(|| field.default.to_string())
     }
 }
 
@@ -205,15 +250,41 @@ impl Field {
         default: impl Into<Cow<'static, str>>,
     ) -> Field {
         let default = default.into();
-        Field { group, key: key.into(), label: label.into(), kind: FieldKind::Number, default, from_model: None }
+        Field {
+            group,
+            key: key.into(),
+            label: label.into(),
+            kind: FieldKind::Number,
+            default,
+            from_model: None,
+        }
     }
-    pub fn choice(group: &'static str, key: &str, label: &str, options: &'static [&'static str]) -> Field {
+    pub fn choice(
+        group: &'static str,
+        key: &str,
+        label: &str,
+        options: &'static [&'static str],
+    ) -> Field {
         let default = options.first().copied().unwrap_or("").into();
-        Field { group, key: key.into(), label: label.into(), kind: FieldKind::Choice(options), default, from_model: None }
+        Field {
+            group,
+            key: key.into(),
+            label: label.into(),
+            kind: FieldKind::Choice(options),
+            default,
+            from_model: None,
+        }
     }
     pub fn flag(group: &'static str, key: &str, label: &str, on: bool) -> Field {
         let default = if on { "yes" } else { "no" }.into();
-        Field { group, key: key.into(), label: label.into(), kind: FieldKind::Flag, default, from_model: None }
+        Field {
+            group,
+            key: key.into(),
+            label: label.into(),
+            kind: FieldKind::Flag,
+            default,
+            from_model: None,
+        }
     }
 }
 
@@ -236,11 +307,16 @@ pub struct Inputs<'a> {
 
 impl<'a> Inputs<'a> {
     pub fn new(values: &'a BTreeMap<String, String>, fields: &'a [Field]) -> Inputs<'a> {
-        Inputs { values, fields: fields.iter().map(|f| (f.key.as_str(), f)).collect() }
+        Inputs {
+            values,
+            fields: fields.iter().map(|f| (f.key.as_str(), f)).collect(),
+        }
     }
 
     pub fn label(&self, key: &str) -> String {
-        self.fields.get(key).map_or_else(|| key.to_string(), |f| f.label.clone())
+        self.fields
+            .get(key)
+            .map_or_else(|| key.to_string(), |f| f.label.clone())
     }
 
     pub fn text(&self, key: &str) -> &str {
@@ -267,7 +343,8 @@ impl<'a> Inputs<'a> {
     }
 
     pub fn num(&self, key: &str) -> Result<f64, String> {
-        self.opt(key)?.ok_or_else(|| format!("{} is required and has not been entered", self.label(key)))
+        self.opt(key)?
+            .ok_or_else(|| format!("{} is required and has not been entered", self.label(key)))
     }
 
     /// A required number greater than zero.
@@ -309,16 +386,29 @@ pub struct Trail(pub Vec<Step>);
 
 impl Trail {
     pub fn head(&mut self, label: impl Into<String>) {
-        self.0.push(Step { label: label.into(), value: Value::Heading });
+        self.0.push(Step {
+            label: label.into(),
+            value: Value::Heading,
+        });
     }
     pub fn num(&mut self, label: impl Into<String>, v: f64) {
-        self.0.push(Step { label: label.into(), value: Value::Num(v) });
+        self.0.push(Step {
+            label: label.into(),
+            value: Value::Num(v),
+        });
     }
     pub fn text(&mut self, label: impl Into<String>, v: impl Into<String>) {
-        self.0.push(Step { label: label.into(), value: Value::Text(v.into()) });
+        self.0.push(Step {
+            label: label.into(),
+            value: Value::Text(v.into()),
+        });
     }
     pub fn list(&mut self, label: impl Into<String>, v: &[f64]) {
-        let s = v.iter().map(|x| format_number(*x)).collect::<Vec<_>>().join(", ");
+        let s = v
+            .iter()
+            .map(|x| format_number(*x))
+            .collect::<Vec<_>>()
+            .join(", ");
         self.text(label, s);
     }
     /// The first number with this label.
@@ -337,7 +427,13 @@ pub fn format_number(v: f64) -> String {
         return "0".into();
     }
     if !v.is_finite() {
-        return if v.is_nan() { "NaN".into() } else if v > 0.0 { "infinite".into() } else { "-infinite".into() };
+        return if v.is_nan() {
+            "NaN".into()
+        } else if v > 0.0 {
+            "infinite".into()
+        } else {
+            "-infinite".into()
+        };
     }
     let a = v.abs();
     if !(1e-4..1e9).contains(&a) {
@@ -379,7 +475,13 @@ pub(crate) trait Evaluator {
     /// `Err` says why the set cannot be used at all.
     fn entities(&mut self, set: u32, r: &ResultSet) -> Result<(Location, Vec<Id>), String>;
     /// `Err` says why this entity cannot be checked.
-    fn eval(&mut self, set: u32, r: &ResultSet, id: Id, trail: Option<&mut Trail>) -> Result<Eval, String>;
+    fn eval(
+        &mut self,
+        set: u32,
+        r: &ResultSet,
+        id: Id,
+        trail: Option<&mut Trail>,
+    ) -> Result<Eval, String>;
     fn warnings(&self) -> Vec<String>;
 }
 
@@ -434,9 +536,20 @@ impl CheckResult {
     pub fn result_set(&self) -> ResultSet {
         let vector = |name: &str, pairs: Vec<(Id, f64)>| {
             let (ids, values) = pairs.into_iter().filter(|(_, v)| v.is_finite()).unzip();
-            OutputVector { name: name.into(), quantity: Quantity::Other, location: self.location, ids, values }
+            OutputVector {
+                name: name.into(),
+                quantity: Quantity::Other,
+                location: self.location,
+                ids,
+                values,
+            }
         };
-        let column = |f: &dyn Fn(&Outcome) -> f64| self.outcomes.iter().map(|o| (o.id, f(o))).collect::<Vec<_>>();
+        let column = |f: &dyn Fn(&Outcome) -> f64| {
+            self.outcomes
+                .iter()
+                .map(|o| (o.id, f(o)))
+                .collect::<Vec<_>>()
+        };
         let mut vectors = vec![
             vector(MARGIN, column(&|o| o.eval.margin)),
             vector(STRENGTH_RATIO, column(&|o| o.eval.ratio)),
@@ -446,7 +559,12 @@ impl CheckResult {
             vectors.push(vector(GOVERNING_PLY, column(&|o| f64::from(o.eval.ply))));
         }
         vectors.push(vector(GOVERNING_SET, column(&|o| f64::from(o.set))));
-        ResultSet { title: format!("{}{}", derived_prefix(self.def.id), self.def.name), subcase: 0, kind: ResultKind::Static, vectors }
+        ResultSet {
+            title: format!("{}{}", derived_prefix(self.def.id), self.def.name),
+            subcase: 0,
+            kind: ResultKind::Static,
+            vectors,
+        }
     }
 }
 
@@ -460,7 +578,10 @@ pub fn is_derived(r: &ResultSet) -> bool {
         return true;
     }
     r.subcase == 0
-        && r.title.strip_prefix("Check ").and_then(|t| t.split_once(':')).is_some_and(|(n, _)| n.parse::<u32>().is_ok())
+        && r.title
+            .strip_prefix("Check ")
+            .and_then(|t| t.split_once(':'))
+            .is_some_and(|(n, _)| n.parse::<u32>().is_ok())
 }
 
 /// Puts a check's output set into the results, replacing its earlier one.
@@ -468,7 +589,10 @@ pub fn is_derived(r: &ResultSet) -> bool {
 pub fn apply(results: &mut Results, result: &CheckResult) -> u32 {
     let set = result.result_set();
     let prefix = derived_prefix(result.def.id);
-    let at = results.sets.iter().position(|s| is_derived(s) && s.title.starts_with(&prefix));
+    let at = results
+        .sets
+        .iter()
+        .position(|s| is_derived(s) && s.title.starts_with(&prefix));
     let at = match at {
         Some(i) => {
             results.sets[i] = set;
@@ -485,28 +609,45 @@ pub fn apply(results: &mut Results, result: &CheckResult) -> u32 {
 /// The number of the derived set of check `id`, if it has been run.
 pub fn derived_set(results: &Results, id: u32) -> Option<u32> {
     let prefix = derived_prefix(id);
-    let at = results.sets.iter().position(|s| is_derived(s) && s.title.starts_with(&prefix))?;
+    let at = results
+        .sets
+        .iter()
+        .position(|s| is_derived(s) && s.title.starts_with(&prefix))?;
     u32::try_from(at + 1).ok()
 }
 
 /// The output sets a definition runs over.
-fn input_sets<'r>(def: &CheckDef, results: &'r Results) -> Result<Vec<(u32, &'r ResultSet)>, String> {
+fn input_sets<'r>(
+    def: &CheckDef,
+    results: &'r Results,
+) -> Result<Vec<(u32, &'r ResultSet)>, String> {
     let all = results.sets.iter().zip(1u32..).map(|(s, i)| (i, s));
     let sets: Vec<(u32, &ResultSet)> = if def.sets.is_empty() {
-        all.filter(|(_, s)| !is_derived(s) && matches!(s.kind, ResultKind::Static | ResultKind::Step { .. })).collect()
+        all.filter(|(_, s)| {
+            !is_derived(s) && matches!(s.kind, ResultKind::Static | ResultKind::Step { .. })
+        })
+        .collect()
     } else {
         let mut chosen = Vec::new();
         for &n in &def.sets {
-            let s = (n as usize).checked_sub(1).and_then(|i| results.sets.get(i));
+            let s = (n as usize)
+                .checked_sub(1)
+                .and_then(|i| results.sets.get(i));
             match s {
                 Some(s) if !is_derived(s) => chosen.push((n, s)),
-                _ => return Err(format!("output set {n} is not a solver output set of this model")),
+                _ => {
+                    return Err(format!(
+                        "output set {n} is not a solver output set of this model"
+                    ))
+                }
             }
         }
         chosen
     };
     if sets.is_empty() {
-        return Err("there are no static or time-step output sets: import or run results first".into());
+        return Err(
+            "there are no static or time-step output sets: import or run results first".into(),
+        );
     }
     Ok(sets)
 }
@@ -524,7 +665,12 @@ fn evaluator(def: &CheckDef, model: &Model) -> Result<Box<dyn Evaluator>, String
 
 /// Runs a check. `Err` means it could not be run at all; problems with single
 /// entities are reported in the result.
-pub fn run(def: &CheckDef, model: &Model, results: &Results, progress: &Progress) -> Result<CheckResult, String> {
+pub fn run(
+    def: &CheckDef,
+    model: &Model,
+    results: &Results,
+    progress: &Progress,
+) -> Result<CheckResult, String> {
     let mut ev = evaluator(def, model)?;
     let sets = input_sets(def, results)?;
     let mut warnings = Vec::new();
@@ -545,10 +691,16 @@ pub fn run(def: &CheckDef, model: &Model, results: &Results, progress: &Progress
         }
     }
     let Some(location) = location else {
-        return Err(if reasons.is_empty() { "no output set holds data for this check".into() } else { reasons.join(" ") });
+        return Err(if reasons.is_empty() {
+            "no output set holds data for this check".into()
+        } else {
+            reasons.join(" ")
+        });
     };
     warnings.append(&mut reasons);
-    progress.total.store(usable.iter().map(|u| u.2.len()).sum(), Ordering::Relaxed);
+    progress
+        .total
+        .store(usable.iter().map(|u| u.2.len()).sum(), Ordering::Relaxed);
     progress.done.store(0, Ordering::Relaxed);
 
     let mut best: BTreeMap<Id, (Eval, u32)> = BTreeMap::new();
@@ -559,11 +711,15 @@ pub fn run(def: &CheckDef, model: &Model, results: &Results, progress: &Progress
                 if progress.cancel.load(Ordering::Relaxed) {
                     return Err("cancelled".into());
                 }
-                progress.done.fetch_add(256.min(ids.len() - i), Ordering::Relaxed);
+                progress
+                    .done
+                    .fetch_add(256.min(ids.len() - i), Ordering::Relaxed);
             }
             match ev.eval(*n, r, id, None) {
                 Ok(e) if e.margin.is_nan() => {
-                    failed.entry(id).or_insert_with(|| format!("set {n}: the margin is not a number"));
+                    failed
+                        .entry(id)
+                        .or_insert_with(|| format!("set {n}: the margin is not a number"));
                 }
                 Ok(e) => match best.get(&id) {
                     Some((old, _)) if old.margin <= e.margin => {}
@@ -572,22 +728,32 @@ pub fn run(def: &CheckDef, model: &Model, results: &Results, progress: &Progress
                     }
                 },
                 Err(why) => {
-                    failed.entry(id).or_insert_with(|| format!("set {n}: {why}"));
+                    failed
+                        .entry(id)
+                        .or_insert_with(|| format!("set {n}: {why}"));
                 }
             }
         }
     }
-    let outcomes: Vec<Outcome> = best.into_iter().map(|(id, (eval, set))| Outcome { id, eval, set }).collect();
+    let outcomes: Vec<Outcome> = best
+        .into_iter()
+        .map(|(id, (eval, set))| Outcome { id, eval, set })
+        .collect();
     let skipped_count = failed.len();
     let skipped: Vec<(Id, String)> = failed.into_iter().take(SKIPS_KEPT).collect();
     if outcomes.is_empty() {
-        let why = skipped.first().map_or_else(|| "nothing in the selection has results".to_string(), |(id, w)| format!("{id}: {w}"));
+        let why = skipped.first().map_or_else(
+            || "nothing in the selection has results".to_string(),
+            |(id, w)| format!("{id}: {w}"),
+        );
         return Err(format!("nothing could be checked; first reason: {why}"));
     }
     // Smallest margin; among equals (nothing loaded) the largest index.
     let critical = (0..outcomes.len()).min_by(|&a, &b| {
         let (x, y) = (&outcomes[a].eval, &outcomes[b].eval);
-        x.margin.total_cmp(&y.margin).then(y.index.total_cmp(&x.index))
+        x.margin
+            .total_cmp(&y.margin)
+            .then(y.index.total_cmp(&x.index))
     });
     let mut trail = Trail::default();
     if let Some(o) = critical.and_then(|i| outcomes.get(i)) {
@@ -596,7 +762,10 @@ pub fn run(def: &CheckDef, model: &Model, results: &Results, progress: &Progress
         }
     }
     if skipped_count > 0 {
-        warnings.push(format!("{skipped_count} entit{} could not be checked; see the list.", if skipped_count == 1 { "y" } else { "ies" }));
+        warnings.push(format!(
+            "{skipped_count} entit{} could not be checked; see the list.",
+            if skipped_count == 1 { "y" } else { "ies" }
+        ));
     }
     warnings.extend(ev.warnings());
     Ok(CheckResult {
@@ -613,10 +782,21 @@ pub fn run(def: &CheckDef, model: &Model, results: &Results, progress: &Progress
 }
 
 /// The working for one entity in the output set that governs it.
-pub fn explain(result: &CheckResult, model: &Model, results: &Results, id: Id) -> Result<Trail, String> {
-    let at = result.outcomes.binary_search_by_key(&id, |o| o.id).map_err(|_| "that entity was not checked".to_string())?;
+pub fn explain(
+    result: &CheckResult,
+    model: &Model,
+    results: &Results,
+    id: Id,
+) -> Result<Trail, String> {
+    let at = result
+        .outcomes
+        .binary_search_by_key(&id, |o| o.id)
+        .map_err(|_| "that entity was not checked".to_string())?;
     let set = result.outcomes[at].set;
-    let r = (set as usize).checked_sub(1).and_then(|i| results.sets.get(i)).ok_or("the output set is gone")?;
+    let r = (set as usize)
+        .checked_sub(1)
+        .and_then(|i| results.sets.get(i))
+        .ok_or("the output set is gone")?;
     let mut ev = evaluator(&result.def, model)?;
     ev.entities(set, r)?;
     let mut trail = Trail::default();
@@ -626,7 +806,10 @@ pub fn explain(result: &CheckResult, model: &Model, results: &Results, id: Id) -
 
 /// The value of a named vector for `id`.
 fn value(r: &ResultSet, name: &str, id: Id) -> Result<f64, String> {
-    let v = r.vector(name).and_then(|v| v.get(id)).ok_or_else(|| format!("no '{name}' value"))?;
+    let v = r
+        .vector(name)
+        .and_then(|v| v.get(id))
+        .ok_or_else(|| format!("no '{name}' value"))?;
     if v.is_finite() {
         Ok(v)
     } else {
@@ -639,6 +822,9 @@ fn margin_of(ratio: f64, factor: f64) -> f64 {
     ratio / factor - 1.0
 }
 
-fn element<'m>(model: &'m Model, id: Id) -> Result<&'m Element, String> {
-    model.elements.get(&id).ok_or_else(|| "the element is not in the model".to_string())
+fn element(model: &Model, id: Id) -> Result<&Element, String> {
+    model
+        .elements
+        .get(&id)
+        .ok_or_else(|| "the element is not in the model".to_string())
 }

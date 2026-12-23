@@ -12,7 +12,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// Writes `model` as a CalculiX deck with one `*STEP` per subcase of
 /// `analysis`. Without an analysis only the model definition is written.
-pub fn write_inp(model: &Model, analysis: Option<&Analysis>, opts: &Options) -> Result<Written, Error> {
+pub fn write_inp(
+    model: &Model,
+    analysis: Option<&Analysis>,
+    opts: &Options,
+) -> Result<Written, Error> {
     write_inp_solver(model, analysis, opts, None)
 }
 
@@ -20,11 +24,20 @@ pub fn write_inp(model: &Model, analysis: Option<&Analysis>, opts: &Options) -> 
 /// `*FREQUENCY`, `*BUCKLE` and `*HEAT TRANSFER` card. The text is written as
 /// given (for example `SPOOLES` or `ITERATIVE SCALING`); `None` or blank leaves
 /// the choice to CalculiX, which gives the same deck as [`write_inp`].
-pub fn write_inp_solver(model: &Model, analysis: Option<&Analysis>, opts: &Options, solver: Option<&str>) -> Result<Written, Error> {
+pub fn write_inp_solver(
+    model: &Model,
+    analysis: Option<&Analysis>,
+    opts: &Options,
+    solver: Option<&str>,
+) -> Result<Written, Error> {
     if let Some(a) = analysis {
         match a.kind {
-            AnalysisKind::FrequencyResponse { .. } => return Err(Error::Unsupported("a FrequencyResponse analysis".into())),
-            AnalysisKind::Transient { .. } => return Err(Error::Unsupported("a Transient analysis".into())),
+            AnalysisKind::FrequencyResponse { .. } => {
+                return Err(Error::Unsupported("a FrequencyResponse analysis".into()))
+            }
+            AnalysisKind::Transient { .. } => {
+                return Err(Error::Unsupported("a Transient analysis".into()))
+            }
             _ => {}
         }
     }
@@ -39,7 +52,13 @@ pub fn write_inp_solver(model: &Model, analysis: Option<&Analysis>, opts: &Optio
         out: String::new(),
         warnings: Vec::new(),
         counted: BTreeMap::new(),
-        next_node: model.nodes.keys().next_back().copied().unwrap_or(0).saturating_add(1),
+        next_node: model
+            .nodes
+            .keys()
+            .next_back()
+            .copied()
+            .unwrap_or(0)
+            .saturating_add(1),
         materials: BTreeMap::new(),
         passthrough: Passed::default(),
         left_out: foreign::LeftOut::default(),
@@ -47,7 +66,10 @@ pub fn write_inp_solver(model: &Model, analysis: Option<&Analysis>, opts: &Optio
         step_lines: Vec::new(),
     };
     if !errors.is_empty() {
-        w.warn(format!("{} coordinate system(s) cannot be resolved", errors.len()));
+        w.warn(format!(
+            "{} coordinate system(s) cannot be resolved",
+            errors.len()
+        ));
     }
     w.name_materials();
     w.sort_passthrough();
@@ -57,8 +79,15 @@ pub fn write_inp_solver(model: &Model, analysis: Option<&Analysis>, opts: &Optio
     w.deck()?;
     let mut warnings = w.warnings;
     warnings.extend(w.left_out.message());
-    warnings.extend(w.counted.into_iter().map(|(what, n)| format!("{what} ({n})")));
-    Ok(Written { text: w.out, warnings })
+    warnings.extend(
+        w.counted
+            .into_iter()
+            .map(|(what, n)| format!("{what} ({n})")),
+    );
+    Ok(Written {
+        text: w.out,
+        warnings,
+    })
 }
 
 #[derive(Default)]
@@ -122,7 +151,13 @@ fn real(v: f64, precision: Option<usize>) -> String {
 fn clean_name(s: &str) -> String {
     s.trim()
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.') { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.') {
+                c
+            } else {
+                '_'
+            }
+        })
         .take(80)
         .collect()
 }
@@ -146,13 +181,21 @@ impl Writer<'_> {
     }
 
     fn reals(&self, values: &[f64]) -> String {
-        values.iter().map(|&v| self.real(v)).collect::<Vec<_>>().join(", ")
+        values
+            .iter()
+            .map(|&v| self.real(v))
+            .collect::<Vec<_>>()
+            .join(", ")
     }
 
     /// Ids, eight to a line.
     fn id_lines(&mut self, ids: &[Id]) {
         for chunk in ids.chunks(8) {
-            let line = chunk.iter().map(Id::to_string).collect::<Vec<_>>().join(", ");
+            let line = chunk
+                .iter()
+                .map(Id::to_string)
+                .collect::<Vec<_>>()
+                .join(", ");
             self.line(line);
         }
     }
@@ -161,15 +204,24 @@ impl Writer<'_> {
         let mut taken = BTreeSet::new();
         for m in self.model.materials.values() {
             let title = m.title.trim();
-            let valid = !title.is_empty() && clean_name(title) == title && !title.to_ascii_uppercase().starts_with("SF_");
-            let mut name = if valid { title.to_string() } else { format!("M{}", m.id) };
+            let valid = !title.is_empty()
+                && clean_name(title) == title
+                && !title.to_ascii_uppercase().starts_with("SF_");
+            let mut name = if valid {
+                title.to_string()
+            } else {
+                format!("M{}", m.id)
+            };
             let mut k = 1;
             while !taken.insert(name.to_ascii_uppercase()) {
                 k += 1;
                 name = format!("M{}_{k}", m.id);
             }
             if !title.is_empty() && name != title {
-                self.warnings.push(format!("material {} \"{title}\" is written under the name {name}", m.id));
+                self.warnings.push(format!(
+                    "material {} \"{title}\" is written under the name {name}",
+                    m.id
+                ));
             }
             self.materials.insert(m.id, name);
         }
@@ -183,10 +235,25 @@ impl Writer<'_> {
             }
             let (first, rest) = p.text.split_once('\n').unwrap_or((&p.text, ""));
             if let Some(name) = first.strip_prefix("** SF-MATERIAL: ") {
-                self.passthrough.materials.entry(name.trim().to_ascii_uppercase()).or_default().push(rest.to_string());
-            } else if let Some(n) = first.strip_prefix("** SF-STEP: ").and_then(|n| n.trim().parse().ok()) {
-                self.passthrough.steps.entry(n).or_default().push(rest.to_string());
-            } else if first.trim_start().to_ascii_uppercase().starts_with("*ELEMENT") {
+                self.passthrough
+                    .materials
+                    .entry(name.trim().to_ascii_uppercase())
+                    .or_default()
+                    .push(rest.to_string());
+            } else if let Some(n) = first
+                .strip_prefix("** SF-STEP: ")
+                .and_then(|n| n.trim().parse().ok())
+            {
+                self.passthrough
+                    .steps
+                    .entry(n)
+                    .or_default()
+                    .push(rest.to_string());
+            } else if first
+                .trim_start()
+                .to_ascii_uppercase()
+                .starts_with("*ELEMENT")
+            {
                 self.passthrough.elements.push(p.text.clone());
             } else {
                 self.passthrough.model.push(p.text.clone());
@@ -208,12 +275,19 @@ impl Writer<'_> {
                 let c = self.real(t.specific_heat);
                 self.line(c);
             }
-            for block in self.passthrough.materials.remove(&name.to_ascii_uppercase()).unwrap_or_default() {
+            for block in self
+                .passthrough
+                .materials
+                .remove(&name.to_ascii_uppercase())
+                .unwrap_or_default()
+            {
                 self.line(block);
             }
         }
         for name in std::mem::take(&mut self.passthrough.materials).into_keys() {
-            self.warn(format!("kept keywords of material {name} are not written: no material has that name"));
+            self.warn(format!(
+                "kept keywords of material {name} are not written: no material has that name"
+            ));
         }
     }
 
@@ -246,7 +320,16 @@ impl Writer<'_> {
 
     fn material_data(&mut self, m: &Material) {
         match m.data {
-            MaterialData::Isotropic { e, g, nu, rho, alpha, tref, ge, allowables } => {
+            MaterialData::Isotropic {
+                e,
+                g,
+                nu,
+                rho,
+                alpha,
+                tref,
+                ge,
+                allowables,
+            } => {
                 let constants = match (e, g, nu) {
                     (Some(e), _, Some(nu)) => Some((e, nu)),
                     (Some(e), Some(g), None) if g != 0.0 => Some((e, e / (2.0 * g) - 1.0)),
@@ -265,7 +348,15 @@ impl Writer<'_> {
                     self.count("material damping and allowables are not written");
                 }
             }
-            MaterialData::Orthotropic3d { e: [e1, e2, e3], nu: [nu12, nu23, nu31], g: [g12, g23, g31], rho, alpha, tref, ge } => {
+            MaterialData::Orthotropic3d {
+                e: [e1, e2, e3],
+                nu: [nu12, nu23, nu31],
+                g: [g12, g23, g31],
+                rho,
+                alpha,
+                tref,
+                ge,
+            } => {
                 let nu13 = if e3 != 0.0 { nu31 * e1 / e3 } else { 0.0 };
                 self.engineering([e1, e2, e3, nu12, nu13, nu23, g12, g31, g23]);
                 self.density(rho);
@@ -274,7 +365,19 @@ impl Writer<'_> {
                     self.count("material damping and allowables are not written");
                 }
             }
-            MaterialData::Orthotropic2d { e1, e2, nu12, g12, g1z, g2z, rho, alpha, tref, allowables, ge } => {
+            MaterialData::Orthotropic2d {
+                e1,
+                e2,
+                nu12,
+                g12,
+                g1z,
+                g2z,
+                rho,
+                alpha,
+                tref,
+                allowables,
+                ge,
+            } => {
                 let g13 = if g1z != 0.0 { g1z } else { g12 };
                 let g23 = if g2z != 0.0 { g2z } else { g12 };
                 self.warn(format!(
@@ -328,9 +431,16 @@ impl Writer<'_> {
 
     fn unused(&mut self) {
         let used: BTreeSet<Id> = self.model.elements.values().map(|e| e.pid).collect();
-        let idle = self.model.properties.keys().filter(|id| !used.contains(id)).count();
+        let idle = self
+            .model
+            .properties
+            .keys()
+            .filter(|id| !used.contains(id))
+            .count();
         if idle > 0 {
-            self.warn(format!("{idle} property(ies) used by no element are not written"));
+            self.warn(format!(
+                "{idle} property(ies) used by no element are not written"
+            ));
         }
     }
 }

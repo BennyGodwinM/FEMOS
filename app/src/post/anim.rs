@@ -58,7 +58,12 @@ impl Player {
     }
 
     pub fn start(&mut self, mode: Mode) {
-        *self = Player { mode, playing: true, frame: 0, waiting: 0.0 };
+        *self = Player {
+            mode,
+            playing: true,
+            frame: 0,
+            waiting: 0.0,
+        };
     }
 
     pub fn stop(&mut self) {

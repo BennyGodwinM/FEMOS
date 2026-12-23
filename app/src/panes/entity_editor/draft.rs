@@ -57,7 +57,9 @@ impl DraftKind {
     pub fn set_kind(self) -> Option<Kind> {
         match self {
             DraftKind::Element => None,
-            DraftKind::NodalLoad | DraftKind::ElementLoad | DraftKind::BodyLoad => Some(Kind::LoadSet),
+            DraftKind::NodalLoad | DraftKind::ElementLoad | DraftKind::BodyLoad => {
+                Some(Kind::LoadSet)
+            }
             DraftKind::NodalConstraint | DraftKind::Equation => Some(Kind::ConstraintSet),
         }
     }
@@ -67,21 +69,38 @@ impl DraftKind {
 pub enum Draft {
     Element(Element),
     /// One load per target; a load without a target (body loads) is added once.
-    Load { kind: DraftKind, set: Id, load: Load, targets: Vec<Id> },
-    Constraint { set: Id, spc: Spc, targets: Vec<Id> },
-    Equation { set: Id, equation: Equation },
+    Load {
+        kind: DraftKind,
+        set: Id,
+        load: Load,
+        targets: Vec<Id>,
+    },
+    Constraint {
+        set: Id,
+        spc: Spc,
+        targets: Vec<Id>,
+    },
+    Equation {
+        set: Id,
+        equation: Equation,
+    },
 }
 
 const ELEMENT_KINDS: [ElementKind; 19] = {
     use ElementKind::*;
     [
-        Rod, Bar, Beam, Spring, Bush, Mass, Tria3, Quad4, Tria6, Quad8, Shear, Tetra4, Tetra10, Penta6, Penta15,
-        Hexa8, Hexa20, Rigid, Interp,
+        Rod, Bar, Beam, Spring, Bush, Mass, Tria3, Quad4, Tria6, Quad8, Shear, Tetra4, Tetra10,
+        Penta6, Penta15, Hexa8, Hexa20, Rigid, Interp,
     ]
 };
 
 fn selected(doc: &Document, kind: Kind) -> Vec<Id> {
-    doc.selection.items.iter().filter(|r| r.kind == kind).map(|r| r.id).collect()
+    doc.selection
+        .items
+        .iter()
+        .filter(|r| r.kind == kind)
+        .map(|r| r.id)
+        .collect()
 }
 
 /// A new element of `kind` on as many of the chosen nodes as it takes.
@@ -109,7 +128,13 @@ pub fn element_of(doc: &Document, kind: ElementKind, chosen: &[Id]) -> Element {
             nodes: nodes.get(1..).unwrap_or_default().to_vec(),
         });
     }
-    Element { id: next_id(&m.elements), kind, pid, nodes, extra }
+    Element {
+        id: next_id(&m.elements),
+        kind,
+        pid,
+        nodes,
+        extra,
+    }
 }
 
 impl Draft {
@@ -117,7 +142,11 @@ impl Draft {
     pub fn new(kind: DraftKind, doc: &Document) -> Draft {
         let m = &doc.model;
         let nodes = selected(doc, Kind::Node);
-        let first_node = nodes.first().or_else(|| m.nodes.keys().next()).copied().unwrap_or(0);
+        let first_node = nodes
+            .first()
+            .or_else(|| m.nodes.keys().next())
+            .copied()
+            .unwrap_or(0);
         let load_set = doc
             .active
             .load_set
@@ -132,7 +161,11 @@ impl Draft {
             .unwrap_or(0);
         match kind {
             DraftKind::Element => {
-                let like = if nodes.len() == 2 { ElementKind::Bar } else { ElementKind::Quad4 };
+                let like = if nodes.len() == 2 {
+                    ElementKind::Bar
+                } else {
+                    ElementKind::Quad4
+                };
                 let like = match nodes.len() {
                     1 => ElementKind::Mass,
                     3 => ElementKind::Tria3,
@@ -141,13 +174,19 @@ impl Draft {
                 };
                 Draft::Element(element_of(doc, like, &nodes))
             }
-            DraftKind::NodalLoad => {
-                Draft::Load { kind, set: load_set, load: sets::of_type(0, first_node, 0), targets: nodes }
-            }
+            DraftKind::NodalLoad => Draft::Load {
+                kind,
+                set: load_set,
+                load: sets::of_type(0, first_node, 0),
+                targets: nodes,
+            },
             DraftKind::ElementLoad => {
                 let elements = selected(doc, Kind::Element);
                 let pressable = |e: &&Element| {
-                    matches!(e.kind.shape(), topology::Shape::Surface | topology::Shape::Solid)
+                    matches!(
+                        e.kind.shape(),
+                        topology::Shape::Surface | topology::Shape::Solid
+                    )
                 };
                 let first = elements
                     .first()
@@ -156,28 +195,55 @@ impl Draft {
                     .unwrap_or(0);
                 let mut load = sets::of_type(2, first_node, first);
                 if let Load::Pressure { face, .. } = &mut load {
-                    if m.elements.get(&first).is_some_and(|e| e.kind.shape() == topology::Shape::Solid) {
+                    if m.elements
+                        .get(&first)
+                        .is_some_and(|e| e.kind.shape() == topology::Shape::Solid)
+                    {
                         *face = sets::first_face(m, first);
                     }
                 }
-                Draft::Load { kind, set: load_set, load, targets: elements }
+                Draft::Load {
+                    kind,
+                    set: load_set,
+                    load,
+                    targets: elements,
+                }
             }
-            DraftKind::BodyLoad => {
-                Draft::Load { kind, set: load_set, load: sets::of_type(3, 0, 0), targets: Vec::new() }
-            }
+            DraftKind::BodyLoad => Draft::Load {
+                kind,
+                set: load_set,
+                load: sets::of_type(3, 0, 0),
+                targets: Vec::new(),
+            },
             DraftKind::NodalConstraint => Draft::Constraint {
                 set: constraint_set,
-                spc: Spc { node: first_node, dofs: Dofs::ALL, value: 0.0 },
+                spc: Spc {
+                    node: first_node,
+                    dofs: Dofs::ALL,
+                    value: 0.0,
+                },
                 targets: nodes,
             },
             DraftKind::Equation => {
                 let terms = if nodes.len() >= 2 {
-                    nodes.iter().enumerate().map(|(i, n)| (*n, 1, if i == 0 { 1.0 } else { -1.0 })).collect()
+                    nodes
+                        .iter()
+                        .enumerate()
+                        .map(|(i, n)| (*n, 1, if i == 0 { 1.0 } else { -1.0 }))
+                        .collect()
                 } else {
-                    let second = m.nodes.keys().find(|n| **n != first_node).copied().unwrap_or(0);
+                    let second = m
+                        .nodes
+                        .keys()
+                        .find(|n| **n != first_node)
+                        .copied()
+                        .unwrap_or(0);
                     vec![(first_node, 1, 1.0), (second, 1, -1.0)]
                 };
-                Draft::Equation { set: constraint_set, equation: Equation { terms } }
+                Draft::Equation {
+                    set: constraint_set,
+                    equation: Equation { terms },
+                }
             }
         }
     }
@@ -198,25 +264,40 @@ impl Draft {
                 let r = EntityRef::new(Kind::Element, e.id);
                 (EditOp::AddElement(e), r)
             }
-            Draft::Load { set, load, targets, .. } => {
+            Draft::Load {
+                set, load, targets, ..
+            } => {
                 let loads = if targets.is_empty() {
                     vec![load]
                 } else {
                     targets.iter().map(|t| on(&load, *t)).collect()
                 };
-                (EditOp::AddLoads(set, loads), EntityRef::new(Kind::LoadSet, set))
+                (
+                    EditOp::AddLoads(set, loads),
+                    EntityRef::new(Kind::LoadSet, set),
+                )
             }
             Draft::Constraint { set, spc, targets } => {
                 let spcs = if targets.is_empty() {
                     vec![spc]
                 } else {
-                    targets.iter().map(|&node| Spc { node, ..spc.clone() }).collect()
+                    targets
+                        .iter()
+                        .map(|&node| Spc {
+                            node,
+                            ..spc.clone()
+                        })
+                        .collect()
                 };
-                (EditOp::AddSpcs(set, spcs), EntityRef::new(Kind::ConstraintSet, set))
+                (
+                    EditOp::AddSpcs(set, spcs),
+                    EntityRef::new(Kind::ConstraintSet, set),
+                )
             }
-            Draft::Equation { set, equation } => {
-                (EditOp::AddEquation(set, equation), EntityRef::new(Kind::ConstraintSet, set))
-            }
+            Draft::Equation { set, equation } => (
+                EditOp::AddEquation(set, equation),
+                EntityRef::new(Kind::ConstraintSet, set),
+            ),
         }
     }
 }
@@ -245,11 +326,15 @@ fn targets_row(ui: &mut egui::Ui, targets: &mut Vec<Id>, word: &str, bad: &mut O
 }
 
 fn set_row(ui: &mut egui::Ui, set: &mut Id, list: &[(u32, String)]) {
-    row(ui, "Into set", |ui| id_picker(ui, "set", set, list, "0..None"));
+    row(ui, "Into set", |ui| {
+        id_picker(ui, "set", set, list, "0..None")
+    });
 }
 
 pub fn show(ui: &mut egui::Ui, cx: &mut Cx<'_>) {
-    let Some(mut draft) = cx.state.draft.clone() else { return };
+    let Some(mut draft) = cx.state.draft.clone() else {
+        return;
+    };
     let kind = draft.kind();
     let icon = match kind {
         DraftKind::Element => Icon::Element,
@@ -268,62 +353,91 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Cx<'_>) {
         create = ui.button("Create").clicked();
         cancel = ui.button("Cancel").clicked();
     });
-    egui::ScrollArea::both().id_salt("draft").auto_shrink([false, false]).show(ui, |ui| {
-        let ids = cx.ids();
-        let m = &cx.doc.model;
-        let load_sets: Vec<(u32, String)> = m.load_sets.values().map(|s| (s.id, s.title.clone())).collect();
-        let constraint_sets: Vec<(u32, String)> =
-            m.constraint_sets.values().map(|s| (s.id, s.title.clone())).collect();
-        match &mut draft {
-            Draft::Element(e) => {
-                let mut chosen = e.kind;
-                grid(ui, "new-element", |ui| {
-                    category(ui, "New element");
-                    row(ui, "ID", |ui| id_field(ui, &mut e.id));
-                    row(ui, "Type", |ui| {
-                        combo(ui, "new-kind", chosen.name().into(), |ui| {
-                            for k in ELEMENT_KINDS {
-                                ui.selectable_value(&mut chosen, k, k.name());
-                            }
+    egui::ScrollArea::both()
+        .id_salt("draft")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            let ids = cx.ids();
+            let m = &cx.doc.model;
+            let load_sets: Vec<(u32, String)> = m
+                .load_sets
+                .values()
+                .map(|s| (s.id, s.title.clone()))
+                .collect();
+            let constraint_sets: Vec<(u32, String)> = m
+                .constraint_sets
+                .values()
+                .map(|s| (s.id, s.title.clone()))
+                .collect();
+            match &mut draft {
+                Draft::Element(e) => {
+                    let mut chosen = e.kind;
+                    grid(ui, "new-element", |ui| {
+                        category(ui, "New element");
+                        row(ui, "ID", |ui| id_field(ui, &mut e.id));
+                        row(ui, "Type", |ui| {
+                            combo(ui, "new-kind", chosen.name().into(), |ui| {
+                                for k in ELEMENT_KINDS {
+                                    ui.selectable_value(&mut chosen, k, k.name());
+                                }
+                            });
                         });
                     });
-                });
-                if chosen != e.kind {
-                    let nodes: Vec<Id> = e.nodes.iter().copied().filter(|n| *n != 0).collect();
-                    *e = Element { id: e.id, ..element_of(cx.doc, chosen, &nodes) };
-                } else {
-                    bad = element::fields(ui, e, &ids, m);
+                    if chosen != e.kind {
+                        let nodes: Vec<Id> = e.nodes.iter().copied().filter(|n| *n != 0).collect();
+                        *e = Element {
+                            id: e.id,
+                            ..element_of(cx.doc, chosen, &nodes)
+                        };
+                    } else {
+                        bad = element::fields(ui, e, &ids, m);
+                    }
+                }
+                Draft::Load {
+                    set,
+                    load,
+                    targets,
+                    kind,
+                } => {
+                    let elemental = *kind == DraftKind::ElementLoad;
+                    grid(ui, "new-load", |ui| {
+                        category(ui, "Where");
+                        set_row(ui, set, &load_sets);
+                        if *kind != DraftKind::BodyLoad {
+                            targets_row(
+                                ui,
+                                targets,
+                                if elemental { "Elements" } else { "Nodes" },
+                                &mut bad,
+                            );
+                        }
+                    });
+                    // With targets listed, the single node or element is not asked for.
+                    sets::load_fields(
+                        ui,
+                        load,
+                        &ids,
+                        m,
+                        targets.is_empty() && *kind != DraftKind::BodyLoad,
+                    );
+                }
+                Draft::Constraint { set, spc, targets } => {
+                    grid(ui, "new-spc", |ui| {
+                        category(ui, "Where");
+                        set_row(ui, set, &constraint_sets);
+                        targets_row(ui, targets, "Nodes", &mut bad);
+                    });
+                    sets::spc_fields(ui, spc, targets.is_empty());
+                }
+                Draft::Equation { set, equation } => {
+                    grid(ui, "new-equation", |ui| {
+                        category(ui, "Where");
+                        set_row(ui, set, &constraint_sets);
+                    });
+                    sets::equation_fields(ui, equation, m);
                 }
             }
-            Draft::Load { set, load, targets, kind } => {
-                let elemental = *kind == DraftKind::ElementLoad;
-                grid(ui, "new-load", |ui| {
-                    category(ui, "Where");
-                    set_row(ui, set, &load_sets);
-                    if *kind != DraftKind::BodyLoad {
-                        targets_row(ui, targets, if elemental { "Elements" } else { "Nodes" }, &mut bad);
-                    }
-                });
-                // With targets listed, the single node or element is not asked for.
-                sets::load_fields(ui, load, &ids, m, targets.is_empty() && *kind != DraftKind::BodyLoad);
-            }
-            Draft::Constraint { set, spc, targets } => {
-                grid(ui, "new-spc", |ui| {
-                    category(ui, "Where");
-                    set_row(ui, set, &constraint_sets);
-                    targets_row(ui, targets, "Nodes", &mut bad);
-                });
-                sets::spc_fields(ui, spc, targets.is_empty());
-            }
-            Draft::Equation { set, equation } => {
-                grid(ui, "new-equation", |ui| {
-                    category(ui, "Where");
-                    set_row(ui, set, &constraint_sets);
-                });
-                sets::equation_fields(ui, equation, m);
-            }
-        }
-    });
+        });
     if let Some(why) = bad {
         cx.refuse(kind.label(), why);
     }
@@ -335,7 +449,11 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Cx<'_>) {
     if create {
         let (op, shown) = draft.change();
         if cx.submit(ui, kind.label(), op) {
-            cx.log.info(format!("Created: {} ({}).", kind.label().trim_start_matches("New ").to_lowercase(), shown.name()));
+            cx.log.info(format!(
+                "Created: {} ({}).",
+                kind.label().trim_start_matches("New ").to_lowercase(),
+                shown.name()
+            ));
             cx.state.draft = None;
             cx.doc.selection.set(shown);
             return;
@@ -351,8 +469,22 @@ mod tests {
 
     fn doc() -> Document {
         let mut m = crate::demo::model();
-        m.load_sets.insert(1, LoadSet { id: 1, title: "s".into(), loads: vec![] });
-        m.constraint_sets.insert(1, ConstraintSet { id: 1, title: "c".into(), ..Default::default() });
+        m.load_sets.insert(
+            1,
+            LoadSet {
+                id: 1,
+                title: "s".into(),
+                loads: vec![],
+            },
+        );
+        m.constraint_sets.insert(
+            1,
+            ConstraintSet {
+                id: 1,
+                title: "c".into(),
+                ..Default::default()
+            },
+        );
         Document::new(m, 50)
     }
 
@@ -360,8 +492,19 @@ mod tests {
     fn drafts_take_the_selection_and_create_in_one_undo_step() {
         let mut d = doc();
         let nodes: Vec<Id> = d.model.nodes.keys().copied().take(3).collect();
-        d.selection.set_many(nodes.iter().map(|&n| EntityRef::new(Kind::Node, n)).collect::<Vec<_>>());
-        for kind in [DraftKind::Element, DraftKind::NodalLoad, DraftKind::BodyLoad, DraftKind::NodalConstraint, DraftKind::Equation] {
+        d.selection.set_many(
+            nodes
+                .iter()
+                .map(|&n| EntityRef::new(Kind::Node, n))
+                .collect::<Vec<_>>(),
+        );
+        for kind in [
+            DraftKind::Element,
+            DraftKind::NodalLoad,
+            DraftKind::BodyLoad,
+            DraftKind::NodalConstraint,
+            DraftKind::Equation,
+        ] {
             let before = d.model.clone();
             let (op, _) = Draft::new(kind, &d).change();
             assert_eq!(ops::apply(&mut d, "new", None, op), Ok(true), "{kind:?}");
@@ -370,7 +513,9 @@ mod tests {
         }
         let (op, _) = Draft::new(DraftKind::NodalLoad, &d).change();
         assert!(matches!(op, EditOp::AddLoads(1, l) if l.len() == 3));
-        let Draft::Element(e) = Draft::new(DraftKind::Element, &d) else { panic!("an element") };
+        let Draft::Element(e) = Draft::new(DraftKind::Element, &d) else {
+            panic!("an element")
+        };
         assert_eq!((e.kind, e.nodes.len()), (ElementKind::Tria3, 3));
     }
 

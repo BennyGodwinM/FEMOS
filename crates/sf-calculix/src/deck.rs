@@ -34,7 +34,10 @@ pub(crate) struct Block<'s, 'a> {
 
 impl<'s, 'a> Block<'s, 'a> {
     pub fn param(&self, name: &str) -> Option<&str> {
-        self.params.iter().find(|p| p.0 == name).and_then(|p| p.1.as_deref())
+        self.params
+            .iter()
+            .find(|p| p.0 == name)
+            .and_then(|p| p.1.as_deref())
     }
 
     pub fn has(&self, name: &str) -> bool {
@@ -47,7 +50,10 @@ impl<'s, 'a> Block<'s, 'a> {
 
     /// Keyword and data lines as written (no comments), for passthrough.
     pub fn raw(&self) -> impl Iterator<Item = &'a str> + '_ {
-        self.head.iter().copied().chain(self.body_lines().map(|l| l.text))
+        self.head
+            .iter()
+            .copied()
+            .chain(self.body_lines().map(|l| l.text))
     }
 
     pub fn text(&self) -> String {
@@ -64,20 +70,31 @@ impl<'s, 'a> Block<'s, 'a> {
     }
 
     pub fn error_at(&self, d: &DataLine, message: impl Into<String>) -> Error {
-        Error::Parse { file: d.file.map(str::to_string), line: d.line, keyword: self.keyword.clone(), message: message.into() }
+        Error::Parse {
+            file: d.file.map(str::to_string),
+            line: d.line,
+            keyword: self.keyword.clone(),
+            message: message.into(),
+        }
     }
 
     /// Every data line, blank ones included.
     pub fn all_lines(&self) -> impl Iterator<Item = DataLine<'a>> + 's {
         self.body_lines().map(|l| {
             let (fields, continued) = split_fields(l.text.trim());
-            DataLine { line: l.line, file: l.file, fields, continued }
+            DataLine {
+                line: l.line,
+                file: l.file,
+                fields,
+                continued,
+            }
         })
     }
 
     /// Data lines that hold something.
     pub fn lines(&self) -> impl Iterator<Item = DataLine<'a>> + 's {
-        self.all_lines().filter(|d| d.fields.iter().any(|f| !f.is_empty()))
+        self.all_lines()
+            .filter(|d| d.fields.iter().any(|f| !f.is_empty()))
     }
 
     pub fn req_param(&self, name: &str) -> Result<&str, Error> {
@@ -89,7 +106,12 @@ impl<'s, 'a> Block<'s, 'a> {
 
     pub fn int(&self, d: &DataLine, i: usize) -> Result<u32, Error> {
         let f = d.fields.get(i).copied().unwrap_or("");
-        f.parse().map_err(|_| self.error_at(d, format!("field {} should be a whole number, found \"{f}\"", i + 1)))
+        f.parse().map_err(|_| {
+            self.error_at(
+                d,
+                format!("field {} should be a whole number, found \"{f}\"", i + 1),
+            )
+        })
     }
 
     /// A real field; blank or missing gives `None`.
@@ -98,7 +120,10 @@ impl<'s, 'a> Block<'s, 'a> {
             None | Some("") => Ok(None),
             Some(f) => match parse_real(f) {
                 Some(v) => Ok(Some(v)),
-                None => Err(self.error_at(d, format!("field {} should be a number, found \"{f}\"", i + 1))),
+                None => Err(self.error_at(
+                    d,
+                    format!("field {} should be a number, found \"{f}\"", i + 1),
+                )),
             },
         }
     }
@@ -110,7 +135,11 @@ impl<'s, 'a> Block<'s, 'a> {
 
 /// A finite number; Fortran `D` exponents are accepted.
 pub(crate) fn parse_real(s: &str) -> Option<f64> {
-    let v = if s.contains(['d', 'D']) { s.replace(['d', 'D'], "e").parse::<f64>() } else { s.parse::<f64>() };
+    let v = if s.contains(['d', 'D']) {
+        s.replace(['d', 'D'], "e").parse::<f64>()
+    } else {
+        s.parse::<f64>()
+    };
     v.ok().filter(|v| v.is_finite())
 }
 
@@ -135,7 +164,11 @@ fn split_lines(text: &str) -> impl Iterator<Item = &str> + Clone {
             return Some(std::mem::take(&mut rest));
         };
         let line = &rest[..i];
-        let skip = if b[i] == b'\r' && b.get(i + 1) == Some(&b'\n') { 2 } else { 1 };
+        let skip = if b[i] == b'\r' && b.get(i + 1) == Some(&b'\n') {
+            2
+        } else {
+            1
+        };
         rest = &rest[i + skip..];
         Some(line)
     })
@@ -144,7 +177,11 @@ fn split_lines(text: &str) -> impl Iterator<Item = &str> + Clone {
 pub(crate) fn source_lines(text: &str) -> Vec<SourceLine<'_>> {
     split_lines(text.trim_start_matches('\u{feff}'))
         .zip(1..)
-        .map(|(t, line)| SourceLine { line, file: None, text: t.trim_end() })
+        .map(|(t, line)| SourceLine {
+            line,
+            file: None,
+            text: t.trim_end(),
+        })
         .collect()
 }
 
@@ -172,7 +209,10 @@ fn parse_keyword(s: &str) -> (String, Vec<(String, Option<String>)>) {
 }
 
 pub(crate) fn normalize(s: &str) -> String {
-    s.split_whitespace().collect::<Vec<_>>().join(" ").to_ascii_uppercase()
+    s.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_uppercase()
 }
 
 fn is_comment(s: &str) -> bool {
@@ -184,7 +224,10 @@ fn is_keyword(s: &str) -> bool {
     t.starts_with('*') && !t.starts_with("**")
 }
 
-pub(crate) fn blocks<'s, 'a>(lines: &'s [SourceLine<'a>], warnings: &mut Vec<String>) -> Vec<Block<'s, 'a>> {
+pub(crate) fn blocks<'s, 'a>(
+    lines: &'s [SourceLine<'a>],
+    warnings: &mut Vec<String>,
+) -> Vec<Block<'s, 'a>> {
     let mut out: Vec<Block<'s, 'a>> = Vec::new();
     let mut i = 0;
     let mut stray = 0usize;
@@ -201,7 +244,10 @@ pub(crate) fn blocks<'s, 'a>(lines: &'s [SourceLine<'a>], warnings: &mut Vec<Str
         }
         let mut joined = text.to_string();
         let mut head = vec![src.text];
-        while joined.ends_with(',') && i < lines.len() && !lines[i].text.trim_start().starts_with('*') {
+        while joined.ends_with(',')
+            && i < lines.len()
+            && !lines[i].text.trim_start().starts_with('*')
+        {
             joined.push_str(lines[i].text.trim());
             head.push(lines[i].text);
             i += 1;
@@ -213,14 +259,26 @@ pub(crate) fn blocks<'s, 'a>(lines: &'s [SourceLine<'a>], warnings: &mut Vec<Str
         }
         // Blank lines matter inside a block (*SPRING), not at its end.
         let mut body = &lines[i..end];
-        while body.last().is_some_and(|l| l.text.is_empty() || is_comment(l.text)) {
+        while body
+            .last()
+            .is_some_and(|l| l.text.is_empty() || is_comment(l.text))
+        {
             body = &body[..body.len() - 1];
         }
-        out.push(Block { line: src.line, file: src.file, keyword, params, head, body });
+        out.push(Block {
+            line: src.line,
+            file: src.file,
+            keyword,
+            params,
+            head,
+            body,
+        });
         i = end;
     }
     if stray > 0 {
-        warnings.push(format!("{stray} data line(s) before the first keyword were ignored"));
+        warnings.push(format!(
+            "{stray} data line(s) before the first keyword were ignored"
+        ));
     }
     out
 }
@@ -255,10 +313,17 @@ impl Sources {
     pub(crate) fn load(path: &Path, opts: &ReadOptions) -> Result<Sources, Error> {
         let guard = Guard::new(path, &opts.includes);
         let mut out = Sources::default();
-        let io = |message: String| Error::Io { path: path.display().to_string(), message };
+        let io = |message: String| Error::Io {
+            path: path.display().to_string(),
+            message,
+        };
         let text = read_text(path, opts.max_deck_bytes).map_err(io)?;
         let key = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-        let file = SourceFile { path: path.to_path_buf(), label: None, text };
+        let file = SourceFile {
+            path: path.to_path_buf(),
+            label: None,
+            text,
+        };
         out.add(file, &mut vec![key], &guard, opts)?;
         Ok(out)
     }
@@ -266,16 +331,28 @@ impl Sources {
     pub(crate) fn lines(&self) -> Vec<SourceLine<'_>> {
         let mut out = Vec::new();
         for s in &self.segments {
-            let Some(f) = self.files.get(s.file) else { continue };
+            let Some(f) = self.files.get(s.file) else {
+                continue;
+            };
             let file = f.label.as_deref();
             let part = split_lines(&f.text[s.start..s.end]).zip(s.first_line..);
-            out.extend(part.map(|(t, line)| SourceLine { line, file, text: t.trim_end() }));
+            out.extend(part.map(|(t, line)| SourceLine {
+                line,
+                file,
+                text: t.trim_end(),
+            }));
         }
         out
     }
 
     /// Records the lines of one file, following its includes.
-    fn add(&mut self, mut f: SourceFile, stack: &mut Vec<PathBuf>, guard: &Guard, opts: &ReadOptions) -> Result<(), Error> {
+    fn add(
+        &mut self,
+        mut f: SourceFile,
+        stack: &mut Vec<PathBuf>,
+        guard: &Guard,
+        opts: &ReadOptions,
+    ) -> Result<(), Error> {
         let text = std::mem::take(&mut f.text);
         self.bytes += text.len() as u64;
         let file = self.files.len();
@@ -295,8 +372,17 @@ impl Sources {
             if keyword != "INCLUDE" {
                 continue;
             }
-            self.segments.push(Segment { file, start, end: at(raw), first_line });
-            let input = params.iter().find(|p| p.0 == "INPUT").and_then(|p| p.1.as_deref()).unwrap_or("");
+            self.segments.push(Segment {
+                file,
+                start,
+                end: at(raw),
+                first_line,
+            });
+            let input = params
+                .iter()
+                .find(|p| p.0 == "INPUT")
+                .and_then(|p| p.1.as_deref())
+                .unwrap_or("");
             if input.is_empty() {
                 return Err(Error::Parse {
                     file: label.clone(),
@@ -312,7 +398,12 @@ impl Sources {
             };
         }
         if start < text.len() {
-            self.segments.push(Segment { file, start, end: text.len(), first_line });
+            self.segments.push(Segment {
+                file,
+                start,
+                end: text.len(),
+                first_line,
+            });
         }
         drop(lines);
         if let Some(slot) = self.files.get_mut(file) {
@@ -343,11 +434,17 @@ impl Sources {
             message,
         };
         if stack.len() > opts.max_include_depth {
-            return Err(fail(format!("includes nested more than {} deep (recursive include?)", opts.max_include_depth)));
+            return Err(fail(format!(
+                "includes nested more than {} deep (recursive include?)",
+                opts.max_include_depth
+            )));
         }
         self.includes += 1;
         if self.includes > opts.max_include_files {
-            return Err(fail(format!("more than {} includes", opts.max_include_files)));
+            return Err(fail(format!(
+                "more than {} includes",
+                opts.max_include_files
+            )));
         }
         // Relative to the including file, else to the top-level deck.
         let here = parent.parent().unwrap_or_else(|| Path::new(""));
@@ -364,9 +461,19 @@ impl Sources {
         if stack.contains(&key) {
             return Err(fail(format!("recursive include of {}", target.display())));
         }
-        let text = read_text(&target, opts.max_deck_bytes.saturating_sub(self.bytes)).map_err(cannot)?;
+        let text =
+            read_text(&target, opts.max_deck_bytes.saturating_sub(self.bytes)).map_err(cannot)?;
         stack.push(key);
-        self.add(SourceFile { path: target, label: Some(input.to_string()), text }, stack, guard, opts)?;
+        self.add(
+            SourceFile {
+                path: target,
+                label: Some(input.to_string()),
+                text,
+            },
+            stack,
+            guard,
+            opts,
+        )?;
         stack.pop();
         Ok(())
     }
@@ -380,8 +487,13 @@ fn read_text(path: &Path, limit: u64) -> Result<String, String> {
         return Err("not a file".into());
     }
     if about.len() > limit {
-        return Err(format!("the deck and its includes exceed the size limit ({} bytes left, file has {})", limit, about.len()));
+        return Err(format!(
+            "the deck and its includes exceed the size limit ({} bytes left, file has {})",
+            limit,
+            about.len()
+        ));
     }
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-    Ok(String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()))
+    Ok(String::from_utf8(bytes)
+        .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()))
 }

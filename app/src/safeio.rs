@@ -78,7 +78,9 @@ impl SafetySettings {
 
 /// `%LOCALAPPDATA%\Stressfield`, if the variable is set.
 pub fn local_folder() -> Option<PathBuf> {
-    std::env::var_os("LOCALAPPDATA").filter(|v| !v.is_empty()).map(|d| PathBuf::from(d).join("Stressfield"))
+    std::env::var_os("LOCALAPPDATA")
+        .filter(|v| !v.is_empty())
+        .map(|d| PathBuf::from(d).join("Stressfield"))
 }
 
 /// `path` with `suffix` added to the file name.
@@ -102,7 +104,9 @@ fn describe(path: &Path, e: &io::Error) -> String {
 /// Refuses to replace a read-only file, which a rename might otherwise do.
 pub fn check_writable(path: &Path) -> Result<(), String> {
     match fs::metadata(path) {
-        Ok(m) if m.permissions().readonly() => Err(format!("{}: the file is read-only", path.display())),
+        Ok(m) if m.permissions().readonly() => {
+            Err(format!("{}: the file is read-only", path.display()))
+        }
         Ok(m) if m.is_dir() => Err(format!("{}: this is a folder", path.display())),
         _ => Ok(()),
     }
@@ -111,7 +115,8 @@ pub fn check_writable(path: &Path) -> Result<(), String> {
 /// Renames a finished temporary file over `target`. On failure the temporary
 /// is removed and `target` is as it was.
 pub fn commit(temp: &Path, target: &Path) -> Result<(), String> {
-    let done = check_writable(target).and_then(|()| fs::rename(temp, target).map_err(|e| describe(target, &e)));
+    let done = check_writable(target)
+        .and_then(|()| fs::rename(temp, target).map_err(|e| describe(target, &e)));
     if done.is_err() {
         // Best effort: the failure above is what matters.
         let _ = fs::remove_file(temp);
@@ -120,7 +125,10 @@ pub fn commit(temp: &Path, target: &Path) -> Result<(), String> {
 }
 
 /// Replaces `path` with whatever `fill` writes; on any failure `path` is untouched.
-pub fn write_atomic_with(path: &Path, fill: impl FnOnce(&mut File) -> io::Result<()>) -> Result<(), String> {
+pub fn write_atomic_with(
+    path: &Path,
+    fill: impl FnOnce(&mut File) -> io::Result<()>,
+) -> Result<(), String> {
     check_writable(path)?;
     let temp = temp_beside(path);
     let written = (|| {
@@ -149,7 +157,14 @@ pub fn copy_atomic(from: &Path, to: &Path) -> Result<(), String> {
 
 /// `name.sfm.bak`, then `name.sfm.bak2`, `name.sfm.bak3`, ...
 pub fn backup_path(path: &Path, n: u32) -> PathBuf {
-    with_suffix(path, &if n <= 1 { ".bak".into() } else { format!(".bak{n}") })
+    with_suffix(
+        path,
+        &if n <= 1 {
+            ".bak".into()
+        } else {
+            format!(".bak{n}")
+        },
+    )
 }
 
 /// Copies the file at `path` (and its companions, each named by adding one of
@@ -200,7 +215,8 @@ pub mod test_dir {
 
     impl TestDir {
         pub fn new(name: &str) -> TestDir {
-            let p = std::env::temp_dir().join(format!("stressfield-test-{name}-{}", std::process::id()));
+            let p = std::env::temp_dir()
+                .join(format!("stressfield-test-{name}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&p);
             std::fs::create_dir_all(&p).unwrap_or_else(|e| panic!("{e}"));
             TestDir(p)
@@ -210,7 +226,11 @@ pub mod test_dir {
         }
         pub fn names(&self) -> Vec<String> {
             let mut v: Vec<String> = std::fs::read_dir(&self.0)
-                .map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+                .map(|d| {
+                    d.flatten()
+                        .map(|e| e.file_name().to_string_lossy().into_owned())
+                        .collect()
+                })
                 .unwrap_or_default();
             v.sort();
             v
@@ -279,7 +299,10 @@ mod tests {
         for i in 0..5 {
             assert_eq!(rotate_backups(&p, &[".results"], 3), Ok(()));
             assert_eq!(write_atomic(&p, format!("v{i}").as_bytes()), Ok(()));
-            assert_eq!(write_atomic(&with_suffix(&p, ".results"), format!("r{i}").as_bytes()), Ok(()));
+            assert_eq!(
+                write_atomic(&with_suffix(&p, ".results"), format!("r{i}").as_bytes()),
+                Ok(())
+            );
         }
         let read = |p: PathBuf| fs::read_to_string(p).unwrap_or_default();
         assert_eq!(read(backup_path(&p, 1)), "v3");
@@ -287,6 +310,9 @@ mod tests {
         assert_eq!(read(backup_path(&p, 3)), "v1");
         assert_eq!(read(with_suffix(&backup_path(&p, 2), ".results")), "r2");
         assert!(!backup_path(&p, 4).exists());
-        assert_eq!(rotate_backups(&d.path("none.sfm"), &[".results"], 3), Ok(()));
+        assert_eq!(
+            rotate_backups(&d.path("none.sfm"), &[".results"], 3),
+            Ok(())
+        );
     }
 }

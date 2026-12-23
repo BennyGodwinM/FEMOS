@@ -33,7 +33,10 @@ pub struct NumberFormat {
 
 impl Default for NumberFormat {
     fn default() -> Self {
-        NumberFormat { style: Style::Auto, digits: 5 }
+        NumberFormat {
+            style: Style::Auto,
+            digits: 5,
+        }
     }
 }
 
@@ -41,7 +44,10 @@ pub const MOST_DIGITS: u8 = 12;
 
 impl NumberFormat {
     pub const fn auto(digits: u8) -> NumberFormat {
-        NumberFormat { style: Style::Auto, digits }
+        NumberFormat {
+            style: Style::Auto,
+            digits,
+        }
     }
 
     /// `v` on its own.
@@ -61,7 +67,11 @@ impl NumberFormat {
             Style::Scientific => format!("{v:.digits$e}"),
             Style::Auto => {
                 let figures = digits.max(1);
-                let size = if span.abs() > 0.0 && span.is_finite() { span.abs() } else { v.abs() };
+                let size = if span.abs() > 0.0 && span.is_finite() {
+                    span.abs()
+                } else {
+                    v.abs()
+                };
                 let big = v.abs().max(size);
                 if size == 0.0 || v == 0.0 && big == 0.0 {
                     "0".to_string()
@@ -72,7 +82,8 @@ impl NumberFormat {
                         format!("{v:.*e}", figures - 1)
                     }
                 } else {
-                    let decimals = (figures as i32 - 1 - size.log10().floor() as i32).clamp(0, 12) as usize;
+                    let decimals =
+                        (figures as i32 - 1 - size.log10().floor() as i32).clamp(0, 12) as usize;
                     format!("{v:.decimals$}")
                 }
             }
@@ -98,8 +109,30 @@ mod tests {
         assert_eq!(f.value(2.5e-7), "2.50e-7");
         assert_eq!(f.value(0.0), "0");
         assert_eq!(f.value(f64::NAN), "-");
-        assert_eq!(NumberFormat { style: Style::Fixed, digits: 2 }.value(-0.0001), "0.00");
-        assert_eq!(NumberFormat { style: Style::Scientific, digits: 2 }.value(1234.0), "1.23e3");
-        assert_eq!(NumberFormat { style: Style::Fixed, digits: 200 }.value(1.0).len(), 14);
+        assert_eq!(
+            NumberFormat {
+                style: Style::Fixed,
+                digits: 2
+            }
+            .value(-0.0001),
+            "0.00"
+        );
+        assert_eq!(
+            NumberFormat {
+                style: Style::Scientific,
+                digits: 2
+            }
+            .value(1234.0),
+            "1.23e3"
+        );
+        assert_eq!(
+            NumberFormat {
+                style: Style::Fixed,
+                digits: 200
+            }
+            .value(1.0)
+            .len(),
+            14
+        );
     }
 }

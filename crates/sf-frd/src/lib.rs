@@ -59,7 +59,10 @@ mod job;
 mod status;
 mod tensor;
 
-pub use dat::{read_dat, BucklingFactor, Dat, Eigenfrequency, NodeTable, Stamp, StressRow, StressTable, TotalForce};
+pub use dat::{
+    read_dat, BucklingFactor, Dat, Eigenfrequency, NodeTable, Stamp, StressRow, StressTable,
+    TotalForce,
+};
 pub use status::job_status;
 
 use sf_model::{Model, ResultSet, Results};
@@ -72,7 +75,11 @@ const LINES_LISTED: usize = 10;
 
 /// Turns bare carriage returns (classic Mac line endings) into line feeds.
 fn normalize(text: &str) -> Cow<'_, str> {
-    let lone = text.as_bytes().iter().enumerate().any(|(i, &b)| b == b'\r' && text.as_bytes().get(i + 1) != Some(&b'\n'));
+    let lone = text
+        .as_bytes()
+        .iter()
+        .enumerate()
+        .any(|(i, &b)| b == b'\r' && text.as_bytes().get(i + 1) != Some(&b'\n'));
     if lone {
         Cow::Owned(text.replace("\r\n", "\n").replace('\r', "\n"))
     } else {
@@ -98,7 +105,10 @@ impl Skips {
         for (what, (count, lines)) in self.0 {
             let more = if count > lines.len() { ", ..." } else { "" };
             let lines: Vec<String> = lines.iter().map(usize::to_string).collect();
-            warnings.push(format!("{what}: {count} skipped (line {}{more})", lines.join(", ")));
+            warnings.push(format!(
+                "{what}: {count} skipped (line {}{more})",
+                lines.join(", ")
+            ));
         }
     }
 }
@@ -112,13 +122,21 @@ fn drop_non_finite(sets: &mut [ResultSet], warnings: &mut Vec<String>) {
             if vector.values.iter().all(|v| v.is_finite()) {
                 continue;
             }
-            let (ids, values): (Vec<_>, Vec<_>) =
-                vector.ids.iter().copied().zip(vector.values.iter().copied()).filter(|(_, v)| v.is_finite()).unzip();
+            let (ids, values): (Vec<_>, Vec<_>) = vector
+                .ids
+                .iter()
+                .copied()
+                .zip(vector.values.iter().copied())
+                .filter(|(_, v)| v.is_finite())
+                .unzip();
             dropped += vector.values.len() - values.len();
             (vector.ids, vector.values) = (ids, values);
         }
         if dropped > 0 {
-            warnings.push(format!("{}: {dropped} derived values overflowed and were left out", set.title));
+            warnings.push(format!(
+                "{}: {dropped} derived values overflowed and were left out",
+                set.title
+            ));
         }
     }
 }
@@ -133,7 +151,10 @@ pub struct Context<'a> {
 
 #[derive(Debug)]
 pub enum Error {
-    Io { path: PathBuf, source: std::io::Error },
+    Io {
+        path: PathBuf,
+        source: std::io::Error,
+    },
     /// `line` starts at 1.
     Parse { line: usize, message: String },
 }
@@ -168,6 +189,10 @@ pub fn read_frd(text: &str, ctx: &Context) -> Result<(Results, Vec<String>), Err
 
 /// Reads `<dir>/<job_name>.frd` with the `.12d`, `.dat` and `.inp` beside it
 /// (each optional, but `.frd` or `.dat` must exist) and merges them.
-pub fn read_job(dir: impl AsRef<Path>, job_name: &str, model: Option<&Model>) -> Result<(Results, Vec<String>), Error> {
+pub fn read_job(
+    dir: impl AsRef<Path>,
+    job_name: &str,
+    model: Option<&Model>,
+) -> Result<(Results, Vec<String>), Error> {
     job::read_job(dir.as_ref(), job_name, model)
 }

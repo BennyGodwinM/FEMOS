@@ -22,10 +22,18 @@ impl ExportDialog {
         let all = &s.doc.model.analyses;
         let analysis = draft
             .include_analysis
-            .then(|| all.values().find(|a| (a.solver == "calculix") == calculix).or_else(|| all.values().next()))
+            .then(|| {
+                all.values()
+                    .find(|a| (a.solver == "calculix") == calculix)
+                    .or_else(|| all.values().next())
+            })
             .flatten()
             .map(|a| a.id);
-        ExportDialog { format, draft, analysis }
+        ExportDialog {
+            format,
+            draft,
+            analysis,
+        }
     }
 }
 
@@ -40,21 +48,38 @@ fn choice<T: PartialEq + Copy>(ui: &mut egui::Ui, label: &str, value: &mut T, al
 }
 
 fn nastran(ui: &mut egui::Ui, o: &mut NastranExport) {
-    choice(ui, "Solver flavour", &mut o.flavor, &[
-        (Flavor::Mystran, "MYSTRAN"),
-        (Flavor::Nastran95, "NASTRAN-95"),
-        (Flavor::Msc, "MSC"),
-    ]);
-    choice(ui, "Field format", &mut o.field, &[
-        (FieldFormat::Small, "Small (8)"),
-        (FieldFormat::Large, "Large (16)"),
-        (FieldFormat::Free, "Free (commas)"),
-    ]);
+    choice(
+        ui,
+        "Solver flavour",
+        &mut o.flavor,
+        &[
+            (Flavor::Mystran, "MYSTRAN"),
+            (Flavor::Nastran95, "NASTRAN-95"),
+            (Flavor::Msc, "MSC"),
+        ],
+    );
+    choice(
+        ui,
+        "Field format",
+        &mut o.field,
+        &[
+            (FieldFormat::Small, "Small (8)"),
+            (FieldFormat::Large, "Large (16)"),
+            (FieldFormat::Free, "Free (commas)"),
+        ],
+    );
     ui.label("Precision");
-    ui.checkbox(&mut o.auto_large, "Use large field where 8 characters would lose digits");
+    ui.checkbox(
+        &mut o.auto_large,
+        "Use large field where 8 characters would lose digits",
+    );
     ui.end_row();
     ui.label("Output request options");
-    ui.add(egui::TextEdit::singleline(&mut o.output_options).hint_text("empty: NAME = ALL").desired_width(220.0));
+    ui.add(
+        egui::TextEdit::singleline(&mut o.output_options)
+            .hint_text("empty: NAME = ALL")
+            .desired_width(220.0),
+    );
     ui.end_row();
     ui.label("Comments");
     ui.checkbox(&mut o.comments, "Write $ comments (titles, units, groups)");
@@ -76,21 +101,54 @@ fn nastran(ui: &mut egui::Ui, o: &mut NastranExport) {
 }
 
 fn calculix(ui: &mut egui::Ui, o: &mut CalculixExport) {
-    choice(ui, "4-node shell", &mut o.quad4, &[(Quad4Type::S4, "S4"), (Quad4Type::S4R, "S4R")]);
-    choice(ui, "8-node shell", &mut o.quad8, &[(Quad8Type::S8, "S8"), (Quad8Type::S8R, "S8R")]);
-    choice(ui, "8-node solid", &mut o.hexa8, &[
-        (Hexa8Type::C3D8, "C3D8"),
-        (Hexa8Type::C3D8R, "C3D8R"),
-        (Hexa8Type::C3D8I, "C3D8I"),
-    ]);
-    choice(ui, "20-node solid", &mut o.hexa20, &[(Hexa20Type::C3D20, "C3D20"), (Hexa20Type::C3D20R, "C3D20R")]);
-    choice(ui, "Bar and beam", &mut o.bar, &[
-        (BarType::B31, "B31"),
-        (BarType::B31R, "B31R"),
-        (BarType::B32, "B32"),
-        (BarType::B32R, "B32R"),
-    ]);
-    choice(ui, "Rigid elements", &mut o.rigid, &[(RigidStyle::RigidBody, "*RIGID BODY"), (RigidStyle::Kinematic, "*COUPLING")]);
+    choice(
+        ui,
+        "4-node shell",
+        &mut o.quad4,
+        &[(Quad4Type::S4, "S4"), (Quad4Type::S4R, "S4R")],
+    );
+    choice(
+        ui,
+        "8-node shell",
+        &mut o.quad8,
+        &[(Quad8Type::S8, "S8"), (Quad8Type::S8R, "S8R")],
+    );
+    choice(
+        ui,
+        "8-node solid",
+        &mut o.hexa8,
+        &[
+            (Hexa8Type::C3D8, "C3D8"),
+            (Hexa8Type::C3D8R, "C3D8R"),
+            (Hexa8Type::C3D8I, "C3D8I"),
+        ],
+    );
+    choice(
+        ui,
+        "20-node solid",
+        &mut o.hexa20,
+        &[(Hexa20Type::C3D20, "C3D20"), (Hexa20Type::C3D20R, "C3D20R")],
+    );
+    choice(
+        ui,
+        "Bar and beam",
+        &mut o.bar,
+        &[
+            (BarType::B31, "B31"),
+            (BarType::B31R, "B31R"),
+            (BarType::B32, "B32"),
+            (BarType::B32R, "B32R"),
+        ],
+    );
+    choice(
+        ui,
+        "Rigid elements",
+        &mut o.rigid,
+        &[
+            (RigidStyle::RigidBody, "*RIGID BODY"),
+            (RigidStyle::Kinematic, "*COUPLING"),
+        ],
+    );
     ui.label("Significant digits");
     ui.horizontal(|ui| {
         let mut exact = o.precision.is_none();
@@ -111,35 +169,45 @@ fn calculix(ui: &mut egui::Ui, o: &mut CalculixExport) {
 }
 
 pub fn show(ctx: &egui::Context, s: &mut AppState) {
-    let Some(mut dialog) = s.export.take() else { return };
+    let Some(mut dialog) = s.export.take() else {
+        return;
+    };
     let (mut go, mut close) = (false, false);
     let format = dialog.format;
     let modal = egui::Modal::new(egui::Id::unique("export")).show(ctx, |ui| {
         ui.set_width(560.0);
         ui.heading(format!("Export {}", format.label()));
         ui.separator();
-        egui::Grid::new("export").num_columns(2).spacing([14.0, 7.0]).show(ui, |ui| {
-            ui.label("Analysis to write");
-            let name = |id: Option<Id>| match id.and_then(|i| s.doc.model.analyses.get(&i)) {
-                Some(a) => format!("{}..{} ({})", a.id, a.title, a.solver),
-                None => "None: model data only".into(),
-            };
-            egui::ComboBox::from_id_salt("export-analysis").width(300.0).selected_text(name(dialog.analysis)).show_ui(ui, |ui| {
-                ui.selectable_value(&mut dialog.analysis, None, name(None));
-                for &id in s.doc.model.analyses.keys() {
-                    ui.selectable_value(&mut dialog.analysis, Some(id), name(Some(id)));
+        egui::Grid::new("export")
+            .num_columns(2)
+            .spacing([14.0, 7.0])
+            .show(ui, |ui| {
+                ui.label("Analysis to write");
+                let name = |id: Option<Id>| match id.and_then(|i| s.doc.model.analyses.get(&i)) {
+                    Some(a) => format!("{}..{} ({})", a.id, a.title, a.solver),
+                    None => "None: model data only".into(),
+                };
+                egui::ComboBox::from_id_salt("export-analysis")
+                    .width(300.0)
+                    .selected_text(name(dialog.analysis))
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut dialog.analysis, None, name(None));
+                        for &id in s.doc.model.analyses.keys() {
+                            ui.selectable_value(&mut dialog.analysis, Some(id), name(Some(id)));
+                        }
+                    });
+                ui.end_row();
+                match format {
+                    Format::Nastran => nastran(ui, &mut dialog.draft.nastran),
+                    Format::CalculiX => calculix(ui, &mut dialog.draft.calculix),
                 }
             });
-            ui.end_row();
-            match format {
-                Format::Nastran => nastran(ui, &mut dialog.draft.nastran),
-                Format::CalculiX => calculix(ui, &mut dialog.draft.calculix),
-            }
-        });
         ui.add_space(6.0);
         let (same, other) = interop::passthrough_split(&s.doc.model, format);
         if same > 0 {
-            ui.label(format!("{same} block(s) of kept deck text will be written unchanged."));
+            ui.label(format!(
+                "{same} block(s) of kept deck text will be written unchanged."
+            ));
         }
         if other > 0 {
             ui.colored_label(
@@ -167,7 +235,8 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
         );
     });
     if go {
-        dialog.draft.include_analysis = dialog.analysis.is_some() || s.doc.model.analyses.is_empty();
+        dialog.draft.include_analysis =
+            dialog.analysis.is_some() || s.doc.model.analyses.is_empty();
         s.settings.export = dialog.draft.clone();
         s.save_settings();
         let stem = s
@@ -189,7 +258,9 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
                     interop::log_all(s, log);
                     close = true;
                 }
-                Err(e) => s.log.error(format!("Cannot export {}: {e}", path.display())),
+                Err(e) => s
+                    .log
+                    .error(format!("Cannot export {}: {e}", path.display())),
             }
             s.settings.layout.activate(crate::settings::Pane::Messages);
         }

@@ -12,7 +12,8 @@ pub(crate) fn dim_count(kind: &str) -> Option<usize> {
         "ROD" => 1,
         "BAR" | "TUBE" | "TUBE2" => 2,
         "HEXA" => 3,
-        "BOX" | "L" | "T" | "CHAN" | "CROSS" | "H" | "T1" | "I1" | "CHAN1" | "Z" | "CHAN2" | "T2" | "HAT" => 4,
+        "BOX" | "L" | "T" | "CHAN" | "CROSS" | "H" | "T1" | "I1" | "CHAN1" | "Z" | "CHAN2"
+        | "T2" | "HAT" => 4,
         "HAT1" => 5,
         "I" | "BOX1" => 6,
         "DBOX" => 10,
@@ -57,7 +58,14 @@ fn build(rects: &[Rect]) -> Option<Built> {
         i2 += a * (w * w / 12.0 + dz * dz);
         i12 += a * dy * dz;
     }
-    Some(Built { area, yc, zc, i1, i2, i12 })
+    Some(Built {
+        area,
+        yc,
+        zc,
+        i1,
+        i2,
+        i12,
+    })
 }
 
 fn section(b: Built, j: f64, points: [[f64; 2]; 4]) -> BarSection {
@@ -83,7 +91,11 @@ pub fn section_properties(kind: &str, dims: &[f64]) -> Option<BarSection> {
     let pi = std::f64::consts::PI;
     match (kind, dims) {
         ("ROD", &[r]) => round(pi * r * r, pi * r.powi(4) / 4.0, r),
-        ("TUBE", &[r, ri]) if ri < r => round(pi * (r * r - ri * ri), pi * (r.powi(4) - ri.powi(4)) / 4.0, r),
+        ("TUBE", &[r, ri]) if ri < r => round(
+            pi * (r * r - ri * ri),
+            pi * (r.powi(4) - ri.powi(4)) / 4.0,
+            r,
+        ),
         ("BAR", &[w, h]) => {
             let built = build(&[[-h / 2.0, h / 2.0, -w / 2.0, w / 2.0]])?;
             let (a, b) = (w.max(h), w.min(h));
@@ -101,7 +113,11 @@ pub fn section_properties(kind: &str, dims: &[f64]) -> Option<BarSection> {
                 [-y + th, y - th, z - tv, z],
             ])?;
             let den = w * tv + h * th - tv * tv - th * th;
-            let j = if den > 0.0 { 2.0 * th * tv * (w - tv).powi(2) * (h - th).powi(2) / den } else { 0.0 };
+            let j = if den > 0.0 {
+                2.0 * th * tv * (w - tv).powi(2) * (h - th).powi(2) / den
+            } else {
+                0.0
+            };
             Some(section(built, j, rectangle_points(h, w)))
         }
         // height, bottom flange width, top flange width, web, bottom thickness, top thickness
@@ -112,19 +128,44 @@ pub fn section_properties(kind: &str, dims: &[f64]) -> Option<BarSection> {
                 [h - tb, h, -wb / 2.0, wb / 2.0],
             ])?;
             let j = (wa * ta.powi(3) + wb * tb.powi(3) + (h - (ta + tb) / 2.0) * tw.powi(3)) / 3.0;
-            Some(section(built, j, [[h, wb / 2.0], [0.0, wa / 2.0], [0.0, -wa / 2.0], [h, -wb / 2.0]]))
+            Some(section(
+                built,
+                j,
+                [
+                    [h, wb / 2.0],
+                    [0.0, wa / 2.0],
+                    [0.0, -wa / 2.0],
+                    [h, -wb / 2.0],
+                ],
+            ))
         }
         // flange width, height, web thickness, flange thickness; web on -z
         ("CHAN", &[w, h, tw, tf]) if 2.0 * tf < h && tw <= w => {
-            let built = build(&[[0.0, tf, 0.0, w], [tf, h - tf, 0.0, tw], [h - tf, h, 0.0, w]])?;
+            let built = build(&[
+                [0.0, tf, 0.0, w],
+                [tf, h - tf, 0.0, tw],
+                [h - tf, h, 0.0, w],
+            ])?;
             let j = (2.0 * (w - tw / 2.0) * tf.powi(3) + (h - tf) * tw.powi(3)) / 3.0;
             Some(section(built, j, [[h, w], [0.0, w], [0.0, 0.0], [h, 0.0]]))
         }
         // flange width, height, flange thickness, web thickness; flange on +y
         ("T", &[w, h, tf, tw]) if tf < h && tw <= w => {
-            let built = build(&[[h - tf, h, -w / 2.0, w / 2.0], [0.0, h - tf, -tw / 2.0, tw / 2.0]])?;
+            let built = build(&[
+                [h - tf, h, -w / 2.0, w / 2.0],
+                [0.0, h - tf, -tw / 2.0, tw / 2.0],
+            ])?;
             let j = (w * tf.powi(3) + (h - tf / 2.0) * tw.powi(3)) / 3.0;
-            Some(section(built, j, [[h, w / 2.0], [0.0, tw / 2.0], [0.0, -tw / 2.0], [h, -w / 2.0]]))
+            Some(section(
+                built,
+                j,
+                [
+                    [h, w / 2.0],
+                    [0.0, tw / 2.0],
+                    [0.0, -tw / 2.0],
+                    [h, -w / 2.0],
+                ],
+            ))
         }
         // horizontal leg width, height, horizontal leg thickness, vertical leg thickness
         ("L", &[w, h, t1, t2]) if t1 < h && t2 <= w => {
@@ -164,43 +205,61 @@ mod tests {
     #[test]
     fn closed_form_values() {
         let pi = std::f64::consts::PI;
-        let Some(bar) = section_properties("BAR", &[2.0, 6.0]) else { return assert!(false) };
+        let Some(bar) = section_properties("BAR", &[2.0, 6.0]) else {
+            panic!("no BAR section");
+        };
         near(bar.area, 12.0);
         near(bar.i1, 2.0 * 216.0 / 12.0);
         near(bar.i2, 6.0 * 8.0 / 12.0);
         near(bar.stress_points[0][0], 3.0);
         near(bar.stress_points[0][1], 1.0);
-        let Some(square) = section_properties("BAR", &[1.0, 1.0]) else { return assert!(false) };
+        let Some(square) = section_properties("BAR", &[1.0, 1.0]) else {
+            panic!("no BAR section");
+        };
         assert!((square.j - 0.1406).abs() < 5e-4);
 
-        let Some(rod) = section_properties("ROD", &[2.0]) else { return assert!(false) };
+        let Some(rod) = section_properties("ROD", &[2.0]) else {
+            panic!("no ROD section");
+        };
         near(rod.area, 4.0 * pi);
         near(rod.i1, 4.0 * pi);
         near(rod.j, 8.0 * pi);
 
-        let Some(tube) = section_properties("TUBE", &[2.0, 1.0]) else { return assert!(false) };
+        let Some(tube) = section_properties("TUBE", &[2.0, 1.0]) else {
+            panic!("no TUBE section");
+        };
         near(tube.area, 3.0 * pi);
         near(tube.j, 15.0 * pi / 2.0);
 
-        let Some(boxed) = section_properties("BOX", &[10.0, 20.0, 1.0, 1.0]) else { return assert!(false) };
+        let Some(boxed) = section_properties("BOX", &[10.0, 20.0, 1.0, 1.0]) else {
+            panic!("no BOX section");
+        };
         near(boxed.area, 200.0 - 144.0);
         near(boxed.i1, (10.0 * 8000.0 - 8.0 * 5832.0) / 12.0);
         near(boxed.i2, (20.0 * 1000.0 - 18.0 * 512.0) / 12.0);
 
-        let Some(i) = section_properties("I", &[20.0, 10.0, 10.0, 1.0, 2.0, 2.0]) else { return assert!(false) };
+        let Some(i) = section_properties("I", &[20.0, 10.0, 10.0, 1.0, 2.0, 2.0]) else {
+            panic!("no I section");
+        };
         near(i.area, 56.0);
         near(i.i1, (10.0 * 8000.0 - 9.0 * 4096.0) / 12.0);
         near(i.i2, (2.0 * 2.0 * 1000.0 + 16.0) / 12.0);
 
-        let Some(c) = section_properties("CHAN", &[10.0, 20.0, 1.0, 2.0]) else { return assert!(false) };
+        let Some(c) = section_properties("CHAN", &[10.0, 20.0, 1.0, 2.0]) else {
+            panic!("no CHAN section");
+        };
         near(c.area, 56.0);
         near(c.i1, (10.0 * 8000.0 - 9.0 * 4096.0) / 12.0);
 
-        let Some(t) = section_properties("T", &[10.0, 12.0, 2.0, 2.0]) else { return assert!(false) };
+        let Some(t) = section_properties("T", &[10.0, 12.0, 2.0, 2.0]) else {
+            panic!("no T section");
+        };
         near(t.area, 40.0);
         near(t.i2, (2.0 * 1000.0 + 10.0 * 8.0) / 12.0);
 
-        let Some(l) = section_properties("L", &[10.0, 10.0, 1.0, 1.0]) else { return assert!(false) };
+        let Some(l) = section_properties("L", &[10.0, 10.0, 1.0, 1.0]) else {
+            panic!("no L section");
+        };
         near(l.area, 19.0);
         near(l.i1, l.i2);
         assert!(l.i12 < 0.0);

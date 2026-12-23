@@ -17,7 +17,10 @@ fn parse_line(r: Result<Imported, Error>) -> (usize, String) {
 
 #[test]
 fn text_of_another_solver_is_left_out_and_named() {
-    let kept = |dialect, text: &str| Passthrough { dialect, text: text.into() };
+    let kept = |dialect, text: &str| Passthrough {
+        dialect,
+        text: text.into(),
+    };
     let mut model = read_bdf("GRID,1,,0.,0.,0.\n").unwrap().model;
     model.passthrough = vec![
         kept(Dialect::CalculiX, "*AMPLITUDE, NAME=Z\n0., 1."),
@@ -44,20 +47,43 @@ fn text_of_another_solver_is_left_out_and_named() {
         solution: Default::default(),
     };
     let w = write_bdf_with_warnings(&model, Some(&analysis), &Options::default()).unwrap();
-    assert!(!w.text.lines().any(|l| l.starts_with('*')) && !w.text.contains("U, RF") && !w.text.contains("CDIS"), "{}", w.text);
+    assert!(
+        !w.text.lines().any(|l| l.starts_with('*'))
+            && !w.text.contains("U, RF")
+            && !w.text.contains("CDIS"),
+        "{}",
+        w.text
+    );
     assert!(w.text.contains("AELIST,1,2"));
-    let warning = w.warnings.iter().find(|w| w.contains("another solver")).unwrap();
-    for name in ["*AMPLITUDE (1)", "*CONTACT PRINT (1)", "*TIME POINTS (1)", "*NODE PRINT (1)"] {
+    let warning = w
+        .warnings
+        .iter()
+        .find(|w| w.contains("another solver"))
+        .unwrap();
+    for name in [
+        "*AMPLITUDE (1)",
+        "*CONTACT PRINT (1)",
+        "*TIME POINTS (1)",
+        "*NODE PRINT (1)",
+    ] {
         assert!(warning.contains(name), "{warning}");
     }
     read_bdf(&w.text).unwrap();
 
     // The user's own Nastran lines still go out.
-    let own = Analysis { solver: "mystran".into(), extra_lines: extra[4..].iter().map(|s| s.to_string()).collect(), ..analysis };
+    let own = Analysis {
+        solver: "mystran".into(),
+        extra_lines: extra[4..].iter().map(|s| s.to_string()).collect(),
+        ..analysis
+    };
     model.passthrough.clear();
     let w = write_bdf_with_warnings(&model, Some(&own), &Options::default()).unwrap();
     assert!(w.text.contains("PARAM,MyFlag,Keep") && w.text.contains("$ user note"));
-    assert!(!w.warnings.iter().any(|w| w.contains("another solver")), "{:?}", w.warnings);
+    assert!(
+        !w.warnings.iter().any(|w| w.contains("another solver")),
+        "{:?}",
+        w.warnings
+    );
 }
 
 /// A scratch folder holding `deck/` and a file outside it.
@@ -87,7 +113,11 @@ fn includes_stay_inside_the_deck_folder() {
     let mut targets: Vec<String> = targets.iter().map(|s| s.to_string()).collect();
     targets.push(root.join("outside.bdf").display().to_string());
     if cfg!(windows) {
-        targets.extend([r"Q:\a.bdf".to_string(), "NUL".into(), r"sub\com1.bdf".into()]);
+        targets.extend([
+            r"Q:\a.bdf".to_string(),
+            "NUL".into(),
+            r"sub\com1.bdf".into(),
+        ]);
     }
     for target in &targets {
         let path = deck(&root, &format!("$ x\nINCLUDE '{target}'\n"));
@@ -96,12 +126,27 @@ fn includes_stay_inside_the_deck_folder() {
         assert!(message.contains("refused"), "{target}: {message}");
     }
     let path = deck(&root, "INCLUDE '../outside.bdf'\n");
-    for includes in [IncludePolicy::Folders(vec![root.clone()]), IncludePolicy::Anywhere] {
-        let r = read_bdf_file_with(&path, &ReadOptions { includes, ..Default::default() }).unwrap();
+    for includes in [
+        IncludePolicy::Folders(vec![root.clone()]),
+        IncludePolicy::Anywhere,
+    ] {
+        let r = read_bdf_file_with(
+            &path,
+            &ReadOptions {
+                includes,
+                ..Default::default()
+            },
+        )
+        .unwrap();
         assert!(r.model.nodes.contains_key(&9));
     }
-    let nothing = ReadOptions { includes: IncludePolicy::Nothing, ..Default::default() };
-    assert!(parse_line(read_bdf_file_with(&path, &nothing)).1.contains("switched off"));
+    let nothing = ReadOptions {
+        includes: IncludePolicy::Nothing,
+        ..Default::default()
+    };
+    assert!(parse_line(read_bdf_file_with(&path, &nothing))
+        .1
+        .contains("switched off"));
     std::fs::remove_dir_all(&root).unwrap();
 }
 
@@ -117,10 +162,20 @@ fn includes_that_loop_or_nest_too_deep_are_refused() {
 
     std::fs::write(root.join("deck/sub/b.bdf"), "GRID,1,,0.,0.,0.\n").unwrap();
     assert_eq!(read_bdf_file(&path).unwrap().model.nodes.len(), 1);
-    let shallow = ReadOptions { max_include_depth: 1, ..Default::default() };
-    assert!(parse_line(read_bdf_file_with(&path, &shallow)).1.contains("nested"));
-    let small = ReadOptions { max_deck_bytes: 30, ..Default::default() };
-    assert!(parse_line(read_bdf_file_with(&path, &small)).1.contains("size limit"));
+    let shallow = ReadOptions {
+        max_include_depth: 1,
+        ..Default::default()
+    };
+    assert!(parse_line(read_bdf_file_with(&path, &shallow))
+        .1
+        .contains("nested"));
+    let small = ReadOptions {
+        max_deck_bytes: 30,
+        ..Default::default()
+    };
+    assert!(parse_line(read_bdf_file_with(&path, &small))
+        .1
+        .contains("size limit"));
     std::fs::remove_dir_all(&root).unwrap();
 }
 
@@ -136,18 +191,28 @@ fn generated_entries_are_capped() {
     ];
     for text in huge {
         let (line, message) = parse_line(read_bdf(text));
-        assert!(line > 0 && message.contains("max_generated"), "{text}: {message}");
+        assert!(
+            line > 0 && message.contains("max_generated"),
+            "{text}: {message}"
+        );
     }
     // A group comment over the limit is skipped, not fatal.
     let r = read_bdf("$ Stressfield GroupNodes 1 : 1 THRU 4000000000\nGRID,1,,0.,0.,0.\n").unwrap();
-    assert!(r.warnings.iter().any(|w| w.contains("max_generated")), "{:?}", r.warnings);
+    assert!(
+        r.warnings.iter().any(|w| w.contains("max_generated")),
+        "{:?}",
+        r.warnings
+    );
     // SPCADD copying SPCADD doubles each time.
     let mut text = String::from("SPC1,1,1,1,THRU,1000\n");
     for k in 2..60 {
         text += &format!("SPCADD,{k},{},{}\n", k - 1, k - 1);
     }
     assert!(parse_line(read_bdf(&text)).1.contains("max_generated"));
-    let small = ReadOptions { max_generated: 10, ..Default::default() };
+    let small = ReadOptions {
+        max_generated: 10,
+        ..Default::default()
+    };
     assert!(read_bdf_with("SPC1,1,1,1,THRU,10\n", &small).is_ok());
     assert!(read_bdf_with("SPC1,1,1,1,THRU,11\n", &small).is_err());
 }
@@ -160,7 +225,10 @@ fn numbers_that_overflow_when_combined_are_refused() {
         "GRAV,1,0,1.+308,10.,0.,0.\n",
     ] {
         let (line, message) = parse_line(read_bdf(text));
-        assert!(line == 1 && message.contains("overflow"), "{text}: {message}");
+        assert!(
+            line == 1 && message.contains("overflow"),
+            "{text}: {message}"
+        );
     }
 }
 
@@ -173,13 +241,28 @@ fn lone_carriage_returns_end_lines() {
 #[test]
 fn cbush_default_location_fields_import() {
     let grids = "GRID,1,,0.,0.,0.\nGRID,2,,1.,0.,0.\nPBUSH,1,K,1.,1.,1.\n";
-    for card in ["CBUSH,7,1,1,2,0.,1.,0.\n", "CBUSH,7,1,1,2,0.,1.,0.\n,0.5,-1\n", "CBUSH,7,1,1,2,0.,1.,0.\n,,,1.,2.,3.\n"] {
+    for card in [
+        "CBUSH,7,1,1,2,0.,1.,0.\n",
+        "CBUSH,7,1,1,2,0.,1.,0.\n,0.5,-1\n",
+        "CBUSH,7,1,1,2,0.,1.,0.\n,,,1.,2.,3.\n",
+    ] {
         let r = read_bdf(&format!("{grids}{card}")).unwrap();
-        assert!(r.model.elements.contains_key(&7), "{card}: {:?}", r.warnings);
+        assert!(
+            r.model.elements.contains_key(&7),
+            "{card}: {:?}",
+            r.warnings
+        );
     }
-    for card in ["CBUSH,7,1,1,2,,,,0\n", "CBUSH,7,1,1,2,0.,1.,0.\n,0.25\n", "CBUSH,7,1,1,2,0.,1.,0.\n,,0,1.,0.,0.\n"] {
+    for card in [
+        "CBUSH,7,1,1,2,,,,0\n",
+        "CBUSH,7,1,1,2,0.,1.,0.\n,0.25\n",
+        "CBUSH,7,1,1,2,0.,1.,0.\n,,0,1.,0.,0.\n",
+    ] {
         let r = read_bdf(&format!("{grids}{card}")).unwrap();
-        assert!(!r.model.elements.contains_key(&7) && r.model.passthrough.len() == 1, "{card}");
+        assert!(
+            !r.model.elements.contains_key(&7) && r.model.passthrough.len() == 1,
+            "{card}"
+        );
     }
 }
 
@@ -210,7 +293,10 @@ fn fixtures(dir: &Path, out: &mut Vec<PathBuf>) {
         let path = entry.path();
         if path.is_dir() {
             fixtures(&path, out);
-        } else if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("bdf")) {
+        } else if path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("bdf"))
+        {
             out.push(path);
         }
     }
@@ -221,14 +307,21 @@ fn fixtures(dir: &Path, out: &mut Vec<PathBuf>) {
 #[test]
 fn every_fixture_round_trips_in_every_dialect() {
     let mut found = Vec::new();
-    fixtures(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures"), &mut found);
+    fixtures(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures"),
+        &mut found,
+    );
     assert!(!found.is_empty());
     for path in found {
         let first = read_bdf_file(&path).unwrap().model;
         for flavor in [Flavor::Mystran, Flavor::Nastran95, Flavor::Msc] {
             for field in [FieldFormat::Small, FieldFormat::Large, FieldFormat::Free] {
                 println!("{} {flavor:?} {field:?}", path.display());
-                let opts = Options { field, flavor, ..Default::default() };
+                let opts = Options {
+                    field,
+                    flavor,
+                    ..Default::default()
+                };
                 let write = |m: &Model| write_bdf(m, m.analyses.get(&1), &opts).unwrap();
                 let once = read_bdf(&write(&first)).unwrap().model;
                 if flavor == Flavor::Mystran {

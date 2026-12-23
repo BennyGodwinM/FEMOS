@@ -1,12 +1,16 @@
 //! Against the real MYSTRAN 19.0.0 outputs under `fixtures/`.
 
-use sf_f06::{eigenvalues, grid_point_weight, job_status, plane_von_mises, read_f06, read_f06_file, solid_von_mises};
+use sf_f06::{
+    eigenvalues, grid_point_weight, job_status, plane_von_mises, read_f06, read_f06_file,
+    solid_von_mises,
+};
 use sf_model::results::names;
 use sf_model::{Location, Quantity, ResultKind, ResultSet, Results};
 use std::path::PathBuf;
 
 fn path(case: &str, stem: &str, ext: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../fixtures/{case}/mystran/{stem}.{ext}"))
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("../../fixtures/{case}/mystran/{stem}.{ext}"))
 }
 
 fn load(case: &str, stem: &str) -> (Results, Vec<String>) {
@@ -15,7 +19,10 @@ fn load(case: &str, stem: &str) -> (Results, Vec<String>) {
 
 #[track_caller]
 fn at(set: &ResultSet, name: &str, id: u32) -> f64 {
-    set.vector(name).unwrap_or_else(|| panic!("no vector {name}")).get(id).unwrap_or_else(|| panic!("no id {id} in {name}"))
+    set.vector(name)
+        .unwrap_or_else(|| panic!("no vector {name}"))
+        .get(id)
+        .unwrap_or_else(|| panic!("no id {id} in {name}"))
 }
 
 #[track_caller]
@@ -42,17 +49,67 @@ const QUANTITIES: [Quantity; 9] = [
 
 /// (case, stem, result sets, vectors in each set)
 const EXPECTED: &[(&str, &str, usize, Counts)] = &[
-    ("beam_cantilever", "beam_cantilever", 1, [4, 4, 4, 4, 4, 4, 13, 3, 5]),
-    ("beam_cantilever", "beam_cantilever_modes", 6, [4, 4, 4, 4, 0, 0, 13, 3, 5]),
-    ("plate_cantilever", "plate_cantilever_static", 1, [4, 4, 4, 4, 4, 4, 12, 5, 3]),
-    ("plate_cantilever", "plate_cantilever_modes", 6, [4, 4, 4, 4, 0, 0, 12, 5, 3]),
-    ("plate_cantilever", "plate_cantilever_buckling", 4, [4, 4, 4, 4, 0, 0, 12, 5, 3]),
-    ("plate_pressure", "plate_pressure", 1, [4, 4, 4, 4, 4, 4, 12, 5, 3]),
-    ("plate_pressure", "plate_pressure_modes", 6, [4, 4, 4, 4, 0, 0, 12, 5, 3]),
+    (
+        "beam_cantilever",
+        "beam_cantilever",
+        1,
+        [4, 4, 4, 4, 4, 4, 13, 3, 5],
+    ),
+    (
+        "beam_cantilever",
+        "beam_cantilever_modes",
+        6,
+        [4, 4, 4, 4, 0, 0, 13, 3, 5],
+    ),
+    (
+        "plate_cantilever",
+        "plate_cantilever_static",
+        1,
+        [4, 4, 4, 4, 4, 4, 12, 5, 3],
+    ),
+    (
+        "plate_cantilever",
+        "plate_cantilever_modes",
+        6,
+        [4, 4, 4, 4, 0, 0, 12, 5, 3],
+    ),
+    (
+        "plate_cantilever",
+        "plate_cantilever_buckling",
+        4,
+        [4, 4, 4, 4, 0, 0, 12, 5, 3],
+    ),
+    (
+        "plate_pressure",
+        "plate_pressure",
+        1,
+        [4, 4, 4, 4, 4, 4, 12, 5, 3],
+    ),
+    (
+        "plate_pressure",
+        "plate_pressure_modes",
+        6,
+        [4, 4, 4, 4, 0, 0, 12, 5, 3],
+    ),
     ("solid_block", "solid_block", 1, [4, 4, 4, 4, 4, 4, 7, 0, 0]),
-    ("solid_block", "solid_block_modes", 6, [4, 4, 4, 4, 0, 0, 7, 0, 0]),
-    ("solid_block_tet", "solid_block_tet", 1, [4, 4, 4, 4, 4, 4, 7, 0, 0]),
-    ("solid_block_tet", "solid_block_tet_modes", 6, [4, 4, 4, 4, 0, 0, 7, 0, 0]),
+    (
+        "solid_block",
+        "solid_block_modes",
+        6,
+        [4, 4, 4, 4, 0, 0, 7, 0, 0],
+    ),
+    (
+        "solid_block_tet",
+        "solid_block_tet",
+        1,
+        [4, 4, 4, 4, 4, 4, 7, 0, 0],
+    ),
+    (
+        "solid_block_tet",
+        "solid_block_tet_modes",
+        6,
+        [4, 4, 4, 4, 0, 0, 7, 0, 0],
+    ),
     ("mixed", "mixed_static", 1, [4, 4, 4, 4, 4, 4, 28, 10, 9]),
     ("mixed", "mixed_modes", 6, [4, 4, 4, 4, 0, 0, 28, 10, 9]),
 ];
@@ -63,18 +120,28 @@ fn every_fixture_reads_completely() {
         let (results, warnings) = load(case, stem);
         assert_eq!(results.sets.len(), sets, "{stem}");
         for set in &results.sets {
-            let got: Vec<usize> = QUANTITIES.iter().map(|q| set.vectors.iter().filter(|v| v.quantity == *q).count()).collect();
+            let got: Vec<usize> = QUANTITIES
+                .iter()
+                .map(|q| set.vectors.iter().filter(|v| v.quantity == *q).count())
+                .collect();
             assert_eq!(got, counts, "{stem} {}", set.title);
             assert_eq!(set.vectors.len(), counts.iter().sum::<usize>(), "{stem}");
             for v in &set.vectors {
                 assert_eq!(v.ids.len(), v.values.len());
-                assert!(!v.ids.is_empty() && v.ids.windows(2).all(|w| w[0] < w[1]), "{stem} {}", v.name);
+                assert!(
+                    !v.ids.is_empty() && v.ids.windows(2).all(|w| w[0] < w[1]),
+                    "{stem} {}",
+                    v.name
+                );
                 assert!(v.values.iter().all(|x| x.is_finite()), "{stem} {}", v.name);
             }
         }
         // Only the force balance table and corner rows may be left out.
         assert!(
-            warnings.iter().all(|w| w == "Skipped table: GRID POINT FORCE BALANCE" || w.contains("corner / grid-point rows")),
+            warnings
+                .iter()
+                .all(|w| w == "Skipped table: GRID POINT FORCE BALANCE"
+                    || w.contains("corner / grid-point rows")),
             "{stem}: {warnings:?}"
         );
     }
@@ -96,11 +163,22 @@ fn every_fixture_run_succeeded() {
 
 #[test]
 fn warnings_are_collected_with_their_text() {
-    let stdout = std::fs::read_to_string(path("plate_cantilever", "plate_cantilever_buckling", "stdout.txt")).unwrap();
-    let f06 = std::fs::read_to_string(path("plate_cantilever", "plate_cantilever_buckling", "F06")).unwrap();
+    let stdout = std::fs::read_to_string(path(
+        "plate_cantilever",
+        "plate_cantilever_buckling",
+        "stdout.txt",
+    ))
+    .unwrap();
+    let f06 = std::fs::read_to_string(path("plate_cantilever", "plate_cantilever_buckling", "F06"))
+        .unwrap();
     let status = job_status(&stdout, Some(&f06));
-    assert!(status.warnings.iter().any(|w| w.starts_with("WARNING: CANNOT CALCULATE EPSILON ERROR ESTIMATE")
-        && w.contains("CANNOT BE INVERTED")), "{:?}", status.warnings);
+    assert!(
+        status.warnings.iter().any(|w| w
+            .starts_with("WARNING: CANNOT CALCULATE EPSILON ERROR ESTIMATE")
+            && w.contains("CANNOT BE INVERTED")),
+        "{:?}",
+        status.warnings
+    );
 }
 
 /// Text as MYSTRAN 19.0.0 printed it for a CBAR with a missing property.
@@ -144,10 +222,18 @@ fn plate_cantilever() {
 
     let (r, _) = load("plate_cantilever", "plate_cantilever_modes");
     match r.sets[0].kind {
-        ResultKind::Mode { index, frequency_hz, eigenvalue } => {
+        ResultKind::Mode {
+            index,
+            frequency_hz,
+            eigenvalue,
+        } => {
             assert_eq!(index, 1);
             close(frequency_hz, 42.109, 5e-4);
-            close(eigenvalue.sqrt() / std::f64::consts::TAU, frequency_hz, 1e-4);
+            close(
+                eigenvalue.sqrt() / std::f64::consts::TAU,
+                frequency_hz,
+                1e-4,
+            );
         }
         ref k => panic!("{k:?}"),
     }
@@ -155,7 +241,10 @@ fn plate_cantilever() {
 
     let (r, _) = load("plate_cantilever", "plate_cantilever_buckling");
     assert_eq!(r.sets[0].kind, ResultKind::Static);
-    assert_eq!((r.sets[1].subcase, r.sets[1].title.as_str()), (2, "Buckling 1, factor 350.87"));
+    assert_eq!(
+        (r.sets[1].subcase, r.sets[1].title.as_str()),
+        (2, "Buckling 1, factor 350.87")
+    );
     match r.sets[1].kind {
         ResultKind::Buckling { index, factor } => {
             assert_eq!(index, 1);
@@ -173,10 +262,26 @@ fn plate_pressure() {
     close(at(s, names::T3, 41), -0.436151, 5e-7);
     close(at(s, names::R2, 41), 4.244200e-6, 1e-12);
     // Late rows of the quad and triangle tables.
-    close(at(s, &names::plate("Bot", names::X_NORMAL_STRESS), 40), 9.07286, 5e-6);
-    close(at(s, &names::plate("Top", names::MINOR_PRINCIPAL_STRESS), 40), -11.0642, 5e-5);
-    close(at(s, &names::plate("Bot", names::VON_MISES_STRESS), 17), 17.3979, 5e-5);
-    close(at(s, &names::plate("Top", names::XY_SHEAR_STRESS), 17), -4.14226, 5e-6);
+    close(
+        at(s, &names::plate("Bot", names::X_NORMAL_STRESS), 40),
+        9.07286,
+        5e-6,
+    );
+    close(
+        at(s, &names::plate("Top", names::MINOR_PRINCIPAL_STRESS), 40),
+        -11.0642,
+        5e-5,
+    );
+    close(
+        at(s, &names::plate("Bot", names::VON_MISES_STRESS), 17),
+        17.3979,
+        5e-5,
+    );
+    close(
+        at(s, &names::plate("Top", names::XY_SHEAR_STRESS), 17),
+        -4.14226,
+        5e-6,
+    );
 
     let (r, _) = load("plate_pressure", "plate_pressure_modes");
     match r.sets[0].kind {
@@ -189,15 +294,31 @@ fn plate_pressure() {
 fn solids() {
     let (r, w) = load("solid_block", "solid_block");
     close(at(&r.sets[0], names::T3, 55), -0.011547, 5e-7);
-    close(at(&r.sets[0], &names::solid(names::X_NORMAL_STRESS), 1), -3.474653, 5e-7);
-    close(at(&r.sets[0], &names::solid(names::VON_MISES_STRESS), 1), 2.879746, 5e-7);
+    close(
+        at(&r.sets[0], &names::solid(names::X_NORMAL_STRESS), 1),
+        -3.474653,
+        5e-7,
+    );
+    close(
+        at(&r.sets[0], &names::solid(names::VON_MISES_STRESS), 1),
+        2.879746,
+        5e-7,
+    );
     assert!(w.iter().any(|w| w.starts_with("320 corner")));
 
     let (r, _) = load("solid_block_tet", "solid_block_tet");
     let s = &r.sets[0];
     close(at(s, names::T3, 55), -0.012004, 5e-7);
-    close(at(s, &names::solid(names::ZX_SHEAR_STRESS), 200), -0.2453143, 5e-8);
-    close(at(s, &names::solid(names::VON_MISES_STRESS), 200), 1.345505, 5e-7);
+    close(
+        at(s, &names::solid(names::ZX_SHEAR_STRESS), 200),
+        -0.2453143,
+        5e-8,
+    );
+    close(
+        at(s, &names::solid(names::VON_MISES_STRESS), 200),
+        1.345505,
+        5e-7,
+    );
 }
 
 #[test]
@@ -224,11 +345,16 @@ fn shell_von_mises_matches_the_printed_value() {
     for &(case, stem, ..) in EXPECTED {
         for set in &load(case, stem).0.sets {
             for face in ["Bot", "Top"] {
-                let Some(vm) = set.vector(&names::plate(face, names::VON_MISES_STRESS)) else { continue };
+                let Some(vm) = set.vector(&names::plate(face, names::VON_MISES_STRESS)) else {
+                    continue;
+                };
                 for (&id, &printed) in vm.ids.iter().zip(&vm.values) {
                     let c = |w| at(set, &names::plate(face, w), id);
-                    let computed =
-                        plane_von_mises(c(names::X_NORMAL_STRESS), c(names::Y_NORMAL_STRESS), c(names::XY_SHEAR_STRESS));
+                    let computed = plane_von_mises(
+                        c(names::X_NORMAL_STRESS),
+                        c(names::Y_NORMAL_STRESS),
+                        c(names::XY_SHEAR_STRESS),
+                    );
                     close(computed, printed, 1e-4 * printed.abs() + 1e-12);
                     checked += 1;
                 }

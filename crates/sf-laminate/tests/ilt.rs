@@ -17,7 +17,13 @@ fn cases() -> Vec<CurvedBeam> {
     let mut v = Vec::new();
     for t in [0.1, 0.5, 2.0, 6.0] {
         for ratio in [0.25, 1.0, 1.0 + 1e-4, 4.0, 14.0, 40.0] {
-            v.push(CurvedBeam::bending(5.0, 5.0 + 5.0 * t / 2.0, 10_000.0 * ratio, 10_000.0, 120.0));
+            v.push(CurvedBeam::bending(
+                5.0,
+                5.0 + 5.0 * t / 2.0,
+                10_000.0 * ratio,
+                10_000.0,
+                120.0,
+            ));
         }
     }
     v
@@ -101,7 +107,10 @@ fn timoshenko_bending(a: f64, b: f64, m: f64, r: f64) -> (f64, f64) {
     let n = (b * b - a * a).powi(2) - 4.0 * a * a * b * b * l * l;
     let q = a * a * b * b / (r * r) * l;
     let rest = b * b * (r / b).ln() + a * a * (a / r).ln();
-    (-4.0 * m / n * (q + rest), -4.0 * m / n * (-q + rest + b * b - a * a))
+    (
+        -4.0 * m / n * (q + rest),
+        -4.0 * m / n * (-q + rest + b * b - a * a),
+    )
 }
 
 #[test]
@@ -119,7 +128,10 @@ fn isotropic_limit_is_the_lame_timoshenko_solution() {
             near(s.sigma_theta, st, 1e-3 * st.abs().max(iso.max_sigma_r));
         }
     }
-    assert!(iso.at(a).sigma_theta > 0.0, "opening moment: inner face in tension");
+    assert!(
+        iso.at(a).sigma_theta > 0.0,
+        "opening moment: inner face in tension"
+    );
     assert!(iso.max_sigma_r > 0.0);
     // Location of the maximum, closed form from d(sigma_r)/dr = 0.
     let want = (2.0 * a * a * b * b * (b / a).ln() / (b * b - a * a)).sqrt();
@@ -149,19 +161,33 @@ fn orthotropic_hand_value_and_maximum_location() {
 fn thin_section_approximation() {
     let ri = 10.0;
     let diff = |t_over_ri: f64, ratio: f64| {
-        let s = curved_beam(&CurvedBeam::bending(ri, ri * (1.0 + t_over_ri), ratio * 1000.0, 1000.0, 100.0)).unwrap();
+        let s = curved_beam(&CurvedBeam::bending(
+            ri,
+            ri * (1.0 + t_over_ri),
+            ratio * 1000.0,
+            1000.0,
+            100.0,
+        ))
+        .unwrap();
         (s.max_sigma_r - s.thin_section_sigma_r) / s.thin_section_sigma_r * 100.0
     };
     for ratio in [1.0, 14.0] {
         for t in [0.01, 0.1, 0.5] {
-            println!("E_theta/E_r = {ratio}, t/Ri = {t}: exact - approx = {:+.4} %", diff(t, ratio));
+            println!(
+                "E_theta/E_r = {ratio}, t/Ri = {t}: exact - approx = {:+.4} %",
+                diff(t, ratio)
+            );
         }
     }
     assert!(diff(0.01, 1.0).abs() < 0.05);
     assert!(diff(0.01, 14.0).abs() < 0.2);
     assert!(diff(0.1, 1.0).abs() < 1.0 && diff(0.1, 14.0).abs() < 3.0);
     assert!(diff(0.5, 1.0).abs() < 5.0 && diff(0.5, 14.0).abs() < 15.0);
-    close(thin_section_ilt(9.0, 16.0, 100.0).unwrap(), 300.0 / (2.0 * 7.0 * 12.0), 1e-15);
+    close(
+        thin_section_ilt(9.0, 16.0, 100.0).unwrap(),
+        300.0 / (2.0 * 7.0 * 12.0),
+        1e-15,
+    );
 }
 
 /// Timoshenko and Goodier, art. 33 (curved bar bent by a force at the end):
@@ -201,16 +227,29 @@ fn interaction_and_corner_check() {
     (x.m, x.n, x.factor_of_safety, x.knockdown) = (1.0, 3.0, 1.5, 0.5);
     let r = interlaminar_interaction(10.0, 30.0, &x).unwrap();
     let f = r.strength_ratio;
-    near((f * 10.0 / 20.0) + (f * 30.0 / 40.0_f64).powi(3), 1.0, 1e-12);
+    near(
+        (f * 10.0 / 20.0) + (f * 30.0 / 40.0_f64).powi(3),
+        1.0,
+        1e-12,
+    );
     close(r.margin, f / 1.5 - 1.0, 1e-12);
-    assert!(interlaminar_interaction(0.0, 0.0, &al).unwrap().margin.is_infinite());
+    assert!(interlaminar_interaction(0.0, 0.0, &al)
+        .unwrap()
+        .margin
+        .is_infinite());
 
-    let c = check_corner(&loaded(CurvedBeam::bending(5.0, 8.0, 60_000.0, 10_000.0, 150.0)), &al).unwrap();
+    let c = check_corner(
+        &loaded(CurvedBeam::bending(5.0, 8.0, 60_000.0, 10_000.0, 150.0)),
+        &al,
+    )
+    .unwrap();
     let s = c.solution;
     for i in 0..=100 {
         let p = s.at(5.0 + 3.0 * i as f64 / 100.0);
         assert!(p.sigma_r <= s.max_sigma_r + 1e-9 && p.tau_r_theta.abs() <= s.max_tau + 1e-9);
-        let v = interlaminar_interaction(p.sigma_r, p.tau_r_theta, &al).unwrap().interaction;
+        let v = interlaminar_interaction(p.sigma_r, p.tau_r_theta, &al)
+            .unwrap()
+            .interaction;
         assert!(v <= c.at_critical.interaction + 1e-9);
     }
 }

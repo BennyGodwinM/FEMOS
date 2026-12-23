@@ -5,10 +5,17 @@ use sf_model::{Analysis, Model, SolutionOptions};
 #[test]
 fn a_file_without_solution_choices_loads_with_the_defaults() {
     let mut model = Model::default();
-    let mut analysis = Analysis { id: 1, solver: "calculix".into(), ..Analysis::default() };
+    let mut analysis = Analysis {
+        id: 1,
+        solver: "calculix".into(),
+        ..Analysis::default()
+    };
     analysis.solution.threads = Some(4);
     model.analyses.insert(1, analysis);
-    let path = std::env::temp_dir().join(format!("stressfield-solution-compat-{}.sfm", std::process::id()));
+    let path = std::env::temp_dir().join(format!(
+        "stressfield-solution-compat-{}.sfm",
+        std::process::id()
+    ));
     sf_model::io::save(&model, &path).unwrap();
     assert_eq!(sf_model::io::load(&path).unwrap(), model);
 

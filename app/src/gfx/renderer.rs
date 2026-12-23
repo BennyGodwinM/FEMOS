@@ -207,7 +207,12 @@ struct Program {
 }
 
 impl Program {
-    unsafe fn new(gl: &glow::Context, vs: &str, fs: &str, attributes: &[&str]) -> Result<Program, String> {
+    unsafe fn new(
+        gl: &glow::Context,
+        vs: &str,
+        fs: &str,
+        attributes: &[&str],
+    ) -> Result<Program, String> {
         let version = ShaderVersion::get(gl);
         if matches!(version, ShaderVersion::Gl120 | ShaderVersion::Es100) {
             return Err("the graphics driver is too old (GLSL 1.40 or later is needed)".into());
@@ -217,7 +222,10 @@ impl Program {
         let fs_head = "precision highp float;\n#define IN in\n#define TEX texture\nout vec4 frag_out;\n#define FRAG frag_out\n";
         let program = gl.create_program()?;
         let mut shaders = Vec::new();
-        for (kind, extra, body) in [(glow::VERTEX_SHADER, vs_head, vs), (glow::FRAGMENT_SHADER, fs_head, fs)] {
+        for (kind, extra, body) in [
+            (glow::VERTEX_SHADER, vs_head, vs),
+            (glow::FRAGMENT_SHADER, fs_head, fs),
+        ] {
             let shader = gl.create_shader(kind)?;
             gl.shader_source(shader, &format!("{head}{extra}{body}"));
             gl.compile_shader(shader);
@@ -308,7 +316,11 @@ unsafe fn new_mesh(gl: &glow::Context, is_face: bool) -> Result<Mesh, String> {
             (3, glow::FLOAT, false, 52),
         ]
     };
-    let stride = if is_face { std::mem::size_of::<FaceVertex>() } else { std::mem::size_of::<QuadVertex>() };
+    let stride = if is_face {
+        std::mem::size_of::<FaceVertex>()
+    } else {
+        std::mem::size_of::<QuadVertex>()
+    };
     for (i, &(n, ty, normalised, offset)) in layout.iter().enumerate() {
         gl.enable_vertex_attrib_array(i as u32);
         gl.vertex_attrib_pointer_f32(i as u32, n, ty, normalised, stride as i32, offset);
@@ -405,21 +417,44 @@ unsafe fn bytes<T: Copy>(v: &[T]) -> &[u8] {
 
 impl Resources {
     unsafe fn new(gl: &glow::Context) -> Result<Resources, String> {
-        let face = Program::new(gl, FACE_VS, FACE_FS, &["a_pos", "a_normal", "a_color", "a_scalar", "a_delta"])?;
+        let face = Program::new(
+            gl,
+            FACE_VS,
+            FACE_FS,
+            &["a_pos", "a_normal", "a_color", "a_scalar", "a_delta"],
+        )?;
         let quad = Program::new(
             gl,
             QUAD_VS,
             QUAD_FS,
-            &["a_pos", "a_other", "a_side", "a_color", "a_scalar", "a_delta", "a_other_delta"],
+            &[
+                "a_pos",
+                "a_other",
+                "a_side",
+                "a_color",
+                "a_scalar",
+                "a_delta",
+                "a_other_delta",
+            ],
         )?;
         let mut picks = Vec::with_capacity(SLOTS - SCENE_SLOTS);
         for slot in SCENE_SLOTS..SLOTS {
             picks.push(new_mesh(gl, slot == Slot::PickFaces as usize)?);
         }
-        Ok(Resources { face, quad, scenes: Vec::new(), picks })
+        Ok(Resources {
+            face,
+            quad,
+            scenes: Vec::new(),
+            picks,
+        })
     }
 
-    unsafe fn upload_scene(&mut self, gl: &glow::Context, index: usize, b: &Built) -> Result<(), String> {
+    unsafe fn upload_scene(
+        &mut self,
+        gl: &glow::Context,
+        index: usize,
+        b: &Built,
+    ) -> Result<(), String> {
         if self.scenes.len() <= index {
             self.scenes.resize_with(index + 1, || None);
         }
@@ -440,7 +475,15 @@ impl Resources {
     /// Draws a wide-line or point buffer, optionally first showing what faces
     /// hide at reduced opacity.
     #[allow(clippy::too_many_arguments)]
-    unsafe fn quads(&self, gl: &glow::Context, f: &Frame, mesh: &Mesh, size: f32, point: bool, show_hidden: bool) {
+    unsafe fn quads(
+        &self,
+        gl: &glow::Context,
+        f: &Frame,
+        mesh: &Mesh,
+        size: f32,
+        point: bool,
+        show_hidden: bool,
+    ) {
         let size = size * f.ppp;
         let q = &self.quad;
         q.float(gl, "u_size", size);
@@ -459,7 +502,9 @@ impl Resources {
     }
 
     unsafe fn paint(&self, gl: &glow::Context, f: &Frame, size: (f32, f32)) {
-        let Some(Some(scene)) = self.scenes.get(f.scene) else { return };
+        let Some(Some(scene)) = self.scenes.get(f.scene) else {
+            return;
+        };
         let mesh = |slot: Slot| &scene.meshes[slot as usize];
         let pick = |slot: Slot| &self.picks[slot as usize - SCENE_SLOTS];
         gl.enable(glow::DEPTH_TEST);
@@ -604,9 +649,15 @@ impl Renderer {
     }
 
     /// The paint callback drawing this view into `rect`.
-    pub fn callback(&self, ctx: eframe::egui::Context, rect: eframe::egui::Rect, frame: Frame) -> eframe::egui::PaintCallback {
+    pub fn callback(
+        &self,
+        ctx: eframe::egui::Context,
+        rect: eframe::egui::Rect,
+        frame: Frame,
+    ) -> eframe::egui::PaintCallback {
         let state = self.state.clone();
-        let paint = move |info: eframe::egui::PaintCallbackInfo, painter: &eframe::egui_glow::Painter| {
+        let paint = move |info: eframe::egui::PaintCallbackInfo,
+                          painter: &eframe::egui_glow::Painter| {
             let gl = painter.gl();
             let Ok(mut s) = state.lock() else { return };
             if s.failed.is_some() {
@@ -616,65 +667,79 @@ impl Renderer {
             // costs the 3D view and not the program. The lock is held outside
             // the catch, so it is not poisoned and the message can be read.
             let drawn = crate::crash::contain(|| {
-            // SAFETY: called by egui with its GL context current; only objects
-            // made here are used, and the state egui relies on is put back.
-            unsafe {
-                if let Ok(mut trash) = TRASH.lock() {
-                    for r in trash.drain(..) {
-                        r.destroy(gl);
+                // SAFETY: called by egui with its GL context current; only objects
+                // made here are used, and the state egui relies on is put back.
+                unsafe {
+                    if let Ok(mut trash) = TRASH.lock() {
+                        for r in trash.drain(..) {
+                            r.destroy(gl);
+                        }
                     }
-                }
-                // Errors left by others are not ours to report.
-                for _ in 0..16 {
-                    if gl.get_error() == glow::NO_ERROR {
-                        break;
+                    // Errors left by others are not ours to report.
+                    for _ in 0..16 {
+                        if gl.get_error() == glow::NO_ERROR {
+                            break;
+                        }
                     }
-                }
-                if s.resources.is_none() {
-                    match Resources::new(gl) {
-                        Ok(r) => s.resources = Some(r),
-                        Err(e) => {
-                            s.failed = Some(e);
+                    if s.resources.is_none() {
+                        match Resources::new(gl) {
+                            Ok(r) => s.resources = Some(r),
+                            Err(e) => {
+                                s.failed = Some(e);
+                                ctx.request_repaint();
+                                return;
+                            }
+                        }
+                    }
+                    let State {
+                        pending,
+                        stale,
+                        highlight,
+                        resources,
+                        failed,
+                    } = &mut *s;
+                    let Some(r) = resources.as_mut() else { return };
+                    if std::mem::take(stale) {
+                        r.forget_scenes(gl);
+                    }
+                    for (index, b) in pending.drain(..) {
+                        if let Err(e) = r.upload_scene(gl, index, &b) {
+                            *failed = Some(e);
                             ctx.request_repaint();
                             return;
                         }
                     }
-                }
-                let State { pending, stale, highlight, resources, failed } = &mut *s;
-                let Some(r) = resources.as_mut() else { return };
-                if std::mem::take(stale) {
-                    r.forget_scenes(gl);
-                }
-                for (index, b) in pending.drain(..) {
-                    if let Err(e) = r.upload_scene(gl, index, &b) {
-                        *failed = Some(e);
+                    if let Some(h) = highlight.take() {
+                        fill(gl, &mut r.picks[0], &h.faces);
+                        fill(gl, &mut r.picks[1], &h.lines);
+                        fill(gl, &mut r.picks[2], &h.points);
+                    }
+                    let px = info.viewport_in_pixels();
+                    let clip = info.clip_rect_in_pixels();
+                    gl.enable(glow::SCISSOR_TEST);
+                    gl.scissor(
+                        clip.left_px,
+                        clip.from_bottom_px,
+                        clip.width_px,
+                        clip.height_px,
+                    );
+                    r.paint(gl, &frame, (px.width_px as f32, px.height_px as f32));
+                    let code = gl.get_error();
+                    if code != glow::NO_ERROR {
+                        *failed = Some(format!("OpenGL error 0x{code:04X} while drawing"));
                         ctx.request_repaint();
-                        return;
                     }
                 }
-                if let Some(h) = highlight.take() {
-                    fill(gl, &mut r.picks[0], &h.faces);
-                    fill(gl, &mut r.picks[1], &h.lines);
-                    fill(gl, &mut r.picks[2], &h.points);
-                }
-                let px = info.viewport_in_pixels();
-                let clip = info.clip_rect_in_pixels();
-                gl.enable(glow::SCISSOR_TEST);
-                gl.scissor(clip.left_px, clip.from_bottom_px, clip.width_px, clip.height_px);
-                r.paint(gl, &frame, (px.width_px as f32, px.height_px as f32));
-                let code = gl.get_error();
-                if code != glow::NO_ERROR {
-                    *failed = Some(format!("OpenGL error 0x{code:04X} while drawing"));
-                    ctx.request_repaint();
-                }
-            }
             });
             if let Err(why) = drawn {
                 s.failed = Some(format!("internal error while drawing: {why}"));
                 ctx.request_repaint();
             }
         };
-        eframe::egui::PaintCallback { rect, callback: Arc::new(eframe::egui_glow::CallbackFn::new(paint)) }
+        eframe::egui::PaintCallback {
+            rect,
+            callback: Arc::new(eframe::egui_glow::CallbackFn::new(paint)),
+        }
     }
 }
 
@@ -684,6 +749,12 @@ mod tests {
 
     #[test]
     fn vertex_layouts_have_no_padding() {
-        assert_eq!((std::mem::size_of::<FaceVertex>(), std::mem::size_of::<QuadVertex>()), (44, 64));
+        assert_eq!(
+            (
+                std::mem::size_of::<FaceVertex>(),
+                std::mem::size_of::<QuadVertex>()
+            ),
+            (44, 64)
+        );
     }
 }

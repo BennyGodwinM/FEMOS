@@ -20,8 +20,16 @@ pub type Reply = (Box<Document>, Result<Value, String>);
 pub enum Message {
     Line(Level, String),
     /// A function the application has to carry out, with the script's document.
-    App { doc: Box<Document>, name: String, args: Vec<Value> },
-    Done { doc: Box<Document>, replaced: bool, result: Result<(), sf_script::ScriptError> },
+    App {
+        doc: Box<Document>,
+        name: String,
+        args: Vec<Value>,
+    },
+    Done {
+        doc: Box<Document>,
+        replaced: bool,
+        result: Result<(), sf_script::ScriptError>,
+    },
 }
 
 /// What the script thread needs from the settings.
@@ -50,13 +58,25 @@ impl AppHost {
         replies: mpsc::Receiver<Reply>,
         stop: Arc<AtomicBool>,
     ) -> AppHost {
-        AppHost { doc, replaced: false, options, send, replies, stop, lines: 0 }
+        AppHost {
+            doc,
+            replaced: false,
+            options,
+            send,
+            replies,
+            stop,
+            lines: 0,
+        }
     }
 
     /// Lends the document to the application and waits for it back.
     fn ask(&mut self, name: &str, args: &[Value]) -> Result<Value, String> {
         let doc = std::mem::take(&mut self.doc);
-        let message = Message::App { doc, name: name.into(), args: args.to_vec() };
+        let message = Message::App {
+            doc,
+            name: name.into(),
+            args: args.to_vec(),
+        };
         if self.send.send(message).is_err() {
             return Err("the application is no longer listening".into());
         }
@@ -74,9 +94,16 @@ impl AppHost {
 
     fn entity(&self, args: &[Value]) -> Result<EntityRef, String> {
         let kind = args.first().and_then(Value::as_str).unwrap_or_default();
-        let id = args.get(1).and_then(Value::as_u64).and_then(|i| u32::try_from(i).ok()).ok_or("an id is needed")?;
+        let id = args
+            .get(1)
+            .and_then(Value::as_u64)
+            .and_then(|i| u32::try_from(i).ok())
+            .ok_or("an id is needed")?;
         let kind = Kind::from_key(kind).ok_or_else(|| {
-            format!("there is no kind '{kind}'; kinds are {}", Kind::ALL.map(Kind::key).join(", "))
+            format!(
+                "there is no kind '{kind}'; kinds are {}",
+                Kind::ALL.map(Kind::key).join(", ")
+            )
         })?;
         let r = EntityRef::new(kind, id);
         if entity::exists(&self.doc, r) {
@@ -141,7 +168,13 @@ impl Host for AppHost {
     }
 
     fn save_model(&mut self, path: &Path) -> Result<(), String> {
-        document::write_document(&self.doc.model, &self.doc.results, &self.doc.checks, path, self.options.backups)
+        document::write_document(
+            &self.doc.model,
+            &self.doc.results,
+            &self.doc.checks,
+            path,
+            self.options.backups,
+        )
     }
 
     fn load_model(&mut self, path: &Path) -> Result<(), String> {
@@ -176,10 +209,20 @@ impl Host for AppHost {
 
     fn app(&mut self, name: &str, args: &[Value]) -> Result<Value, String> {
         match name {
-            "commands" => Ok(Value::Array(super::app_api::command_names().into_iter().map(Value::String).collect())),
+            "commands" => Ok(Value::Array(
+                super::app_api::command_names()
+                    .into_iter()
+                    .map(Value::String)
+                    .collect(),
+            )),
             "run_analysis" => Err("running a solver from a script is not available yet".into()),
             "selection" => Ok(Value::Array(
-                self.doc.selection.items.iter().map(|r| json!({"kind": r.kind.key(), "id": r.id, "sub": r.sub})).collect(),
+                self.doc
+                    .selection
+                    .items
+                    .iter()
+                    .map(|r| json!({"kind": r.kind.key(), "id": r.id, "sub": r.sub}))
+                    .collect(),
             )),
             "select" => {
                 let r = self.entity(args)?;

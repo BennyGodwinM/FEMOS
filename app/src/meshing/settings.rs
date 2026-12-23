@@ -109,19 +109,35 @@ impl MeshSettings {
 
     pub fn rules(&self) -> IdRules {
         IdRules {
-            node: IdRule { start: self.node_start },
-            element: IdRule { start: self.element_start },
-            property: IdRule { start: self.property_start },
-            group: IdRule { start: self.group_start },
+            node: IdRule {
+                start: self.node_start,
+            },
+            element: IdRule {
+                start: self.element_start,
+            },
+            property: IdRule {
+                start: self.property_start,
+            },
+            group: IdRule {
+                start: self.group_start,
+            },
         }
     }
 
     pub fn between(&self) -> BetweenOptions {
-        BetweenOptions { rules: self.rules(), max_new: self.max_new, ..BetweenOptions::default() }
+        BetweenOptions {
+            rules: self.rules(),
+            max_new: self.max_new,
+            ..BetweenOptions::default()
+        }
     }
 
     pub fn copy(&self) -> CopyOptions {
-        CopyOptions { rules: self.rules(), max_new: self.max_new, ..CopyOptions::default() }
+        CopyOptions {
+            rules: self.rules(),
+            max_new: self.max_new,
+            ..CopyOptions::default()
+        }
     }
 
     pub fn sweep(&self) -> SweepOptions {
@@ -136,7 +152,11 @@ impl MeshSettings {
     pub fn merge(&self) -> MergeOptions {
         MergeOptions {
             tolerance: self.tolerance,
-            keep: if self.merge_keep_highest { Keep::Highest } else { Keep::Lowest },
+            keep: if self.merge_keep_highest {
+                Keep::Highest
+            } else {
+                Keep::Lowest
+            },
             same_output_cs: self.merge_same_output_cs,
             constraints: if self.merge_keep_constraints_apart {
                 ConstraintRule::KeepApart
@@ -148,7 +168,10 @@ impl MeshSettings {
     }
 
     pub fn combine(&self) -> CombineOptions {
-        CombineOptions { max_fold: self.combine_max_fold, max_angle_error: self.combine_max_angle_error }
+        CombineOptions {
+            max_fold: self.combine_max_fold,
+            max_angle_error: self.combine_max_angle_error,
+        }
     }
 
     pub fn thresholds(&self) -> Thresholds {

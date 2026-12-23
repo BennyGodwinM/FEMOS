@@ -66,7 +66,11 @@ impl ScriptSettings {
     pub fn sanitise(&mut self) {
         self.limits.sanitise();
         self.output_lines = self.output_lines.clamp(100, 1_000_000);
-        self.editor_font_size = if self.editor_font_size.is_finite() { self.editor_font_size.clamp(8.0, 30.0) } else { 12.0 };
+        self.editor_font_size = if self.editor_font_size.is_finite() {
+            self.editor_font_size.clamp(8.0, 30.0)
+        } else {
+            12.0
+        };
         self.toolbar.truncate(30);
     }
 
@@ -106,7 +110,10 @@ impl Action {
 
 /// The text of a new script.
 pub fn template() -> String {
-    format!("// stressfield-api: {}\n\nprint(`The model has ${{model.count(\"node\")}} nodes.`);\n", sf_script::api_version_text())
+    format!(
+        "// stressfield-api: {}\n\nprint(`The model has ${{model.count(\"node\")}} nodes.`);\n",
+        sf_script::api_version_text()
+    )
 }
 
 pub struct ScriptState {
@@ -160,8 +167,17 @@ impl ScriptState {
 /// Where a script run from `script` (a file, or the editor) may work.
 pub fn grants(s: &AppState, script: Option<&Path>) -> sf_script::Grants {
     let settings = &s.settings.script;
-    let folder_of = |p: &Path| std::path::absolute(p).ok().and_then(|a| a.parent().map(Path::to_path_buf));
-    let model = s.doc.path.as_deref().or(s.doc.source.as_deref()).and_then(folder_of);
+    let folder_of = |p: &Path| {
+        std::path::absolute(p)
+            .ok()
+            .and_then(|a| a.parent().map(Path::to_path_buf))
+    };
+    let model = s
+        .doc
+        .path
+        .as_deref()
+        .or(s.doc.source.as_deref())
+        .and_then(folder_of);
     let own = script.and_then(folder_of);
     let scripts = settings.scripts_dir();
     let mut folders = Vec::new();
@@ -174,11 +190,21 @@ pub fn grants(s: &AppState, script: Option<&Path>) -> sf_script::Grants {
             folders.push(f.clone());
         }
     }
-    folders.extend(settings.folders.iter().filter(|f| !f.trim().is_empty()).map(PathBuf::from));
+    folders.extend(
+        settings
+            .folders
+            .iter()
+            .filter(|f| !f.trim().is_empty())
+            .map(PathBuf::from),
+    );
     folders.extend(s.script.allow.iter().cloned());
     let mut protected: Vec<PathBuf> = s.settings_path.iter().cloned().collect();
     protected.extend(crate::settings::Settings::default_path());
-    protected.extend(std::env::current_exe().ok().map(|p| p.with_file_name(crate::settings::DEFAULTS_FILE)));
+    protected.extend(
+        std::env::current_exe()
+            .ok()
+            .map(|p| p.with_file_name(crate::settings::DEFAULTS_FILE)),
+    );
     sf_script::Grants {
         base: model.or(own).or(scripts),
         folders,
@@ -202,7 +228,9 @@ pub fn command(s: &mut AppState, action: Action) {
             Err(e) => s.log.error(e),
         },
         Action::RunChosen => {
-            let mut dialog = rfd::FileDialog::new().add_filter("Script", &[EXTENSION]).add_filter("All files", &["*"]);
+            let mut dialog = rfd::FileDialog::new()
+                .add_filter("Script", &[EXTENSION])
+                .add_filter("All files", &["*"]);
             if let Some(dir) = s.settings.script.scripts_dir() {
                 dialog = dialog.set_directory(dir);
             }
@@ -226,7 +254,10 @@ pub fn command(s: &mut AppState, action: Action) {
 pub fn read_script(path: &Path) -> Result<String, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
     String::from_utf8(bytes)
-        .map(|t| t.strip_prefix('\u{feff}').map_or_else(|| t.clone(), str::to_string))
+        .map(|t| {
+            t.strip_prefix('\u{feff}')
+                .map_or_else(|| t.clone(), str::to_string)
+        })
         .map_err(|_| format!("Cannot read {}: it is not UTF-8 text", path.display()))
 }
 
@@ -265,12 +296,20 @@ pub fn save_editor(s: &mut AppState, mut path: PathBuf) {
 
 /// The script files of the scripts folder, sorted.
 pub fn list_scripts(s: &AppState) -> Vec<PathBuf> {
-    let Some(dir) = s.settings.script.scripts_dir() else { return Vec::new() };
-    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    let Some(dir) = s.settings.script.scripts_dir() else {
+        return Vec::new();
+    };
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
     let mut out: Vec<PathBuf> = entries
         .filter_map(Result::ok)
         .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case(EXTENSION)) && p.is_file())
+        .filter(|p| {
+            p.extension()
+                .is_some_and(|x| x.eq_ignore_ascii_case(EXTENSION))
+                && p.is_file()
+        })
         .collect();
     out.sort();
     out
@@ -285,10 +324,15 @@ pub fn toolbar(ui: &mut eframe::egui::Ui, s: &AppState) -> Option<crate::command
     ui.horizontal_wrapped(|ui| {
         ui.weak("Scripts");
         for path in &s.settings.script.toolbar {
-            let name = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let name = path
+                .file_stem()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
             let button = ui.add_enabled(!s.script.running(), eframe::egui::Button::new(name));
             if button.on_hover_text(path.display().to_string()).clicked() {
-                picked = Some(crate::commands::Command::Script(Action::RunFile(path.clone())));
+                picked = Some(crate::commands::Command::Script(Action::RunFile(
+                    path.clone(),
+                )));
             }
         }
     });
@@ -330,7 +374,9 @@ impl Show {
         s.settings.layout.activate(crate::settings::Pane::Script);
         match self {
             Show::Load(p) => open_in_editor(s, p.clone()),
-            Show::Run => crate::commands::dispatch(s, crate::commands::Command::Script(Action::Run)),
+            Show::Run => {
+                crate::commands::dispatch(s, crate::commands::Command::Script(Action::Run))
+            }
             Show::Start => {
                 let was = std::mem::replace(&mut s.background, true);
                 crate::commands::dispatch(s, crate::commands::Command::Script(Action::Run));
@@ -344,7 +390,9 @@ impl Show {
                     crate::commands::dispatch(s, c);
                     s.settings.layout.activate(crate::settings::Pane::Script);
                 }
-                None => s.log.error(format!("--show: there is no script command '{name}'.")),
+                None => s
+                    .log
+                    .error(format!("--show: there is no script command '{name}'.")),
             },
             Show::Width(w) => s.settings.layout.right_width = *w,
             Show::Settings => s.script.show_settings = true,

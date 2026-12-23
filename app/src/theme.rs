@@ -1,7 +1,9 @@
 //! Colours, fonts and widget styling. Every colour comes from a [`Palette`]
 //! the user can edit in Preferences.
 
-use eframe::egui::{self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Stroke, TextStyle};
+use eframe::egui::{
+    self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Stroke, TextStyle,
+};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::sync::Arc;
 
@@ -110,7 +112,10 @@ pub fn light_palette<'de, D: Deserializer<'de>>(d: D) -> Result<Palette, D::Erro
 
 fn windows_font(names: &[&str]) -> Option<FontData> {
     let dir = std::path::PathBuf::from(std::env::var_os("WINDIR")?).join("Fonts");
-    names.iter().find_map(|n| std::fs::read(dir.join(n)).ok()).map(FontData::from_owned)
+    names
+        .iter()
+        .find_map(|n| std::fs::read(dir.join(n)).ok())
+        .map(FontData::from_owned)
 }
 
 /// Loads Segoe UI for text and a Windows icon font for menu ticks, falling back
@@ -156,7 +161,10 @@ pub fn apply(ctx: &egui::Context, choice: ThemeChoice, p: &Palette, font_size: f
             (TextStyle::Body, size(font_size)),
             (TextStyle::Button, size(font_size)),
             (TextStyle::Heading, size(font_size + 4.0)),
-            (TextStyle::Monospace, FontId::new(font_size - 0.5, FontFamily::Monospace)),
+            (
+                TextStyle::Monospace,
+                FontId::new(font_size - 0.5, FontFamily::Monospace),
+            ),
         ]
         .into();
         let s = &mut style.spacing;

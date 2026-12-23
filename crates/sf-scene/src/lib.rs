@@ -23,6 +23,7 @@ pub use colormap::{ColorMap, ColorScale};
 pub use convert::{extremes, ContourValues, Conversion, Split, ValueAt};
 pub use pick::{PickIndex, PickMode, PickWhat, Picker, Rect};
 pub use scene::{
-    auto_deform_scale, build_scene, BeamDisplay, ColorMode, Contour, Deform, Post, Scene, SceneOptions,
+    auto_deform_scale, build_scene, BeamDisplay, ColorMode, Contour, Deform, Post, Scene,
+    SceneOptions,
 };
 pub use vertex::{LineKind, LineVertex, PointVertex, Vertex};

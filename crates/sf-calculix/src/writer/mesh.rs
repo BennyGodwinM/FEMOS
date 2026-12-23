@@ -1,19 +1,45 @@
 //! Nodes, elements, sets, coordinate systems, sections and constraint elements.
 
 use super::{clean_name, Writer};
-use crate::{order, section, BarType, Error, Hexa20Type, Hexa8Type, Quad4Type, Quad8Type, RigidStyle};
+use crate::{
+    order, section, BarType, Error, Hexa20Type, Hexa8Type, Quad4Type, Quad8Type, RigidStyle,
+};
 use sf_model::*;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// What an element set needs as its section keyword.
 pub(super) enum Section {
-    Solid { mid: Id, material_cs: Option<Id> },
-    Rod { mid: Id, area: f64 },
-    Shell { mid: Id, thickness: f64, offset: f64, orientation: Option<String> },
-    Composite { plies: Vec<(f64, Id, Option<String>)>, offset: f64 },
-    Beam { mid: Id, name: &'static str, dims: Vec<f64>, direction: V3 },
-    Spring { dofs: String, k: f64 },
-    Mass { mass: f64 },
+    Solid {
+        mid: Id,
+        material_cs: Option<Id>,
+    },
+    Rod {
+        mid: Id,
+        area: f64,
+    },
+    Shell {
+        mid: Id,
+        thickness: f64,
+        offset: f64,
+        orientation: Option<String>,
+    },
+    Composite {
+        plies: Vec<(f64, Id, Option<String>)>,
+        offset: f64,
+    },
+    Beam {
+        mid: Id,
+        name: &'static str,
+        dims: Vec<f64>,
+        direction: V3,
+    },
+    Spring {
+        dofs: String,
+        k: f64,
+    },
+    Mass {
+        mass: f64,
+    },
     None,
 }
 
@@ -23,10 +49,12 @@ pub(super) struct ElementSet {
     pub members: BTreeSet<Id>,
 }
 
+/// (CalculiX type, set index) -> (element id, nodes in Abaqus order)
+type Blocks = BTreeMap<(&'static str, usize), Vec<(Id, Vec<Id>)>>;
+
 #[derive(Default)]
 pub(super) struct Plan {
-    /// (CalculiX type, set index) -> (element id, nodes in Abaqus order)
-    blocks: BTreeMap<(&'static str, usize), Vec<(Id, Vec<Id>)>>,
+    blocks: Blocks,
     pub sets: Vec<ElementSet>,
     keys: BTreeMap<String, usize>,
     /// Orientation name -> (rectangular?, a, b)
@@ -48,7 +76,10 @@ impl Writer<'_> {
         let model = self.model;
         for e in model.elements.values() {
             if let Some(n) = e.nodes.iter().find(|n| !self.positions.contains_key(n)) {
-                self.warn(format!("element {} is not written: node {n} is missing or has no position", e.id));
+                self.warn(format!(
+                    "element {} is not written: node {n} is missing or has no position",
+                    e.id
+                ));
                 continue;
             }
             self.plan_element(&mut plan, e);
@@ -78,7 +109,10 @@ impl Writer<'_> {
             _ => None,
         };
         if let Some(n) = expected {
-            self.warn(format!("element {} is not written: it needs {n} nodes", e.id));
+            self.warn(format!(
+                "element {} is not written: it needs {n} nodes",
+                e.id
+            ));
             return;
         }
         let ty: &'static str = match e.kind {
@@ -113,8 +147,15 @@ impl Writer<'_> {
                 Hexa20Type::C3D20R => "C3D20R",
             },
             Spring => match (&e.extra, e.nodes.len()) {
-                (ElementExtra::Spring { dof_a: 0, dof_b: 0, .. }, 2) => "SPRINGA",
-                (ElementExtra::Spring { dof_a, dof_b, .. }, 2) if *dof_a > 0 && *dof_b > 0 => "SPRING2",
+                (
+                    ElementExtra::Spring {
+                        dof_a: 0, dof_b: 0, ..
+                    },
+                    2,
+                ) => "SPRINGA",
+                (ElementExtra::Spring { dof_a, dof_b, .. }, 2) if *dof_a > 0 && *dof_b > 0 => {
+                    "SPRING2"
+                }
                 (ElementExtra::Spring { dof_a, .. }, 1) if *dof_a > 0 => "SPRING1",
                 _ => {
                     self.count("springs without usable degrees of freedom are not written");
@@ -140,7 +181,8 @@ impl Writer<'_> {
             if let (Some(&a), Some(&b)) = (a, b) {
                 let id = self.next_node;
                 self.next_node = self.next_node.saturating_add(1);
-                plan.mid_nodes.push((id, order::scale(order::add(a, b), 0.5)));
+                plan.mid_nodes
+                    .push((id, order::scale(order::add(a, b), 0.5)));
                 nodes.insert(1, id);
                 self.count("mid-side nodes were generated for B32 elements");
             }
@@ -155,12 +197,19 @@ impl Writer<'_> {
             None => {
                 let name = self.set_name(plan, &base);
                 plan.keys.insert(key, plan.sets.len());
-                plan.sets.push(ElementSet { name, section, members: BTreeSet::new() });
+                plan.sets.push(ElementSet {
+                    name,
+                    section,
+                    members: BTreeSet::new(),
+                });
                 plan.sets.len() - 1
             }
         };
         plan.sets[set].members.insert(e.id);
-        plan.blocks.entry((ty, set)).or_default().push((e.id, nodes));
+        plan.blocks
+            .entry((ty, set))
+            .or_default()
+            .push((e.id, nodes));
         plan.emitted.insert(e.id);
         if !matches!(e.kind, Spring | Interp) {
             plan.loaded.push(e.id);
@@ -177,7 +226,10 @@ impl Writer<'_> {
         }
         let stem = base.trim_end_matches('_');
         let first = if base.ends_with('_') { 1 } else { 2 };
-        (first..).map(|k| format!("{stem}_{k}")).find(|n| !used(n)).unwrap_or_else(|| base.to_string())
+        (first..)
+            .map(|k| format!("{stem}_{k}"))
+            .find(|n| !used(n))
+            .unwrap_or_else(|| base.to_string())
     }
 
     fn section_for(&mut self, plan: &mut Plan, e: &Element, ty: &str) -> (String, String, Section) {
@@ -191,14 +243,31 @@ impl Writer<'_> {
         match e.kind {
             Interp => (format!("d{}", e.id), format!("SF_D{}", e.id), Section::None),
             Mass => {
-                let ElementExtra::Mass { cs, mass, offset, inertia } = e.extra else { return none(self) };
+                let ElementExtra::Mass {
+                    cs,
+                    mass,
+                    offset,
+                    inertia,
+                } = e.extra
+                else {
+                    return none(self);
+                };
                 if offset != [0.0; 3] || inertia != [0.0; 6] || cs != 0 {
                     self.count("mass offsets and rotary inertia cannot be expressed");
                 }
                 (format!("m{mass}"), "SF_M_".into(), Section::Mass { mass })
             }
             Spring => {
-                let ElementExtra::Spring { dof_a, dof_b, k, ge, s } = e.extra else { return none(self) };
+                let ElementExtra::Spring {
+                    dof_a,
+                    dof_b,
+                    k,
+                    ge,
+                    s,
+                } = e.extra
+                else {
+                    return none(self);
+                };
                 let (k, base, ge, s) = match (k, property) {
                     (Some(k), _) => (k, "SF_K_".to_string(), ge, s),
                     (None, Some(&PropertyData::Spring { k, ge: pge, s: ps })) => (k, base, pge, ps),
@@ -212,12 +281,20 @@ impl Writer<'_> {
                     "SPRING1" => dof_a.to_string(),
                     _ => format!("{dof_a}, {dof_b}"),
                 };
-                (format!("k{base} {ty} {dofs} {k}"), base, Section::Spring { dofs, k })
+                (
+                    format!("k{base} {ty} {dofs} {k}"),
+                    base,
+                    Section::Spring { dofs, k },
+                )
             }
             Rod => match property {
-                Some(&PropertyData::Rod { mid, area, j, nsm, .. }) => {
+                Some(&PropertyData::Rod {
+                    mid, area, j, nsm, ..
+                }) => {
                     if j != 0.0 || nsm != 0.0 {
-                        self.count("rod torsion constant and non-structural mass cannot be expressed");
+                        self.count(
+                            "rod torsion constant and non-structural mass cannot be expressed",
+                        );
                     }
                     (format!("r{}", e.pid), base, Section::Rod { mid, area })
                 }
@@ -225,8 +302,13 @@ impl Writer<'_> {
             },
             Tetra4 | Tetra10 | Penta6 | Penta15 | Hexa8 | Hexa20 => match property {
                 Some(&PropertyData::Solid { mid, material_cs }) => {
-                    let material_cs = material_cs.filter(|&c| c != 0 && self.coordinate_orientation(plan, c).is_some());
-                    (format!("s{}", e.pid), base, Section::Solid { mid, material_cs })
+                    let material_cs = material_cs
+                        .filter(|&c| c != 0 && self.coordinate_orientation(plan, c).is_some());
+                    (
+                        format!("s{}", e.pid),
+                        base,
+                        Section::Solid { mid, material_cs },
+                    )
                 }
                 _ => none(self),
             },
@@ -240,14 +322,23 @@ impl Writer<'_> {
         if e.kind == ElementKind::Beam {
             self.count("Beam (CBEAM) elements are written as CalculiX beams and read back as Bar");
         }
-        if let Some(PropertyData::Bar { k1, k2, .. } | PropertyData::Beam { k1, k2, .. }) = self.model.properties.get(&e.pid).map(|p| &p.data) {
+        if let Some(PropertyData::Bar { k1, k2, .. } | PropertyData::Beam { k1, k2, .. }) =
+            self.model.properties.get(&e.pid).map(|p| &p.data)
+        {
             if k1.is_some() || k2.is_some() {
                 self.count("beam shear factors cannot be expressed; CalculiX uses its own shear flexibility");
             }
         }
         let (mid, constants, shape) = match self.model.properties.get(&e.pid).map(|p| &p.data) {
-            Some(PropertyData::Bar { mid, section, shape, .. }) => (*mid, section, shape),
-            Some(PropertyData::Beam { mid, a, b, shape, .. }) => {
+            Some(PropertyData::Bar {
+                mid,
+                section,
+                shape,
+                ..
+            }) => (*mid, section, shape),
+            Some(PropertyData::Beam {
+                mid, a, b, shape, ..
+            }) => {
                 if b.as_ref().is_some_and(|b| b != a) {
                     self.count("tapered beams are written with the end A section");
                 }
@@ -265,7 +356,11 @@ impl Writer<'_> {
             Some(found) => found,
             None => {
                 let (a, i1, i2) = (constants.area, constants.i1, constants.i2);
-                let ratio = if i1 > 0.0 && i2 > 0.0 { (i1 / i2).sqrt() } else { 1.0 };
+                let ratio = if i1 > 0.0 && i2 > 0.0 {
+                    (i1 / i2).sqrt()
+                } else {
+                    1.0
+                };
                 let t1 = (a * ratio).max(0.0).sqrt();
                 let t2 = if t1 > 0.0 { a / t1 } else { 0.0 };
                 let message = format!(
@@ -285,16 +380,29 @@ impl Writer<'_> {
         let mut direction = [0.0, 0.0, -1.0];
         let start = e.nodes.first().and_then(|n| self.model.nodes.get(n));
         match (&e.extra, start) {
-            (ElementExtra::Line { orient, offset_a, offset_b, pins_a, pins_b }, Some(node)) => {
+            (
+                ElementExtra::Line {
+                    orient,
+                    offset_a,
+                    offset_b,
+                    pins_a,
+                    pins_b,
+                },
+                Some(node),
+            ) => {
                 let at = self.positions.get(&node.id).copied().unwrap_or(node.xyz);
                 let v = match orient {
-                    Orient::Vector(v) if node.out_cs != 0 => self.frames.vector_to_basic(node.out_cs, at, *v),
+                    Orient::Vector(v) if node.out_cs != 0 => {
+                        self.frames.vector_to_basic(node.out_cs, at, *v)
+                    }
                     Orient::Vector(v) => Some(*v),
                     Orient::Node(n) => self.positions.get(n).map(|&p| order::sub(p, at)),
                 };
                 match v.filter(|v| *v != [0.0; 3]) {
                     Some(v) => direction = v,
-                    None => self.count("bar orientations that cannot be resolved use the default direction"),
+                    None => self.count(
+                        "bar orientations that cannot be resolved use the default direction",
+                    ),
                 }
                 if *offset_a != [0.0; 3] || *offset_b != [0.0; 3] {
                     self.count("bar end offsets are not written");
@@ -306,7 +414,16 @@ impl Writer<'_> {
             _ => self.count("bars without orientation use the default direction"),
         }
         let key = format!("b{} {direction:?}", e.pid);
-        (key, base, Section::Beam { mid, name, dims, direction })
+        (
+            key,
+            base,
+            Section::Beam {
+                mid,
+                name,
+                dims,
+                direction,
+            },
+        )
     }
 
     /// Name of the `*ORIENTATION` for coordinate system `cs`, adding it to the plan.
@@ -327,7 +444,9 @@ impl Writer<'_> {
                 Some(name)
             }
             None => {
-                self.warn(format!("coordinate system {cs} cannot be written as an orientation"));
+                self.warn(format!(
+                    "coordinate system {cs} cannot be written as an orientation"
+                ));
                 None
             }
         }
@@ -335,26 +454,57 @@ impl Writer<'_> {
 
     /// Name of the orientation whose local x lies `angle` degrees from G1-G2.
     fn angle_orientation(&mut self, plan: &mut Plan, e: &Element, angle: f64) -> Option<String> {
-        let n = if matches!(e.kind, ElementKind::Tria3 | ElementKind::Tria6) { 3 } else { 4 };
-        let corners: Vec<V3> = e.nodes.iter().take(n).filter_map(|i| self.positions.get(i).copied()).collect();
+        let n = if matches!(e.kind, ElementKind::Tria3 | ElementKind::Tria6) {
+            3
+        } else {
+            4
+        };
+        let corners: Vec<V3> = e
+            .nodes
+            .iter()
+            .take(n)
+            .filter_map(|i| self.positions.get(i).copied())
+            .collect();
         let Some((normal, e1)) = order::shell_frame(&corners) else {
             self.count("degenerate shells get no material orientation");
             return None;
         };
         let (s, c) = angle.to_radians().sin_cos();
-        let x = order::add(order::scale(e1, c), order::scale(order::cross(normal, e1), s));
+        let x = order::add(
+            order::scale(e1, c),
+            order::scale(order::cross(normal, e1), s),
+        );
         let y = order::cross(normal, x);
         // Adding zero turns -0 into 0 so equal directions share a name.
-        let key: Vec<i64> = x.iter().chain(&y).map(|v| (v * 1e9).round() as i64).collect();
+        let key: Vec<i64> = x
+            .iter()
+            .chain(&y)
+            .map(|v| (v * 1e9).round() as i64)
+            .collect();
         let next = format!("SF_A{}", plan.directions.len() + 1);
-        let name = plan.directions.entry(format!("{key:?}")).or_insert(next).clone();
-        plan.orientations.entry(name.clone()).or_insert((true, x, y));
+        let name = plan
+            .directions
+            .entry(format!("{key:?}"))
+            .or_insert(next)
+            .clone();
+        plan.orientations
+            .entry(name.clone())
+            .or_insert((true, x, y));
         Some(name)
     }
 
-    fn shell_section(&mut self, plan: &mut Plan, e: &Element, base: String) -> (String, String, Section) {
+    fn shell_section(
+        &mut self,
+        plan: &mut Plan,
+        e: &Element,
+        base: String,
+    ) -> (String, String, Section) {
         let (angle, z_offset) = match &e.extra {
-            ElementExtra::Shell { material_angle, z_offset, corner_thickness } => {
+            ElementExtra::Shell {
+                material_angle,
+                z_offset,
+                corner_thickness,
+            } => {
                 if corner_thickness.is_some() {
                     self.count("per-corner shell thickness cannot be expressed; the property thickness is used");
                 }
@@ -364,15 +514,32 @@ impl Writer<'_> {
         };
         let model = self.model;
         let isotropic = |mid: Id| {
-            model.materials.get(&mid).is_none_or(|m| matches!(m.data, MaterialData::Isotropic { .. }))
+            model
+                .materials
+                .get(&mid)
+                .is_none_or(|m| matches!(m.data, MaterialData::Isotropic { .. }))
         };
         // CalculiX moves the mid surface by OFFSET thicknesses against the
         // Nastran sign.
         let offset_of = |z: f64, t: f64| if t != 0.0 && z != 0.0 { -z / t } else { 0.0 };
         let data = model.properties.get(&e.pid).map(|p| &p.data);
         match data {
-            Some(&PropertyData::Shell { mid, thickness, mid_bend, bend_ratio, mid_shear, nsm, mid_coupling, .. }) => {
-                if mid_bend != Some(mid) || bend_ratio != 1.0 || mid_shear.is_some_and(|m| m != mid) || mid_coupling.is_some() || nsm != 0.0 {
+            Some(&PropertyData::Shell {
+                mid,
+                thickness,
+                mid_bend,
+                bend_ratio,
+                mid_shear,
+                nsm,
+                mid_coupling,
+                ..
+            }) => {
+                if mid_bend != Some(mid)
+                    || bend_ratio != 1.0
+                    || mid_shear.is_some_and(|m| m != mid)
+                    || mid_coupling.is_some()
+                    || nsm != 0.0
+                {
                     let message = format!(
                         "property {}: separate membrane/bending/shear behaviour and non-structural mass cannot be expressed; written as a solid plate",
                         e.pid
@@ -384,15 +551,39 @@ impl Writer<'_> {
                 let orientation = match angle {
                     MaterialAngle::Cs(0) => None,
                     MaterialAngle::Cs(c) => self.coordinate_orientation(plan, c),
-                    MaterialAngle::Theta(t) if t != 0.0 || !isotropic(mid) => self.angle_orientation(plan, e, t),
+                    MaterialAngle::Theta(t) if t != 0.0 || !isotropic(mid) => {
+                        self.angle_orientation(plan, e, t)
+                    }
                     MaterialAngle::Theta(_) => None,
                 };
                 let offset = offset_of(z_offset, thickness);
                 let key = format!("p{} {offset} {orientation:?}", e.pid);
-                (key, base, Section::Shell { mid, thickness, offset, orientation })
+                (
+                    key,
+                    base,
+                    Section::Shell {
+                        mid,
+                        thickness,
+                        offset,
+                        orientation,
+                    },
+                )
             }
-            Some(PropertyData::Laminate { plies, z0, nsm, layup, failure_theory, ge, tref, allowable_shear }) => {
-                if !failure_theory.is_empty() || *ge != 0.0 || *tref != 0.0 || *allowable_shear != 0.0 {
+            Some(PropertyData::Laminate {
+                plies,
+                z0,
+                nsm,
+                layup,
+                failure_theory,
+                ge,
+                tref,
+                allowable_shear,
+            }) => {
+                if !failure_theory.is_empty()
+                    || *ge != 0.0
+                    || *tref != 0.0
+                    || *allowable_shear != 0.0
+                {
                     self.count("laminate failure theory, damping and reference temperature are not written");
                 }
                 let layup = layup.trim().to_ascii_uppercase();
@@ -427,8 +618,19 @@ impl Writer<'_> {
                 }
                 let bottom = z0.map_or(0.0, |z| z + total / 2.0);
                 let offset = offset_of(bottom + z_offset, total);
-                let key = format!("l{} {offset} {:?}", e.pid, written.iter().map(|w| &w.2).collect::<Vec<_>>());
-                (key, base, Section::Composite { plies: written, offset })
+                let key = format!(
+                    "l{} {offset} {:?}",
+                    e.pid,
+                    written.iter().map(|w| &w.2).collect::<Vec<_>>()
+                );
+                (
+                    key,
+                    base,
+                    Section::Composite {
+                        plies: written,
+                        offset,
+                    },
+                )
             }
             _ => {
                 self.count("elements without a usable property are written without a section");
@@ -446,7 +648,9 @@ impl Writer<'_> {
         let positions: Vec<(Id, V3)> = self.positions.iter().map(|(i, p)| (*i, *p)).collect();
         let unplaced = self.model.nodes.len() - positions.len();
         if unplaced > 0 {
-            self.warn(format!("{unplaced} node(s) with unresolved coordinate systems are not written"));
+            self.warn(format!(
+                "{unplaced} node(s) with unresolved coordinate systems are not written"
+            ));
         }
         if !positions.is_empty() {
             self.line("*NODE, NSET=SF_NALL");
@@ -471,7 +675,10 @@ impl Writer<'_> {
             let name = plan.sets[set].name.clone();
             self.line(format!("*ELEMENT, TYPE={ty}, ELSET={name}"));
             for (id, nodes) in elements {
-                let fields: Vec<String> = std::iter::once(*id).chain(nodes.iter().copied()).map(|n| n.to_string()).collect();
+                let fields: Vec<String> = std::iter::once(*id)
+                    .chain(nodes.iter().copied())
+                    .map(|n| n.to_string())
+                    .collect();
                 let lines: Vec<String> = fields.chunks(10).map(|c| c.join(", ")).collect();
                 self.line(lines.join(",\n"));
             }
@@ -486,12 +693,19 @@ impl Writer<'_> {
         let model = self.model;
         if !self.opts.write_groups {
             if !model.groups.is_empty() {
-                self.warn(format!("{} group(s) are not written (write_groups is off)", model.groups.len()));
+                self.warn(format!(
+                    "{} group(s) are not written (write_groups is off)",
+                    model.groups.len()
+                ));
             }
             return;
         }
         let mut node_names = BTreeSet::new();
-        let mut element_names: BTreeSet<String> = plan.sets.iter().map(|s| s.name.to_ascii_uppercase()).collect();
+        let mut element_names: BTreeSet<String> = plan
+            .sets
+            .iter()
+            .map(|s| s.name.to_ascii_uppercase())
+            .collect();
         for g in model.groups.values() {
             let mut name = clean_name(&g.title);
             if name.is_empty() {
@@ -499,19 +713,35 @@ impl Writer<'_> {
             } else if name.to_ascii_uppercase().starts_with("SF_") || name.parse::<u32>().is_ok() {
                 name = format!("G_{name}");
             }
-            let nodes: Vec<Id> = g.nodes.iter().copied().filter(|n| self.positions.contains_key(n)).collect();
-            let elements: Vec<Id> = g.elements.iter().copied().filter(|e| plan.emitted.contains(e)).collect();
+            let nodes: Vec<Id> = g
+                .nodes
+                .iter()
+                .copied()
+                .filter(|n| self.positions.contains_key(n))
+                .collect();
+            let elements: Vec<Id> = g
+                .elements
+                .iter()
+                .copied()
+                .filter(|e| plan.emitted.contains(e))
+                .collect();
             if nodes.len() + elements.len() < g.nodes.len() + g.elements.len() {
-                self.warn(format!("group {}: members that are not written as nodes or elements are left out", g.id));
+                self.warn(format!(
+                    "group {}: members that are not written as nodes or elements are left out",
+                    g.id
+                ));
             }
             // A section set holding exactly these elements already is the group.
             let same_section = plan.sets.iter().any(|s| {
-                s.name.eq_ignore_ascii_case(&name) && s.members.iter().copied().eq(elements.iter().copied())
+                s.name.eq_ignore_ascii_case(&name)
+                    && s.members.iter().copied().eq(elements.iter().copied())
             });
             let stem = name.clone();
             let mut k = 1;
             while (!nodes.is_empty() && node_names.contains(&name.to_ascii_uppercase()))
-                || (!elements.is_empty() && !same_section && element_names.contains(&name.to_ascii_uppercase()))
+                || (!elements.is_empty()
+                    && !same_section
+                    && element_names.contains(&name.to_ascii_uppercase()))
             {
                 k += 1;
                 name = format!("{stem}_{k}");
@@ -538,7 +768,12 @@ impl Writer<'_> {
     /// Sets and `*TRANSFORM` for the local displacement systems.
     pub(super) fn transforms(&mut self, plan: &Plan) -> Result<Vec<String>, Error> {
         let mut systems: BTreeMap<Id, Vec<Id>> = BTreeMap::new();
-        for n in self.model.nodes.values().filter(|n| n.out_cs != 0 && self.positions.contains_key(&n.id)) {
+        for n in self
+            .model
+            .nodes
+            .values()
+            .filter(|n| n.out_cs != 0 && self.positions.contains_key(&n.id))
+        {
             let list = systems.entry(n.out_cs).or_default();
             list.push(n.id);
             list.extend(plan.rot_nodes.get(&n.id));
@@ -546,13 +781,17 @@ impl Writer<'_> {
         let mut transforms = Vec::new();
         for (cs, nodes) in systems {
             let Some(f) = self.frames.get(cs) else {
-                self.warn(format!("output system {cs} cannot be resolved; its nodes use the basic system"));
+                self.warn(format!(
+                    "output system {cs} cannot be resolved; its nodes use the basic system"
+                ));
                 continue;
             };
             let (ty, a, b) = match f.kind {
                 CoordKind::Rectangular => ("R", f.axes[0], f.axes[1]),
                 CoordKind::Cylindrical => ("C", f.origin, order::add(f.origin, f.axes[2])),
-                CoordKind::Spherical => return Err(Error::Unsupported("a spherical nodal output system".into())),
+                CoordKind::Spherical => {
+                    return Err(Error::Unsupported("a spherical nodal output system".into()))
+                }
             };
             let a = self.reals(&a);
             let b = self.reals(&b);
@@ -564,17 +803,30 @@ impl Writer<'_> {
             .model
             .coord_systems
             .keys()
-            .filter(|&&c| !plan.coords_written.contains(&c) && !self.model.nodes.values().any(|n| n.out_cs == c || n.cs == c))
+            .filter(|&&c| {
+                !plan.coords_written.contains(&c)
+                    && !self
+                        .model
+                        .nodes
+                        .values()
+                        .any(|n| n.out_cs == c || n.cs == c)
+            })
             .count();
         if unused > 0 {
-            self.warn(format!("{unused} coordinate system(s) not used by nodes or sections are not written"));
+            self.warn(format!(
+                "{unused} coordinate system(s) not used by nodes or sections are not written"
+            ));
         }
         Ok(transforms)
     }
 
     pub(super) fn orientations(&mut self, plan: &Plan) {
         for (name, &(rectangular, a, b)) in &plan.orientations {
-            let system = if rectangular { "RECTANGULAR" } else { "CYLINDRICAL" };
+            let system = if rectangular {
+                "RECTANGULAR"
+            } else {
+                "CYLINDRICAL"
+            };
             self.line(format!("*ORIENTATION, NAME={name}, SYSTEM={system}"));
             let line = format!("{}, {}", self.reals(&a), self.reals(&b));
             self.line(line);
@@ -585,7 +837,9 @@ impl Writer<'_> {
         match self.materials.get(&mid) {
             Some(n) => n.clone(),
             None => {
-                self.warn(format!("material {mid} is missing; the deck refers to M{mid}"));
+                self.warn(format!(
+                    "material {mid} is missing; the deck refers to M{mid}"
+                ));
                 format!("M{mid}")
             }
         }
@@ -597,7 +851,9 @@ impl Writer<'_> {
             match &set.section {
                 Section::Solid { mid, material_cs } => {
                     let m = self.material_name(*mid);
-                    let o = material_cs.map(|c| format!(", ORIENTATION=CS{c}")).unwrap_or_default();
+                    let o = material_cs
+                        .map(|c| format!(", ORIENTATION=CS{c}"))
+                        .unwrap_or_default();
                     self.line(format!("*SOLID SECTION, ELSET={name}, MATERIAL={m}{o}"));
                 }
                 Section::Rod { mid, area } => {
@@ -606,8 +862,16 @@ impl Writer<'_> {
                     let area = self.real(*area);
                     self.line(area);
                 }
-                Section::Shell { mid, thickness, offset, orientation } => {
-                    let mut head = format!("*SHELL SECTION, ELSET={name}, MATERIAL={}", self.material_name(*mid));
+                Section::Shell {
+                    mid,
+                    thickness,
+                    offset,
+                    orientation,
+                } => {
+                    let mut head = format!(
+                        "*SHELL SECTION, ELSET={name}, MATERIAL={}",
+                        self.material_name(*mid)
+                    );
                     if *offset != 0.0 {
                         head += &format!(", OFFSET={}", self.real(*offset));
                     }
@@ -625,13 +889,25 @@ impl Writer<'_> {
                     }
                     self.line(head);
                     for (t, mid, o) in plies {
-                        let line = format!("{}, , {}, {}", self.real(*t), self.material_name(*mid), o.as_deref().unwrap_or(""));
+                        let line = format!(
+                            "{}, , {}, {}",
+                            self.real(*t),
+                            self.material_name(*mid),
+                            o.as_deref().unwrap_or("")
+                        );
                         self.line(line.trim_end_matches([' ', ',']));
                     }
                 }
-                Section::Beam { mid, name: shape, dims, direction } => {
+                Section::Beam {
+                    mid,
+                    name: shape,
+                    dims,
+                    direction,
+                } => {
                     let m = self.material_name(*mid);
-                    self.line(format!("*BEAM SECTION, ELSET={name}, MATERIAL={m}, SECTION={shape}"));
+                    self.line(format!(
+                        "*BEAM SECTION, ELSET={name}, MATERIAL={m}, SECTION={shape}"
+                    ));
                     let dims = self.reals(dims);
                     self.line(dims);
                     let direction = self.reals(direction);
@@ -666,14 +942,25 @@ impl Writer<'_> {
             let id = e.id;
             match e.kind {
                 ElementKind::Rigid => {
-                    let Some((&reference, rest)) = e.nodes.split_first() else { continue };
-                    let nodes: Vec<Id> = rest.iter().copied().filter(|n| self.positions.contains_key(n)).collect();
+                    let Some((&reference, rest)) = e.nodes.split_first() else {
+                        continue;
+                    };
+                    let nodes: Vec<Id> = rest
+                        .iter()
+                        .copied()
+                        .filter(|n| self.positions.contains_key(n))
+                        .collect();
                     if nodes.is_empty() || !self.positions.contains_key(&reference) {
-                        self.warn(format!("rigid element {id} is not written: nodes are missing"));
+                        self.warn(format!(
+                            "rigid element {id} is not written: nodes are missing"
+                        ));
                         continue;
                     }
                     let (dofs, alpha) = match e.extra {
-                        ElementExtra::Rigid { dependent_dofs, alpha } => (dependent_dofs, alpha),
+                        ElementExtra::Rigid {
+                            dependent_dofs,
+                            alpha,
+                        } => (dependent_dofs, alpha),
                         _ => (Dofs::ALL, 0.0),
                     };
                     if alpha != 0.0 {
@@ -682,8 +969,14 @@ impl Writer<'_> {
                     if self.uses_rigid_body(e) {
                         self.line(format!("*NSET, NSET=SF_R{id}"));
                         self.id_lines(&nodes);
-                        let rot = plan.rot_nodes.get(&reference).map(|r| format!(", ROT NODE={r}")).unwrap_or_default();
-                        self.line(format!("*RIGID BODY, NSET=SF_R{id}, REF NODE={reference}{rot}"));
+                        let rot = plan
+                            .rot_nodes
+                            .get(&reference)
+                            .map(|r| format!(", ROT NODE={r}"))
+                            .unwrap_or_default();
+                        self.line(format!(
+                            "*RIGID BODY, NSET=SF_R{id}, REF NODE={reference}{rot}"
+                        ));
                         continue;
                     }
                     if self.opts.rigid == RigidStyle::RigidBody {
@@ -709,10 +1002,14 @@ impl Writer<'_> {
                 }
                 ElementKind::Interp if plan.emitted.contains(&id) => {
                     let ElementExtra::Interp { ref_dofs, terms } = &e.extra else {
-                        self.warn(format!("interpolation element {id} has no weights and is not coupled"));
+                        self.warn(format!(
+                            "interpolation element {id} has no weights and is not coupled"
+                        ));
                         continue;
                     };
-                    if *ref_dofs != Dofs::TRANSLATIONS || terms.iter().any(|t| t.dofs != Dofs::TRANSLATIONS) {
+                    if *ref_dofs != Dofs::TRANSLATIONS
+                        || terms.iter().any(|t| t.dofs != Dofs::TRANSLATIONS)
+                    {
                         self.count("distributing couplings connect translations (123) only; other dofs differ");
                     }
                     self.line(format!("*DISTRIBUTING COUPLING, ELSET=SF_D{id}"));
@@ -732,6 +1029,9 @@ impl Writer<'_> {
 impl Plan {
     /// Whether any element is written as a `*COUPLING`.
     pub(super) fn has_couplings(&self, w: &Writer<'_>) -> bool {
-        w.model.elements.values().any(|e| e.kind == ElementKind::Rigid && !w.uses_rigid_body(e))
+        w.model
+            .elements
+            .values()
+            .any(|e| e.kind == ElementKind::Rigid && !w.uses_rigid_body(e))
     }
 }

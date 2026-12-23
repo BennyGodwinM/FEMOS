@@ -16,7 +16,10 @@ use crate::theme::{rgb, Palette, ThemeChoice};
 use eframe::egui::{self, Align2, FontId, Mesh, PointerButton, Pos2, Rect, Sense, Shape, Vec2};
 use glam::{Quat, Vec3};
 use sf_model::{Id, ResultKind, Results};
-use sf_scene::{auto_deform_scale, extremes, Camera, ContourValues, PickIndex, PickMode, PickWhat, Picker, Projection};
+use sf_scene::{
+    auto_deform_scale, extremes, Camera, ContourValues, PickIndex, PickMode, PickWhat, Picker,
+    Projection,
+};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -85,7 +88,13 @@ fn active_sets(a: Active) -> [Option<u32>; 3] {
 }
 
 impl Key {
-    fn matches(&self, doc: &Document, graphics: &Graphics, theme: ThemeChoice, display: &ResultDisplay) -> bool {
+    fn matches(
+        &self,
+        doc: &Document,
+        graphics: &Graphics,
+        theme: ThemeChoice,
+        display: &ResultDisplay,
+    ) -> bool {
         self.theme == theme
             && self.sets == active_sets(doc.active)
             && self.display == *display
@@ -168,7 +177,10 @@ impl Viewport {
 
     /// The contour's range as last drawn.
     pub fn contour_range(&self) -> Option<(f64, f64)> {
-        self.built.as_ref().and_then(|b| b.contour.as_ref()).map(|c| (c.min, c.max))
+        self.built
+            .as_ref()
+            .and_then(|b| b.contour.as_ref())
+            .map(|c| (c.min, c.max))
     }
 
     /// Starts (or restarts) an animation.
@@ -206,7 +218,9 @@ impl Viewport {
 
     /// The output set a multi-set animation is showing, numbered from 1.
     pub fn animated_set(&self) -> Option<u32> {
-        (self.player.mode == Mode::Sets).then(|| u32::try_from(self.scene_index + 1).ok()).flatten()
+        (self.player.mode == Mode::Sets)
+            .then(|| u32::try_from(self.scene_index + 1).ok())
+            .flatten()
     }
 
     /// The vertex shift of the frame showing: deflection times this.
@@ -239,7 +253,9 @@ impl Viewport {
         self.last_time = Some(now);
         let len = self.frame_count(&doc.results, post);
         self.player.advance(dt, post.animation_fps, len);
-        ctx.request_repaint_after(std::time::Duration::from_secs_f32(1.0 / post.animation_fps.clamp(0.5, 60.0)));
+        ctx.request_repaint_after(std::time::Duration::from_secs_f32(
+            1.0 / post.animation_fps.clamp(0.5, 60.0),
+        ));
     }
 
     /// Builds the buffers again at the next frame.
@@ -323,9 +339,13 @@ impl Viewport {
             for s in std::mem::take(&mut self.scripted) {
                 let at = |x: f32, y: f32| glam::Vec2::new(x * rect.width(), y * rect.height());
                 match s {
-                    Scripted::Click([x, y]) => picked = self.click(at(x, y), false, doc, graphics).or(picked),
+                    Scripted::Click([x, y]) => {
+                        picked = self.click(at(x, y), false, doc, graphics).or(picked)
+                    }
                     Scripted::Box([x0, y0, x1, y1]) => {
-                        picked = self.box_select(at(x0, y0), at(x1, y1), false, doc, graphics).or(picked)
+                        picked = self
+                            .box_select(at(x0, y0), at(x1, y1), false, doc, graphics)
+                            .or(picked)
                     }
                 }
             }
@@ -333,7 +353,9 @@ impl Viewport {
             ui.ctx().request_repaint();
         }
 
-        let Some(built) = self.built.clone() else { return picked };
+        let Some(built) = self.built.clone() else {
+            return picked;
+        };
         self.answer_click(doc, graphics, post, log);
         if rebuilt || self.highlighted != doc.selection.items {
             self.highlighted = doc.selection.items.clone();
@@ -346,12 +368,18 @@ impl Viewport {
                 theme,
                 display: &self.display,
             };
-            self.renderer.set_highlight(geometry::highlight(&i, &built, &self.highlighted));
+            self.renderer
+                .set_highlight(geometry::highlight(&i, &built, &self.highlighted));
         }
 
         match self.renderer.error() {
             None => {
-                let frame = self.frame(ui.ctx().pixels_per_point(), graphics, &built, self.morph(doc, post));
+                let frame = self.frame(
+                    ui.ctx().pixels_per_point(),
+                    graphics,
+                    &built,
+                    self.morph(doc, post),
+                );
                 painter.add(self.renderer.callback(ui.ctx().clone(), rect, frame));
             }
             Some(e) => {
@@ -369,12 +397,19 @@ impl Viewport {
             }
         }
 
-        self.overlays(ui, &painter, rect, doc, graphics, theme, post, palette, &built);
+        self.overlays(
+            ui, &painter, rect, doc, graphics, theme, post, palette, &built,
+        );
         if let Some((Action::Select, from)) = self.drag {
             if let Some(to) = response.interact_pointer_pos() {
                 let r = Rect::from_two_pos(from, to);
                 painter.rect_filled(r, 0.0, rgb(palette.accent).gamma_multiply(0.12));
-                painter.rect_stroke(r, 0.0, egui::Stroke::new(1.0, rgb(palette.accent)), egui::StrokeKind::Inside);
+                painter.rect_stroke(
+                    r,
+                    0.0,
+                    egui::Stroke::new(1.0, rgb(palette.accent)),
+                    egui::StrokeKind::Inside,
+                );
             }
         }
         panels::show(ui, rect, self, doc, graphics);
@@ -385,10 +420,15 @@ impl Viewport {
         let v = &graphics.view;
         if !self.started {
             self.started = true;
-            self.camera.set_view(self.pending_view.unwrap_or(v.default_view).standard());
+            self.camera
+                .set_view(self.pending_view.unwrap_or(v.default_view).standard());
             self.fit_wanted = true;
         }
-        self.camera.projection = if v.perspective { Projection::Perspective } else { Projection::Orthographic };
+        self.camera.projection = if v.perspective {
+            Projection::Perspective
+        } else {
+            Projection::Orthographic
+        };
         self.camera.fov_y_deg = v.fov_deg;
         self.camera.rotate_speed = v.rotate_speed;
         self.camera.fit_margin = v.fit_margin;
@@ -396,16 +436,29 @@ impl Viewport {
     }
 
     /// Rebuilds the buffers if anything they came from changed.
-    fn rebuild(&mut self, doc: &Document, graphics: &Graphics, theme: ThemeChoice, post: &PostSettings) -> bool {
+    fn rebuild(
+        &mut self,
+        doc: &Document,
+        graphics: &Graphics,
+        theme: ThemeChoice,
+        post: &PostSettings,
+    ) -> bool {
         let animation = AnimationKey::of(&self.player, post);
-        let fresh = !self
-            .key
-            .as_ref()
-            .is_some_and(|k| {
-                k.animation == animation && k.value_format == post.value_format && k.matches(doc, graphics, theme, &self.display)
-            });
-        let sets = if self.player.mode == Mode::Sets { self.frame_count(&doc.results, post) } else { 0 };
-        let index = if sets > 0 { self.player.frame % sets } else { 0 };
+        let fresh = !self.key.as_ref().is_some_and(|k| {
+            k.animation == animation
+                && k.value_format == post.value_format
+                && k.matches(doc, graphics, theme, &self.display)
+        });
+        let sets = if self.player.mode == Mode::Sets {
+            self.frame_count(&doc.results, post)
+        } else {
+            0
+        };
+        let index = if sets > 0 {
+            self.player.frame % sets
+        } else {
+            0
+        };
         if !fresh && index == self.scene_index {
             return false;
         }
@@ -413,7 +466,11 @@ impl Viewport {
             self.query = None;
             self.frames_built.clear();
             self.frames_built.resize(sets, None);
-            self.shared = if sets > 0 { self.common(doc, graphics, post, sets) } else { Shared::default() };
+            self.shared = if sets > 0 {
+                self.common(doc, graphics, post, sets)
+            } else {
+                Shared::default()
+            };
         }
         self.scene_index = index;
         // A set already built and uploaded only needs showing.
@@ -445,13 +502,15 @@ impl Viewport {
         });
         let shown = geometry::shown_set(&doc.results, &display, doc.active);
         if let (Some(info), Some(set)) = (built.contour.as_mut(), shown) {
-            info.set_title = crate::entity::set_title(set, post.value_format).replacen(" [", "\n[", 1);
+            info.set_title =
+                crate::entity::set_title(set, post.value_format).replacen(" [", "\n[", 1);
         }
         // The first geometry to appear in an empty view is brought into sight.
         if self.built.as_ref().is_none_or(|b| b.bounds.is_none()) && built.bounds.is_some() {
             self.fit_wanted = true;
         }
-        self.camera.set_scene_bounds(built.bounds.unwrap_or((Vec3::NEG_ONE, Vec3::ONE)));
+        self.camera
+            .set_scene_bounds(built.bounds.unwrap_or((Vec3::NEG_ONE, Vec3::ONE)));
         let built = Arc::new(built);
         if fresh {
             self.renderer.set_scene(index, built.clone());
@@ -491,7 +550,13 @@ impl Viewport {
     }
 
     /// One scale, one colour range and one vector for every set animated.
-    fn common(&self, doc: &Document, graphics: &Graphics, post: &PostSettings, sets: usize) -> Shared {
+    fn common(
+        &self,
+        doc: &Document,
+        graphics: &Graphics,
+        post: &PostSettings,
+        sets: usize,
+    ) -> Shared {
         let v = &graphics.view;
         let results = &doc.results.sets[..sets.min(doc.results.sets.len())];
         let vector = self.display.vector.clone().or_else(|| {
@@ -508,26 +573,45 @@ impl Viewport {
                     .reduce(f32::min)
             })
             .flatten();
-        let range = (post.common_range && self.display.contour && self.display.range == Range::Auto)
-            .then(|| {
-                results
-                    .iter()
-                    .filter_map(|s| s.vector(vector.as_deref()?))
-                    .filter_map(|x| {
-                        let split = v.contour_split.split();
-                        let values = ContourValues::new(&doc.model, x, geometry::converted(v), split, &|_| true);
-                        extremes(&values.shown(&doc.model, &|_| true))
-                    })
-                    .map(|(lo, hi)| (lo.1, hi.1))
-                    .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
-            })
-            .flatten();
-        Shared { scale, range, vector }
+        let range =
+            (post.common_range && self.display.contour && self.display.range == Range::Auto)
+                .then(|| {
+                    results
+                        .iter()
+                        .filter_map(|s| s.vector(vector.as_deref()?))
+                        .filter_map(|x| {
+                            let split = v.contour_split.split();
+                            let values = ContourValues::new(
+                                &doc.model,
+                                x,
+                                geometry::converted(v),
+                                split,
+                                &|_| true,
+                            );
+                            extremes(&values.shown(&doc.model, &|_| true))
+                        })
+                        .map(|(lo, hi)| (lo.1, hi.1))
+                        .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
+                })
+                .flatten();
+        Shared {
+            scale,
+            range,
+            vector,
+        }
     }
 
     /// Reports the contoured value of what was just clicked.
-    fn answer_click(&mut self, doc: &Document, graphics: &Graphics, post: &PostSettings, log: &mut MessageLog) {
-        let Some((at, picked)) = self.clicked.take() else { return };
+    fn answer_click(
+        &mut self,
+        doc: &Document,
+        graphics: &Graphics,
+        post: &PostSettings,
+        log: &mut MessageLog,
+    ) {
+        let Some((at, picked)) = self.clicked.take() else {
+            return;
+        };
         self.query = None;
         if !(post.query_on_click && self.display.contour) {
             return;
@@ -567,13 +651,25 @@ impl Viewport {
         self.moved = false;
         // Room kept clear for the legend.
         let inset = if built.contour.is_some() && graphics.view.show_legend {
-            self.legend_width.max(overlay::legend_room(graphics)).min(self.size.x * 0.4)
+            self.legend_width
+                .max(overlay::legend_room(graphics))
+                .min(self.size.x * 0.4)
         } else {
             0.0
         };
         // And for the title lines at the top left.
-        let title = if graphics.view.show_title { TITLE_ROOM.min(self.size.y * 0.15) } else { 0.0 };
-        fit_points(&mut self.camera, &built.fit_points, built.bounds, gv(self.size), [inset, title]);
+        let title = if graphics.view.show_title {
+            TITLE_ROOM.min(self.size.y * 0.15)
+        } else {
+            0.0
+        };
+        fit_points(
+            &mut self.camera,
+            &built.fit_points,
+            built.bounds,
+            gv(self.size),
+            [inset, title],
+        );
         if graphics.view.rotate_about_center {
             self.camera.rotation_center = Some(self.camera.scene_center);
         }
@@ -590,7 +686,12 @@ impl Viewport {
     ) {
         let v = &graphics.view;
         let modifiers = ui.input(|i| i.modifiers);
-        let chord = |b: Button| Chord { button: b, shift: modifiers.shift, ctrl: modifiers.command, alt: modifiers.alt };
+        let chord = |b: Button| Chord {
+            button: b,
+            shift: modifiers.shift,
+            ctrl: modifiers.command,
+            alt: modifiers.alt,
+        };
         let buttons = [
             (PointerButton::Primary, Button::Left),
             (PointerButton::Middle, Button::Middle),
@@ -600,12 +701,17 @@ impl Viewport {
 
         for (pointer, button) in buttons {
             if response.drag_started_by(pointer) && self.drag.is_none() {
-                let from = ui.input(|i| i.pointer.press_origin()).or(response.interact_pointer_pos());
-                let tool = self.tool.filter(|_| button == Button::Left).map(|t| match t {
-                    MouseTool::Pan => Action::Pan,
-                    MouseTool::Zoom => Action::Zoom,
-                    MouseTool::ZoomWindow => Action::Select,
-                });
+                let from = ui
+                    .input(|i| i.pointer.press_origin())
+                    .or(response.interact_pointer_pos());
+                let tool = self
+                    .tool
+                    .filter(|_| button == Button::Left)
+                    .map(|t| match t {
+                        MouseTool::Pan => Action::Pan,
+                        MouseTool::Zoom => Action::Zoom,
+                        MouseTool::ZoomWindow => Action::Select,
+                    });
                 self.drag = tool.or_else(|| v.mouse.action(chord(button))).zip(from);
                 self.query = None;
             }
@@ -626,14 +732,17 @@ impl Viewport {
             }
             if response.drag_stopped() || !ui.input(|i| i.pointer.any_down()) {
                 if action == Action::Select {
-                    let to = response.interact_pointer_pos().or_else(|| ui.input(|i| i.pointer.latest_pos()));
+                    let to = response
+                        .interact_pointer_pos()
+                        .or_else(|| ui.input(|i| i.pointer.latest_pos()));
                     if let Some(to) = to {
                         let toggle = modifiers.command;
                         if self.tool == Some(MouseTool::ZoomWindow) {
                             self.tool = None;
                             self.zoom_window(local(from), local(to));
                         } else {
-                            *picked = self.box_select(local(from), local(to), toggle, doc, graphics);
+                            *picked =
+                                self.box_select(local(from), local(to), toggle, doc, graphics);
                         }
                     }
                 }
@@ -643,7 +752,8 @@ impl Viewport {
         }
 
         for (pointer, button) in buttons {
-            if response.clicked_by(pointer) && v.mouse.action(chord(button)) == Some(Action::Select) {
+            if response.clicked_by(pointer) && v.mouse.action(chord(button)) == Some(Action::Select)
+            {
                 if let Some(p) = response.interact_pointer_pos() {
                     *picked = self.click(local(p), modifiers.command, doc, graphics);
                 }
@@ -707,12 +817,14 @@ impl Viewport {
         let v = &graphics.view;
         let picker = Picker::new(&built.scene, &self.camera, gv(self.size));
         let found = match v.select_mode {
-            SelectMode::Node => {
-                self.pick.pick_node(&picker, at, v.pick_tolerance).map(|id| EntityRef::new(Kind::Node, id))
-            }
-            SelectMode::Element => {
-                self.pick.pick_element(&picker, at, v.pick_tolerance).map(|id| EntityRef::new(Kind::Element, id))
-            }
+            SelectMode::Node => self
+                .pick
+                .pick_node(&picker, at, v.pick_tolerance)
+                .map(|id| EntityRef::new(Kind::Node, id)),
+            SelectMode::Element => self
+                .pick
+                .pick_element(&picker, at, v.pick_tolerance)
+                .map(|id| EntityRef::new(Kind::Element, id)),
         };
         self.query = None;
         self.clicked = found.map(|r| (at, r));
@@ -742,9 +854,15 @@ impl Viewport {
             SelectMode::Node => (PickWhat::Nodes, Kind::Node),
             SelectMode::Element => (PickWhat::Elements, Kind::Element),
         };
-        let mode = if v.box_touching { PickMode::Touching } else { PickMode::Inside };
+        let mode = if v.box_touching {
+            PickMode::Touching
+        } else {
+            PickMode::Inside
+        };
         let rect = sf_scene::Rect::from_corners(a, b);
-        let ids: Vec<Id> = self.pick.pick_box(&picker, rect, mode, what, v.box_visible_only);
+        let ids: Vec<Id> = self
+            .pick
+            .pick_box(&picker, rect, mode, what, v.box_visible_only);
         let found: Vec<EntityRef> = ids.into_iter().map(|id| EntityRef::new(kind, id)).collect();
         if !toggle {
             doc.selection.set_many(found.iter().copied());
@@ -758,7 +876,10 @@ impl Viewport {
             doc.selection.items.extend(found.iter().copied());
             doc.selection.primary = found.first().copied().or(doc.selection.primary);
         }
-        found.first().copied().filter(|r| doc.selection.contains(*r))
+        found
+            .first()
+            .copied()
+            .filter(|r| doc.selection.contains(*r))
     }
 
     fn frame(&self, ppp: f32, graphics: &Graphics, built: &Built, morph: f32) -> renderer::Frame {
@@ -822,27 +943,46 @@ impl Viewport {
         );
         if v.show_title {
             let m = &doc.model;
-            let mut text = if m.title.is_empty() { doc.file_name() } else { m.title.clone() };
+            let mut text = if m.title.is_empty() {
+                doc.file_name()
+            } else {
+                m.title.clone()
+            };
             if !m.units.is_empty() {
                 text.push_str(&format!("\nUnits: {}", m.units));
             }
             if let Some(scale) = built.deformed {
-                text.push_str(&format!("\nDeformed shape, scale {}", overlay::format_scale(scale)));
+                text.push_str(&format!(
+                    "\nDeformed shape, scale {}",
+                    overlay::format_scale(scale)
+                ));
                 let set = match &built.contour {
                     // The legend names the set already.
                     Some(_) => None,
-                    None if self.player.mode == Mode::Sets => doc.results.sets.get(self.scene_index),
+                    None if self.player.mode == Mode::Sets => {
+                        doc.results.sets.get(self.scene_index)
+                    }
                     None => geometry::shown_set(&doc.results, &self.display, doc.active),
                 };
                 if let Some(set) = set {
-                    text.push_str(&format!("\nOutput set: {}", crate::entity::set_title(set, post.value_format)));
+                    text.push_str(&format!(
+                        "\nOutput set: {}",
+                        crate::entity::set_title(set, post.value_format)
+                    ));
                 }
             }
             if self.player.active() {
                 let len = self.frame_count(&doc.results, post);
                 let state = if self.player.playing { "" } else { " (paused)" };
-                let what = if self.player.mode == Mode::Sets { "set" } else { "frame" };
-                text.push_str(&format!("\nAnimation: {what} {} of {len}{state}", self.player.frame + 1));
+                let what = if self.player.mode == Mode::Sets {
+                    "set"
+                } else {
+                    "frame"
+                };
+                text.push_str(&format!(
+                    "\nAnimation: {what} {} of {len}{state}",
+                    self.player.frame + 1
+                ));
             }
             painter.text(
                 rect.left_top() + egui::vec2(8.0, 6.0),
@@ -853,7 +993,15 @@ impl Viewport {
             );
         }
         if let Some(info) = built.contour.as_ref().filter(|_| v.show_legend) {
-            let width = overlay::legend(painter, rect, info, graphics, post.legend_format, palette, size);
+            let width = overlay::legend(
+                painter,
+                rect,
+                info,
+                graphics,
+                post.legend_format,
+                palette,
+                size,
+            );
             if (width - self.legend_width).abs() > 1.0 {
                 self.legend_width = width;
                 if !self.moved {
@@ -864,20 +1012,46 @@ impl Viewport {
         }
         if post.show_markers && built.contour.is_some() {
             let morph = self.morph(doc, post);
-            let legend = if v.show_legend { self.legend_width } else { 0.0 };
-            overlay::markers(painter, rect, &self.camera, built, morph, post, palette, size, legend);
+            let legend = if v.show_legend {
+                self.legend_width
+            } else {
+                0.0
+            };
+            overlay::markers(
+                painter,
+                rect,
+                &self.camera,
+                built,
+                morph,
+                post,
+                palette,
+                size,
+                legend,
+            );
         }
         if let Some((at, text)) = &self.query {
             let at = rect.min + egui::vec2(at.x, at.y);
-            let galley = painter.layout_no_wrap(text.clone(), FontId::proportional(size), rgb(palette.text));
+            let galley =
+                painter.layout_no_wrap(text.clone(), FontId::proportional(size), rgb(palette.text));
             let extent = galley.size() + egui::vec2(12.0, 6.0);
             let mut corner = at + egui::vec2(12.0, 12.0);
-            corner.x = corner.x.min(rect.right() - extent.x - 2.0).max(rect.left() + 2.0);
-            corner.y = corner.y.min(rect.bottom() - extent.y - 2.0).max(rect.top() + 2.0);
+            corner.x = corner
+                .x
+                .min(rect.right() - extent.x - 2.0)
+                .max(rect.left() + 2.0);
+            corner.y = corner
+                .y
+                .min(rect.bottom() - extent.y - 2.0)
+                .max(rect.top() + 2.0);
             let tip = Rect::from_min_size(corner, extent);
             painter.circle_stroke(at, 4.0, egui::Stroke::new(1.5, rgb(palette.accent)));
             painter.rect_filled(tip, 3.0, rgb(palette.panel));
-            painter.rect_stroke(tip, 3.0, egui::Stroke::new(1.0, rgb(palette.accent)), egui::StrokeKind::Inside);
+            painter.rect_stroke(
+                tip,
+                3.0,
+                egui::Stroke::new(1.0, rgb(palette.accent)),
+                egui::StrokeKind::Inside,
+            );
             painter.galley(tip.min + egui::vec2(6.0, 3.0), galley, rgb(palette.text));
         }
         if v.show_view_axes {
@@ -941,9 +1115,18 @@ mod tests {
 
     #[test]
     fn fitting_survives_empty_and_single_point_models() {
-        for (points, bounds) in [(vec![], None), (vec![Vec3::ONE], Some((Vec3::ONE, Vec3::ONE)))] {
+        for (points, bounds) in [
+            (vec![], None),
+            (vec![Vec3::ONE], Some((Vec3::ONE, Vec3::ONE))),
+        ] {
             let mut c = Camera::default();
-            fit_points(&mut c, &points, bounds, glam::Vec2::new(800.0, 600.0), [100.0, 40.0]);
+            fit_points(
+                &mut c,
+                &points,
+                bounds,
+                glam::Vec2::new(800.0, 600.0),
+                [100.0, 40.0],
+            );
             assert!(c.half_height > 0.0 && c.half_height.is_finite() && c.target.is_finite());
             assert!(c.view_proj(1.3).is_finite());
         }
@@ -955,9 +1138,18 @@ mod tests {
         c.set_view(StandardView::Top);
         let corners = [Vec3::ZERO, Vec3::new(400.0, 300.0, 0.0)];
         let size = glam::Vec2::new(800.0, 600.0);
-        fit_points(&mut c, &corners, Some((corners[0], corners[1])), size, [160.0, 40.0]);
+        fit_points(
+            &mut c,
+            &corners,
+            Some((corners[0], corners[1])),
+            size,
+            [160.0, 40.0],
+        );
         for p in corners {
-            let s = c.project(p, size).map(|s| s.truncate()).unwrap_or(glam::Vec2::NAN);
+            let s = c
+                .project(p, size)
+                .map(|s| s.truncate())
+                .unwrap_or(glam::Vec2::NAN);
             assert!(s.x > 0.0 && s.x < 640.0 && s.y > 40.0 && s.y < 600.0, "{s}");
         }
     }
@@ -967,29 +1159,45 @@ mod tests {
         let mut doc = Document::new(crate::demo::model(), 1);
         let mut results = crate::demo::sample_results(&doc.model);
         let mut twice = results.sets[0].clone();
-        twice.vectors.iter_mut().for_each(|v| v.values.iter_mut().for_each(|x| *x *= 2.0));
+        twice
+            .vectors
+            .iter_mut()
+            .for_each(|v| v.values.iter_mut().for_each(|x| *x *= 2.0));
         results.sets.push(twice);
         doc.add_results(results);
         let (graphics, post) = (Graphics::default(), PostSettings::default());
-        let mut v = Viewport { size: Vec2::new(800.0, 600.0), ..Viewport::default() };
+        let mut v = Viewport {
+            size: Vec2::new(800.0, 600.0),
+            ..Viewport::default()
+        };
         v.display.contour = true;
         v.animate(Mode::Sets);
         assert_eq!(v.frame_count(&doc.results, &post), 2);
         assert!(v.rebuild(&doc, &graphics, ThemeChoice::Dark, &post));
-        let first = v.built.clone().and_then(|b| b.contour.clone()).map(|c| c.max);
+        let first = v
+            .built
+            .clone()
+            .and_then(|b| b.contour.clone())
+            .map(|c| c.max);
         assert_eq!(v.animated_set(), Some(1));
         v.player.step(1, 2);
         assert!(v.rebuild(&doc, &graphics, ThemeChoice::Dark, &post));
         // What the set picker and the status bar name follows the frame.
         assert_eq!(v.animated_set(), Some(2));
-        let second = v.built.clone().and_then(|b| b.contour.clone()).map(|c| c.max);
+        let second = v
+            .built
+            .clone()
+            .and_then(|b| b.contour.clone())
+            .map(|c| c.max);
         assert_eq!(first, second);
         let kept = v.built.clone();
         v.player.step(-1, 2);
         v.rebuild(&doc, &graphics, ThemeChoice::Dark, &post);
         v.player.step(1, 2);
         v.rebuild(&doc, &graphics, ThemeChoice::Dark, &post);
-        assert!(kept.zip(v.built.clone()).is_some_and(|(a, b)| Arc::ptr_eq(&a, &b)));
+        assert!(kept
+            .zip(v.built.clone())
+            .is_some_and(|(a, b)| Arc::ptr_eq(&a, &b)));
         v.stop_animation();
         assert!(!v.display.deform && !v.display.animate);
     }
@@ -998,12 +1206,19 @@ mod tests {
     fn clicking_picks_and_ctrl_toggles() {
         let mut doc = Document::new(crate::demo::model(), 1);
         let graphics = Graphics::default();
-        let mut v = Viewport { size: Vec2::new(800.0, 600.0), ..Viewport::default() };
+        let mut v = Viewport {
+            size: Vec2::new(800.0, 600.0),
+            ..Viewport::default()
+        };
         v.apply_camera_settings(&graphics);
         v.set_view(View::Top);
         v.rebuild(&doc, &graphics, ThemeChoice::Dark, &PostSettings::default());
         v.place_camera(&graphics, true);
-        let centre_of_node_1 = v.camera.project(Vec3::ZERO, gv(v.size)).map(|s| s.truncate()).unwrap_or_default();
+        let centre_of_node_1 = v
+            .camera
+            .project(Vec3::ZERO, gv(v.size))
+            .map(|s| s.truncate())
+            .unwrap_or_default();
         let inside = centre_of_node_1 + glam::Vec2::new(20.0, -20.0);
         let e = EntityRef::new(Kind::Element, 1);
         assert_eq!(v.click(inside, false, &mut doc, &graphics), Some(e));
@@ -1018,21 +1233,35 @@ mod tests {
     fn indexed_picks_match_the_linear_ones() {
         let doc = Document::new(crate::demo::model(), 1);
         let graphics = Graphics::default();
-        let mut v = Viewport { size: Vec2::new(800.0, 600.0), ..Viewport::default() };
+        let mut v = Viewport {
+            size: Vec2::new(800.0, 600.0),
+            ..Viewport::default()
+        };
         v.apply_camera_settings(&graphics);
         v.rebuild(&doc, &graphics, ThemeChoice::Dark, &PostSettings::default());
         v.place_camera(&graphics, true);
         let built = v.built.clone().expect("built");
         let picker = Picker::new(&built.scene, &v.camera, gv(v.size));
-        let points: Vec<glam::Vec2> =
-            (0..1000).map(|i| glam::Vec2::new((i % 40) as f32 * 20.0 + 3.0, (i / 40) as f32 * 24.0 + 5.0)).collect();
+        let points: Vec<glam::Vec2> = (0..1000)
+            .map(|i| glam::Vec2::new((i % 40) as f32 * 20.0 + 3.0, (i / 40) as f32 * 24.0 + 5.0))
+            .collect();
         let t = graphics.view.pick_tolerance;
         let start = std::time::Instant::now();
-        let linear: Vec<_> = points.iter().map(|&p| (picker.pick_node(p, t), picker.pick_element(p, t))).collect();
+        let linear: Vec<_> = points
+            .iter()
+            .map(|&p| (picker.pick_node(p, t), picker.pick_element(p, t)))
+            .collect();
         let before = start.elapsed();
         let start = std::time::Instant::now();
-        let indexed: Vec<_> =
-            points.iter().map(|&p| (v.pick.pick_node(&picker, p, t), v.pick.pick_element(&picker, p, t))).collect();
+        let indexed: Vec<_> = points
+            .iter()
+            .map(|&p| {
+                (
+                    v.pick.pick_node(&picker, p, t),
+                    v.pick.pick_element(&picker, p, t),
+                )
+            })
+            .collect();
         let after = start.elapsed();
         println!("1000 node + 1000 element picks: linear {before:?}, indexed {after:?}");
         assert_eq!(linear, indexed);
@@ -1049,7 +1278,10 @@ mod tests {
         let linear: Vec<_> = few.iter().map(|&p| picker.pick_element(p, t)).collect();
         let before = start.elapsed();
         let start = std::time::Instant::now();
-        let indexed: Vec<_> = few.iter().map(|&p| v.pick.pick_element(&picker, p, t)).collect();
+        let indexed: Vec<_> = few
+            .iter()
+            .map(|&p| v.pick.pick_element(&picker, p, t))
+            .collect();
         let after = start.elapsed();
         println!("100 element picks, 40,000 quads: linear {before:?}, indexed {after:?}");
         assert_eq!(linear, indexed);
@@ -1063,7 +1295,14 @@ mod tests {
         for j in 0..=n {
             for i in 0..=n {
                 let id = j * (n + 1) + i + 1;
-                m.nodes.insert(id, Node { id, xyz: [f64::from(i), f64::from(j), 0.0], ..Node::default() });
+                m.nodes.insert(
+                    id,
+                    Node {
+                        id,
+                        xyz: [f64::from(i), f64::from(j), 0.0],
+                        ..Node::default()
+                    },
+                );
             }
         }
         for j in 0..n {
@@ -1071,7 +1310,16 @@ mod tests {
                 let (id, a) = (j * n + i + 1, j * (n + 1) + i + 1);
                 let nodes = vec![a, a + 1, a + n + 2, a + n + 1];
                 let kind = ElementKind::Quad4;
-                m.elements.insert(id, Element { id, kind, pid: 0, nodes, extra: ElementExtra::None });
+                m.elements.insert(
+                    id,
+                    Element {
+                        id,
+                        kind,
+                        pid: 0,
+                        nodes,
+                        extra: ElementExtra::None,
+                    },
+                );
             }
         }
         m
@@ -1082,9 +1330,12 @@ mod tests {
         let mut doc = Document::new(crate::demo::model(), 5);
         let graphics = Graphics::default();
         let mut v = Viewport::default();
-        let mut rebuilt = |doc: &Document| v.rebuild(doc, &graphics, ThemeChoice::Dark, &Default::default());
+        let mut rebuilt =
+            |doc: &Document| v.rebuild(doc, &graphics, ThemeChoice::Dark, &Default::default());
         assert!(rebuilt(&doc) && !rebuilt(&doc));
-        doc.edit("move", None, |m| m.nodes.values_mut().take(1).for_each(|n| n.xyz[2] += 1.0));
+        doc.edit("move", None, |m| {
+            m.nodes.values_mut().take(1).for_each(|n| n.xyz[2] += 1.0)
+        });
         assert!(rebuilt(&doc) && !rebuilt(&doc));
         doc.undo();
         assert!(rebuilt(&doc) && !rebuilt(&doc));

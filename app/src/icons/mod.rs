@@ -110,11 +110,22 @@ fn look_id() -> egui::Id {
 }
 
 pub fn set_look(ctx: &egui::Context, palette: &Palette, disabled_strength: f32) {
-    ctx.data_mut(|d| d.insert_temp(look_id(), Look { palette: *palette, disabled_strength }));
+    ctx.data_mut(|d| {
+        d.insert_temp(
+            look_id(),
+            Look {
+                palette: *palette,
+                disabled_strength,
+            },
+        )
+    });
 }
 
 fn look(ctx: &egui::Context) -> Look {
-    ctx.data(|d| d.get_temp(look_id())).unwrap_or(Look { palette: Palette::dark(), disabled_strength: 0.45 })
+    ctx.data(|d| d.get_temp(look_id())).unwrap_or(Look {
+        palette: Palette::dark(),
+        disabled_strength: 0.45,
+    })
 }
 
 /// The colours of the theme in use.
@@ -152,18 +163,45 @@ pub fn image(ui: &mut egui::Ui, icon: Icon, size: f32) -> egui::Response {
 
 /// A toolbar button: flat until hovered, pressed look while `on`. Named `label`
 /// for UI automation.
-pub fn tool_button(ui: &mut egui::Ui, icon: Icon, size: f32, label: &str, enabled: bool, on: bool) -> egui::Response {
-    let sense = if enabled { Sense::click() } else { Sense::hover() };
+pub fn tool_button(
+    ui: &mut egui::Ui,
+    icon: Icon,
+    size: f32,
+    label: &str,
+    enabled: bool,
+    on: bool,
+) -> egui::Response {
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
     let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(size + 6.0), sense);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
     if ui.is_rect_visible(rect) {
         let visuals = ui.visuals();
         if enabled && (response.hovered() || response.has_focus()) {
-            let w = if response.is_pointer_button_down_on() { visuals.widgets.active } else { visuals.widgets.hovered };
-            ui.painter().rect(rect, 2.0, w.weak_bg_fill, w.bg_stroke, egui::StrokeKind::Inside);
+            let w = if response.is_pointer_button_down_on() {
+                visuals.widgets.active
+            } else {
+                visuals.widgets.hovered
+            };
+            ui.painter().rect(
+                rect,
+                2.0,
+                w.weak_bg_fill,
+                w.bg_stroke,
+                egui::StrokeKind::Inside,
+            );
         } else if on {
             let w = visuals.widgets.active;
-            ui.painter().rect(rect, 2.0, w.weak_bg_fill, w.bg_stroke, egui::StrokeKind::Inside);
+            ui.painter().rect(
+                rect,
+                2.0,
+                w.weak_bg_fill,
+                w.bg_stroke,
+                egui::StrokeKind::Inside,
+            );
         }
         paint(ui.painter(), rect.shrink(3.0), icon, enabled);
     }
@@ -178,7 +216,9 @@ pub fn small_button(ui: &mut egui::Ui, icon: Icon, label: &str) -> egui::Respons
 
 /// A decoded picture of the logo tile: width, height, RGBA.
 pub fn logo(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
-    let mut reader = png::Decoder::new(std::io::Cursor::new(bytes)).read_info().ok()?;
+    let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
+        .read_info()
+        .ok()?;
     let mut data = vec![0; reader.output_buffer_size()?];
     let info = reader.next_frame(&mut data).ok()?;
     if info.color_type != png::ColorType::Rgba || info.bit_depth != png::BitDepth::Eight {
@@ -198,12 +238,16 @@ mod tests {
     pub(crate) fn shapes(icon: Icon) -> usize {
         let ctx = egui::Context::default();
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            paint(ui.painter(), Rect::from_min_size(egui::pos2(10.0, 10.0), egui::Vec2::splat(16.0)), icon, true);
+            paint(
+                ui.painter(),
+                Rect::from_min_size(egui::pos2(10.0, 10.0), egui::Vec2::splat(16.0)),
+                icon,
+                true,
+            );
         });
         // Nothing is uploaded here, so the font texture is discarded on purpose.
         out.textures_delta.clear();
-        let shapes = out.shapes.len();
-        shapes
+        out.shapes.len()
     }
 
     #[test]
@@ -224,6 +268,7 @@ mod tests {
 
     #[test]
     fn the_logo_decodes() {
-        assert!(logo(LOGO_256).is_some_and(|(w, h, d)| w == 256 && h == 256 && d.len() == 256 * 256 * 4));
+        assert!(logo(LOGO_256)
+            .is_some_and(|(w, h, d)| w == 256 && h == 256 && d.len() == 256 * 256 * 4));
     }
 }

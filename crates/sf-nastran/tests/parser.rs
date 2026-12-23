@@ -9,7 +9,12 @@ fn model(bulk: &str) -> Model {
 
 fn error(bulk: &str) -> (usize, String, String) {
     match read_bdf(bulk) {
-        Err(Error::Parse { line, card, message, .. }) => (line, card, message),
+        Err(Error::Parse {
+            line,
+            card,
+            message,
+            ..
+        }) => (line, card, message),
         other => panic!("expected a parse error, got {other:?}"),
     }
 }
@@ -17,8 +22,15 @@ fn error(bulk: &str) -> (usize, String, String) {
 #[test]
 fn number_forms_in_cards() {
     let table = [
-        ("1.0", 1.0), (".5", 0.5), ("1.", 1.0), ("1.0E3", 1e3), ("1.0+3", 1e3),
-        ("1.-3", 1e-3), ("1.0D3", 1e3), ("-1.5-2", -0.015), ("7", 7.0),
+        ("1.0", 1.0),
+        (".5", 0.5),
+        ("1.", 1.0),
+        ("1.0E3", 1e3),
+        ("1.0+3", 1e3),
+        ("1.-3", 1e-3),
+        ("1.0D3", 1e3),
+        ("-1.5-2", -0.015),
+        ("7", 7.0),
     ];
     for (text, want) in table {
         let m = model(&format!("GRID,1,,{text},0.,0.\n"));
@@ -30,7 +42,10 @@ fn number_forms_in_cards() {
 fn errors_carry_line_and_card() {
     let (line, card, message) = error("$ c\nBEGIN BULK\nGRID,1,,1.0,x,0.\n");
     assert_eq!((line, card.as_str()), (3, "GRID"));
-    assert!(message.contains("field 5") && message.contains('X'), "{message}");
+    assert!(
+        message.contains("field 5") && message.contains('X'),
+        "{message}"
+    );
     assert_eq!(error("GRID,1.5\n").0, 1);
     assert_eq!(error("GRID,0\n").1, "GRID");
     assert_eq!(error("\nCQUAD4,1,1,1,2,3\n").0, 2);
@@ -45,11 +60,31 @@ fn errors_carry_line_and_card() {
 #[test]
 fn hostile_input_does_not_panic() {
     for text in [
-        "", ",", "+", "*", "GRID", "GRID*", "CBAR", "RBE2", "RBE3,1,,2,3,1.0", "SPC1,1,1,1,THRU", "PCOMP,1",
-        "PBARL,1,1,,BAR", "PBEAM,1,1", "CHEXA,1,1", "MPC,1", "LOAD,1", "INCLUDE '", "GRID    é€漢\n",
-        "SPC1,1,1,1,THRU,4000000000", "PLOAD4,1,1,1.,,,,THRU,4000000000",
+        "",
+        ",",
+        "+",
+        "*",
+        "GRID",
+        "GRID*",
+        "CBAR",
+        "RBE2",
+        "RBE3,1,,2,3,1.0",
+        "SPC1,1,1,1,THRU",
+        "PCOMP,1",
+        "PBARL,1,1,,BAR",
+        "PBEAM,1,1",
+        "CHEXA,1,1",
+        "MPC,1",
+        "LOAD,1",
+        "INCLUDE '",
+        "GRID    é€漢\n",
+        "SPC1,1,1,1,THRU,4000000000",
+        "PLOAD4,1,1,1.,,,,THRU,4000000000",
         "SPC1,1,1,-9223372036854775808,THRU,9223372036854775807",
-        "SOL\nCEND\nSET 1 =\nSUBCASE\nBEGIN BULK\n", "PARAM", "CONM2,1,1,-1", "MAT9,1",
+        "SOL\nCEND\nSET 1 =\nSUBCASE\nBEGIN BULK\n",
+        "PARAM",
+        "CONM2,1,1,-1",
+        "MAT9,1",
     ] {
         let _ = read_bdf(text);
     }
@@ -58,8 +93,16 @@ fn hostile_input_does_not_panic() {
 #[test]
 fn thru_and_by_lists() {
     let grids: String = (1..=20).map(|i| format!("GRID,{i}\n")).collect();
-    let m = model(&format!("{grids}SPC1,1,1,1,THRU,5\nSPC1,2,1,2,THRU,10,BY,4,15\nSPC1,3,1,18,THRU,30\n"));
-    let ids = |set: Id| m.constraint_sets[&set].spcs.iter().map(|s| s.node).collect::<Vec<_>>();
+    let m = model(&format!(
+        "{grids}SPC1,1,1,1,THRU,5\nSPC1,2,1,2,THRU,10,BY,4,15\nSPC1,3,1,18,THRU,30\n"
+    ));
+    let ids = |set: Id| {
+        m.constraint_sets[&set]
+            .spcs
+            .iter()
+            .map(|s| s.node)
+            .collect::<Vec<_>>()
+    };
     assert_eq!(ids(1), [1, 2, 3, 4, 5]);
     assert_eq!(ids(2), [2, 6, 10, 15]);
     // Grids that do not exist are skipped inside a range.
@@ -86,14 +129,23 @@ fn defaults_and_conversions() {
     let y = m.node_positions()[&2];
     assert!(y[0].abs() < 1e-12 && (y[1] - 10.0).abs() < 1e-12);
     let cs = &m.coord_systems[&2];
-    assert_eq!((cs.ref_cs, cs.origin, cs.z_point, cs.xz_point), (0, [0.0; 3], [0.0, 0.0, 5.0], [1.0, 0.0, 0.0]));
-    assert!(matches!(m.elements[&5].extra, ElementExtra::Mass { cs: 0, offset, .. } if offset == [1.0, 1.0, 0.0]));
+    assert_eq!(
+        (cs.ref_cs, cs.origin, cs.z_point, cs.xz_point),
+        (0, [0.0; 3], [0.0, 0.0, 5.0], [1.0, 0.0, 0.0])
+    );
+    assert!(
+        matches!(m.elements[&5].extra, ElementExtra::Mass { cs: 0, offset, .. } if offset == [1.0, 1.0, 0.0])
+    );
     assert_eq!(m.constraint_sets[&13].spcs.len(), 2);
     assert_eq!(m.constraint_sets[&21].equations.len(), 1);
     assert_eq!(m.elements[&9].pid, 8);
     assert!(matches!(m.properties[&31].data, PropertyData::Spring { k, .. } if k == 6.0));
     for word in ["CORD1x", "SPCADD", "MPCADD", "CID -1"] {
-        assert!(out.warnings.iter().any(|w| w.contains(word)), "{word}: {:?}", out.warnings);
+        assert!(
+            out.warnings.iter().any(|w| w.contains(word)),
+            "{word}: {:?}",
+            out.warnings
+        );
     }
 }
 
@@ -106,7 +158,12 @@ fn unrepresentable_cards_are_kept_and_written_back() {
         "AELIST,7,1001,THRU,1010",
     ];
     let out = read_bdf(&format!("GRID,1\nGRID,2\n{}\n", cards.join("\n"))).unwrap();
-    assert_eq!(out.model.passthrough.len(), cards.len(), "{:?}", out.warnings);
+    assert_eq!(
+        out.model.passthrough.len(),
+        cards.len(),
+        "{:?}",
+        out.warnings
+    );
     assert!(out.model.elements.is_empty() && out.model.materials.is_empty());
     let text = write_bdf(&out.model, None, &Options::default()).unwrap();
     for c in cards {
@@ -120,7 +177,10 @@ fn case_control_sets_become_groups() {
     let m = model(
         "SOL 101\nCEND\nSET 5 = 1,\n 2\nDISPLACEMENT = 5\nSPC = 1\nBEGIN BULK\nGRID,1\nGRID,2\nGRID,3\n",
     );
-    assert_eq!(m.groups[&5].nodes.iter().copied().collect::<Vec<_>>(), [1, 2]);
+    assert_eq!(
+        m.groups[&5].nodes.iter().copied().collect::<Vec<_>>(),
+        [1, 2]
+    );
     assert!(m.analyses[&1].outputs.displacement);
 }
 
@@ -142,25 +202,47 @@ fn scratch(name: &str) -> PathBuf {
 fn includes_resolve_relative_to_the_including_file() {
     let dir = scratch("include");
     let write = |name: &str, text: &str| std::fs::write(dir.join(name), text).unwrap();
-    write("main.bdf", "SOL 101\nCEND\ninclude 'case.inc'\nBEGIN BULK\nINCLUDE 'sub dir/\n  grids.blk'\nENDDATA\n");
+    write(
+        "main.bdf",
+        "SOL 101\nCEND\ninclude 'case.inc'\nBEGIN BULK\nINCLUDE 'sub dir/\n  grids.blk'\nENDDATA\n",
+    );
     write("case.inc", "SPC = 1\n");
-    write("sub dir/grids.blk", "GRID,1\nINCLUDE more.blk\nGRID,3\nENDDATA\n");
+    write(
+        "sub dir/grids.blk",
+        "GRID,1\nINCLUDE more.blk\nGRID,3\nENDDATA\n",
+    );
     write("sub dir/more.blk", "GRID,2\n");
     let out = read_bdf_file(dir.join("main.bdf")).unwrap();
-    assert_eq!(out.model.nodes.keys().copied().collect::<Vec<_>>(), [1, 2, 3]);
+    assert_eq!(
+        out.model.nodes.keys().copied().collect::<Vec<_>>(),
+        [1, 2, 3]
+    );
     assert_eq!(out.model.analyses[&1].subcases[0].constraint_set, Some(1));
 
     // Errors name the included file and its own line number.
     write("sub dir/more.blk", "GRID,2\nGRID,bad\n");
     match read_bdf_file(dir.join("main.bdf")) {
-        Err(Error::Parse { file: Some(f), line: 2, .. }) => assert!(f.ends_with("more.blk")),
+        Err(Error::Parse {
+            file: Some(f),
+            line: 2,
+            ..
+        }) => assert!(f.ends_with("more.blk")),
         other => panic!("{other:?}"),
     }
     write("loop.bdf", "INCLUDE 'loop.bdf'\n");
-    assert!(matches!(read_bdf_file(dir.join("loop.bdf")), Err(Error::Parse { .. })));
+    assert!(matches!(
+        read_bdf_file(dir.join("loop.bdf")),
+        Err(Error::Parse { .. })
+    ));
     write("gone.bdf", "INCLUDE 'nowhere.blk'\n");
-    assert!(matches!(read_bdf_file(dir.join("gone.bdf")), Err(Error::Parse { .. })));
-    assert!(matches!(read_bdf_file(dir.join("absent.bdf")), Err(Error::Io { .. })));
+    assert!(matches!(
+        read_bdf_file(dir.join("gone.bdf")),
+        Err(Error::Parse { .. })
+    ));
+    assert!(matches!(
+        read_bdf_file(dir.join("absent.bdf")),
+        Err(Error::Io { .. })
+    ));
     std::fs::remove_dir_all(&dir).unwrap();
 
     // Without a file the statement is kept.

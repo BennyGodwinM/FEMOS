@@ -7,8 +7,16 @@ const MOST: usize = 1_000_000;
 
 pub fn parse(text: &str) -> Result<Vec<Id>, String> {
     let mut out = Vec::new();
-    let number = |s: &str| s.parse::<Id>().ok().filter(|i| *i > 0).ok_or_else(|| format!("\"{s}\" is not an id"));
-    for word in text.split([',', ' ', ';', '\t', '\r', '\n']).filter(|w| !w.is_empty()) {
+    let number = |s: &str| {
+        s.parse::<Id>()
+            .ok()
+            .filter(|i| *i > 0)
+            .ok_or_else(|| format!("\"{s}\" is not an id"))
+    };
+    for word in text
+        .split([',', ' ', ';', '\t', '\r', '\n'])
+        .filter(|w| !w.is_empty())
+    {
         let (a, b) = match word.split_once('-') {
             Some((a, b)) => (number(a)?, number(b)?),
             None => (number(word)?, number(word)?),

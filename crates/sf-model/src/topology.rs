@@ -36,8 +36,19 @@ const TRI6_RING: Faces = &[&[0, 3, 1, 4, 2, 5]];
 const QUAD: Faces = &[&[0, 1, 2, 3]];
 const QUAD8_RING: Faces = &[&[0, 4, 1, 5, 2, 6, 3, 7]];
 const TET: Faces = &[&[0, 2, 1], &[0, 1, 3], &[1, 2, 3], &[2, 0, 3]];
-const TET10_RING: Faces = &[&[0, 6, 2, 5, 1, 4], &[0, 4, 1, 8, 3, 7], &[1, 5, 2, 9, 3, 8], &[2, 6, 0, 7, 3, 9]];
-const PENTA: Faces = &[&[0, 2, 1], &[3, 4, 5], &[0, 1, 4, 3], &[1, 2, 5, 4], &[2, 0, 3, 5]];
+const TET10_RING: Faces = &[
+    &[0, 6, 2, 5, 1, 4],
+    &[0, 4, 1, 8, 3, 7],
+    &[1, 5, 2, 9, 3, 8],
+    &[2, 6, 0, 7, 3, 9],
+];
+const PENTA: Faces = &[
+    &[0, 2, 1],
+    &[3, 4, 5],
+    &[0, 1, 4, 3],
+    &[1, 2, 5, 4],
+    &[2, 0, 3, 5],
+];
 const PENTA15_RING: Faces = &[
     &[0, 8, 2, 7, 1, 6],
     &[3, 12, 4, 13, 5, 14],
@@ -45,7 +56,14 @@ const PENTA15_RING: Faces = &[
     &[1, 7, 2, 11, 5, 13, 4, 10],
     &[2, 8, 0, 9, 3, 14, 5, 11],
 ];
-const HEXA: Faces = &[&[0, 3, 2, 1], &[4, 5, 6, 7], &[0, 1, 5, 4], &[1, 2, 6, 5], &[2, 3, 7, 6], &[3, 0, 4, 7]];
+const HEXA: Faces = &[
+    &[0, 3, 2, 1],
+    &[4, 5, 6, 7],
+    &[0, 1, 5, 4],
+    &[1, 2, 6, 5],
+    &[2, 3, 7, 6],
+    &[3, 0, 4, 7],
+];
 const HEXA20_RING: Faces = &[
     &[0, 11, 3, 10, 2, 9, 1, 8],
     &[4, 16, 5, 17, 6, 18, 7, 19],
@@ -59,9 +77,31 @@ const LINE_EDGES: &[[usize; 2]] = &[[0, 1]];
 const TRI_EDGES: &[[usize; 2]] = &[[0, 1], [1, 2], [2, 0]];
 const QUAD_EDGES: &[[usize; 2]] = &[[0, 1], [1, 2], [2, 3], [3, 0]];
 const TET_EDGES: &[[usize; 2]] = &[[0, 1], [1, 2], [2, 0], [0, 3], [1, 3], [2, 3]];
-const PENTA_EDGES: &[[usize; 2]] = &[[0, 1], [1, 2], [2, 0], [3, 4], [4, 5], [5, 3], [0, 3], [1, 4], [2, 5]];
-const HEXA_EDGES: &[[usize; 2]] =
-    &[[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
+const PENTA_EDGES: &[[usize; 2]] = &[
+    [0, 1],
+    [1, 2],
+    [2, 0],
+    [3, 4],
+    [4, 5],
+    [5, 3],
+    [0, 3],
+    [1, 4],
+    [2, 5],
+];
+const HEXA_EDGES: &[[usize; 2]] = &[
+    [0, 1],
+    [1, 2],
+    [2, 3],
+    [3, 0],
+    [4, 5],
+    [5, 6],
+    [6, 7],
+    [7, 4],
+    [0, 4],
+    [1, 5],
+    [2, 6],
+    [3, 7],
+];
 
 impl ElementKind {
     /// Broad class of the kind.
@@ -185,12 +225,18 @@ fn corner_ids(e: &Element) -> Option<&[Id]> {
 }
 
 fn corner_points(e: &Element, positions: &BTreeMap<Id, V3>) -> Option<Vec<V3>> {
-    corner_ids(e)?.iter().map(|id| positions.get(id).copied()).collect()
+    corner_ids(e)?
+        .iter()
+        .map(|id| positions.get(id).copied())
+        .collect()
 }
 
 /// Sorted node ids of a face or edge, used to match it between elements.
 fn key_of(e: &Element, indices: &[usize]) -> Option<Vec<Id>> {
-    let mut key = indices.iter().map(|&i| e.nodes.get(i).copied()).collect::<Option<Vec<_>>>()?;
+    let mut key = indices
+        .iter()
+        .map(|&i| e.nodes.get(i).copied())
+        .collect::<Option<Vec<_>>>()?;
     key.sort_unstable();
     Some(key)
 }
@@ -200,7 +246,11 @@ fn used_once(items: Vec<(Vec<Id>, Id, usize)>) -> Vec<(Id, usize)> {
     for (key, _, _) in &items {
         *count.entry(key.as_slice()).or_insert(0) += 1;
     }
-    items.iter().filter(|(key, _, _)| count.get(key.as_slice()) == Some(&1)).map(|&(_, e, i)| (e, i)).collect()
+    items
+        .iter()
+        .filter(|(key, _, _)| count.get(key.as_slice()) == Some(&1))
+        .map(|&(_, e, i)| (e, i))
+        .collect()
 }
 
 /// Solid faces used by exactly one element, as (element id, face index into
@@ -222,14 +272,25 @@ pub fn free_faces(model: &Model) -> Vec<(Id, usize)> {
         }
         'face: for (index, face) in (0u8..).zip(e.kind.faces()) {
             let mut ids = [0; 4];
-            let Some(used) = ids.get_mut(..face.len()) else { continue };
+            let Some(used) = ids.get_mut(..face.len()) else {
+                continue;
+            };
             for (slot, &i) in used.iter_mut().zip(*face) {
-                let Some(&node) = e.nodes.get(i) else { continue 'face };
+                let Some(&node) = e.nodes.get(i) else {
+                    continue 'face;
+                };
                 *slot = node;
             }
             used.sort_unstable();
-            let key = ids.iter().fold(0u128, |key, &n| (key << 32) | u128::from(n));
-            faces.push(Face { key, element: id, index, corners: face.len() as u8 });
+            let key = ids
+                .iter()
+                .fold(0u128, |key, &n| (key << 32) | u128::from(n));
+            faces.push(Face {
+                key,
+                element: id,
+                index,
+                corners: face.len() as u8,
+            });
         }
     }
     faces.sort_unstable_by_key(|f| (f.key, f.corners));
@@ -306,7 +367,10 @@ pub fn element_measure(element: &Element, positions: &BTreeMap<Id, V3>) -> Optio
 
 /// Signed measure (negative for an inside-out solid) and the centroid weighted
 /// by length, area or volume.
-pub(crate) fn measure_and_centroid(element: &Element, positions: &BTreeMap<Id, V3>) -> Option<(f64, V3)> {
+pub(crate) fn measure_and_centroid(
+    element: &Element,
+    positions: &BTreeMap<Id, V3>,
+) -> Option<(f64, V3)> {
     match element.kind.shape() {
         Shape::Point | Shape::Constraint => None,
         Shape::Line => {
@@ -347,14 +411,20 @@ impl Sum {
         let c = if self.w != 0.0 {
             scale(self.first, 1.0 / self.w)
         } else {
-            scale(corners.iter().fold([0.0; 3], |s, &p| add(s, p)), 1.0 / corners.len() as f64)
+            scale(
+                corners.iter().fold([0.0; 3], |s, &p| add(s, p)),
+                1.0 / corners.len() as f64,
+            )
         };
         (self.w, c)
     }
 }
 
 fn weighted(points: &[V3], shape: &[f64]) -> V3 {
-    points.iter().zip(shape).fold([0.0; 3], |s, (&p, &n)| add(s, scale(p, n)))
+    points
+        .iter()
+        .zip(shape)
+        .fold([0.0; 3], |s, (&p, &n)| add(s, scale(p, n)))
 }
 
 fn surface(p: &[V3]) -> Option<(f64, V3)> {
@@ -373,7 +443,10 @@ fn surface(p: &[V3]) -> Option<(f64, V3)> {
                     let mut n = [0.0; 4];
                     let mut du = [0.0; 4];
                     let mut dv = [0.0; 4];
-                    for (i, (a, b)) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].into_iter().enumerate() {
+                    for (i, (a, b)) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+                        .into_iter()
+                        .enumerate()
+                    {
                         n[i] = 0.25 * (1.0 + a * u) * (1.0 + b * v);
                         du[i] = 0.25 * a * (1.0 + b * v);
                         dv[i] = 0.25 * b * (1.0 + a * u);
@@ -407,10 +480,24 @@ fn solid(p: &[V3]) -> Option<(f64, V3)> {
                 for t in [-g, g] {
                     let l = [1.0 - r - s, r, s];
                     let (lo, hi) = (0.5 * (1.0 - t), 0.5 * (1.0 + t));
-                    let n = [l[0] * lo, l[1] * lo, l[2] * lo, l[0] * hi, l[1] * hi, l[2] * hi];
+                    let n = [
+                        l[0] * lo,
+                        l[1] * lo,
+                        l[2] * lo,
+                        l[0] * hi,
+                        l[1] * hi,
+                        l[2] * hi,
+                    ];
                     let dr = [-lo, lo, 0.0, -hi, hi, 0.0];
                     let ds = [-lo, 0.0, lo, -hi, 0.0, hi];
-                    let dt = [-0.5 * l[0], -0.5 * l[1], -0.5 * l[2], 0.5 * l[0], 0.5 * l[1], 0.5 * l[2]];
+                    let dt = [
+                        -0.5 * l[0],
+                        -0.5 * l[1],
+                        -0.5 * l[2],
+                        0.5 * l[0],
+                        0.5 * l[1],
+                        0.5 * l[2],
+                    ];
                     let j = det(weighted(p, &dr), weighted(p, &ds), weighted(p, &dt));
                     // Triangle weight 1/6, line weight 1.
                     sum.add(j / 6.0, weighted(p, &n));
@@ -440,7 +527,10 @@ fn solid(p: &[V3]) -> Option<(f64, V3)> {
                             d[1][i] = 0.125 * c[1] * f[0] * f[2];
                             d[2][i] = 0.125 * c[2] * f[0] * f[1];
                         }
-                        sum.add(det(weighted(p, &d[0]), weighted(p, &d[1]), weighted(p, &d[2])), weighted(p, &n));
+                        sum.add(
+                            det(weighted(p, &d[0]), weighted(p, &d[1]), weighted(p, &d[2])),
+                            weighted(p, &n),
+                        );
                     }
                 }
             }
@@ -452,10 +542,18 @@ fn solid(p: &[V3]) -> Option<(f64, V3)> {
 
 /// The two ends of a line element including its offsets, which are given in
 /// each end node's displacement system.
-pub(crate) fn line_ends(model: &Model, frames: &Frames, element: &Element, positions: &BTreeMap<Id, V3>) -> Option<[V3; 2]> {
+pub(crate) fn line_ends(
+    model: &Model,
+    frames: &Frames,
+    element: &Element,
+    positions: &BTreeMap<Id, V3>,
+) -> Option<[V3; 2]> {
     let ids = [*element.nodes.first()?, *element.nodes.get(1)?];
     let mut ends = [*positions.get(&ids[0])?, *positions.get(&ids[1])?];
-    if let ElementExtra::Line { offset_a, offset_b, .. } = &element.extra {
+    if let ElementExtra::Line {
+        offset_a, offset_b, ..
+    } = &element.extra
+    {
         for (k, offset) in [*offset_a, *offset_b].into_iter().enumerate() {
             if offset != [0.0; 3] {
                 let out_cs = model.nodes.get(&ids[k])?.out_cs;
@@ -484,7 +582,11 @@ pub fn bar_frame(
     let x = unit(sub(b, a))?;
     let node_a = *element.nodes.first()?;
     let v = match orient {
-        Orient::Vector(v) => frames.vector_to_basic(model.nodes.get(&node_a)?.out_cs, *positions.get(&node_a)?, *v)?,
+        Orient::Vector(v) => frames.vector_to_basic(
+            model.nodes.get(&node_a)?.out_cs,
+            *positions.get(&node_a)?,
+            *v,
+        )?,
         Orient::Node(n) => sub(*positions.get(n)?, *positions.get(&node_a)?),
     };
     let across = sub(v, scale(x, dot(v, x)));
@@ -528,8 +630,8 @@ mod tests {
     use ElementKind::*;
 
     const ALL: [ElementKind; 19] = [
-        Rod, Bar, Beam, Spring, Bush, Mass, Tria3, Quad4, Tria6, Quad8, Shear, Tetra4, Tetra10, Penta6, Penta15, Hexa8,
-        Hexa20, Rigid, Interp,
+        Rod, Bar, Beam, Spring, Bush, Mass, Tria3, Quad4, Tria6, Quad8, Shear, Tetra4, Tetra10,
+        Penta6, Penta15, Hexa8, Hexa20, Rigid, Interp,
     ];
 
     #[test]
@@ -541,8 +643,13 @@ mod tests {
             for (face, ring) in k.faces().iter().zip(k.face_rings()) {
                 assert!(face.iter().all(|&i| i < corners));
                 let quadratic = k.node_count() != Some(corners);
-                assert_eq!(ring.len(), face.len() * if quadratic { 2 } else { 1 }, "{k:?}");
-                let ring_corners: Vec<usize> = ring.iter().copied().filter(|&i| i < corners).collect();
+                assert_eq!(
+                    ring.len(),
+                    face.len() * if quadratic { 2 } else { 1 },
+                    "{k:?}"
+                );
+                let ring_corners: Vec<usize> =
+                    ring.iter().copied().filter(|&i| i < corners).collect();
                 assert_eq!(&ring_corners, face, "{k:?}");
             }
             for edge in k.edges() {
@@ -574,30 +681,59 @@ mod tests {
             for face in k.faces() {
                 let p: Vec<V3> = face.iter().map(|&i| pos[&e.nodes[i]]).collect();
                 let n = area_vector(&p).unwrap();
-                let mid = scale(p.iter().fold([0.0; 3], |s, &q| add(s, q)), 1.0 / p.len() as f64);
-                assert!(dot(n, sub(mid, centre)) > 0.0, "{k:?} face {face:?} points inward");
+                let mid = scale(
+                    p.iter().fold([0.0; 3], |s, &q| add(s, q)),
+                    1.0 / p.len() as f64,
+                );
+                assert!(
+                    dot(n, sub(mid, centre)) > 0.0,
+                    "{k:?} face {face:?} points inward"
+                );
                 for i in 0..face.len() {
-                    *directed.entry((face[i], face[(i + 1) % face.len()])).or_insert(0) += 1;
+                    *directed
+                        .entry((face[i], face[(i + 1) % face.len()]))
+                        .or_insert(0) += 1;
                 }
             }
             // A closed, consistently oriented surface uses every edge once in each direction.
             assert_eq!(directed.len(), 2 * k.edges().len(), "{k:?}");
             for edge in k.edges() {
-                assert_eq!(directed.get(&(edge[0], edge[1])), Some(&1), "{k:?} {edge:?}");
-                assert_eq!(directed.get(&(edge[1], edge[0])), Some(&1), "{k:?} {edge:?}");
+                assert_eq!(
+                    directed.get(&(edge[0], edge[1])),
+                    Some(&1),
+                    "{k:?} {edge:?}"
+                );
+                assert_eq!(
+                    directed.get(&(edge[1], edge[0])),
+                    Some(&1),
+                    "{k:?} {edge:?}"
+                );
             }
         }
     }
 
     #[test]
     fn measures() {
-        for (k, v) in [(Tetra4, 1.0 / 6.0), (Tetra10, 1.0 / 6.0), (Penta6, 0.5), (Penta15, 0.5), (Hexa8, 1.0), (Hexa20, 1.0)] {
+        for (k, v) in [
+            (Tetra4, 1.0 / 6.0),
+            (Tetra10, 1.0 / 6.0),
+            (Penta6, 0.5),
+            (Penta15, 0.5),
+            (Hexa8, 1.0),
+            (Hexa20, 1.0),
+        ] {
             let (e, pos) = unit_solid(k);
-            assert!((element_measure(&e, &pos).unwrap() - v).abs() < 1e-14, "{k:?}");
+            assert!(
+                (element_measure(&e, &pos).unwrap() - v).abs() < 1e-14,
+                "{k:?}"
+            );
         }
         // A frustum: unit square base, top square of side 0.5, height 1: V = h(A1+A2+sqrt(A1 A2))/3.
         let (e, mut pos) = unit_solid(Hexa8);
-        for (i, p) in [[0.25, 0.25], [0.75, 0.25], [0.75, 0.75], [0.25, 0.75]].into_iter().enumerate() {
+        for (i, p) in [[0.25, 0.25], [0.75, 0.25], [0.75, 0.75], [0.25, 0.75]]
+            .into_iter()
+            .enumerate()
+        {
             pos.insert(e.nodes[4 + i], [p[0], p[1], 1.0]);
         }
         let (v, c) = measure_and_centroid(&e, &pos).unwrap();
@@ -605,15 +741,25 @@ mod tests {
         // Frustum centroid height: h (A1 + 2 sqrt(A1 A2) + 3 A2) / (4 (A1 + sqrt(A1 A2) + A2)).
         assert_close(c, [0.5, 0.5, (1.0 + 1.0 + 0.75) / (4.0 * 1.75)], 1e-14);
         // A trapezium: parallel sides 4 and 2, height 3.
-        let pos: BTreeMap<Id, V3> =
-            [(1, [0.0, 0.0, 0.0]), (2, [4.0, 0.0, 0.0]), (3, [3.0, 3.0, 0.0]), (4, [1.0, 3.0, 0.0])].into();
+        let pos: BTreeMap<Id, V3> = [
+            (1, [0.0, 0.0, 0.0]),
+            (2, [4.0, 0.0, 0.0]),
+            (3, [3.0, 3.0, 0.0]),
+            (4, [1.0, 3.0, 0.0]),
+        ]
+        .into();
         let q = element(1, Quad4, &[1, 2, 3, 4]);
         let (a, c) = measure_and_centroid(&q, &pos).unwrap();
         assert!((a - 9.0).abs() < 1e-13);
         assert_close(c, [2.0, 3.0 * (4.0 + 2.0 * 2.0) / (3.0 * 6.0), 0.0], 1e-13);
         // A concave (arrowhead) quadrilateral of area 1.
-        let pos: BTreeMap<Id, V3> =
-            [(1, [0.0, 0.0, 0.0]), (2, [2.0, 1.0, 0.0]), (3, [0.0, 2.0, 0.0]), (4, [1.0, 1.0, 0.0])].into();
+        let pos: BTreeMap<Id, V3> = [
+            (1, [0.0, 0.0, 0.0]),
+            (2, [2.0, 1.0, 0.0]),
+            (3, [0.0, 2.0, 0.0]),
+            (4, [1.0, 1.0, 0.0]),
+        ]
+        .into();
         assert!((element_measure(&q, &pos).unwrap() - 1.0).abs() < 1e-13);
         let t = element(1, Tria3, &[1, 2, 3]);
         assert!((element_measure(&t, &pos).unwrap() - 2.0).abs() < 1e-13);
@@ -632,7 +778,10 @@ mod tests {
         let pos = m.node_positions();
         for (id, f) in free {
             let e = &m.elements[&id];
-            let p: Vec<V3> = e.kind.faces()[f].iter().map(|&i| pos[&e.nodes[i]]).collect();
+            let p: Vec<V3> = e.kind.faces()[f]
+                .iter()
+                .map(|&i| pos[&e.nodes[i]])
+                .collect();
             let n = unit(area_vector(&p).unwrap()).unwrap();
             let mid = scale(p.iter().fold([0.0; 3], |s, &q| add(s, q)), 0.25);
             assert!(dot(n, sub(mid, [0.5; 3])) > 0.49);
@@ -650,9 +799,14 @@ mod tests {
 
     #[test]
     fn shell_and_bar_frames() {
-        let pos: BTreeMap<Id, V3> =
-            [(1, [0.0, 0.0, 0.0]), (2, [3.0, 0.0, 0.0]), (3, [3.0, 1.0, 0.0]), (4, [0.0, 1.0, 0.0]), (5, [0.0, 0.0, 2.0])]
-                .into();
+        let pos: BTreeMap<Id, V3> = [
+            (1, [0.0, 0.0, 0.0]),
+            (2, [3.0, 0.0, 0.0]),
+            (3, [3.0, 1.0, 0.0]),
+            (4, [0.0, 1.0, 0.0]),
+            (5, [0.0, 0.0, 2.0]),
+        ]
+        .into();
         let q = element(1, Quad4, &[1, 2, 3, 4]);
         let f = shell_frame(&q, &pos).unwrap();
         assert_close(f[0], [1.0, 0.0, 0.0], 1e-14);
@@ -672,7 +826,14 @@ mod tests {
 
         let mut m = Model::default();
         for (&id, &xyz) in &pos {
-            m.nodes.insert(id, Node { id, xyz, ..Node::default() });
+            m.nodes.insert(
+                id,
+                Node {
+                    id,
+                    xyz,
+                    ..Node::default()
+                },
+            );
         }
         let (frames, _) = Frames::new(&m);
         let mut bar = element(3, Bar, &[1, 2]);

@@ -5,13 +5,19 @@ use sf_metallic::material::RambergOsgood;
 use std::f64::consts::PI;
 
 fn col(slenderness: f64) -> Column {
-    Column { length: slenderness, radius_of_gyration: 1.0, fixity: 1.0 }
+    Column {
+        length: slenderness,
+        radius_of_gyration: 1.0,
+        fixity: 1.0,
+    }
 }
 
 #[test]
 fn johnson_meets_euler_in_value_and_slope() {
     let (e, f) = (72_000.0, 400.0);
-    let t = johnson_euler(&col(50.0), e, f).unwrap().transition_slenderness;
+    let t = johnson_euler(&col(50.0), e, f)
+        .unwrap()
+        .transition_slenderness;
     close(t, PI * (2.0 * e / f).sqrt(), 1e-14);
     let at = |l: f64| johnson_euler(&col(l), e, f).unwrap();
     let r = at(t);
@@ -30,7 +36,11 @@ fn johnson_meets_euler_in_value_and_slope() {
 /// F = 400 - 400^2 * 1250 / (4 pi^2 * 72000) = 400 - 70.362 = 329.638.
 #[test]
 fn johnson_hand_value() {
-    let c = Column { length: 600.0, radius_of_gyration: 12.0, fixity: 2.0 };
+    let c = Column {
+        length: 600.0,
+        radius_of_gyration: 12.0,
+        fixity: 2.0,
+    };
     let r = johnson_euler(&c, 72_000.0, 400.0).unwrap();
     close(r.slenderness * r.slenderness, 1250.0, 1e-12);
     close(r.stress, 329.638, 1e-5);
@@ -47,21 +57,42 @@ fn engesser_limits() {
     for l in [1.0, 5.0, 10.0, 20.0, 30.0, 40.0, 50.0, 80.0, 120.0] {
         let r = engesser(&col(l), &m).unwrap();
         // On the curve: the tangent-modulus equation holds.
-        close(r.stress, PI * PI * m.tangent_modulus(r.stress).unwrap() / (l * l), 1e-9);
+        close(
+            r.stress,
+            PI * PI * m.tangent_modulus(r.stress).unwrap() / (l * l),
+            1e-9,
+        );
         assert!(r.stress < r.euler_stress * (1.0 + 1e-12) && r.stress < last);
         last = r.stress;
     }
     // Short columns follow the curve's knee instead of the Euler hyperbola.
     let short = engesser(&col(10.0), &m).unwrap();
-    assert!(short.stress > 450.0 && short.stress < 650.0, "{}", short.stress);
+    assert!(
+        short.stress > 450.0 && short.stress < 650.0,
+        "{}",
+        short.stress
+    );
     assert!(short.tangent_modulus < 0.1 * m.e);
-    println!("Engesser at 10: {:.1}, Et/E {:.3}; Euler {:.0}", short.stress, short.tangent_modulus / m.e, short.euler_stress);
+    println!(
+        "Engesser at 10: {:.1}, Et/E {:.3}; Euler {:.0}",
+        short.stress,
+        short.tangent_modulus / m.e,
+        short.euler_stress
+    );
 }
 
 fn section() -> OpenSection {
     OpenSection {
-        area: 300.0, ix: 4.0e5, iy: 1.2e5, j: 250.0, cw: 4.0e7, x0: -18.0, y0: 0.0,
-        length_x: 800.0, length_y: 800.0, length_torsion: 800.0,
+        area: 300.0,
+        ix: 4.0e5,
+        iy: 1.2e5,
+        j: 250.0,
+        cw: 4.0e7,
+        x0: -18.0,
+        y0: 0.0,
+        length_x: 800.0,
+        length_y: 800.0,
+        length_torsion: 800.0,
     }
 }
 
@@ -76,10 +107,25 @@ fn flexural_torsional_buckling() {
     close(r.critical, ft.min(r.flexural_y), 1e-10);
     assert!(r.critical < r.flexural_x.min(r.torsional));
     // Doubly symmetric: the three modes are independent.
-    let d = flexural_torsional(&OpenSection { x0: 0.0, ..section() }, e, g).unwrap();
-    close(d.critical, d.flexural_x.min(d.flexural_y).min(d.torsional), 1e-10);
+    let d = flexural_torsional(
+        &OpenSection {
+            x0: 0.0,
+            ..section()
+        },
+        e,
+        g,
+    )
+    .unwrap();
+    close(
+        d.critical,
+        d.flexural_x.min(d.flexural_y).min(d.torsional),
+        1e-10,
+    );
     // Unsymmetric: lowest root of the cubic.
-    let u = OpenSection { y0: 11.0, ..section() };
+    let u = OpenSection {
+        y0: 11.0,
+        ..section()
+    };
     let r = flexural_torsional(&u, e, g).unwrap();
     let cubic = |f: f64| {
         (f - r.flexural_x) * (f - r.flexural_y) * (f - r.torsional)
@@ -91,8 +137,20 @@ fn flexural_torsional_buckling() {
         assert!(cubic(r.critical * f64::from(i) / 1000.0) < 0.0);
     }
     // Torsional hand value.
-    close(r.torsional, (g * 250.0 + PI * PI * e * 4.0e7 / 640_000.0) / (300.0 * r.r0_squared), 1e-13);
-    assert!(flexural_torsional(&OpenSection { j: 0.0, ..section() }, e, g).is_err());
+    close(
+        r.torsional,
+        (g * 250.0 + PI * PI * e * 4.0e7 / 640_000.0) / (300.0 * r.r0_squared),
+        1e-13,
+    );
+    assert!(flexural_torsional(
+        &OpenSection {
+            j: 0.0,
+            ..section()
+        },
+        e,
+        g
+    )
+    .is_err());
 }
 
 /// Central differences for `E I w'' + P w = -M0(x)`, `w(0) = w(L) = 0`;
@@ -117,7 +175,13 @@ fn fd_moment(ei: f64, l: f64, p: f64, m0: &dyn Fn(f64) -> f64, n: usize) -> f64 
 
 #[test]
 fn beam_column_against_finite_differences() {
-    let data = BeamColumnData { length: 1000.0, area: 400.0, i: 2.0e5, c: 20.0, e: 72_000.0 };
+    let data = BeamColumnData {
+        length: 1000.0,
+        area: 400.0,
+        i: 2.0e5,
+        c: 20.0,
+        e: 72_000.0,
+    };
     let ei = data.e * data.i;
     let pe = PI * PI * ei / 1.0e6;
     let l = data.length;
@@ -142,7 +206,11 @@ fn beam_column_against_finite_differences() {
                 100.0 * (r.approximate_moment - r.max_moment) / r.max_moment.max(1.0)
             );
             assert!((r.max_moment - fd).abs() <= 1e-5 * fd.abs());
-            close(r.max_stress, p / data.area + r.max_moment * data.c / data.i, 1e-13);
+            close(
+                r.max_stress,
+                p / data.area + r.max_moment * data.c / data.i,
+                1e-13,
+            );
         }
     }
     assert!(beam_column(&data, pe, LateralLoad::Uniform(1.0)).is_err());
@@ -152,6 +220,9 @@ fn beam_column_against_finite_differences() {
 fn column_invalid_input() {
     assert!(johnson_euler(&col(0.0), 7e4, 400.0).is_err());
     assert!(johnson_euler(&col(10.0), 7e4, -1.0).is_err());
-    let c = Column { fixity: 0.0, ..col(10.0) };
+    let c = Column {
+        fixity: 0.0,
+        ..col(10.0)
+    };
     assert!(c.slenderness().is_err());
 }

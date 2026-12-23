@@ -50,7 +50,11 @@ pub(crate) fn split_lines(text: &str) -> impl Iterator<Item = &str> + Clone {
             return Some(std::mem::take(&mut rest));
         };
         let line = &rest[..i];
-        let skip = if b[i] == b'\r' && b.get(i + 1) == Some(&b'\n') { 2 } else { 1 };
+        let skip = if b[i] == b'\r' && b.get(i + 1) == Some(&b'\n') {
+            2
+        } else {
+            1
+        };
         rest = &rest[i + skip..];
         Some(line)
     })
@@ -63,7 +67,11 @@ fn without_mark(text: &str) -> &str {
 pub(crate) fn from_text(text: &str) -> Vec<Line<'_>> {
     split_lines(without_mark(text))
         .zip(1..)
-        .map(|(t, number)| Line { file: None, number, text: t.trim_end() })
+        .map(|(t, number)| Line {
+            file: None,
+            number,
+            text: t.trim_end(),
+        })
         .collect()
 }
 
@@ -89,7 +97,10 @@ impl Sources {
     pub(crate) fn load(path: &Path, opts: &ReadOptions) -> Result<Sources, Error> {
         let guard = Guard::new(path, &opts.includes);
         let mut out = Sources::default();
-        let io = |message: String| Error::Io { path: path.to_path_buf(), message };
+        let io = |message: String| Error::Io {
+            path: path.to_path_buf(),
+            message,
+        };
         let text = read_text(path, opts.max_deck_bytes).map_err(io)?;
         let key = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
         out.add(path.to_path_buf(), text, &mut vec![key], &guard, opts)?;
@@ -99,9 +110,15 @@ impl Sources {
     pub(crate) fn lines(&self) -> Vec<Line<'_>> {
         let mut out = Vec::new();
         for s in &self.segments {
-            let Some((path, text)) = self.files.get(s.file) else { continue };
+            let Some((path, text)) = self.files.get(s.file) else {
+                continue;
+            };
             let part = split_lines(&text[s.start..s.end]).zip(s.first_line..);
-            out.extend(part.map(|(t, number)| Line { file: Some(path.as_path()), number, text: t.trim_end() }));
+            out.extend(part.map(|(t, number)| Line {
+                file: Some(path.as_path()),
+                number,
+                text: t.trim_end(),
+            }));
         }
         out
     }
@@ -127,9 +144,18 @@ impl Sources {
         let (mut start, mut first_line) = (skipped, 1);
         let mut end = text.len();
         while let Some((raw, number)) = lines.next() {
-            let line = Line { file: Some(&path), number, text: raw.trim_end() };
+            let line = Line {
+                file: Some(&path),
+                number,
+                text: raw.trim_end(),
+            };
             if include_rest(line.text).is_some() {
-                self.segments.push(Segment { file, start, end: at(raw), first_line });
+                self.segments.push(Segment {
+                    file,
+                    start,
+                    end: at(raw),
+                    first_line,
+                });
                 let mut after = number;
                 let target = include_target(line.text, || {
                     let (t, n) = lines.next()?;
@@ -154,7 +180,12 @@ impl Sources {
             }
         }
         if start < end {
-            self.segments.push(Segment { file, start, end, first_line });
+            self.segments.push(Segment {
+                file,
+                start,
+                end,
+                first_line,
+            });
         }
         drop(lines);
         if let Some(slot) = self.files.get_mut(file) {
@@ -172,16 +203,26 @@ impl Sources {
         opts: &ReadOptions,
     ) -> Result<(), Error> {
         let fail = |message: String| line.error("INCLUDE", message);
-        let here = line.file.and_then(Path::parent).unwrap_or_else(|| Path::new(""));
+        let here = line
+            .file
+            .and_then(Path::parent)
+            .unwrap_or_else(|| Path::new(""));
         let child = guard.resolve(here, target).map_err(fail)?;
         if stack.len() > opts.max_include_depth {
-            return Err(fail(format!("includes nested more than {} deep", opts.max_include_depth)));
+            return Err(fail(format!(
+                "includes nested more than {} deep",
+                opts.max_include_depth
+            )));
         }
         self.includes += 1;
         if self.includes > opts.max_include_files {
-            return Err(fail(format!("more than {} includes", opts.max_include_files)));
+            return Err(fail(format!(
+                "more than {} includes",
+                opts.max_include_files
+            )));
         }
-        let key = std::fs::canonicalize(&child).map_err(|e| fail(format!("cannot open {}: {e}", child.display())))?;
+        let key = std::fs::canonicalize(&child)
+            .map_err(|e| fail(format!("cannot open {}: {e}", child.display())))?;
         if stack.contains(&key) {
             return Err(fail(format!("recursive include of {}", child.display())));
         }
@@ -202,10 +243,15 @@ fn read_text(path: &Path, limit: u64) -> Result<String, String> {
         return Err("not a file".into());
     }
     if about.len() > limit {
-        return Err(format!("the deck and its includes exceed the size limit ({} bytes left, file has {})", limit, about.len()));
+        return Err(format!(
+            "the deck and its includes exceed the size limit ({} bytes left, file has {})",
+            limit,
+            about.len()
+        ));
     }
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-    Ok(String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()))
+    Ok(String::from_utf8(bytes)
+        .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()))
 }
 
 /// The text following `INCLUDE`, when the line is an include statement.
@@ -213,7 +259,8 @@ pub(crate) fn include_rest(line: &str) -> Option<&str> {
     let t = line.trim_start();
     let head = t.get(..7)?;
     let rest = &t[7..];
-    (head.eq_ignore_ascii_case("INCLUDE") && rest.starts_with([' ', '\t', '\'', '"'])).then(|| rest.trim())
+    (head.eq_ignore_ascii_case("INCLUDE") && rest.starts_with([' ', '\t', '\'', '"']))
+        .then(|| rest.trim())
 }
 
 /// Lines a quoted include name may continue over.
@@ -221,7 +268,10 @@ const NAME_LINES: usize = 16;
 
 /// Reads the include path starting on `first`, taking further lines from `next`.
 /// Returns the path and the number of lines used.
-pub(crate) fn include_target<'a>(first: &str, mut next: impl FnMut() -> Option<&'a str>) -> Option<(String, usize)> {
+pub(crate) fn include_target<'a>(
+    first: &str,
+    mut next: impl FnMut() -> Option<&'a str>,
+) -> Option<(String, usize)> {
     let mut rest = include_rest(first)?.to_string();
     let mut used = 1;
     if rest.is_empty() {
@@ -244,7 +294,10 @@ pub(crate) fn include_target<'a>(first: &str, mut next: impl FnMut() -> Option<&
                 used += 1;
             }
         }
-        _ => Some((rest.split('$').next().unwrap_or("").trim().to_string(), used)),
+        _ => Some((
+            rest.split('$').next().unwrap_or("").trim().to_string(),
+            used,
+        )),
     }
 }
 
@@ -252,8 +305,13 @@ pub(crate) fn include_target<'a>(first: &str, mut next: impl FnMut() -> Option<&
 pub(crate) fn begin_bulk(lines: &[Line]) -> Option<usize> {
     lines.iter().position(|l| {
         let mut words = l.code().split_whitespace();
-        words.next().is_some_and(|w| w.eq_ignore_ascii_case("BEGIN"))
-            && words.next().and_then(|w| w.get(..4)).is_some_and(|w| w.eq_ignore_ascii_case("BULK"))
+        words
+            .next()
+            .is_some_and(|w| w.eq_ignore_ascii_case("BEGIN"))
+            && words
+                .next()
+                .and_then(|w| w.get(..4))
+                .is_some_and(|w| w.eq_ignore_ascii_case("BULK"))
     })
 }
 
@@ -285,7 +343,9 @@ impl Fields {
     }
 
     fn of(&self, span: Span) -> &str {
-        self.text.get(span.0 as usize..span.1 as usize).unwrap_or("")
+        self.text
+            .get(span.0 as usize..span.1 as usize)
+            .unwrap_or("")
     }
 
     pub(crate) fn get(&self, i: usize) -> &str {
@@ -329,9 +389,17 @@ fn parse_free(code: &str, out: &mut Fields) -> Head {
         }
     }
     // A leading tab or blank before the first comma means an empty first field.
-    let first = if out.spans.len() > base { out.spans.remove(base) } else { (0, 0) };
+    let first = if out.spans.len() > base {
+        out.spans.remove(base)
+    } else {
+        (0, 0)
+    };
     let large = out.of(first).starts_with('*') || out.of(first).ends_with('*');
-    let per = if large { LARGE_PER_LINE } else { SMALL_PER_LINE };
+    let per = if large {
+        LARGE_PER_LINE
+    } else {
+        SMALL_PER_LINE
+    };
     let mut marker = (0, 0);
     if out.spans.len() - base > per {
         let t = out.get(base + per);
@@ -342,10 +410,14 @@ fn parse_free(code: &str, out: &mut Fields) -> Head {
     while out.spans.len() - base > per && out.get(out.spans.len() - 1).is_empty() {
         out.spans.pop();
     }
-    while (out.spans.len() - base) % per != 0 || out.spans.len() == base {
+    while !(out.spans.len() - base).is_multiple_of(per) || out.spans.len() == base {
         out.push("");
     }
-    Head { first, marker, large }
+    Head {
+        first,
+        marker,
+        large,
+    }
 }
 
 fn expand_tabs(code: &str) -> Vec<char> {
@@ -393,33 +465,48 @@ fn parse_fixed(code: &str, out: &mut Fields) -> Head {
     if code.is_ascii() && !code.contains('\t') {
         let column = |a: usize, b: usize| &code[a.min(code.len())..b.min(code.len())];
         let (first, large) = head_of(column(0, 8), out);
-        let (count, width) = if large { (LARGE_PER_LINE, 16) } else { (SMALL_PER_LINE, 8) };
+        let (count, width) = if large {
+            (LARGE_PER_LINE, 16)
+        } else {
+            (SMALL_PER_LINE, 8)
+        };
         for k in 0..count {
             out.push(column(8 + width * k, 8 + width * (k + 1)));
         }
         let marker = out.store(column(72, 80));
-        return Head { first, marker, large };
+        return Head {
+            first,
+            marker,
+            large,
+        };
     }
     let chars: Vec<char> = code.chars().collect();
     let mut at = 0;
     let (first, large) = head_of(&take_field(&chars, &mut at, 8), out);
-    let marker;
-    if large {
+    let marker = if large {
         for _ in 0..LARGE_PER_LINE {
             out.push(&take_field(&chars, &mut at, 16));
         }
-        marker = out.store(&take_field(&chars, &mut at, 8));
+        out.store(&take_field(&chars, &mut at, 8))
     } else {
         let chars = expand_tabs(code);
         let slice = |a: usize, b: usize| -> String {
-            chars.get(a.min(chars.len())..b.min(chars.len())).unwrap_or(&[]).iter().collect()
+            chars
+                .get(a.min(chars.len())..b.min(chars.len()))
+                .unwrap_or(&[])
+                .iter()
+                .collect()
         };
         for k in 1..=SMALL_PER_LINE {
             out.push(&slice(8 * k, 8 * k + 8));
         }
-        marker = out.store(&slice(72, 80));
+        out.store(&slice(72, 80))
+    };
+    Head {
+        first,
+        marker,
+        large,
     }
-    Head { first, marker, large }
 }
 
 fn marker_key(s: &str) -> &str {
@@ -454,26 +541,39 @@ impl<'a> Cards<'_, 'a> {
     }
 
     pub(crate) fn name(&self, k: usize) -> &str {
-        self.cards.get(k).and_then(|c| self.names.get(c.name as usize)).map_or("", String::as_str)
+        self.cards
+            .get(k)
+            .and_then(|c| self.names.get(c.name as usize))
+            .map_or("", String::as_str)
     }
 
     /// The line the entry starts on.
     pub(crate) fn line(&self, k: usize) -> Line<'a> {
         let first = self.cards.get(k).map_or(0, |c| c.first as usize);
-        self.lines.get(first).copied().unwrap_or(Line { file: None, number: 1, text: "" })
+        self.lines.get(first).copied().unwrap_or(Line {
+            file: None,
+            number: 1,
+            text: "",
+        })
     }
 
     /// Indices of the lines of an entry.
     fn lines_of(&self, k: usize) -> impl Iterator<Item = usize> + '_ {
         let card = self.cards.get(k);
         let listed = card.and_then(|c| self.scattered.get(c.scattered as usize));
-        let run = card.filter(|_| listed.is_none()).map_or(0..0, |c| c.first as usize..(c.first + c.count) as usize);
+        let run = card
+            .filter(|_| listed.is_none())
+            .map_or(0..0, |c| c.first as usize..(c.first + c.count) as usize);
         run.chain(listed.into_iter().flatten().map(|&i| i as usize))
     }
 
     /// The entry as written.
     pub(crate) fn text(&self, k: usize) -> String {
-        let text: Vec<&str> = self.lines_of(k).filter_map(|i| self.lines.get(i)).map(|l| l.text).collect();
+        let text: Vec<&str> = self
+            .lines_of(k)
+            .filter_map(|i| self.lines.get(i))
+            .map(|l| l.text)
+            .collect();
         text.join("\n")
     }
 
@@ -484,13 +584,16 @@ impl<'a> Cards<'_, 'a> {
             return;
         }
         for (n, i) in self.lines_of(k).enumerate() {
-            let Some(line) = self.lines.get(i) else { continue };
+            let Some(line) = self.lines.get(i) else {
+                continue;
+            };
             let before = out.spans.len();
             let head = parse_line(line.code(), out);
             // A small-field continuation starts on a fresh line of eight.
             if n > 0 && !head.large {
                 let gap = before.next_multiple_of(SMALL_PER_LINE) - before;
-                out.spans.splice(before..before, std::iter::repeat_n((0, 0), gap));
+                out.spans
+                    .splice(before..before, std::iter::repeat_n((0, 0), gap));
             }
         }
     }
@@ -507,11 +610,18 @@ impl<'a> Cards<'_, 'a> {
 
     fn push(&mut self, name: &str, first: usize, count: usize) {
         let name = self.intern(name);
-        self.cards.push(Card { name, first: first as u32, count: count as u32, scattered: NONE });
+        self.cards.push(Card {
+            name,
+            first: first as u32,
+            count: count as u32,
+            scattered: NONE,
+        });
     }
 
     fn extend(&mut self, k: usize, index: usize) {
-        let Some(card) = self.cards.get_mut(k) else { return };
+        let Some(card) = self.cards.get_mut(k) else {
+            return;
+        };
         let index = index as u32;
         if let Some(list) = self.scattered.get_mut(card.scattered as usize) {
             list.push(index);
@@ -528,7 +638,13 @@ impl<'a> Cards<'_, 'a> {
 
 /// Groups bulk lines into cards, following explicit and implicit continuations.
 pub(crate) fn cards<'l, 'a>(lines: &'l [Line<'a>]) -> Result<Cards<'l, 'a>, Error> {
-    let mut out = Cards { lines, cards: Vec::new(), names: Vec::new(), name_ids: HashMap::new(), scattered: Vec::new() };
+    let mut out = Cards {
+        lines,
+        cards: Vec::new(),
+        names: Vec::new(),
+        name_ids: HashMap::new(),
+        scattered: Vec::new(),
+    };
     // Continuation name -> card waiting for it, and each card's open name.
     let mut pending: HashMap<String, usize> = HashMap::new();
     let mut previous: Option<usize> = None;
@@ -554,7 +670,11 @@ pub(crate) fn cards<'l, 'a>(lines: &'l [Line<'a>]) -> Result<Cards<'l, 'a>, Erro
         let head = parse_line(code, &mut fields);
         let first = fields.of(head.first);
         let key = marker_key(first);
-        let named = if key.is_empty() { None } else { pending.get(key).copied() };
+        let named = if key.is_empty() {
+            None
+        } else {
+            pending.get(key).copied()
+        };
         let continuation_shape = first.is_empty() || first.starts_with(['+', '*']);
         let target = match named {
             Some(c) => {
@@ -563,7 +683,11 @@ pub(crate) fn cards<'l, 'a>(lines: &'l [Line<'a>]) -> Result<Cards<'l, 'a>, Erro
             }
             None if continuation_shape => match previous {
                 Some(c) => Some(c),
-                None => return Err(line.error("continuation", "continuation line without a parent entry")),
+                None => {
+                    return Err(
+                        line.error("continuation", "continuation line without a parent entry")
+                    )
+                }
             },
             None => None,
         };
@@ -597,18 +721,28 @@ mod tests {
     /// Name and every field of each card.
     fn parse(text: &str) -> Vec<(String, Vec<String>)> {
         let lines = from_text(text);
-        let Ok(cards) = cards(&lines) else { return Vec::new() };
+        let Ok(cards) = cards(&lines) else {
+            return Vec::new();
+        };
         let mut fields = Fields::default();
         (0..cards.len())
             .map(|k| {
                 cards.fields(k, &mut fields);
-                (cards.name(k).to_string(), (0..fields.len()).map(|i| fields.get(i).to_string()).collect())
+                (
+                    cards.name(k).to_string(),
+                    (0..fields.len())
+                        .map(|i| fields.get(i).to_string())
+                        .collect(),
+                )
             })
             .collect()
     }
 
     fn filled(c: &(String, Vec<String>)) -> Vec<&str> {
-        c.1.iter().map(String::as_str).filter(|s| !s.is_empty()).collect()
+        c.1.iter()
+            .map(String::as_str)
+            .filter(|s| !s.is_empty())
+            .collect()
     }
 
     #[test]
@@ -620,11 +754,23 @@ mod tests {
         let free_implicit = "CHEXA,1,2,1,2,3,4,5,6\n,7,8\n";
         let tabbed = "CHEXA\t1\t2\t1\t2\t3\t4\t5\t6\n\t7\t8\n";
         let commented = "CHEXA,1,2,1,2,3,4,5,6\r$ between\r,7,8\r";
-        for text in [small, implicit, large, free, free_implicit, tabbed, commented] {
+        for text in [
+            small,
+            implicit,
+            large,
+            free,
+            free_implicit,
+            tabbed,
+            commented,
+        ] {
             let c = parse(text);
             assert_eq!(c.len(), 1, "{text}");
             assert_eq!(c[0].0, "CHEXA");
-            assert_eq!(filled(&c[0]), ["1", "2", "1", "2", "3", "4", "5", "6", "7", "8"], "{text}");
+            assert_eq!(
+                filled(&c[0]),
+                ["1", "2", "1", "2", "3", "4", "5", "6", "7", "8"],
+                "{text}"
+            );
         }
     }
 
@@ -639,7 +785,10 @@ mod tests {
 
     #[test]
     fn column_80_and_comments() {
-        let mut line = format!("{:<72}{:<8}", "GRID    1               1.0     2.0     3.0", "+Q");
+        let mut line = format!(
+            "{:<72}{:<8}",
+            "GRID    1               1.0     2.0     3.0", "+Q"
+        );
         line.push_str("IGNORED");
         let c = parse(&format!("$ note\n\n{line}\nGRID    2  $ trailing\n"));
         assert_eq!(c.len(), 2);
@@ -649,6 +798,9 @@ mod tests {
 
     #[test]
     fn orphan_continuation_is_an_error() {
-        assert!(matches!(cards(&from_text("\n+A,1\n")), Err(Error::Parse { line: 2, .. })));
+        assert!(matches!(
+            cards(&from_text("\n+A,1\n")),
+            Err(Error::Parse { line: 2, .. })
+        ));
     }
 }

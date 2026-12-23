@@ -38,11 +38,23 @@ fn union(a: &mut OutputRequests, b: OutputRequests) {
 impl Reader {
     /// Applies `OP=NEW` once per step and keyword.
     fn op_new(&mut self, b: &Block, touched: &mut Touched, what: &'static str) -> bool {
-        b.param("OP").is_some_and(|v| v.trim().eq_ignore_ascii_case("NEW")) && touched.cleared.insert(what)
+        b.param("OP")
+            .is_some_and(|v| v.trim().eq_ignore_ascii_case("NEW"))
+            && touched.cleared.insert(what)
     }
 
-    pub(super) fn boundary(&mut self, b: &Block, state: &mut State, touched: &mut Touched, heat: bool) -> Result<(), Error> {
-        if b.has("FIXED") || b.has("SUBMODEL") || b.param("TYPE").is_some_and(|t| !t.eq_ignore_ascii_case("DISPLACEMENT")) {
+    pub(super) fn boundary(
+        &mut self,
+        b: &Block,
+        state: &mut State,
+        touched: &mut Touched,
+        heat: bool,
+    ) -> Result<(), Error> {
+        if b.has("FIXED")
+            || b.has("SUBMODEL")
+            || b.param("TYPE")
+                .is_some_and(|t| !t.eq_ignore_ascii_case("DISPLACEMENT"))
+        {
             self.keep(b);
             return Ok(());
         }
@@ -52,7 +64,11 @@ impl Reader {
         }
         for ref d in b.lines() {
             let nodes = self.nodes_named(b, d, d.fields[0])?;
-            let label = d.fields.get(1).map(|s| s.to_ascii_uppercase()).unwrap_or_default();
+            let label = d
+                .fields
+                .get(1)
+                .map(|s| s.to_ascii_uppercase())
+                .unwrap_or_default();
             let named: Option<&[u8]> = match label.as_str() {
                 "ENCASTRE" => Some(&[1, 2, 3, 4, 5, 6]),
                 "PINNED" => Some(&[1, 2, 3]),
@@ -65,7 +81,11 @@ impl Reader {
                 Some(n) => (n.iter().map(|&v| u32::from(v)).collect(), 0.0),
                 None => {
                     let from = b.int(d, 1)?;
-                    let to = if d.fields.get(2).is_some_and(|f| !f.is_empty()) { b.int(d, 2)? } else { from };
+                    let to = if d.fields.get(2).is_some_and(|f| !f.is_empty()) {
+                        b.int(d, 2)?
+                    } else {
+                        from
+                    };
                     if to > 20 || from > to {
                         return Err(b.error_at(d, "invalid degree of freedom range"));
                     }
@@ -96,7 +116,12 @@ impl Reader {
     }
 
     /// `*CLOAD`, `*DLOAD` and `*TEMPERATURE`.
-    pub(super) fn load_block(&mut self, b: &Block, state: &mut State, touched: &mut Touched) -> Result<(), Error> {
+    pub(super) fn load_block(
+        &mut self,
+        b: &Block,
+        state: &mut State,
+        touched: &mut Touched,
+    ) -> Result<(), Error> {
         match b.keyword.as_str() {
             "CLOAD" => {
                 self.check_params(b, &["OP"]);
@@ -106,7 +131,9 @@ impl Reader {
                 for ref d in b.lines() {
                     let dof = b.int(d, 1)?;
                     if !(1..=6).contains(&dof) {
-                        return Err(b.error_at(d, format!("load degree of freedom {dof} is not 1 to 6")));
+                        return Err(
+                            b.error_at(d, format!("load degree of freedom {dof} is not 1 to 6"))
+                        );
                     }
                     let value = b.real(d, 2)?;
                     for node in self.nodes_named(b, d, d.fields[0])? {
@@ -117,9 +144,16 @@ impl Reader {
                         };
                         // Repeats within a step add up; a later step replaces.
                         let slot = state.cload.entry(key).or_default();
-                        *slot = if touched.cload.insert(key) { value } else { *slot + value };
+                        *slot = if touched.cload.insert(key) {
+                            value
+                        } else {
+                            *slot + value
+                        };
                         if !slot.is_finite() {
-                            return Err(b.error_at(d, "the loads on this node add up to more than a number can hold"));
+                            return Err(b.error_at(
+                                d,
+                                "the loads on this node add up to more than a number can hold",
+                            ));
                         }
                     }
                 }
@@ -158,15 +192,28 @@ impl Reader {
         Ok(())
     }
 
-    fn dload_line(&mut self, b: &Block, d: &deck::DataLine, state: &mut State, touched: &mut Touched) -> Result<(), Error> {
+    fn dload_line(
+        &mut self,
+        b: &Block,
+        d: &deck::DataLine,
+        state: &mut State,
+        touched: &mut Touched,
+    ) -> Result<(), Error> {
         use ElementKind::*;
-        let label = d.fields.get(1).map(|s| s.to_ascii_uppercase()).unwrap_or_default();
+        let label = d
+            .fields
+            .get(1)
+            .map(|s| s.to_ascii_uppercase())
+            .unwrap_or_default();
         let value = b.real(d, 2)?;
-        let triple = |i: usize| -> Result<V3, Error> { Ok([b.real(d, i)?, b.real(d, i + 1)?, b.real(d, i + 2)?]) };
+        let triple = |i: usize| -> Result<V3, Error> {
+            Ok([b.real(d, i)?, b.real(d, i + 1)?, b.real(d, i + 2)?])
+        };
         let mut unmapped = false;
         match label.as_str() {
             "GRAV" => {
-                let n = order::unit(triple(3)?).ok_or_else(|| b.error_at(d, "the gravity direction is zero"))?;
+                let n = order::unit(triple(3)?)
+                    .ok_or_else(|| b.error_at(d, "the gravity direction is zero"))?;
                 let elset = d.fields[0].to_ascii_uppercase();
                 let accel = order::scale(n, value);
                 self.budget.charge(b, state.gravity.len())?;
@@ -175,7 +222,8 @@ impl Reader {
             }
             "CENTRIF" => {
                 let point = triple(3)?;
-                let n = order::unit(triple(6)?).ok_or_else(|| b.error_at(d, "the rotation axis is zero"))?;
+                let n = order::unit(triple(6)?)
+                    .ok_or_else(|| b.error_at(d, "the rotation axis is zero"))?;
                 self.budget.charge(b, state.centrif.len())?;
                 state.centrif.retain(|c| !(c.1 == point && c.2 == n));
                 state.centrif.push((value, point, n));
@@ -191,7 +239,11 @@ impl Reader {
                     let entry = match (shell, label.strip_prefix('P')) {
                         (true, Some("" | "1")) => Some((0, value)),
                         (true, Some("2")) => Some((0, -value)),
-                        (false, Some(n)) => n.parse::<u8>().ok().filter(|&n| n >= 1 && usize::from(n) <= faces).map(|n| (n, value)),
+                        (false, Some(n)) => n
+                            .parse::<u8>()
+                            .ok()
+                            .filter(|&n| n >= 1 && usize::from(n) <= faces)
+                            .map(|n| (n, value)),
                         _ => None,
                     };
                     let Some((face, value)) = entry else {
@@ -200,9 +252,16 @@ impl Reader {
                     };
                     let key = (id, face);
                     let slot = state.pressure.entry(key).or_default();
-                    *slot = if touched.pressure.insert(key) { value } else { *slot + value };
+                    *slot = if touched.pressure.insert(key) {
+                        value
+                    } else {
+                        *slot + value
+                    };
                     if !slot.is_finite() {
-                        return Err(b.error_at(d, "the pressures on this face add up to more than a number can hold"));
+                        return Err(b.error_at(
+                            d,
+                            "the pressures on this face add up to more than a number can hold",
+                        ));
                     }
                 }
             }
@@ -226,7 +285,12 @@ impl Reader {
                     "E" => out.strain = true,
                     "ENER" | "ELSE" => out.strain_energy = true,
                     "SF" | "HFL" => out.element_forces = true,
-                    other => *self.ignored.entry(format!("*{} variable {other}", b.keyword)).or_default() += 1,
+                    other => {
+                        *self
+                            .ignored
+                            .entry(format!("*{} variable {other}", b.keyword))
+                            .or_default() += 1
+                    }
                 }
             }
         }
@@ -243,10 +307,15 @@ impl Reader {
     ) -> Result<Option<AnalysisKind>, Error> {
         self.check_params(head, &["NLGEOM", "INC"]);
         if head.has("NLGEOM") {
-            *nlgeom = head.param("NLGEOM").is_none_or(|v| !v.eq_ignore_ascii_case("NO"));
+            *nlgeom = head
+                .param("NLGEOM")
+                .is_none_or(|v| !v.eq_ignore_ascii_case("NO"));
         }
         let max = match head.param("INC") {
-            Some(v) => Some(v.parse::<u32>().map_err(|_| head.error("INC should be a whole number"))?),
+            Some(v) => Some(
+                v.parse::<u32>()
+                    .map_err(|_| head.error("INC should be a whole number"))?,
+            ),
             None => None,
         };
         let heat = self.heat;
@@ -287,7 +356,9 @@ impl Reader {
                 }
                 "BUCKLE" => {
                     self.check_params(b, &[]);
-                    kind = Some(AnalysisKind::Buckling { count: field(0)?.unwrap_or(1.0) as u32 });
+                    kind = Some(AnalysisKind::Buckling {
+                        count: field(0)?.unwrap_or(1.0) as u32,
+                    });
                 }
                 "HEAT TRANSFER" if b.has("STEADY STATE") => {
                     self.check_params(b, &["STEADY STATE"]);
@@ -307,7 +378,10 @@ impl Reader {
             *outputs = requested;
         }
         if kind.is_none() {
-            self.warn(format!("line {}: step {number} has no supported procedure; no subcase is created for it", head.line));
+            self.warn(format!(
+                "line {}: step {number} has no supported procedure; no subcase is created for it",
+                head.line
+            ));
         }
         Ok(kind)
     }
@@ -340,21 +414,43 @@ impl Reader {
         for (i, (head, blocks)) in step_blocks.iter().enumerate() {
             let kind = self.step(i + 1, head, blocks, &mut state, &mut outputs, &mut nlgeom)?;
             // Each step carries everything set before it.
-            let carried = state.bc.len() + state.cload.len() + state.pressure.len() + state.temps.len()
-                + state.gravity.len() + state.centrif.len();
+            let carried = state.bc.len()
+                + state.cload.len()
+                + state.pressure.len()
+                + state.temps.len()
+                + state.gravity.len()
+                + state.centrif.len();
             self.budget.charge(head, carried)?;
-            steps.push(Step { kind, state: state.clone(), outputs });
+            steps.push(Step {
+                kind,
+                state: state.clone(),
+                outputs,
+            });
         }
         self.build(steps, step_blocks)?;
         Ok(())
     }
 
-    fn constraint_set(&mut self, bc: &BTreeMap<(Id, u8), f64>, title: &str, at: Option<&Block>) -> Result<Option<Id>, Error> {
+    fn constraint_set(
+        &mut self,
+        bc: &BTreeMap<(Id, u8), f64>,
+        title: &str,
+        at: Option<&Block>,
+    ) -> Result<Option<Id>, Error> {
         let mut spcs: Vec<Spc> = Vec::new();
         for (&(node, dof), &value) in bc {
-            match spcs.iter_mut().rev().take_while(|s| s.node == node).find(|s| s.value == value) {
+            match spcs
+                .iter_mut()
+                .rev()
+                .take_while(|s| s.node == node)
+                .find(|s| s.value == value)
+            {
                 Some(s) => s.dofs = s.dofs.with(dof),
-                None => spcs.push(Spc { node, dofs: Dofs::NONE.with(dof), value }),
+                None => spcs.push(Spc {
+                    node,
+                    dofs: Dofs::NONE.with(dof),
+                    value,
+                }),
             }
         }
         if spcs.is_empty() && self.equations.is_empty() {
@@ -367,9 +463,15 @@ impl Reader {
         let id = sets.len() as Id + 1;
         // Every set holds its own copy of the equations; the first is free.
         if let Some(b) = at.filter(|_| id > 1) {
-            self.budget.charge(b, self.equations.iter().map(|e| e.terms.len() + 1).sum())?;
+            self.budget
+                .charge(b, self.equations.iter().map(|e| e.terms.len() + 1).sum())?;
         }
-        let set = ConstraintSet { id, title: title.into(), spcs, equations: self.equations.clone() };
+        let set = ConstraintSet {
+            id,
+            title: title.into(),
+            spcs,
+            equations: self.equations.clone(),
+        };
         self.model.constraint_sets.insert(id, set);
         Ok(Some(id))
     }
@@ -382,7 +484,9 @@ impl Reader {
             return Some(s.id);
         }
         let id = self.model.load_sets.len() as Id + 1;
-        self.model.load_sets.insert(id, LoadSet { id, title, loads });
+        self.model
+            .load_sets
+            .insert(id, LoadSet { id, title, loads });
         Some(id)
     }
 
@@ -402,9 +506,25 @@ impl Reader {
         let id = match self.model.nodes.values().find(|n| near(n.xyz)) {
             Some(n) => n.id,
             None => {
-                let id = self.model.nodes.keys().next_back().copied().unwrap_or(0).saturating_add(1);
-                self.model.nodes.insert(id, Node { id, xyz: point, ..Node::default() });
-                self.warn(format!("node {id} was added on the rotation axis of *DLOAD CENTRIF"));
+                let id = self
+                    .model
+                    .nodes
+                    .keys()
+                    .next_back()
+                    .copied()
+                    .unwrap_or(0)
+                    .saturating_add(1);
+                self.model.nodes.insert(
+                    id,
+                    Node {
+                        id,
+                        xyz: point,
+                        ..Node::default()
+                    },
+                );
+                self.warn(format!(
+                    "node {id} was added on the rotation axis of *DLOAD CENTRIF"
+                ));
                 id
             }
         };
@@ -421,21 +541,33 @@ impl Reader {
         }
         for ((node, moment), vector) in nodal {
             let cs = self.model.nodes.get(&node).map_or(0, |n| n.out_cs);
-            loads.push(if moment { Load::Moment { node, cs, vector } } else { Load::Force { node, cs, vector } });
+            loads.push(if moment {
+                Load::Moment { node, cs, vector }
+            } else {
+                Load::Force { node, cs, vector }
+            });
         }
         for (&(element, face), &pressure) in &state.pressure {
             let pair = self.model.elements.get(&element).and_then(|e| match face {
                 0 => None,
                 f => order::face_pair(e.kind, &e.nodes, usize::from(f) - 1),
             });
-            loads.push(Load::Pressure { element, pressure, face: pair, direction: None });
+            loads.push(Load::Pressure {
+                element,
+                pressure,
+                face: pair,
+                direction: None,
+            });
         }
         // Gravity acts on the whole model: identical vectors on several element
         // sets are one load.
         let mut gravity: Vec<(V3, BTreeSet<Id>)> = Vec::new();
         for (elset, accel) in &state.gravity {
             if let Some(b) = at {
-                self.budget.charge(b, self.sets.get(elset).map_or(1, |s| s.elements.len()) + gravity.len())?;
+                self.budget.charge(
+                    b,
+                    self.sets.get(elset).map_or(1, |s| s.elements.len()) + gravity.len(),
+                )?;
             }
             let members: BTreeSet<Id> = match self.sets.get(elset) {
                 Some(s) => s.elements.clone(),
@@ -454,7 +586,12 @@ impl Reader {
                 .model
                 .elements
                 .values()
-                .filter(|e| !matches!(e.kind, ElementKind::Spring | ElementKind::Rigid | ElementKind::Interp))
+                .filter(|e| {
+                    !matches!(
+                        e.kind,
+                        ElementKind::Spring | ElementKind::Rigid | ElementKind::Interp
+                    )
+                })
                 .filter(|e| !members.contains(&e.id))
                 .count();
             if left_out > 0 {
@@ -465,16 +602,28 @@ impl Reader {
         for &(value, point, axis) in &state.centrif {
             let node = self.axis_node(point);
             let omega = value.max(0.0).sqrt() / (2.0 * PI);
-            loads.push(Load::RotationalVelocity { node, cs: 0, omega, axis });
+            loads.push(Load::RotationalVelocity {
+                node,
+                cs: 0,
+                omega,
+                axis,
+            });
         }
         Ok(loads)
     }
 
     fn temperature_loads(state: &State) -> Vec<Load> {
-        let default = state.default_temp.map(|temperature| Load::DefaultTemperature { temperature });
+        let default = state
+            .default_temp
+            .map(|temperature| Load::DefaultTemperature { temperature });
         default
             .into_iter()
-            .chain(state.temps.iter().map(|(&node, &temperature)| Load::NodalTemperature { node, temperature }))
+            .chain(
+                state
+                    .temps
+                    .iter()
+                    .map(|(&node, &temperature)| Load::NodalTemperature { node, temperature }),
+            )
             .collect()
     }
 
@@ -495,7 +644,9 @@ impl Reader {
             for m in self.model.materials.values_mut() {
                 match &mut m.data {
                     MaterialData::Isotropic { alpha, tref, .. } if *alpha != 0.0 => *tref = first,
-                    MaterialData::Orthotropic3d { alpha, tref, .. } if *alpha != [0.0; 3] => *tref = first,
+                    MaterialData::Orthotropic3d { alpha, tref, .. } if *alpha != [0.0; 3] => {
+                        *tref = first
+                    }
                     _ => {}
                 }
             }
@@ -507,7 +658,9 @@ impl Reader {
             .collect();
         let id = self.model.load_sets.len() as Id + 1;
         let title = "INITIAL CONDITIONS".into();
-        self.model.load_sets.insert(id, LoadSet { id, title, loads });
+        self.model
+            .load_sets
+            .insert(id, LoadSet { id, title, loads });
     }
 
     fn build(&mut self, steps: Vec<Step>, blocks: &[(&Block, Vec<&Block>)]) -> Result<(), Error> {
@@ -519,10 +672,20 @@ impl Reader {
             let constraint_set = self.constraint_set(&step.state.bc, &title, head)?;
             let loads = self.mechanical_loads(&step.state, head)?;
             let load_set = self.load_set(loads, title.clone());
-            let temperature_set = self.load_set(Self::temperature_loads(&step.state), format!("{title} TEMPERATURE"));
+            let temperature_set = self.load_set(
+                Self::temperature_loads(&step.state),
+                format!("{title} TEMPERATURE"),
+            );
             let Some(kind) = step.kind else { continue };
             let mpc_set = constraint_set.filter(|_| !self.equations.is_empty());
-            let subcase = Subcase { id: number as Id, title, load_set, constraint_set, mpc_set, temperature_set };
+            let subcase = Subcase {
+                id: number as Id,
+                title,
+                load_set,
+                constraint_set,
+                mpc_set,
+                temperature_set,
+            };
             match self.model.analyses.values_mut().find(|a| a.kind == kind) {
                 Some(a) => {
                     union(&mut a.outputs, step.outputs);

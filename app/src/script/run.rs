@@ -1,7 +1,7 @@
 //! Running a script on its own thread and applying what it did as one undo step.
 
-use super::host::{AppHost, Message, Options, Reply};
 use super::app_api;
+use super::host::{AppHost, Message, Options, Reply};
 use crate::document::Document;
 use crate::state::AppState;
 use eframe::egui;
@@ -71,7 +71,10 @@ fn begin(s: &mut AppState, source: String, file: Option<PathBuf>, args: BTreeMap
     }
     // A script can change a lot at once.
     s.checkpoint();
-    let name = file.as_ref().and_then(|p| p.file_name()).map_or_else(|| "editor".to_string(), |n| n.to_string_lossy().into_owned());
+    let name = file.as_ref().and_then(|p| p.file_name()).map_or_else(
+        || "editor".to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    );
     s.script.console.clear();
     s.script.error_line = None;
     let stop = Arc::new(AtomicBool::new(false));
@@ -82,26 +85,50 @@ fn begin(s: &mut AppState, source: String, file: Option<PathBuf>, args: BTreeMap
         grants: super::grants(s, file.as_deref()),
         stop: stop.clone(),
     };
-    let host_options =
-        Options { backups: s.settings.safety.backups, export: s.settings.export.clone(), output_lines: s.settings.script.output_lines };
+    let host_options = Options {
+        backups: s.settings.safety.backups,
+        export: s.settings.export.clone(),
+        output_lines: s.settings.script.output_lines,
+    };
     let (send, receive) = mpsc::channel();
     let (reply, replies) = mpsc::channel();
     let doc = shadow(&s.doc);
     let (thread_send, thread_stop) = (send.clone(), stop.clone());
-    let spawned = std::thread::Builder::new().name("script".into()).stack_size(16 << 20).spawn(move || {
-        let host = Rc::new(RefCell::new(AppHost::new(doc, host_options, thread_send, replies, thread_stop)));
-        let result = sf_script::run(&host, &source, &options);
-        let (doc, replaced) = match host.try_borrow_mut() {
-            Ok(mut h) => (std::mem::take(&mut h.doc), h.replaced),
-            Err(_) => (Box::default(), false),
-        };
-        // The receiver is gone only if the window closed meanwhile.
-        let _ = send.send(Message::Done { doc, replaced, result });
-    });
+    let spawned = std::thread::Builder::new()
+        .name("script".into())
+        .stack_size(16 << 20)
+        .spawn(move || {
+            let host = Rc::new(RefCell::new(AppHost::new(
+                doc,
+                host_options,
+                thread_send,
+                replies,
+                thread_stop,
+            )));
+            let result = sf_script::run(&host, &source, &options);
+            let (doc, replaced) = match host.try_borrow_mut() {
+                Ok(mut h) => (std::mem::take(&mut h.doc), h.replaced),
+                Err(_) => (Box::default(), false),
+            };
+            // The receiver is gone only if the window closed meanwhile.
+            let _ = send.send(Message::Done {
+                doc,
+                replaced,
+                result,
+            });
+        });
     match spawned {
         Ok(_) => {
             s.log.info(format!("Running script {name}."));
-            s.script.running = Some(Running { name, receive, reply, stop, state: (s.solve.generation, s.doc.revision()), replaced: false, capture: None });
+            s.script.running = Some(Running {
+                name,
+                receive,
+                reply,
+                stop,
+                state: (s.solve.generation, s.doc.revision()),
+                replaced: false,
+                capture: None,
+            });
         }
         Err(e) => s.log.error(format!("Cannot start the script: {e}")),
     }
@@ -128,7 +155,10 @@ pub fn run_blocking(
     begin(s, source, file, args);
     loop {
         let Some(running) = &s.script.running else {
-            return Err(ScriptError::new(ErrorKind::Internal, "the script could not be started"));
+            return Err(ScriptError::new(
+                ErrorKind::Internal,
+                "the script could not be started",
+            ));
         };
         let message = running.receive.recv_timeout(Duration::from_millis(100));
         match message {
@@ -138,16 +168,27 @@ pub fn run_blocking(
             }
             Ok(Message::App { doc, name, args }) => {
                 if name.starts_with("capture") {
-                    refuse(s, doc, "pictures need the window: run with --shot, or from the Script pane".into());
+                    refuse(
+                        s,
+                        doc,
+                        "pictures need the window: run with --shot, or from the Script pane".into(),
+                    );
                 } else {
                     app_call(s, doc, &name, &args);
                 }
             }
-            Ok(Message::Done { doc, replaced, result }) => return finish(s, *doc, replaced, result),
+            Ok(Message::Done {
+                doc,
+                replaced,
+                result,
+            }) => return finish(s, *doc, replaced, result),
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => {
                 s.script.running = None;
-                return Err(ScriptError::new(ErrorKind::Internal, "the script thread ended unexpectedly"));
+                return Err(ScriptError::new(
+                    ErrorKind::Internal,
+                    "the script thread ended unexpectedly",
+                ));
             }
         }
     }
@@ -177,7 +218,9 @@ fn app_call(s: &mut AppState, mut doc: Box<Document>, name: &str, args: &[Value]
 
 /// Applies a successful run as one undo step; a failed one changes nothing.
 fn finish(s: &mut AppState, doc: Document, replaced: bool, result: Outcome) -> Outcome {
-    let Some(mut running) = s.script.running.take() else { return result };
+    let Some(mut running) = s.script.running.take() else {
+        return result;
+    };
     if let Some(c) = running.capture.take() {
         s.doc = c.own;
     }
@@ -186,7 +229,10 @@ fn finish(s: &mut AppState, doc: Document, replaced: bool, result: Outcome) -> O
         if (s.solve.generation, s.doc.revision()) == running.state {
             Ok(())
         } else {
-            Err(ScriptError::new(ErrorKind::Internal, "the document changed while the script ran, so nothing was applied"))
+            Err(ScriptError::new(
+                ErrorKind::Internal,
+                "the document changed while the script ran, so nothing was applied",
+            ))
         }
     });
     match &result {
@@ -197,7 +243,8 @@ fn finish(s: &mut AppState, doc: Document, replaced: bool, result: Outcome) -> O
         Err(e) => {
             s.script.error_line = e.line;
             say(s, Level::Error, format!("{name}: {e}"));
-            s.log.error(format!("Script {name} failed, the model is unchanged: {e}"));
+            s.log
+                .error(format!("Script {name} failed, the model is unchanged: {e}"));
         }
     }
     result
@@ -205,9 +252,22 @@ fn finish(s: &mut AppState, doc: Document, replaced: bool, result: Outcome) -> O
 
 fn commit(s: &mut AppState, doc: Document, replaced: bool, name: &str) {
     let label = format!("Script {name}");
-    let lost = s.doc.results.sets.iter().any(|old| !doc.results.sets.contains(old));
+    let lost = s
+        .doc
+        .results
+        .sets
+        .iter()
+        .any(|old| !doc.results.sets.contains(old));
     let results_changed = doc.results != s.doc.results;
-    let Document { model, results, checks, selection, hidden, active, .. } = doc;
+    let Document {
+        model,
+        results,
+        checks,
+        selection,
+        hidden,
+        active,
+        ..
+    } = doc;
     if model != s.doc.model {
         // The undo step holds the model and the checks as they were.
         s.doc.edit(&label, None, |m| *m = model);
@@ -220,7 +280,8 @@ fn commit(s: &mut AppState, doc: Document, replaced: bool, name: &str) {
         s.doc.results = results;
         s.doc.results_changed();
         if lost {
-            s.log.warn("The script removed or replaced output sets; Undo does not bring them back.");
+            s.log
+                .warn("The script removed or replaced output sets; Undo does not bring them back.");
         }
     }
     s.doc.selection = selection;
@@ -254,7 +315,9 @@ pub fn poll(s: &mut AppState, ctx: &egui::Context) {
     }
     // Bounded, so that a chatty script cannot stall the window.
     for _ in 0..2000 {
-        let Some(running) = &mut s.script.running else { break };
+        let Some(running) = &mut s.script.running else {
+            break;
+        };
         if running.capture.is_some() {
             step_capture(s, ctx);
             break;
@@ -263,24 +326,32 @@ pub fn poll(s: &mut AppState, ctx: &egui::Context) {
             Ok(Message::Line(level, text)) => say(s, level, text),
             Ok(Message::App { doc, name, args }) => {
                 if name.starts_with("capture") {
-                    let path = PathBuf::from(args.first().and_then(Value::as_str).unwrap_or_default());
+                    let path =
+                        PathBuf::from(args.first().and_then(Value::as_str).unwrap_or_default());
                     start_capture(s, doc, path, name == "capture_window");
                 } else {
                     app_call(s, doc, &name, &args);
                 }
             }
-            Ok(Message::Done { doc, replaced, result }) => {
+            Ok(Message::Done {
+                doc,
+                replaced,
+                result,
+            }) => {
                 let _ = finish(s, *doc, replaced, result);
             }
             Err(mpsc::TryRecvError::Empty) => break,
             Err(mpsc::TryRecvError::Disconnected) => {
                 s.script.running = None;
-                s.log.error("The script thread ended unexpectedly; the model is unchanged.");
+                s.log
+                    .error("The script thread ended unexpectedly; the model is unchanged.");
             }
         }
     }
     ctx.request_repaint_after(Duration::from_millis(30));
-    let Some(running) = &s.script.running else { return };
+    let Some(running) = &s.script.running else {
+        return;
+    };
     // Not while a picture is being taken: it would be in it.
     if running.capture.is_some() {
         return;
@@ -310,7 +381,14 @@ fn start_capture(s: &mut AppState, mut doc: Box<Document>, path: PathBuf, whole:
     doc.touch();
     let own = std::mem::replace(&mut s.doc, *doc);
     if let Some(r) = &mut s.script.running {
-        r.capture = Some(Capture { path, whole, own, frames: 0, requested: false, image: Arc::default() });
+        r.capture = Some(Capture {
+            path,
+            whole,
+            own,
+            frames: 0,
+            requested: false,
+            image: Arc::default(),
+        });
     }
 }
 
@@ -319,8 +397,12 @@ fn start_capture(s: &mut AppState, mut doc: Box<Document>, path: PathBuf, whole:
 fn step_capture(s: &mut AppState, ctx: &egui::Context) {
     ctx.request_repaint();
     let view_rect = s.script.view_rect;
-    let Some(running) = &mut s.script.running else { return };
-    let Some(c) = &mut running.capture else { return };
+    let Some(running) = &mut s.script.running else {
+        return;
+    };
+    let Some(c) = &mut running.capture else {
+        return;
+    };
     c.frames += 1;
     if !c.requested && c.frames >= 4 {
         c.requested = true;
@@ -342,7 +424,9 @@ fn step_capture(s: &mut AppState, ctx: &egui::Context) {
             };
             crate::shot::write_png(&c.path, &picture).map(|()| Value::Null)
         }
-        None if c.frames > 600 || running.stop.load(Ordering::Relaxed) => Err("the window did not deliver a picture".into()),
+        None if c.frames > 600 || running.stop.load(Ordering::Relaxed) => {
+            Err("the window did not deliver a picture".into())
+        }
         None => return,
     };
     if let Some(c) = running.capture.take() {

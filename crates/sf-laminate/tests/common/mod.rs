@@ -3,7 +3,11 @@ use sf_laminate::*;
 
 pub fn close(a: f64, b: f64, rel: f64) {
     let scale = a.abs().max(b.abs()).max(1e-300);
-    assert!((a - b).abs() <= rel * scale, "{a} != {b} (rel {})", (a - b).abs() / scale);
+    assert!(
+        (a - b).abs() <= rel * scale,
+        "{a} != {b} (rel {})",
+        (a - b).abs() / scale
+    );
 }
 
 pub fn near(a: f64, b: f64, abs: f64) {
@@ -28,7 +32,12 @@ pub fn strengths() -> Strengths {
 }
 
 pub fn ply(lamina: Lamina, thickness: f64, angle: f64) -> PlyDef {
-    PlyDef { lamina, strengths: Some(strengths()), thickness, angle }
+    PlyDef {
+        lamina,
+        strengths: Some(strengths()),
+        thickness,
+        angle,
+    }
 }
 
 pub fn stack(angles: &[f64], t: f64) -> Laminate {
@@ -60,11 +69,19 @@ impl Rng {
         let n = 1 + (self.next() * 8.0) as usize;
         let plies: Vec<PlyDef> = (0..n)
             .map(|_| {
-                let lam = if self.next() < 0.2 { Lamina::isotropic(70_000.0, 0.33, 23e-6) } else { carbon() };
+                let lam = if self.next() < 0.2 {
+                    Lamina::isotropic(70_000.0, 0.33, 23e-6)
+                } else {
+                    carbon()
+                };
                 ply(lam, self.range(0.05, 0.6), self.range(-90.0, 90.0))
             })
             .collect();
-        let z0 = if self.next() < 0.5 { None } else { Some(self.range(-2.0, 0.5)) };
+        let z0 = if self.next() < 0.5 {
+            None
+        } else {
+            Some(self.range(-2.0, 0.5))
+        };
         Laminate::new(&plies, z0).unwrap()
     }
 }

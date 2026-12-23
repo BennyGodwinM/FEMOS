@@ -81,7 +81,12 @@ pub struct Recovery {
 /// Ply results from section resultants and a uniform temperature change:
 /// `[eps0; kappa] = abd ([N; M] + [N_T; M_T])`,
 /// `sigma = Qbar (eps0 + z kappa - alpha_bar ΔT)`.
-pub fn recover_from_resultants(lam: &Laminate, n: [f64; 3], m: [f64; 3], delta_t: f64) -> Result<Recovery, LamError> {
+pub fn recover_from_resultants(
+    lam: &Laminate,
+    n: [f64; 3],
+    m: [f64; 3],
+    delta_t: f64,
+) -> Result<Recovery, LamError> {
     require_finite(&n, "N")?;
     require_finite(&m, "M")?;
     require_finite(&[delta_t], "temperature change")?;
@@ -90,7 +95,12 @@ pub fn recover_from_resultants(lam: &Laminate, n: [f64; 3], m: [f64; 3], delta_t
 }
 
 /// Ply results from total mid-plane strains and curvatures (and a temperature change).
-pub fn recover_from_strains(lam: &Laminate, eps0: [f64; 3], kappa: [f64; 3], delta_t: f64) -> Result<Recovery, LamError> {
+pub fn recover_from_strains(
+    lam: &Laminate,
+    eps0: [f64; 3],
+    kappa: [f64; 3],
+    delta_t: f64,
+) -> Result<Recovery, LamError> {
     require_finite(&eps0, "mid-plane strain")?;
     require_finite(&kappa, "curvature")?;
     require_finite(&[delta_t], "temperature change")?;
@@ -101,7 +111,13 @@ pub fn recover_from_strains(lam: &Laminate, eps0: [f64; 3], kappa: [f64; 3], del
     Ok(build(lam, load, n, m, delta_t))
 }
 
-fn build(lam: &Laminate, load: ([f64; 3], [f64; 3]), n: [f64; 3], m: [f64; 3], delta_t: f64) -> Recovery {
+fn build(
+    lam: &Laminate,
+    load: ([f64; 3], [f64; 3]),
+    n: [f64; 3],
+    m: [f64; 3],
+    delta_t: f64,
+) -> Recovery {
     let thermal = lam.thermal_resultants(delta_t);
     let (et, kt) = lam.strains_from_resultants(thermal.n, thermal.m);
     let eps0 = add(&load.0, &et);
@@ -115,12 +131,27 @@ fn build(lam: &Laminate, load: ([f64; 3], [f64; 3]), n: [f64; 3], m: [f64; 3], d
             angle: p.def.angle,
             points: [
                 point(p, PlyLocation::Bottom, p.z_bottom, load, (et, kt), delta_t),
-                point(p, PlyLocation::Middle, 0.5 * (p.z_bottom + p.z_top), load, (et, kt), delta_t),
+                point(
+                    p,
+                    PlyLocation::Middle,
+                    0.5 * (p.z_bottom + p.z_top),
+                    load,
+                    (et, kt),
+                    delta_t,
+                ),
                 point(p, PlyLocation::Top, p.z_top, load, (et, kt), delta_t),
             ],
         })
         .collect();
-    Recovery { eps0, kappa, n, m, delta_t, thermal, plies }
+    Recovery {
+        eps0,
+        kappa,
+        n,
+        m,
+        delta_t,
+        thermal,
+        plies,
+    }
 }
 
 fn point(

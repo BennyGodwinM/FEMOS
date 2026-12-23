@@ -84,8 +84,11 @@ impl PostSettings {
     /// Keeps a hand-edited file usable.
     pub fn sanitise(&mut self) {
         self.animation_frames = self.animation_frames.clamp(2, 360);
-        self.animation_fps =
-            if self.animation_fps.is_finite() { self.animation_fps.clamp(0.5, 60.0) } else { 12.0 };
+        self.animation_fps = if self.animation_fps.is_finite() {
+            self.animation_fps.clamp(0.5, 60.0)
+        } else {
+            12.0
+        };
         self.animation_sets = self.animation_sets.clamp(2, 500);
     }
 

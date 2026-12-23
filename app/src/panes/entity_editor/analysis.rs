@@ -31,19 +31,41 @@ fn type_index(k: &AnalysisKind) -> usize {
 
 fn of_type(i: usize) -> AnalysisKind {
     match i {
-        1 => AnalysisKind::Modes { count: 10, f_min: None, f_max: None, method: String::new() },
+        1 => AnalysisKind::Modes {
+            count: 10,
+            f_min: None,
+            f_max: None,
+            method: String::new(),
+        },
         2 => AnalysisKind::Buckling { count: 5 },
-        3 => AnalysisKind::NonlinearStatic { large_displacement: true, initial_increment: 0.1, max_increments: 100 },
+        3 => AnalysisKind::NonlinearStatic {
+            large_displacement: true,
+            initial_increment: 0.1,
+            max_increments: 100,
+        },
         4 => AnalysisKind::SteadyHeat,
-        5 => AnalysisKind::FrequencyResponse { f_start: 0.0, f_end: 100.0, steps: 100, damping: 0.02 },
-        6 => AnalysisKind::Transient { time_step: 0.001, steps: 100, damping: 0.02 },
+        5 => AnalysisKind::FrequencyResponse {
+            f_start: 0.0,
+            f_end: 100.0,
+            steps: 100,
+            damping: 0.02,
+        },
+        6 => AnalysisKind::Transient {
+            time_step: 0.001,
+            steps: 100,
+            damping: 0.02,
+        },
         _ => AnalysisKind::Static,
     }
 }
 
 fn whole(ui: &mut egui::Ui, label: &str, v: &mut u32) {
     row(ui, label, |ui| {
-        ui.add(egui::DragValue::new(v).speed(0.2).update_while_editing(false));
+        ui.add(
+            egui::DragValue::new(v)
+                .speed(0.2)
+                .update_while_editing(false),
+        );
     });
 }
 
@@ -56,16 +78,26 @@ fn set_picker(ui: &mut egui::Ui, label: &str, v: &mut Option<Id>, sets: &[(u32, 
 }
 
 pub fn show(ui: &mut egui::Ui, cx: &mut Cx<'_>, id: Id) {
-    let Some(before) = cx.doc.model.analyses.get(&id).cloned() else { return };
+    let Some(before) = cx.doc.model.analyses.get(&id).cloned() else {
+        return;
+    };
     let mut a = before.clone();
     let m = &cx.doc.model;
     let loads: Vec<(u32, String)> = m
         .load_sets
         .values()
         .map(|s| (s.id, s.title.clone()))
-        .chain(m.load_combinations.values().map(|c| (c.id, c.title.clone())))
+        .chain(
+            m.load_combinations
+                .values()
+                .map(|c| (c.id, c.title.clone())),
+        )
         .collect();
-    let constraints: Vec<(u32, String)> = m.constraint_sets.values().map(|s| (s.id, s.title.clone())).collect();
+    let constraints: Vec<(u32, String)> = m
+        .constraint_sets
+        .values()
+        .map(|s| (s.id, s.title.clone()))
+        .collect();
     grid(ui, "analysis", |ui| {
         category(ui, "General");
         fixed(ui, "ID", a.id.to_string());
@@ -83,24 +115,40 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Cx<'_>, id: Id) {
             a.kind = of_type(kind);
         }
         match &mut a.kind {
-            AnalysisKind::Modes { count, f_min, f_max, .. } => {
+            AnalysisKind::Modes {
+                count,
+                f_min,
+                f_max,
+                ..
+            } => {
                 whole(ui, "Number of modes", count);
                 optional(ui, "Lowest frequency", f_min, 0.0, "not limited");
                 optional(ui, "Highest frequency", f_max, 1000.0, "not limited");
             }
             AnalysisKind::Buckling { count } => whole(ui, "Number of modes", count),
-            AnalysisKind::FrequencyResponse { f_start, f_end, steps, damping } => {
+            AnalysisKind::FrequencyResponse {
+                f_start,
+                f_end,
+                steps,
+                damping,
+            } => {
                 number(ui, "Start frequency", f_start);
                 number(ui, "End frequency", f_end);
                 whole(ui, "Steps", steps);
                 number(ui, "Damping ratio", damping);
             }
-            AnalysisKind::Transient { time_step, steps, damping } => {
+            AnalysisKind::Transient {
+                time_step,
+                steps,
+                damping,
+            } => {
                 number(ui, "Time step", time_step);
                 whole(ui, "Steps", steps);
                 number(ui, "Damping ratio", damping);
             }
-            AnalysisKind::Static | AnalysisKind::NonlinearStatic { .. } | AnalysisKind::SteadyHeat => {}
+            AnalysisKind::Static
+            | AnalysisKind::NonlinearStatic { .. }
+            | AnalysisKind::SteadyHeat => {}
         }
         let mut remove = None;
         for (i, s) in a.subcases.iter_mut().enumerate() {
@@ -138,7 +186,13 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Cx<'_>, id: Id) {
         }
     });
     if ui.button("Add subcase").clicked() {
-        let next = a.subcases.iter().map(|s| s.id).max().unwrap_or(0).saturating_add(1);
+        let next = a
+            .subcases
+            .iter()
+            .map(|s| s.id)
+            .max()
+            .unwrap_or(0)
+            .saturating_add(1);
         a.subcases.push(Subcase {
             id: next,
             load_set: cx.doc.active.load_set,

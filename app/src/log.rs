@@ -60,15 +60,27 @@ static RECENT: Mutex<VecDeque<String>> = Mutex::new(VecDeque::new());
 /// The last `count` lines logged by this process, oldest first.
 pub fn recent_lines(count: usize) -> Vec<String> {
     let recent = RECENT.lock().unwrap_or_else(PoisonError::into_inner);
-    recent.iter().skip(recent.len().saturating_sub(count)).cloned().collect()
+    recent
+        .iter()
+        .skip(recent.len().saturating_sub(count))
+        .cloned()
+        .collect()
 }
 
 /// Tells runs apart in a log file shared by several.
 pub fn session_id() -> &'static str {
     static ID: OnceLock<String> = OnceLock::new();
     ID.get_or_init(|| {
-        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-        format!("{}-{}-{:04x}", now().compact(), std::process::id(), (nanos / 100) & 0xffff)
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        format!(
+            "{}-{}-{:04x}",
+            now().compact(),
+            std::process::id(),
+            (nanos / 100) & 0xffff
+        )
     })
 }
 
@@ -81,11 +93,19 @@ pub struct LogFile {
 
 impl LogFile {
     pub fn new(dir: PathBuf, max_bytes: u64, files: u32) -> LogFile {
-        LogFile { dir, max_bytes: max_bytes.max(1), files: files.max(1) }
+        LogFile {
+            dir,
+            max_bytes: max_bytes.max(1),
+            files: files.max(1),
+        }
     }
 
     pub fn path(dir: &Path, n: u32) -> PathBuf {
-        dir.join(if n == 0 { "stressfield.log".into() } else { format!("stressfield.{n}.log") })
+        dir.join(if n == 0 {
+            "stressfield.log".into()
+        } else {
+            format!("stressfield.{n}.log")
+        })
     }
 
     /// Opened for each line, so several instances can share it and rotate it.
@@ -100,7 +120,10 @@ impl LogFile {
                 let _ = std::fs::rename(Self::path(&self.dir, n), Self::path(&self.dir, n + 1));
             }
         }
-        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&current)?;
+        let mut f = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&current)?;
         f.write_all(line.as_bytes())
     }
 }
@@ -119,7 +142,13 @@ impl MessageLog {
     fn add(&mut self, level: Level, text: String, content: bool) {
         let stamp = now();
         let kept = if content { CONTENT } else { text.as_str() };
-        let line = format!("{}  {:<7}  [{}]  {}", stamp.long(), level.label(), session_id(), kept.replace(['\r', '\n'], " "));
+        let line = format!(
+            "{}  {:<7}  [{}]  {}",
+            stamp.long(),
+            level.label(),
+            session_id(),
+            kept.replace(['\r', '\n'], " ")
+        );
         {
             let mut recent = RECENT.lock().unwrap_or_else(PoisonError::into_inner);
             recent.push_back(line.clone());
@@ -127,7 +156,11 @@ impl MessageLog {
                 recent.pop_front();
             }
         }
-        self.entries.push(Entry { time: stamp.clock(), level, text });
+        self.entries.push(Entry {
+            time: stamp.clock(),
+            level,
+            text,
+        });
         if self.entries.len() > LIMIT {
             let extra = self.entries.len() - LIMIT;
             self.entries.drain(..extra);
@@ -139,7 +172,10 @@ impl MessageLog {
         let Some(file) = &self.file else { return };
         if let Err(e) = file.append(line) {
             // Say so once, then carry on without the file.
-            let why = format!("The log file in {} cannot be written: {e}", file.dir.display());
+            let why = format!(
+                "The log file in {} cannot be written: {e}",
+                file.dir.display()
+            );
             self.file = None;
             self.warn(why);
         }
@@ -148,7 +184,10 @@ impl MessageLog {
     /// Starts appending to `file`, beginning with what was logged before.
     pub fn attach(&mut self, file: LogFile) {
         self.file = Some(file);
-        let so_far: String = recent_lines(self.entries.len()).iter().map(|l| format!("{l}\r\n")).collect();
+        let so_far: String = recent_lines(self.entries.len())
+            .iter()
+            .map(|l| format!("{l}\r\n"))
+            .collect();
         self.write(&so_far);
     }
 
@@ -195,11 +234,20 @@ impl Stamp {
     }
     /// YYYY-MM-DD HH:MM:SS
     pub fn long(self) -> String {
-        format!("{:04}-{:02}-{:02} {}", self.year, self.month, self.day, self.clock())
+        format!(
+            "{:04}-{:02}-{:02} {}",
+            self.year,
+            self.month,
+            self.day,
+            self.clock()
+        )
     }
     /// YYYYMMDD-HHMMSS, for file names.
     pub fn compact(self) -> String {
-        format!("{:04}{:02}{:02}-{:02}{:02}{:02}", self.year, self.month, self.day, self.hour, self.minute, self.second)
+        format!(
+            "{:04}{:02}{:02}-{:02}{:02}{:02}",
+            self.year, self.month, self.day, self.hour, self.minute, self.second
+        )
     }
 }
 
@@ -217,8 +265,19 @@ pub fn now() -> Stamp {
 
 #[cfg(not(windows))]
 pub fn now() -> Stamp {
-    let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    Stamp { year: 1970, month: 1, day: 1, hour: (s / 3600 % 24) as u16, minute: (s / 60 % 60) as u16, second: (s % 60) as u16, ..Stamp::default() }
+    let s = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    Stamp {
+        year: 1970,
+        month: 1,
+        day: 1,
+        hour: (s / 3600 % 24) as u16,
+        minute: (s / 60 % 60) as u16,
+        second: (s % 60) as u16,
+        ..Stamp::default()
+    }
 }
 
 #[cfg(test)]
@@ -235,9 +294,15 @@ mod tests {
         for i in 0..40 {
             log.info(format!("line {i}"));
         }
-        assert_eq!(d.names(), ["stressfield.1.log", "stressfield.2.log", "stressfield.log"]);
+        assert_eq!(
+            d.names(),
+            ["stressfield.1.log", "stressfield.2.log", "stressfield.log"]
+        );
         let newest = std::fs::read_to_string(LogFile::path(&d.0, 0)).unwrap_or_default();
-        assert!(newest.contains("line 39") && newest.contains(session_id()) && newest.len() <= 400, "{newest}");
+        assert!(
+            newest.contains("line 39") && newest.contains(session_id()) && newest.len() <= 400,
+            "{newest}"
+        );
     }
 
     #[test]
@@ -246,7 +311,10 @@ mod tests {
         let mut log = MessageLog::default();
         log.attach(LogFile::new(d.0.clone(), 1_000_000, 2));
         log.content("GRID,1,,123.456");
-        assert_eq!(log.entries.last().map(|e| e.text.as_str()), Some("GRID,1,,123.456"));
+        assert_eq!(
+            log.entries.last().map(|e| e.text.as_str()),
+            Some("GRID,1,,123.456")
+        );
         let text = std::fs::read_to_string(LogFile::path(&d.0, 0)).unwrap_or_default();
         assert!(text.contains("model data") && !text.contains("123.456"));
     }
@@ -260,6 +328,12 @@ mod tests {
         log.attach(LogFile::new(blocker.join("logs"), 1000, 2));
         log.info("a");
         log.info("b");
-        assert_eq!(log.entries.iter().filter(|e| e.text.contains("cannot be written")).count(), 1);
+        assert_eq!(
+            log.entries
+                .iter()
+                .filter(|e| e.text.contains("cannot be written"))
+                .count(),
+            1
+        );
     }
 }

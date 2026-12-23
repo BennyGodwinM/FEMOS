@@ -13,10 +13,30 @@ pub fn mid_edges(kind: ElementKind) -> &'static [[usize; 2]] {
         K::Tria3 | K::Tria6 => &[[0, 1], [1, 2], [2, 0]],
         K::Quad4 | K::Quad8 => &[[0, 1], [1, 2], [2, 3], [3, 0]],
         K::Tetra4 | K::Tetra10 => &[[0, 1], [1, 2], [2, 0], [0, 3], [1, 3], [2, 3]],
-        K::Penta6 | K::Penta15 => &[[0, 1], [1, 2], [2, 0], [0, 3], [1, 4], [2, 5], [3, 4], [4, 5], [5, 3]],
+        K::Penta6 | K::Penta15 => &[
+            [0, 1],
+            [1, 2],
+            [2, 0],
+            [0, 3],
+            [1, 4],
+            [2, 5],
+            [3, 4],
+            [4, 5],
+            [5, 3],
+        ],
         K::Hexa8 | K::Hexa20 => &[
-            [0, 1], [1, 2], [2, 3], [3, 0], [0, 4], [1, 5],
-            [2, 6], [3, 7], [4, 5], [5, 6], [6, 7], [7, 4],
+            [0, 1],
+            [1, 2],
+            [2, 3],
+            [3, 0],
+            [0, 4],
+            [1, 5],
+            [2, 6],
+            [3, 7],
+            [4, 5],
+            [5, 6],
+            [6, 7],
+            [7, 4],
         ],
         _ => &[],
     }
@@ -69,9 +89,15 @@ pub fn reorder(e: &mut Element, perm: &[usize]) {
     if e.nodes.len() > nc {
         let edges = mid_edges(e.kind);
         for &[a, b] in edges {
-            let (Some(&pa), Some(&pb)) = (perm.get(a), perm.get(b)) else { return };
-            let found = edges.iter().position(|&[x, y]| (x, y) == (pa, pb) || (x, y) == (pb, pa));
-            let Some(node) = found.and_then(|i| old.get(nc + i)) else { return };
+            let (Some(&pa), Some(&pb)) = (perm.get(a), perm.get(b)) else {
+                return;
+            };
+            let found = edges
+                .iter()
+                .position(|&[x, y]| (x, y) == (pa, pb) || (x, y) == (pb, pa));
+            let Some(node) = found.and_then(|i| old.get(nc + i)) else {
+                return;
+            };
             new.push(*node);
         }
     }
@@ -79,7 +105,11 @@ pub fn reorder(e: &mut Element, perm: &[usize]) {
         return;
     }
     e.nodes = new;
-    if let ElementExtra::Shell { corner_thickness: Some(t), .. } = &mut e.extra {
+    if let ElementExtra::Shell {
+        corner_thickness: Some(t),
+        ..
+    } = &mut e.extra
+    {
         let before = *t;
         for (slot, &i) in t.iter_mut().zip(perm) {
             if let Some(&v) = before.get(i) {
@@ -105,13 +135,20 @@ pub fn theta_for(corners: &[V3], dir: V3) -> Option<f64> {
     let d = unit(sub(dir, scale(n, dot(dir, n))))?;
     let t = dot(cross(e, d), n).atan2(dot(e, d)).to_degrees();
     // Keep round-off out of exact angles.
-    Some(if (t - t.round()).abs() < 1e-9 { t.round() } else { t })
+    Some(if (t - t.round()).abs() < 1e-9 {
+        t.round()
+    } else {
+        t
+    })
 }
 
 /// The material angle of a shell element, if it is one.
 pub fn theta_of(e: &Element) -> Option<f64> {
     match &e.extra {
-        ElementExtra::Shell { material_angle: MaterialAngle::Theta(t), .. } => Some(*t),
+        ElementExtra::Shell {
+            material_angle: MaterialAngle::Theta(t),
+            ..
+        } => Some(*t),
         _ => None,
     }
 }

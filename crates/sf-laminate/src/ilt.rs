@@ -108,7 +108,9 @@ fn check_radii(ri: f64, ro: f64) -> Result<(), LamError> {
         return invalid(format!("Ri = {ri} must be smaller than Ro = {ro}"));
     }
     if (ro - ri) / ro < 1e-3 {
-        return invalid("t/Ro < 0.001: the closed forms lose all precision; use the thin-section formula");
+        return invalid(
+            "t/Ro < 0.001: the closed forms lose all precision; use the thin-section formula",
+        );
     }
     Ok(())
 }
@@ -153,7 +155,10 @@ fn lekhnitskii(a: f64, b: f64, k: f64, m: f64, r: f64) -> (f64, f64) {
     // c^(k+1) (b/r)^(k+1) = (a/r)^(k+1)
     let outer = (a / r).powf(k + 1.0);
     let f = -m / (b * b * g);
-    (f * (1.0 - p * inner - q * outer), f * (1.0 - p * k * inner + q * k * outer))
+    (
+        f * (1.0 - p * inner - q * outer),
+        f * (1.0 - p * k * inner + q * k * outer),
+    )
 }
 
 /// g(r) with `∫g dr = 1`, g(Ri) = g(Ro) = 0, and its companion sigma_theta shape.
@@ -181,7 +186,12 @@ impl CurvedBeamSolution {
             st += i.hoop_force * h;
             tau = i.shear_force * g;
         }
-        RadialStress { r, sigma_r: sr, sigma_theta: st, tau_r_theta: tau }
+        RadialStress {
+            r,
+            sigma_r: sr,
+            sigma_theta: st,
+            tau_r_theta: tau,
+        }
     }
 }
 
@@ -223,11 +233,16 @@ pub fn curved_beam(input: &CurvedBeam) -> Result<CurvedBeamSolution, LamError> {
     check_radii(i.ri, i.ro)?;
     require_positive(i.e_theta, "E_theta")?;
     require_positive(i.e_r, "E_r")?;
-    require_finite(&[i.moment, i.hoop_force, i.shear_force, i.nu_theta_r], "section load")?;
+    require_finite(
+        &[i.moment, i.hoop_force, i.shear_force, i.nu_theta_r],
+        "section load",
+    )?;
     let kappa = (i.e_theta / i.e_r).sqrt();
     let beta = if i.hoop_force != 0.0 || i.shear_force != 0.0 {
         let Some(g) = i.g_r_theta else {
-            return Err(LamError::MissingData("G_r_theta is needed with a hoop or shear force".into()));
+            return Err(LamError::MissingData(
+                "G_r_theta is needed with a hoop or shear force".into(),
+            ));
         };
         require_positive(g, "G_r_theta")?;
         let b2 = 1.0 + i.e_theta / i.e_r - 2.0 * i.nu_theta_r + i.e_theta / g;
@@ -280,7 +295,14 @@ pub struct InterlaminarAllowables {
 impl InterlaminarAllowables {
     /// Default exponents (2, 2), no knock-down, factor of safety 1.
     pub fn new(f_ilt: f64, f_ils: f64) -> InterlaminarAllowables {
-        InterlaminarAllowables { f_ilt, f_ils, m: 2.0, n: 2.0, knockdown: 1.0, factor_of_safety: 1.0 }
+        InterlaminarAllowables {
+            f_ilt,
+            f_ils,
+            m: 2.0,
+            n: 2.0,
+            knockdown: 1.0,
+            factor_of_safety: 1.0,
+        }
     }
 
     fn validate(&self) -> Result<(), LamError> {
@@ -372,13 +394,17 @@ pub struct CornerCheck {
 }
 
 /// Solve a corner and check it against the allowables.
-pub fn check_corner(input: &CurvedBeam, allow: &InterlaminarAllowables) -> Result<CornerCheck, LamError> {
+pub fn check_corner(
+    input: &CurvedBeam,
+    allow: &InterlaminarAllowables,
+) -> Result<CornerCheck, LamError> {
     allow.validate()?;
     let sol = curved_beam(input)?;
     let k = allow.knockdown;
     let (r, _) = maximise(input.ri, input.ro, |r| {
         let s = sol.at(r);
-        (s.sigma_r.max(0.0) / (allow.f_ilt * k)).powf(allow.m) + (s.tau_r_theta.abs() / (allow.f_ils * k)).powf(allow.n)
+        (s.sigma_r.max(0.0) / (allow.f_ilt * k)).powf(allow.m)
+            + (s.tau_r_theta.abs() / (allow.f_ils * k)).powf(allow.n)
     });
     let s = sol.at(r);
     let at_critical = interlaminar_interaction(s.sigma_r, s.tau_r_theta, allow)?;

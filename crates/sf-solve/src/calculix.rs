@@ -1,9 +1,14 @@
 //! CalculiX CrunchiX 2.x.
 
 use sf_model::validate::EntityKind;
-use sf_model::{Analysis, Dialect, ElementKind, JobStatus, MaterialData, Model, PropertyData, Results};
+use sf_model::{
+    Analysis, Dialect, ElementKind, JobStatus, MaterialData, Model, PropertyData, Results,
+};
 
-use crate::{AnalysisFamily, Availability, DeckText, Error, Issue, JobSettings, MassFormulation, MethodField, MethodOption, RunFiles, Solver, SolverDef};
+use crate::{
+    AnalysisFamily, Availability, DeckText, Error, Issue, JobSettings, MassFormulation,
+    MethodField, MethodOption, RunFiles, Solver, SolverDef,
+};
 
 /// The CalculiX solver.
 #[derive(Clone, Copy, Debug, Default)]
@@ -24,7 +29,14 @@ const fn option(
     availability: Availability,
     description: &'static str,
 ) -> MethodOption {
-    MethodOption { field, value, label, description, families, availability }
+    MethodOption {
+        field,
+        value,
+        label,
+        description,
+        families,
+        availability,
+    }
 }
 
 const YES: Availability = Availability::Available;
@@ -66,7 +78,11 @@ static DEF: SolverDef = SolverDef {
     ],
 };
 
-const THREAD_VARIABLES: [&str; 3] = ["OMP_NUM_THREADS", "CCX_NPROC_STIFFNESS", "CCX_NPROC_RESULTS"];
+const THREAD_VARIABLES: [&str; 3] = [
+    "OMP_NUM_THREADS",
+    "CCX_NPROC_STIFFNESS",
+    "CCX_NPROC_RESULTS",
+];
 
 /// Threads of the SPOOLES factorisation. The bundled build gives wrong
 /// displacements now and then, with a successful status, when this is above 1
@@ -86,7 +102,9 @@ impl Solver for CalculiX {
         let mut out = Vec::new();
         for p in model.properties.values() {
             if matches!(p.data, PropertyData::Laminate { .. }) {
-                let flat = model.elements.values().find(|e| e.pid == p.id && matches!(e.kind, ElementKind::Tria3 | ElementKind::Quad4));
+                let flat = model.elements.values().find(|e| {
+                    e.pid == p.id && matches!(e.kind, ElementKind::Tria3 | ElementKind::Quad4)
+                });
                 if let Some(e) = flat {
                     out.push(Issue::error("CalculiX takes composite layups only on 8-node quadrilaterals and 6-node triangles").on(EntityKind::Element, e.id));
                 }
@@ -94,45 +112,76 @@ impl Solver for CalculiX {
         }
         for m in model.materials.values() {
             if matches!(m.data, MaterialData::Anisotropic2d { .. }) {
-                out.push(Issue::error("2D anisotropic stiffness (MAT2) cannot be written for CalculiX").on(EntityKind::Material, m.id));
+                out.push(
+                    Issue::error("2D anisotropic stiffness (MAT2) cannot be written for CalculiX")
+                        .on(EntityKind::Material, m.id),
+                );
             }
         }
         let family = AnalysisFamily::of(&analysis.kind);
         let solution = &settings.solution;
         if let Some(value) = &solution.equation_solver {
-            match DEF.methods.iter().find(|m| m.field == MethodField::EquationSolver && m.value == value) {
+            match DEF
+                .methods
+                .iter()
+                .find(|m| m.field == MethodField::EquationSolver && m.value == value)
+            {
                 None => out.push(Issue::error(format!(
                     "CalculiX has no equation solver \"{value}\" ({})",
                     SOLVERS.map(|s| s.0).join(", ")
                 ))),
-                Some(m) if !m.families.contains(&family) => {
-                    out.push(Issue::warning(format!("{} does not apply to a {family:?} analysis: CalculiX uses its default solver", m.label)))
-                }
-                Some(MethodOption { availability: Availability::NeedsOtherBuild(why), label, .. }) => {
-                    out.push(Issue::warning(format!("{label} needs another CalculiX build: {why}")))
-                }
+                Some(m) if !m.families.contains(&family) => out.push(Issue::warning(format!(
+                    "{} does not apply to a {family:?} analysis: CalculiX uses its default solver",
+                    m.label
+                ))),
+                Some(MethodOption {
+                    availability: Availability::NeedsOtherBuild(why),
+                    label,
+                    ..
+                }) => out.push(Issue::warning(format!(
+                    "{label} needs another CalculiX build: {why}"
+                ))),
                 _ => {}
             }
         }
         if let Some(method) = &solution.eigen_method {
             if !method.is_empty() && !method.eq_ignore_ascii_case("LANCZOS") {
-                out.push(Issue::warning(format!("CalculiX has no eigenvalue method {method}: Lanczos is used")));
+                out.push(Issue::warning(format!(
+                    "CalculiX has no eigenvalue method {method}: Lanczos is used"
+                )));
             }
         }
-        if solution.extra.get(EQUATION_THREADS).and_then(|v| v.trim().parse::<u32>().ok()).is_some_and(|n| n > 1) {
+        if solution
+            .extra
+            .get(EQUATION_THREADS)
+            .and_then(|v| v.trim().parse::<u32>().ok())
+            .is_some_and(|n| n > 1)
+        {
             out.push(Issue::warning("more than one SPOOLES thread: the bundled ccx can return wrong results without saying so"));
         }
         if solution.mass == Some(MassFormulation::Lumped) {
-            out.push(Issue::warning("CalculiX has no lumped-mass option: consistent mass is used"));
+            out.push(Issue::warning(
+                "CalculiX has no lumped-mass option: consistent mass is used",
+            ));
         }
         out
     }
 
-    fn write_deck(&self, model: &Model, analysis: &Analysis, settings: &JobSettings) -> Result<DeckText, Error> {
-        let solver = settings.solution.equation_solver.as_deref().and_then(keyword);
+    fn write_deck(
+        &self,
+        model: &Model,
+        analysis: &Analysis,
+        settings: &JobSettings,
+    ) -> Result<DeckText, Error> {
+        let solver = settings
+            .solution
+            .equation_solver
+            .as_deref()
+            .and_then(keyword);
         // Executive and case control kept by a Nastran import would be read as data.
         let mut own = analysis.clone();
-        own.extra_lines.retain(|l| !l.starts_with("EXEC:") && !l.starts_with("CASE:"));
+        own.extra_lines
+            .retain(|l| !l.starts_with("EXEC:") && !l.starts_with("CASE:"));
         let left_out = analysis.extra_lines.len() - own.extra_lines.len();
         let written = sf_calculix::write_inp_solver(model, Some(&own), &settings.calculix, solver)
             .map_err(|e| Error::Deck(e.to_string()))?;
@@ -140,7 +189,10 @@ impl Solver for CalculiX {
         if left_out > 0 {
             warnings.push(format!("{left_out} Nastran executive / case control line(s) are not written to a CalculiX deck"));
         }
-        Ok(DeckText { text: written.text, warnings })
+        Ok(DeckText {
+            text: written.text,
+            warnings,
+        })
     }
 
     fn default_environment(&self) -> Vec<(String, String)> {
@@ -162,7 +214,11 @@ impl Solver for CalculiX {
         sf_frd::job_status(stdout, exit_code)
     }
 
-    fn read_results(&self, files: &RunFiles, model: &Model) -> Result<(Results, Vec<String>), String> {
+    fn read_results(
+        &self,
+        files: &RunFiles,
+        model: &Model,
+    ) -> Result<(Results, Vec<String>), String> {
         sf_frd::read_job(&files.folder, &files.job, Some(model)).map_err(|e| e.to_string())
     }
 }

@@ -7,7 +7,9 @@ use sf_model::{CoordKind, CoordSys, Model, Node, ResultSet};
 
 #[track_caller]
 fn at(set: &ResultSet, name: &str, id: u32) -> f64 {
-    set.vector(name).and_then(|v| v.get(id)).unwrap_or_else(|| panic!("no {name} for {id}"))
+    set.vector(name)
+        .and_then(|v| v.get(id))
+        .unwrap_or_else(|| panic!("no {name} for {id}"))
 }
 
 const NODAL: &str = " OUTPUT FOR SUBCASE        7
@@ -38,7 +40,15 @@ fn nodal_results_are_rotated_to_basic() {
             xz_point: [1.0, 0.0, 0.0],
         },
     );
-    model.nodes.insert(2, Node { id: 2, xyz: [0.0, 10.0, 0.0], out_cs: 5, ..Node::default() });
+    model.nodes.insert(
+        2,
+        Node {
+            id: 2,
+            xyz: [0.0, 10.0, 0.0],
+            out_cs: 5,
+            ..Node::default()
+        },
+    );
     let (r, w) = read_f06(NODAL, Some(&model)).unwrap();
     assert!(w.is_empty(), "{w:?}");
     let s = &r.sets[0];
@@ -50,7 +60,10 @@ fn nodal_results_are_rotated_to_basic() {
 
     let (r, w) = read_f06(NODAL, None).unwrap();
     assert_eq!(r.sets[0].translation(2), Some([1.0, 2.0, 3.0]));
-    assert!(w.iter().any(|w| w.contains("output coordinate system")), "{w:?}");
+    assert!(
+        w.iter().any(|w| w.contains("output coordinate system")),
+        "{w:?}"
+    );
 }
 
 #[test]
@@ -132,9 +145,21 @@ fn repeated_headers_corner_rows_and_unknown_tables() {
     );
     let (r, w) = read_f06(&text, None).unwrap();
     let s = &r.sets[0];
-    let top = s.vector(&names::plate("Top", names::VON_MISES_STRESS)).unwrap();
-    assert_eq!((top.ids.clone(), top.values.clone()), (vec![51, 52], vec![9.5, 9.5]));
-    assert_eq!(at(s, &names::plate("Bot", names::MINOR_PRINCIPAL_STRESS), 52), -3.0);
-    assert!(w.iter().any(|w| w == "Unparsed table: ELEMENT STRAIN ENERGY"), "{w:?}");
+    let top = s
+        .vector(&names::plate("Top", names::VON_MISES_STRESS))
+        .unwrap();
+    assert_eq!(
+        (top.ids.clone(), top.values.clone()),
+        (vec![51, 52], vec![9.5, 9.5])
+    );
+    assert_eq!(
+        at(s, &names::plate("Bot", names::MINOR_PRINCIPAL_STRESS), 52),
+        -3.0
+    );
+    assert!(
+        w.iter()
+            .any(|w| w == "Unparsed table: ELEMENT STRAIN ENERGY"),
+        "{w:?}"
+    );
     assert!(w.iter().any(|w| w.starts_with("2 corner")), "{w:?}");
 }

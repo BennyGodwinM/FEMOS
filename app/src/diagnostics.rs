@@ -11,9 +11,17 @@ const MOST_REPORTS: usize = 20;
 fn crc32(data: &[u8]) -> u32 {
     let mut table = [0u32; 256];
     for (i, t) in (0u32..).zip(table.iter_mut()) {
-        *t = (0..8).fold(i, |c, _| if c & 1 == 1 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 });
+        *t = (0..8).fold(i, |c, _| {
+            if c & 1 == 1 {
+                0xEDB8_8320 ^ (c >> 1)
+            } else {
+                c >> 1
+            }
+        });
     }
-    !data.iter().fold(!0u32, |c, b| table[((c ^ u32::from(*b)) & 0xFF) as usize] ^ (c >> 8))
+    !data.iter().fold(!0u32, |c, b| {
+        table[((c ^ u32::from(*b)) & 0xFF) as usize] ^ (c >> 8)
+    })
 }
 
 /// A zip archive of stored (uncompressed) entries.
@@ -89,10 +97,20 @@ fn solvers_text(settings: &Settings) -> String {
 }
 
 /// The newest files of a folder that `want` accepts.
-fn folder_files(dir: Option<PathBuf>, prefix: &str, want: impl Fn(&str) -> bool, most: usize) -> Vec<(String, Vec<u8>)> {
+fn folder_files(
+    dir: Option<PathBuf>,
+    prefix: &str,
+    want: impl Fn(&str) -> bool,
+    most: usize,
+) -> Vec<(String, Vec<u8>)> {
     let Some(dir) = dir else { return Vec::new() };
     let mut names: Vec<String> = std::fs::read_dir(&dir)
-        .map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| want(n)).collect())
+        .map(|d| {
+            d.flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .filter(|n| want(n))
+                .collect()
+        })
         .unwrap_or_default();
     names.sort_by(|a, b| b.cmp(a));
     names
@@ -100,8 +118,13 @@ fn folder_files(dir: Option<PathBuf>, prefix: &str, want: impl Fn(&str) -> bool,
         .take(most)
         .filter_map(|n| {
             let path = dir.join(&n);
-            let small = std::fs::metadata(&path).is_ok_and(|m| m.is_file() && m.len() <= MOST_BYTES);
-            let data = if small { std::fs::read(&path).ok()? } else { b"(too large, left out)".to_vec() };
+            let small =
+                std::fs::metadata(&path).is_ok_and(|m| m.is_file() && m.len() <= MOST_BYTES);
+            let data = if small {
+                std::fs::read(&path).ok()?
+            } else {
+                b"(too large, left out)".to_vec()
+            };
             Some((format!("{prefix}/{n}"), data))
         })
         .collect()
@@ -117,11 +140,27 @@ pub fn collect(to: &Path, settings: &Settings) -> Result<Vec<String>, String> {
     );
     let mut files = vec![
         ("system.txt".to_string(), system.into_bytes()),
-        ("settings.json".to_string(), settings_text(settings).into_bytes()),
-        ("solvers.txt".to_string(), solvers_text(settings).into_bytes()),
+        (
+            "settings.json".to_string(),
+            settings_text(settings).into_bytes(),
+        ),
+        (
+            "solvers.txt".to_string(),
+            solvers_text(settings).into_bytes(),
+        ),
     ];
-    files.extend(folder_files(settings.safety.log_folder(), "logs", |n| n.ends_with(".log"), 100));
-    files.extend(folder_files(settings.safety.crash_folder(), "crashes", |n| n.starts_with("crash-"), MOST_REPORTS));
+    files.extend(folder_files(
+        settings.safety.log_folder(),
+        "logs",
+        |n| n.ends_with(".log"),
+        100,
+    ));
+    files.extend(folder_files(
+        settings.safety.crash_folder(),
+        "crashes",
+        |n| n.starts_with("crash-"),
+        MOST_REPORTS,
+    ));
     crate::safeio::write_atomic(to, &zip(&files))?;
     Ok(files.into_iter().map(|f| f.0).collect())
 }
@@ -154,7 +193,10 @@ mod tests {
         s.add_recent(Path::new("secret-project.sfm"));
         let out = d.path("diag.zip");
         let names = collect(&out, &s).unwrap_or_else(|e| panic!("{e}"));
-        assert!(names.contains(&"logs/stressfield.log".to_string()) && names.contains(&"crashes/crash-1.txt".to_string()));
+        assert!(
+            names.contains(&"logs/stressfield.log".to_string())
+                && names.contains(&"crashes/crash-1.txt".to_string())
+        );
         let bytes = std::fs::read(&out).unwrap_or_default();
         let text = String::from_utf8_lossy(&bytes);
         assert!(!text.contains("SECRET") && !text.contains("secret-project"));

@@ -32,7 +32,11 @@ impl FnDoc {
     }
     /// The number of arguments the signature shows.
     pub fn arguments(&self) -> usize {
-        let inner = self.signature.split_once('(').and_then(|(_, r)| r.split_once(')')).map_or("", |(a, _)| a);
+        let inner = self
+            .signature
+            .split_once('(')
+            .and_then(|(_, r)| r.split_once(')'))
+            .map_or("", |(a, _)| a);
         inner.split(',').filter(|a| !a.trim().is_empty()).count()
     }
 }
@@ -44,8 +48,18 @@ pub(crate) struct Reg<'a> {
 }
 
 impl Reg<'_> {
-    pub fn note(&mut self, signature: &'static str, about: &'static str, example: &'static str) -> &'static str {
-        let doc = FnDoc { object: self.object, signature, about, example };
+    pub fn note(
+        &mut self,
+        signature: &'static str,
+        about: &'static str,
+        example: &'static str,
+    ) -> &'static str {
+        let doc = FnDoc {
+            object: self.object,
+            signature,
+            about,
+            example,
+        };
         let name = doc.name();
         self.docs.push(doc);
         name
@@ -88,12 +102,19 @@ objects! {
 pub(crate) type Fallible<T> = Result<T, Box<EvalAltResult>>;
 
 pub(crate) fn fail(message: impl ToString) -> Box<EvalAltResult> {
-    Box::new(EvalAltResult::ErrorRuntime(Dynamic::from(message.to_string()), Position::NONE))
+    Box::new(EvalAltResult::ErrorRuntime(
+        Dynamic::from(message.to_string()),
+        Position::NONE,
+    ))
 }
 
 pub(crate) fn number(d: &Dynamic, what: &str) -> Fallible<f64> {
-    let v = d.as_float().ok().or_else(|| d.as_int().ok().map(|i| i as f64));
-    v.filter(|v| v.is_finite()).ok_or_else(|| fail(format!("{what} must be a finite number")))
+    let v = d
+        .as_float()
+        .ok()
+        .or_else(|| d.as_int().ok().map(|i| i as f64));
+    v.filter(|v| v.is_finite())
+        .ok_or_else(|| fail(format!("{what} must be a finite number")))
 }
 
 pub(crate) fn id(i: i64) -> Fallible<Id> {
@@ -101,7 +122,13 @@ pub(crate) fn id(i: i64) -> Fallible<Id> {
 }
 
 pub(crate) fn id_list(a: &Array, what: &str) -> Fallible<Vec<Id>> {
-    a.iter().map(|d| d.as_int().map_err(|_| fail(format!("{what} must be a list of ids"))).and_then(id)).collect()
+    a.iter()
+        .map(|d| {
+            d.as_int()
+                .map_err(|_| fail(format!("{what} must be a list of ids")))
+                .and_then(id)
+        })
+        .collect()
 }
 
 pub(crate) fn numbers(a: &Array, what: &str) -> Fallible<Vec<f64>> {
@@ -121,14 +148,70 @@ pub(crate) fn json(d: &Dynamic) -> Fallible<Value> {
 
 fn register_all<H: Host>(engine: &mut Engine, ctx: &Ctx<H>, docs: &mut Vec<FnDoc>) {
     types(engine);
-    basics::register(&mut Reg { engine, docs, object: "" }, ctx);
-    model::register(&mut Reg { engine, docs, object: "model" }, ctx);
-    results::register(&mut Reg { engine, docs, object: "results" }, ctx);
-    io::register_io(&mut Reg { engine, docs, object: "io" }, ctx);
-    io::register_file(&mut Reg { engine, docs, object: "file" }, ctx);
-    basics::register_log(&mut Reg { engine, docs, object: "log" }, ctx);
-    strength::register(&mut Reg { engine, docs, object: "strength" }, ctx);
-    app::register(&mut Reg { engine, docs, object: "app" }, ctx);
+    basics::register(
+        &mut Reg {
+            engine,
+            docs,
+            object: "",
+        },
+        ctx,
+    );
+    model::register(
+        &mut Reg {
+            engine,
+            docs,
+            object: "model",
+        },
+        ctx,
+    );
+    results::register(
+        &mut Reg {
+            engine,
+            docs,
+            object: "results",
+        },
+        ctx,
+    );
+    io::register_io(
+        &mut Reg {
+            engine,
+            docs,
+            object: "io",
+        },
+        ctx,
+    );
+    io::register_file(
+        &mut Reg {
+            engine,
+            docs,
+            object: "file",
+        },
+        ctx,
+    );
+    basics::register_log(
+        &mut Reg {
+            engine,
+            docs,
+            object: "log",
+        },
+        ctx,
+    );
+    strength::register(
+        &mut Reg {
+            engine,
+            docs,
+            object: "strength",
+        },
+        ctx,
+    );
+    app::register(
+        &mut Reg {
+            engine,
+            docs,
+            object: "app",
+        },
+        ctx,
+    );
 }
 
 pub(crate) fn register<H: Host>(engine: &mut Engine, ctx: &Ctx<H>) {
@@ -137,7 +220,10 @@ pub(crate) fn register<H: Host>(engine: &mut Engine, ctx: &Ctx<H>) {
 
 pub(crate) fn scope(scope: &mut Scope, args: &BTreeMap<String, String>) {
     constants(scope);
-    let map: rhai::Map = args.iter().map(|(k, v)| (k.as_str().into(), Dynamic::from(v.clone()))).collect();
+    let map: rhai::Map = args
+        .iter()
+        .map(|(k, v)| (k.as_str().into(), Dynamic::from(v.clone())))
+        .collect();
     scope.push_constant("args", map);
 }
 
@@ -195,7 +281,10 @@ mod tests {
                     }
                 }
                 params.retain(|p| !p.trim().is_empty());
-                let first = params.first().map(|p| p.rsplit(':').next().unwrap_or("").trim().to_string()).unwrap_or_default();
+                let first = params
+                    .first()
+                    .map(|p| p.rsplit(':').next().unwrap_or("").trim().to_string())
+                    .unwrap_or_default();
                 (first, name.to_string(), params.len())
             })
             .collect()
@@ -215,11 +304,22 @@ mod tests {
                         None => d.object.is_empty() && d.arguments() == *count,
                     }
             });
-            assert!(found, "undocumented: {name}({count} parameters, first {first})");
+            assert!(
+                found,
+                "undocumented: {name}({count} parameters, first {first})"
+            );
         }
         for d in &docs {
-            assert!(all.iter().any(|a| a.1 == d.name()), "documented but not registered: {}", d.signature);
-            assert!(!d.about.is_empty() && !d.example.is_empty() && !d.example.contains('\n'), "{}", d.signature);
+            assert!(
+                all.iter().any(|a| a.1 == d.name()),
+                "documented but not registered: {}",
+                d.signature
+            );
+            assert!(
+                !d.about.is_empty() && !d.example.is_empty() && !d.example.contains('\n'),
+                "{}",
+                d.signature
+            );
         }
     }
 
@@ -227,7 +327,12 @@ mod tests {
     fn every_example_parses() {
         let engine = Engine::new();
         for d in documented() {
-            assert!(engine.compile(d.example).is_ok(), "{}: {:?}", d.signature, engine.compile(d.example).err());
+            assert!(
+                engine.compile(d.example).is_ok(),
+                "{}: {:?}",
+                d.signature,
+                engine.compile(d.example).err()
+            );
         }
     }
 }

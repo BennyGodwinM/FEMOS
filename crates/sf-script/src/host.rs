@@ -31,7 +31,8 @@ pub trait Host: 'static {
     fn save_model(&mut self, path: &Path) -> Result<(), String> {
         sf_model::io::save(self.model(), path).map_err(|e| e.to_string())?;
         if !self.results().sets.is_empty() {
-            sf_model::io::save_results(self.results(), &results_beside(path)).map_err(|e| e.to_string())?;
+            sf_model::io::save_results(self.results(), &results_beside(path))
+                .map_err(|e| e.to_string())?;
         }
         Ok(())
     }
@@ -103,7 +104,11 @@ pub struct MemoryHost {
 
 impl MemoryHost {
     pub fn text(&self) -> String {
-        self.messages.iter().map(|m| m.1.as_str()).collect::<Vec<_>>().join("\n")
+        self.messages
+            .iter()
+            .map(|m| m.1.as_str())
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 }
 
