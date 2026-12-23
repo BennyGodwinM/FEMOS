@@ -48,7 +48,7 @@ a package lands.
 | C. CalculiX deck I/O | `crates/sf-calculix` | wave 1 |
 | D. Solvers and fixtures | `solvers/`, `fixtures/`, `docs/SOLVERS.md` | done, checked |
 | G. App shell | `app` | wave 1 |
-| H. Scene logic | `crates/sf-scene` | wave 1 |
+| H. Scene logic | `crates/sf-scene` | done, tests re-run (18 pass); GPU side not yet seen on screen |
 | E. F06 result reader | `crates/sf-nastran` | wave 2 (needs D) |
 | F. FRD/DAT result reader | `crates/sf-calculix` | wave 2 (needs D) |
 | I. GPU viewport and selection | `app` | wave 2 (needs G, H) |
@@ -78,3 +78,63 @@ a package lands.
   must leave it blank for CTETRA10; a grounded `CELAS2` needs an explicit fully
   constrained grid instead of a blank G2.
 - The `mixed` fixture is a format fixture only; the solvers disagree on it.
+
+## Owner requirement: faster solution methods as options (2026-12-22)
+
+"If there are methods that solve solution schemes SOL 101 to whatever Nastran
+can do faster, implement them as options."
+
+For every analysis type, the Analysis Manager must offer each faster method the
+chosen solver really has, as an option the user picks (never forced), with the
+solver default selectable too:
+
+- Equation solver: sparse direct, banded, iterative, per solver (MYSTRAN
+  `PARAM,SOLLIB` and related; CalculiX `SOLVER=SPOOLES | PARDISO | PASTIX |
+  ITERATIVE SCALING | ITERATIVE CHOLESKY` on the procedure keyword, limited to
+  what the installed executable was built with).
+- Parallel threads (CalculiX `OMP_NUM_THREADS`, `CCX_NPROC_*`).
+- Eigenvalue extraction method and range for modes and buckling (Lanczos,
+  Givens, inverse power, ...; number of modes or frequency window).
+- Modal instead of direct solution for dynamic response (Nastran SOL 111 vs
+  108, SOL 112 vs 109; CalculiX `*MODAL DYNAMIC` / `*STEADY STATE DYNAMICS` vs
+  `*DYNAMIC, DIRECT`), with the number of retained modes.
+- Model-reduction and cost options where the solver has them (lumped vs
+  coupled mass, reduced integration elements, output request trimming).
+
+Implementation: a `solution: SolutionOptions` field on `Analysis` (added in
+the Analysis Manager package, when no other package is mid-edit, fixing every
+construction site), written by each deck writer, with the choices per solver
+listed from the solver's own documentation and verified by running the
+fixtures both ways and comparing results and run time.
+
+## Owner requirement: strength checks (2026-12-22)
+
+"Include fastener analysis, bond analysis, composite, ilt ils etc."
+
+A strength-check toolbox that works on results from any solver:
+
+- Composite: lamination theory (ABD), ply stresses and strains recovered from
+  shell force resultants, failure indices, strength ratios and margins (max
+  stress, max strain, Tsai-Hill, Tsai-Wu, Hoffman, Hashin), first-ply failure,
+  envelopes over output sets. Crate `sf-laminate`.
+- Interlaminar shear (ILS) through the thickness from transverse shear, and
+  interlaminar tension (ILT) in curved laminates, with an interaction check.
+  Crate `sf-laminate`.
+- Fasteners: flexibility formulas (Huth, Swift, Tate-Rosenfeld, Boeing,
+  Grumman) to size CBUSH stiffness; fastener loads from element forces;
+  shear-tension interaction; bearing, bypass, net section, shear-out; bolt
+  group load distribution. Crate `sf-joints`.
+- Bonded joints: Volkersen, Goland-Reissner, Hart-Smith; adhesive shear and
+  peel margins. Crate `sf-joints`.
+- Later ("etc."): panel buckling, crippling, lugs, margin-of-safety summary
+  report across all checks.
+
+Every allowable, exponent and knock-down is user input; each check returns its
+intermediate values so the report can show the working. Theory is written up
+in `docs/theory/` for the user guide.
+
+| Package | Crate | State |
+|---|---|---|
+| S1. Laminate, ILS, ILT calculations | `crates/sf-laminate` | wave 1b |
+| S2. Fastener and bonded joint calculations | `crates/sf-joints` | wave 1b |
+| S3. Strength-check panes and contour output in the app | `app` | after stage 1 |

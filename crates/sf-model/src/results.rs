@@ -148,3 +148,12 @@ pub mod names {
     pub const BAR_TORQUE: &str = "Bar Torque";
     pub const SPRING_FORCE: &str = "Spring Force";
 }
+
+/// What a solver run reported, as its result reader understood the solver's
+/// own log text. `ok` is the solver's verdict, not the exit code.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct JobStatus {
+    pub ok: bool,
+    pub errors: Vec<String>,
+    pub warnings: Vec<String>,
+}

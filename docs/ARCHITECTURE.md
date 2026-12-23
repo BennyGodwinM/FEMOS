@@ -22,9 +22,13 @@ NASTRAN-95, and more later). Written from scratch in Rust with egui.
 | Crate | Owns | Depends on |
 |---|---|---|
 | `crates/sf-model` | Neutral model (`types.rs`), results (`results.rs`), model logic | serde |
-| `crates/sf-nastran` | BDF reader/writer; F06 (and later OP2, NASTRAN-95 print) result readers | sf-model |
-| `crates/sf-calculix` | INP reader/writer; FRD and DAT result readers | sf-model |
+| `crates/sf-nastran` | BDF reader/writer | sf-model |
+| `crates/sf-f06` | Nastran-family result readers: MYSTRAN F06 (later OP2, NASTRAN-95 print) | sf-model |
+| `crates/sf-calculix` | INP reader/writer | sf-model |
+| `crates/sf-frd` | CalculiX result readers: FRD and DAT | sf-model |
 | `crates/sf-scene` | Model to drawable buffers, camera, picking, contour mapping. No GPU, no egui | sf-model, glam |
+| `crates/sf-laminate` | Lamination theory, ply failure criteria, interlaminar shear (ILS) and tension (ILT) | sf-model |
+| `crates/sf-joints` | Fastener flexibility and checks, bolt groups, bearing/bypass, bonded joints | serde |
 | `app` (binary `stressfield`) | Window, panes, GPU viewport, solver runner, settings | all of the above |
 
 Shared dependency versions live in the root `Cargo.toml` under

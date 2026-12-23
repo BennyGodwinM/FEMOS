@@ -1,0 +1,10 @@
+[package]
+name = "sf-laminate"
+description = "Composite laminate analysis: lamination theory, ply failure criteria, interlaminar shear and tension"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sf-model.workspace = true
+serde.workspace = true

@@ -1,0 +1,9 @@
+[package]
+name = "sf-f06"
+description = "Readers for Nastran-family result files (MYSTRAN F06 first) into Stressfield results"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sf-model.workspace = true

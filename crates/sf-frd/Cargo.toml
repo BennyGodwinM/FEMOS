@@ -1,0 +1,9 @@
+[package]
+name = "sf-frd"
+description = "Readers for CalculiX result files (FRD and DAT) into Stressfield results"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sf-model.workspace = true

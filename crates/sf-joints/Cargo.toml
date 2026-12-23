@@ -1,0 +1,9 @@
+[package]
+name = "sf-joints"
+description = "Joint analysis: fastener flexibility, fastener and bolt-group checks, bearing and bypass, bonded joints"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
