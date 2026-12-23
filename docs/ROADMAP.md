@@ -652,3 +652,28 @@ Open, technical: add the docs checker to CI; Gmsh gaps (CAD display not
 saved, pyramids); docking gaps; stage 5 gaps (structural damping, tables,
 radiation, shell heat loads, import of new procedures); hex/mid-surface
 only for simple shapes; release workflow and installer never run.
+
+### Addendum 6 to HAND-OVER 2 (2026-12-23): first real-mouse click-through
+Owner granted computer access (system dialog) for `dist\verify\stressfield-v5.exe`.
+Driven with real input on a 3840-wide screen, seen by the lead:
+- Window opens with the imported cantilever; toolbar buttons respond.
+- Analysis Manager > Analyze > "Run this program?" > Run it: MYSTRAN ran,
+  results attached, message "largest translation 4.6719 at node 22".
+- Menu bar opens (Geometry, View); left-drag rotates the view.
+Not yet driven (full-screen request timed out, owner away; do not re-raise
+until they reply): contour/deform toggles, PostProcessing pane, pane tab
+drag/float/dock, typing into dialogs, file dialogs, Gmsh meshing, checks.
+Findings to fix:
+1. Clicking the Contour toolbar button with no output vector chosen did
+   nothing and logged nothing ("Vec: none" in the status bar). It should
+   pick a default vector or say why. (To confirm when the click-through resumes.)
+2. Accessibility: buttons inside a modal (e.g. "Run it") are listed but a
+   hit-test at their position returns the window behind; pane tabs
+   likewise. Screen readers and automation cannot press them.
+3. A drag completed inside one frame is ignored (automation only).
+4. Left dock is narrow on first show at high resolution: tree text clipped
+   until the pane relayouts.
+Owner decisions relayed by session 1 (their words quoted there): keep all
+three optional solvers (Elmer download pinned to a hash; Code_Aster and the
+OpenRadioss fork as bring-your-own); licence positions accepted; Fortran
+compiler "Sure" (relay only: ask the owner here before installing).
