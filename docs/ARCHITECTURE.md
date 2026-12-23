@@ -73,3 +73,51 @@ Each solver is described by a translator pair (deck writer, result reader) and
 a runner entry (executable path, command line, success test). `docs/SOLVERS.md`
 records how each is invoked. `fixtures/` holds benchmark decks and the real
 output files each solver produced for them.
+
+## sf-model logic API (fixed signatures)
+
+Other crates are written against these at the same time as they are being
+implemented. The owner of `sf-model` lands `coords`, `topology` and `io` first.
+Everyone else: use them exactly as written; if a module is not there yet when
+you compile, wait and retry, do not write your own copy.
+
+```rust
+// sf_model::coords
+pub struct Frame { pub origin: V3, pub axes: [V3; 3], pub kind: CoordKind } // unit x, y, z axes in basic
+pub enum CoordError { Missing(Id), Cycle(Id), Degenerate(Id) }
+pub struct Frames { /* every coordinate system resolved to basic */ }
+impl Frames {
+    pub fn new(model: &Model) -> (Frames, Vec<CoordError>); // unresolvable systems are left out and reported
+    pub fn get(&self, cs: Id) -> Option<&Frame>;            // 0 = basic, always present
+    /// `p` is in the system's own coordinates: (x,y,z), (r,theta,z) or (r,theta,phi), degrees.
+    pub fn point_to_basic(&self, cs: Id, p: V3) -> Option<V3>;
+    pub fn point_from_basic(&self, cs: Id, p: V3) -> Option<V3>;
+    /// `v` holds components along the system's local directions at the basic point `at`
+    /// (for cylindrical: radial, tangential, axial).
+    pub fn vector_to_basic(&self, cs: Id, at: V3, v: V3) -> Option<V3>;
+    pub fn vector_from_basic(&self, cs: Id, at: V3, v: V3) -> Option<V3>;
+}
+impl Model {
+    /// Basic-system position of every node whose coordinate system resolves.
+    pub fn node_positions(&self) -> BTreeMap<Id, V3>;
+}
+
+// sf_model::topology
+pub enum Shape { Point, Line, Surface, Solid, Constraint }
+impl ElementKind {
+    pub fn shape(self) -> Shape;
+    pub fn name(self) -> &'static str;            // "Quad4", "Hexa20", ...
+    pub fn node_count(self) -> Option<usize>;     // None when variable (Rigid, Interp, Spring, Bush)
+    pub fn corner_count(self) -> usize;           // 0 when variable
+    /// Corner-node indices of each face. Solids: outward normal by the right-hand rule.
+    /// Shells: one face. Others: empty.
+    pub fn faces(self) -> &'static [&'static [usize]];
+    /// Every node index of each face in ring order (corner, midside, corner, ...); same order as `faces`.
+    pub fn face_rings(self) -> &'static [&'static [usize]];
+    pub fn edges(self) -> &'static [[usize; 2]];  // corner-node index pairs
+}
+
+// sf_model::io  (native model file, JSON with a format version)
+pub fn save(model: &Model, path: &std::path::Path) -> Result<(), IoError>;
+pub fn load(path: &std::path::Path) -> Result<Model, IoError>;
+```
