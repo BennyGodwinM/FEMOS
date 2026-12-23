@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+  <title>Stressfield, 16 px grid</title>
+  <rect width="16" height="16" rx="3" fill="#0E1116"/>
+  <!-- straight edges on whole pixels; the light band is dropped at this size -->
+  <path fill="#4C9AFF" d="M2,2 H5 L7,3 H9 L11,2 H14 L15,4 V12 L14,14 H11 L9,13 H7 L5,14 H2 L1,12 V4 Z"/>
+  <path fill="#0E1116" d="M6,5 H10 L11,6 V10 L10,11 H6 L5,10 V6 Z"/>
+  <path fill="#FF8A3D" d="M3,6 H5 V10 H3 Z M11,6 H13 V10 H11 Z"/>
+</svg>

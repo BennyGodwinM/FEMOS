@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Concept C: S drawn by stress trajectories</title>
+  <rect x="2" y="2" width="252" height="252" rx="56" fill="#0E1116" stroke="#2A3442" stroke-width="4"/>
+  <!-- one centre line stroked three times gives two outer trajectories and a high-stress core -->
+  <g fill="none">
+    <path stroke="#4C9AFF" stroke-width="60" d="M186,74 C168,52 72,40 72,90 C72,134 184,122 184,166 C184,216 88,204 70,182"/>
+    <path stroke="#0E1116" stroke-width="36" d="M186,74 C168,52 72,40 72,90 C72,134 184,122 184,166 C184,216 88,204 70,182"/>
+    <path stroke="#FF8A3D" stroke-width="12" d="M186,74 C168,52 72,40 72,90 C72,134 184,122 184,166 C184,216 88,204 70,182"/>
+  </g>
+</svg>

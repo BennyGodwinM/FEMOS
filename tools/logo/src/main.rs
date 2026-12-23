@@ -48,7 +48,12 @@ fn write_ico(assets: &Path, path: &Path) -> Res<()> {
     for size in ICO_SIZES {
         let pm = icon(assets, size)?;
         let image = ico::IconImage::from_rgba_data(size, size, straight_rgba(&pm));
-        dir.add_entry(ico::IconDirEntry::encode(&image)?);
+        // Classic BMP entries below 256 px (every loader reads them), PNG for 256.
+        dir.add_entry(if size < 256 {
+            ico::IconDirEntry::encode_as_bmp(&image)?
+        } else {
+            ico::IconDirEntry::encode_as_png(&image)?
+        });
     }
     dir.write(fs::File::create(path)?)?;
 

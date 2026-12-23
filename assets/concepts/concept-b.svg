@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Concept B: deformed mesh with contour bands</title>
+  <rect x="2" y="2" width="252" height="252" rx="56" fill="#0E1116" stroke="#2A3442" stroke-width="4"/>
+  <!-- cantilever patch, fixed at the left, deflected at the right; one flat colour per element -->
+  <g stroke="#0E1116" stroke-width="8" stroke-linejoin="round">
+    <path fill="#FF8A3D" d="M40,32 Q69.5,32 99,37.3 L99,81.3 Q69.5,76 40,76 Z"/>
+    <path fill="#4C9AFF" d="M40,76 Q69.5,76 99,81.3 L99,125.3 Q69.5,120 40,120 Z"/>
+    <path fill="#FF8A3D" d="M40,120 Q69.5,120 99,125.3 L99,169.3 Q69.5,164 40,164 Z"/>
+    <path fill="#B7D6FF" d="M99,37.3 Q128,42.7 157,53.3 L157,97.3 Q128,86.7 99,81.3 Z"/>
+    <path fill="#2D6BD0" d="M99,81.3 Q128,86.7 157,97.3 L157,141.3 Q128,130.7 99,125.3 Z"/>
+    <path fill="#B7D6FF" d="M99,125.3 Q128,130.7 157,141.3 L157,185.3 Q128,174.7 99,169.3 Z"/>
+    <path fill="#4C9AFF" d="M157,53.3 Q186.5,64 216,80 L216,124 Q186.5,108 157,97.3 Z"/>
+    <path fill="#2D6BD0" d="M157,97.3 Q186.5,108 216,124 L216,168 Q186.5,152 157,141.3 Z"/>
+    <path fill="#4C9AFF" d="M157,141.3 Q186.5,152 216,168 L216,212 Q186.5,196 157,185.3 Z"/>
+  </g>
+</svg>
