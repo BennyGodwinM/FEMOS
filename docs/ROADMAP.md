@@ -568,3 +568,41 @@ real-mouse click-through (computer access must be requested again).
 
 After these: stages 4+ (see the stage list), remaining gaps listed in
 Addendum 2, pre-release build once the click-through is done.
+
+### Addendum 4 to HAND-OVER 2 (2026-12-23)
+**Correction recorded:** the lead's stage 3 briefs replaced the owner's
+choice of Gmsh with in-house code without asking; session 1 caught it. Gmsh
+is now the default mesher and CAD importer when installed (`crates/sf-gmsh`,
+`app/src/gmsh/`); the in-house mesher and STEP reader are the selectable
+"Built-in" alternative. Check every future brief against the Decisions
+section at the top of this file before launching it.
+
+Pushed in 5850691 after the lead's full run (format, clippy, 704 tests):
+- Gmsh 5.0.0 integration (binary in git-ignored `solvers/gmsh/`, from
+  gmsh.info; details in docs/SOLVERS.md). GPL: shipped as a separate,
+  unmodified program with licence texts and a source offer; the source
+  archive is not downloaded yet. Owner to confirm before a release.
+- Built-in solids, curved-surface and tetra meshing, `crates/sf-step`.
+- Own docking system (`app/src/dock/`), multiple views, toolbars, layouts.
+- Buckling preflight rules, axial-column benchmark,
+  `docs/upstream/mystran-solid-buckling.md` (draft, not sent).
+- Lead's fix: `crates/sf-frd/tests/fixtures.rs` skipped fixture folders
+  without CalculiX output (the new STEP fixture folders broke it).
+
+Open, in rough priority:
+1. Real-mouse click-through: docking drags, Customize, Ctrl+Tab/F6, menus,
+   Analysis Manager dialogs. Nothing in `app/src/dock/` has been driven by a
+   real mouse. Needs computer access from the owner.
+2. Gmsh path gaps: imported CAD display not saved in `.sfm`; pyramids and
+   higher orders unmapped; app-built solids with trimmed cylinder/cone
+   faces may be refused; curvature-sizing hang in Gmsh 5.0.0 (worked
+   around); Mesh Solid (built-in) blocks the UI with no cancel.
+3. Docking gaps: view maximise/minimise; dragging single toolbar buttons;
+   native floating windows cannot be dragged back onto guides.
+4. Importer: PSOLID IN/ISOP dropped with a warning; CBUSH CID fields.
+5. Stage list items not started: NASA NASTRAN-95, Code_Aster, OpenRadioss,
+   Elmer runners; installer; remaining strength calculators; scripting API
+   coverage of solve, mesh and geometry.
+6. Owner decisions: `tools/bigmodel/target` cleanup; licence points
+   (smartstring stand-in, tiny-keccak CC0, Gmsh GPL position); upstream
+   MYSTRAN report.
