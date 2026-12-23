@@ -1,8 +1,9 @@
 //! Settings of the geometry tools. How geometry looks is part of the view
 //! configuration ([`Look`]); what the mesher does is in [`GeometrySettings`].
 
+use super::import::ImportSettings;
 use serde::{Deserialize, Serialize};
-use sf_automesh::Options;
+use sf_automesh::{Options, TetOptions};
 
 /// Colours and sizes of geometry in the graphics windows.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
@@ -24,6 +25,7 @@ pub struct Colors {
     pub point: [u8; 3],
     pub curve: [u8; 3],
     pub surface: [u8; 3],
+    pub solid: [u8; 3],
 }
 
 impl Default for Colors {
@@ -32,6 +34,7 @@ impl Default for Colors {
             point: [255, 214, 90],
             curve: [240, 170, 60],
             surface: [70, 160, 190],
+            solid: [120, 165, 200],
         }
     }
 }
@@ -44,6 +47,7 @@ impl Default for Look {
                 point: [150, 80, 0],
                 curve: [186, 94, 0],
                 surface: [60, 140, 180],
+                solid: [125, 170, 210],
             },
             point_size: 6.0,
             curve_width: 2.0,
@@ -72,6 +76,9 @@ pub struct GeometrySettings {
     pub mesh: Options,
     /// Points closer than this are the same point when constructing.
     pub tolerance: f64,
+    /// Meshing solids with tetrahedra.
+    pub tet: TetOptions,
+    pub import: ImportSettings,
 }
 
 impl Default for GeometrySettings {
@@ -79,6 +86,8 @@ impl Default for GeometrySettings {
         GeometrySettings {
             mesh: Options::default(),
             tolerance: 1e-6,
+            tet: TetOptions::default(),
+            import: ImportSettings::default(),
         }
     }
 }
@@ -92,6 +101,8 @@ impl GeometrySettings {
             }
         };
         positive(&mut self.tolerance, d.tolerance);
+        self.tet.sanitise();
+        self.import.sanitise();
         let m = &mut self.mesh;
         positive(&mut m.size, d.mesh.size);
         positive(&mut m.growth, d.mesh.growth);

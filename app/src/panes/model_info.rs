@@ -80,6 +80,7 @@ impl TreeState {
             Kind::Point => vec!["geometry".into(), "points".into()],
             Kind::Curve => vec!["geometry".into(), "curves".into()],
             Kind::Surface => vec!["geometry".into(), "surfaces".into()],
+            Kind::Solid => vec!["geometry".into(), "solids".into()],
         };
         self.open.extend(parents);
         self.scroll_to = Some(r);
@@ -126,6 +127,7 @@ fn can_hide(k: Kind) -> bool {
             | Kind::Point
             | Kind::Curve
             | Kind::Surface
+            | Kind::Solid
     )
 }
 
@@ -272,7 +274,7 @@ impl Builder<'_> {
     fn build(mut self) -> Vec<Row> {
         let m = &self.doc.model;
         self.simple(0, "coord", "Coordinate Systems", Kind::CoordSys);
-        let parts: Vec<EntityRef> = [Kind::Point, Kind::Curve, Kind::Surface]
+        let parts: Vec<EntityRef> = [Kind::Point, Kind::Curve, Kind::Surface, Kind::Solid]
             .iter()
             .flat_map(|&k| entity::all_of(self.doc, k))
             .collect();
@@ -286,6 +288,7 @@ impl Builder<'_> {
             self.simple(1, "points", "Points", Kind::Point);
             self.simple(1, "curves", "Curves", Kind::Curve);
             self.simple(1, "surfaces", "Surfaces", Kind::Surface);
+            self.simple(1, "solids", "Solids", Kind::Solid);
             let lines = crate::geometry::attachment_lines(m);
             let label = format!("Loads and Constraints  ({})", lines.len());
             if self.branch(1, "geoloads", label, None, Vec::new()) {

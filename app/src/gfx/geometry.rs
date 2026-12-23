@@ -220,6 +220,8 @@ pub struct Built {
     pub markers: Vec<Marker>,
     /// Geometry: translucent surfaces, curves, points and what they are.
     pub geo_faces: Vec<FaceVertex>,
+    /// Faces of solids that are not meshed: shaded and opaque.
+    pub solid_faces: Vec<FaceVertex>,
     pub geo_lines: Vec<QuadVertex>,
     pub geo_points: Vec<QuadVertex>,
     pub geo: crate::geometry::view::Drawn,

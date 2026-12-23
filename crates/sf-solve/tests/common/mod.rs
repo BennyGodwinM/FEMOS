@@ -154,6 +154,7 @@ pub struct Case {
 }
 
 const HEX_NOTE: &str = "MYSTRAN CHEXA8 (IN=2) on two elements through the depth is 5.9% stiff: limit 6% instead of 5%. CalculiX uses C3D8I.";
+const COLUMN_NOTE: &str = "Axial column, factor on 1000 N (so kN). Reference: Euler with the Engesser shear correction, formula recalled, not checked against the source. MYSTRAN's solid buckling is not to be trusted under shear preload (see below).";
 const PRESSURE_NOTE: &str = "CalculiX solves the S4/S3 deck as S8R/S6 (the default). As modelled it is 64% off: see the comparison below.";
 
 /// Closed-form values and tolerances are those of `fixtures/README.md`.
@@ -270,6 +271,17 @@ pub fn cases() -> Vec<Case> {
             Closed(0.02),
             Some(0.05),
             "",
+        ),
+        case(
+            "solid_block",
+            "buckling factor 1",
+            "solid_block",
+            "solid_block_buckling_v2",
+            Buckling,
+            673.6,
+            Each(0.045, 0.012),
+            Some(0.038),
+            COLUMN_NOTE,
         ),
         case(
             "solid_block_tet",

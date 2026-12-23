@@ -17,6 +17,7 @@ CalculiX runs solve linear shells as S8R/S6 (the default), bars as B31 and hexah
 | plate_pressure | frequency 1 (Hz) | 245.90 | 241.90 | -1.63 | 246.01 | +0.04 | +1.70 | pass |
 | solid_block | tip deflection | 0.012276 | 0.011547 | -5.94 | 0.011916 | -2.93 | +3.20 | pass |
 | solid_block | frequency 1 (Hz) | 1671.00 | 1678.99 | +0.48 | 1653.16 | -1.07 | -1.54 | pass |
+| solid_block | buckling factor 1 | 673.60 | 700.64 | +4.01 | 678.08 | +0.67 | -3.22 | pass |
 | solid_block_tet | tip deflection | 0.012276 | 0.012004 | -2.22 | 0.012004 | -2.22 | +0.00 | pass |
 | solid_block_tet | frequency 1 (Hz) | 1671.00 | 1643.66 | -1.64 | 1643.66 | -1.64 | +0.00 | pass |
 
@@ -25,6 +26,7 @@ CalculiX runs solve linear shells as S8R/S6 (the default), bars as B31 and hexah
 * `plate_cantilever`: Between the Euler column and the wide-plate load.
 * `plate_pressure`: CalculiX solves the S4/S3 deck as S8R/S6 (the default). As modelled it is 64% off: see the comparison below.
 * `solid_block`: MYSTRAN CHEXA8 (IN=2) on two elements through the depth is 5.9% stiff: limit 6% instead of 5%. CalculiX uses C3D8I.
+* `solid_block`: Axial column, factor on 1000 N (so kN). Reference: Euler with the Engesser shear correction, formula recalled, not checked against the source. MYSTRAN's solid buckling is not to be trusted under shear preload (see below).
 * `plate_cantilever` buckling has no single closed form: the Euler column (345.4 N) is shown, a pass lies
   between it and the wide-plate value (379.6 N).
 * `solid_block*` frequencies are against Euler-Bernoulli theory, which is slightly high for so stubby a block.
@@ -58,8 +60,8 @@ MYSTRAN mesh is not a reference: refined four times MYSTRAN moves from -0.0185 t
 
 ## Solid-block buckling: MYSTRAN and CalculiX disagreement
 
-Investigated 2026-12-23. This section is written by hand: `examples/benchmarks.rs` rewrites the whole file and
-will delete it unless the generator is changed to keep it.
+Investigated 2026-12-23. This section is written by hand; `examples/benchmarks.rs` keeps it. Items 1 to 4 of
+"What should change" have since been done: see "Re-run of the two claims" at the end.
 
 ### Cause
 MYSTRAN 19.0.0 builds an incomplete geometric stiffness for solid elements. `Source/EMG/EMG5/HEXA.f90` (tag `19.0.0`,
@@ -170,3 +172,48 @@ Not done here: no existing fixture, test or source file was edited.
 
 Not covered: penta and 4-node tets; MYSTRAN's TETRA and PENTA source was not read (CTETRA10 results match the
 rotation-only value). The scripts, decks and independent solver are in `target/buckling-study/` (scratch, not committed).
+
+### Re-run of the two claims (2026-12-23)
+A second run with a separate mesh generator for the tip-loaded block (same geometry, 100 N in -Z, consistent face
+loads; scratch `target/verify-buckling/`), `CCX_NPROC_EQUATION_SOLVER=1`, own job folders. **Both claims held.**
+
+CalculiX 2.24, C3D8I, first (and lowest) factor by number of modes requested:
+
+| Model | 1 | 2 | 3 | 4 | 6 | 10 |
+|---|---|---|---|---|---|---|
+| tip 10x2x2 | 19797 | 9346 | 9346 | 9346 | 9346 | 9346 |
+| tip 20x4x4 | 14350 | 11696 | 8758 | 8757 | 8757 | 8757 |
+| tip 40x8x8 | 12251 | 10329 | 8905 | 8572 | 8569 | 8569 |
+| tip 60x10x10 | 12466 | 10386 | 8878 | 8549 | 8545 | 8545 |
+| plate_cantilever_buckling (S4) | 360.21 | 360.21 | 360.21 | - | 360.21 | 360.21 |
+| plate_cantilever_s8r_buckling | 353.95 | 353.95 | 353.95 | - | 353.95 | 353.95 |
+| solid_block_buckling_v2 (axial) | 678.08 | 678.08 | 678.08 | - | 678.08 | 678.08 |
+
+20 modes gave the same lowest factor as 10 on the three tip meshes where it was tried. 5 modes on 60x10x10 gave
+8544.84. With one mode, a tighter accuracy (`*BUCKLE` line `1, 1.e-6`) or more Lanczos vectors (`1, 0.01, 24` or
+`40`) also found the lowest factor, so the cause is probably the loose default convergence of the eigenvalue run; that
+is an inference. (The first study's one-mode value was 12223 rather than 12251.)
+
+MYSTRAN 19.0.0 (CHEXA8, IN=2) against CalculiX C3D8I, first factor:
+
+| Model | MYSTRAN | CalculiX (10 modes) | MYSTRAN vs CalculiX % |
+|---|---|---|---|
+| tip 10x2x2 | 7260 | 9346 | -22.3 |
+| tip 20x4x4 | 7138 | 8757 | -18.5 |
+| tip 40x8x8 | 7064 | 8569 | -17.6 |
+| tip 60x10x10 | 7051 | 8545 | -17.5 |
+| tip 20x4x4, 10-node tetrahedra (CTETRA10 / C3D10) | 6965 | 8543 | -18.5 |
+| solid_block_buckling_v2 (axial) | 700.64 | 678.08 | +3.3 |
+
+Against the first study's complete-Kg value of 8523, MYSTRAN's 40x8x8 result is -17.1%.
+
+Not re-run: the independent solver (so the 8523 value and the rotation-only attribution), the slender-section and
+end-moment cases, 20-node hexahedra. Not verified: the reading of `HEXA.f90` (the MYSTRAN source is not on this PC).
+
+In Stressfield (`sf_solve::CheckRules`, Preferences > Solvers, each switchable):
+
+* `mystran-solid-buckling`: a pre-flight warning for MYSTRAN buckling of a model with solid elements.
+* `calculix-few-buckling-modes`: CalculiX is asked for at least 6 modes and only the lowest ones asked for are kept
+  (on by default; recorded in the output sets' provenance). With that turned off, a pre-flight warning.
+
+The upstream report is drafted, not sent: `docs/upstream/mystran-solid-buckling.md`.

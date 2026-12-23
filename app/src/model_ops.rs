@@ -294,7 +294,12 @@ pub fn copy(m: &mut Model, r: EntityRef) -> Option<EntityRef> {
             Some(EntityRef::sub(Kind::Load, r.id, set.loads.len() as u32 - 1))
         }
         // Geometry is copied with a movement, by its own form.
-        Kind::OutputSet | Kind::OutputVector | Kind::Point | Kind::Curve | Kind::Surface => None,
+        Kind::OutputSet
+        | Kind::OutputVector
+        | Kind::Point
+        | Kind::Curve
+        | Kind::Surface
+        | Kind::Solid => None,
     }
 }
 
@@ -341,7 +346,7 @@ pub fn delete(m: &mut Model, items: &[EntityRef]) -> Result<usize, Vec<String>> 
             Kind::Analysis => out.analyses.remove(&r.id).is_some(),
             Kind::Load | Kind::OutputSet | Kind::OutputVector => false,
             // Removed together below, surfaces first.
-            Kind::Point | Kind::Curve | Kind::Surface => false,
+            Kind::Point | Kind::Curve | Kind::Surface | Kind::Solid => false,
         };
         removed += usize::from(gone);
     }

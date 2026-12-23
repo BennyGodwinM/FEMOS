@@ -197,11 +197,12 @@ enum Slot {
     GeoFaces,
     GeoLines,
     GeoPoints,
+    SolidFaces,
     PickFaces,
     PickLines,
     PickPoints,
 }
-const SLOTS: usize = 14;
+const SLOTS: usize = 15;
 
 struct Mesh {
     vao: glow::VertexArray,
@@ -355,7 +356,9 @@ impl SceneBuffers {
     unsafe fn new(gl: &glow::Context, b: &Built) -> Result<SceneBuffers, String> {
         let mut meshes = Vec::with_capacity(SCENE_SLOTS);
         for slot in 0..SCENE_SLOTS {
-            let face = slot == Slot::Faces as usize || slot == Slot::GeoFaces as usize;
+            let face = [Slot::Faces, Slot::GeoFaces, Slot::SolidFaces]
+                .iter()
+                .any(|&f| f as usize == slot);
             meshes.push(new_mesh(gl, face)?);
         }
         let map = gl.create_texture()?;
@@ -367,6 +370,11 @@ impl SceneBuffers {
     unsafe fn upload(&mut self, gl: &glow::Context, b: &Built) {
         fill(gl, &mut self.meshes[Slot::Faces as usize], &b.faces);
         fill(gl, &mut self.meshes[Slot::GeoFaces as usize], &b.geo_faces);
+        fill(
+            gl,
+            &mut self.meshes[Slot::SolidFaces as usize],
+            &b.solid_faces,
+        );
         let quads = [
             (Slot::Edges, &b.edges),
             (Slot::Lines, &b.lines),
@@ -552,6 +560,9 @@ impl Resources {
             }
             draw(gl, mesh(Slot::Faces));
             gl.color_mask(true, true, true, true);
+            // Solids not yet meshed, in their own colour.
+            face.int(gl, "u_contour", 0);
+            draw(gl, mesh(Slot::SolidFaces));
         }
         // The selection tint uses the same vertices and offset, so depths match.
         face.int(gl, "u_contour", 0);

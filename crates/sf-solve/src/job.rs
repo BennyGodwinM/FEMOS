@@ -13,8 +13,8 @@ use sf_model::{Analysis, JobStatus, Model, Provenance, Results};
 
 use crate::process::{self, Ended, Stream};
 use crate::{
-    find_executable, has_errors, preflight_with, Converted, DeckText, Error, Issue, Registry,
-    RunFiles, SolutionOptions, Solver, SolverConfig,
+    find_executable, has_errors, preflight_with, CheckRules, Converted, DeckText, Error, Issue,
+    Registry, RunFiles, SolutionOptions, Solver, SolverConfig,
 };
 
 /// Everything about a job that is not the model, the analysis or the solver.
@@ -36,6 +36,8 @@ pub struct JobSettings {
     /// Deck choices for CalculiX. `print_dat` is on by default here, so that
     /// reference and mass-only nodes get results.
     pub calculix: sf_calculix::Options,
+    /// Rules about known solver weaknesses.
+    pub checks: CheckRules,
 }
 
 impl Default for JobSettings {
@@ -51,6 +53,7 @@ impl Default for JobSettings {
                 print_dat: true,
                 ..sf_calculix::Options::default()
             },
+            checks: CheckRules::default(),
         }
     }
 }
@@ -480,6 +483,14 @@ impl Job {
         if let Some(c) = converted {
             c.restore(&mut results);
         }
+        let raised = self.solver.raised_modes(&self.analysis, &self.settings);
+        if let Some(raised) = raised {
+            raised.keep_asked(&mut results);
+        }
+        let mut options = options_text(&self.analysis, &self.settings.solution);
+        if let Some(raised) = raised {
+            options = format!("{options}; {raised}");
+        }
         let stamp = std::fs::metadata(&program).ok();
         let provenance = Provenance {
             solver: def.name.to_string(),
@@ -492,7 +503,7 @@ impl Job {
                 .and_then(|m| m.modified().ok())
                 .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                 .map_or(0, |d| d.as_secs()),
-            options: options_text(&self.analysis, &self.settings.solution),
+            options,
             solved_as_quadratic: converted.is_some(),
             ..Provenance::default()
         };

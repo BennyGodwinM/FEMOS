@@ -3,6 +3,7 @@
 
 use crate::curve::{Shape, GAUSS};
 use crate::nurbs::{basis, span};
+use crate::param::Face;
 use crate::vec::*;
 use crate::{degenerate, invalid, Geometry, Id, Result, V3};
 use serde::{Deserialize, Serialize};
@@ -71,7 +72,7 @@ impl NurbsPatch {
         Ok(())
     }
 
-    fn point(&self, u: f64, v: f64) -> V3 {
+    pub(crate) fn point(&self, u: f64, v: f64) -> V3 {
         let (nu, nv) = self.counts();
         let at = |k: &[f64], d: usize, n: usize, s: f64| {
             let (a, b) = (k[d], k[n]);
@@ -120,6 +121,36 @@ pub enum SurfaceKind {
         angle: f64,
     },
     Spline(NurbsPatch),
+    /// The cylinder of `radius` about the axis through `origin`; `x` is where
+    /// the angle starts. Trimmed by the loops.
+    Cylinder {
+        origin: V3,
+        axis: V3,
+        x: V3,
+        radius: f64,
+    },
+    /// Radius `radius` at `origin`, growing by `tan(half_angle)` along `axis`.
+    Cone {
+        origin: V3,
+        axis: V3,
+        x: V3,
+        radius: f64,
+        half_angle: f64,
+    },
+    Sphere {
+        origin: V3,
+        axis: V3,
+        x: V3,
+        radius: f64,
+    },
+    /// The tube of radius `minor` about the circle of radius `major`.
+    Torus {
+        origin: V3,
+        axis: V3,
+        x: V3,
+        major: f64,
+        minor: f64,
+    },
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -141,6 +172,28 @@ impl Surface {
             SurfaceKind::Extruded { .. } => "Extruded",
             SurfaceKind::Revolved { .. } => "Revolved",
             SurfaceKind::Spline(_) => "B-spline",
+            SurfaceKind::Cylinder { .. } => "Cylindrical",
+            SurfaceKind::Cone { .. } => "Conical",
+            SurfaceKind::Sphere { .. } => "Spherical",
+            SurfaceKind::Torus { .. } => "Toroidal",
+        }
+    }
+
+    /// Renames the curves the surface refers to.
+    pub fn remap_curves(&mut self, map: impl Fn(Id) -> Id) {
+        self.loops
+            .iter_mut()
+            .flatten()
+            .for_each(|u| u.curve = map(u.curve));
+        match &mut self.kind {
+            SurfaceKind::Ruled { a, b } => {
+                a.curve = map(a.curve);
+                b.curve = map(b.curve);
+            }
+            SurfaceKind::Extruded { profile, .. } | SurfaceKind::Revolved { profile, .. } => {
+                profile.curve = map(profile.curve);
+            }
+            _ => {}
         }
     }
 
@@ -225,6 +278,11 @@ impl Geometry {
                 n.check()?;
                 n.point(u, v)
             }
+            // Analytic surfaces: angle in radians, then height or angle.
+            SurfaceKind::Cylinder { .. }
+            | SurfaceKind::Cone { .. }
+            | SurfaceKind::Sphere { .. }
+            | SurfaceKind::Torus { .. } => Face::new(self, id)?.point([u, v]),
         })
     }
 
@@ -233,6 +291,15 @@ impl Geometry {
         if let SurfaceKind::Plane { u: du, v: dv, .. } = &self.surface(id)?.kind {
             return unit(cross(*du, *dv))
                 .map_or_else(|| degenerate(format!("surface {id} has no plane")), Ok);
+        }
+        if matches!(
+            self.surface(id)?.kind,
+            SurfaceKind::Cylinder { .. }
+                | SurfaceKind::Cone { .. }
+                | SurfaceKind::Sphere { .. }
+                | SurfaceKind::Torus { .. }
+        ) {
+            return Ok(Face::new(self, id)?.normal([u, v]));
         }
         let h = 1e-5;
         let (u, v) = (u.clamp(h, 1.0 - h), v.clamp(h, 1.0 - h));
@@ -281,33 +348,21 @@ impl Geometry {
             }
             return Ok(total);
         }
-        let n = 48;
-        let h = 1.0 / n as f64;
-        let mut total = 0.0;
-        for i in 0..n {
-            for j in 0..n {
-                // Two-point Gauss in each direction of the cell.
-                for gu in [-1.0, 1.0] {
-                    for gv in [-1.0, 1.0] {
-                        let u = (i as f64 + 0.5 + gu * 0.288_675_134_594_812_9) * h;
-                        let v = (j as f64 + 0.5 + gv * 0.288_675_134_594_812_9) * h;
-                        let e = 1e-5;
-                        let du = sub(
-                            self.surface_point(id, u + e, v)?,
-                            self.surface_point(id, u - e, v)?,
-                        );
-                        let dv = sub(
-                            self.surface_point(id, u, v + e)?,
-                            self.surface_point(id, u, v - e)?,
-                        );
-                        total += norm(cross(du, dv)) / (4.0 * e * e) * h * h / 4.0;
-                    }
-                }
-            }
-        }
-        Ok(total)
+        // Curved: two triangulations of the trimmed face, extrapolated.
+        let area = |tolerance: f64| -> Result<f64> {
+            let t = self.tessellate_surface(id, tolerance)?;
+            Ok(t.triangles
+                .iter()
+                .map(|tri| {
+                    let [a, b, c] = tri.map(|i| t.points[i as usize]);
+                    norm(cross(sub(b, a), sub(c, a))) / 2.0
+                })
+                .sum())
+        };
+        let coarse = self.extent() * 4e-5;
+        let (a, b) = (area(coarse)?, area(coarse / 4.0)?);
+        Ok(b + (b - a) / 3.0)
     }
-
     /// The closest place on a surface to `p`.
     pub fn closest_on_surface(&self, id: Id, p: V3) -> Result<V3> {
         let s = self.surface(id)?;
@@ -337,6 +392,16 @@ impl Geometry {
                 }
             }
             return best.map_or_else(|| degenerate("the surface has no boundary"), |b| Ok(b.1));
+        }
+        if matches!(
+            s.kind,
+            SurfaceKind::Cylinder { .. }
+                | SurfaceKind::Cone { .. }
+                | SurfaceKind::Sphere { .. }
+                | SurfaceKind::Torus { .. }
+        ) {
+            let face = Face::new(self, id)?;
+            return Ok(face.point(face.invert(p, None)));
         }
         let n = 24;
         let mut best = (f64::INFINITY, 0.0, 0.0);
@@ -422,35 +487,13 @@ impl Geometry {
                 triangles,
             });
         }
-        // A grid fine enough for the boundary tolerance.
-        let mut along = [8usize, 1];
-        for (k, l) in s.loops.iter().flatten().enumerate() {
-            let n = self.shape(l.curve)?.tessellate(tolerance).len() - 1;
-            along[k % 2] = along[k % 2].max(n);
-        }
-        let (nu, nv) = (along[0].min(256), along[1].clamp(2, 256));
-        let mut out = Tessellation::default();
-        for i in 0..=nu {
-            for j in 0..=nv {
-                out.points.push(self.surface_point(
-                    id,
-                    i as f64 / nu as f64,
-                    j as f64 / nv as f64,
-                )?);
-            }
-        }
-        for i in 0..nu {
-            for j in 0..nv {
-                let a = (i * (nv + 1) + j) as u32;
-                let (b, c, d) = (a + nv as u32 + 1, a + nv as u32 + 2, a + 1);
-                out.triangles.push([a, b, c]);
-                out.triangles.push([a, c, d]);
-            }
-        }
-        Ok(out)
+        let shell = self.tessellate_shell(&[id], tolerance)?;
+        Ok(Tessellation {
+            points: shell.points,
+            triangles: shell.triangles,
+        })
     }
 }
-
 /// A curve walked in the direction of its use.
 pub(crate) struct Used {
     pub shape: Shape,

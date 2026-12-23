@@ -169,6 +169,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Vec<Command> {
                     if scroll {
                         r.scroll_to_me(Some(egui::Align::TOP));
                     }
+                    crate::gmsh::docked_row(ui, s, kind);
                     out.extend(crate::geometry::form::show(ui, s, kind));
                 }
             }

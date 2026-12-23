@@ -56,6 +56,39 @@ impl<'a> Lookup<'a> {
         }
     }
 
+    /// Adds the consistent nodal shares of a uniform load on a face given in
+    /// ring order (corner, midside, corner, ... when `quadratic`).
+    fn share(&self, ring: &[Id], quadratic: bool, out: &mut Weights) {
+        let step = if quadratic { 2 } else { 1 };
+        let p: Vec<V3> = ring
+            .iter()
+            .step_by(step)
+            .filter_map(|n| self.positions.get(n).copied())
+            .collect();
+        let corners = ring.len().div_ceil(step);
+        if p.len() != corners || corners < 3 {
+            return;
+        }
+        let mut n = [0.0; 3];
+        for i in 1..corners - 1 {
+            let u: V3 = std::array::from_fn(|k| p[i][k] - p[0][k]);
+            let v: V3 = std::array::from_fn(|k| p[i + 1][k] - p[0][k]);
+            n[0] += u[1] * v[2] - u[2] * v[1];
+            n[1] += u[2] * v[0] - u[0] * v[2];
+            n[2] += u[0] * v[1] - u[1] * v[0];
+        }
+        let area = 0.5 * distance([0.0; 3], n);
+        let (corner, mid) = match (quadratic, corners) {
+            (true, 3) => (0.0, 1.0 / 3.0),
+            (true, 4) => (-1.0 / 12.0, 1.0 / 3.0),
+            _ => (1.0 / corners as f64, 0.0),
+        };
+        for (i, &node) in ring.iter().enumerate() {
+            let share = if i % step == 0 { corner } else { mid };
+            *out.entry(node).or_default() += share * area;
+        }
+    }
+
     /// The nodes of a target and the length or area each carries; `None` when
     /// it has no mesh.
     fn weights(&self, target: Target) -> Option<Weights> {
@@ -91,39 +124,37 @@ impl<'a> Lookup<'a> {
                 }
             }
             Target::Surface(s) => {
-                for id in &links.surfaces.get(&s)?.elements {
+                let mesh = links.surfaces.get(&s)?;
+                // Shell elements on the surface.
+                for id in &mesh.elements {
                     let Some(e) = self.model.elements.get(id) else {
                         continue;
                     };
                     let corners = e.kind.corner_count();
-                    let p: Vec<V3> = e
-                        .nodes
-                        .iter()
-                        .take(corners)
-                        .filter_map(|n| self.positions.get(n).copied())
+                    let mids = e.nodes.len().saturating_sub(corners);
+                    let ring: Vec<Id> = (0..corners)
+                        .flat_map(|i| {
+                            let mid = (i < mids).then(|| e.nodes.get(corners + i)).flatten();
+                            e.nodes.get(i).into_iter().chain(mid)
+                        })
+                        .copied()
                         .collect();
-                    if p.len() != corners || corners < 3 {
+                    self.share(&ring, mids > 0, &mut out);
+                }
+                // Faces of solid elements lying on the surface.
+                for f in &mesh.faces {
+                    let Some(e) = self.model.elements.get(&f.element) else {
                         continue;
-                    }
-                    let mut n = [0.0; 3];
-                    for i in 1..corners - 1 {
-                        let u: V3 = std::array::from_fn(|k| p[i][k] - p[0][k]);
-                        let v: V3 = std::array::from_fn(|k| p[i + 1][k] - p[0][k]);
-                        n[0] += u[1] * v[2] - u[2] * v[1];
-                        n[1] += u[2] * v[0] - u[0] * v[2];
-                        n[2] += u[0] * v[1] - u[1] * v[0];
-                    }
-                    let area = 0.5 * distance([0.0; 3], n);
-                    // Consistent nodal shares of a uniform load.
-                    let (corner, mid) = match e.kind {
-                        ElementKind::Tria6 => (0.0, 1.0 / 3.0),
-                        ElementKind::Quad8 => (-1.0 / 12.0, 1.0 / 3.0),
-                        _ => (1.0 / corners as f64, 0.0),
                     };
-                    for (i, &node) in e.nodes.iter().enumerate() {
-                        let share = if i < corners { corner } else { mid };
-                        *out.entry(node).or_default() += share * area;
-                    }
+                    let Some(face) = e.kind.face_rings().get(usize::from(f.face)) else {
+                        continue;
+                    };
+                    let ring: Vec<Id> = face
+                        .iter()
+                        .filter_map(|&i| e.nodes.get(i).copied())
+                        .collect();
+                    let quadratic = face.len() > e.kind.faces()[usize::from(f.face)].len();
+                    self.share(&ring, quadratic, &mut out);
                 }
             }
         }
@@ -170,6 +201,32 @@ impl Model {
                                     element,
                                     pressure,
                                     face: None,
+                                    direction: None,
+                                });
+                            }
+                        }
+                        for f in g.mesh.surfaces.get(&s).into_iter().flat_map(|m| &m.faces) {
+                            let Some(e) = self.elements.get(&f.element) else {
+                                continue;
+                            };
+                            // A corner of the face and the node opposite it
+                            // name the face, as PLOAD4 does.
+                            let faces = e.kind.faces();
+                            let Some(corners) = faces.get(usize::from(f.face)) else {
+                                continue;
+                            };
+                            let off = match corners.len() {
+                                3 => (0..e.kind.corner_count()).find(|i| !corners.contains(i)),
+                                _ => corners.get(2).copied(),
+                            };
+                            let pair = corners
+                                .first()
+                                .and_then(|&a| Some((*e.nodes.get(a)?, *e.nodes.get(off?)?)));
+                            if let Some(pair) = pair {
+                                set.loads.push(Load::Pressure {
+                                    element: f.element,
+                                    pressure,
+                                    face: Some(pair),
                                     direction: None,
                                 });
                             }

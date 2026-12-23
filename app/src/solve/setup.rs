@@ -212,6 +212,7 @@ pub fn job_settings(settings: &Settings, analysis: &Analysis) -> JobSettings {
         solution,
         nastran: settings.export.nastran.options(),
         calculix,
+        checks: settings.analysis.checks,
         ..JobSettings::default()
     }
 }
@@ -287,13 +288,21 @@ fn stem(model_file: Option<&Path>) -> String {
 }
 
 /// Where the job folders of a model are made: `<model>.jobs` beside it, or in
-/// the scratch folder of the settings.
+/// the scratch folder of the settings. A run with a data folder of its own
+/// (picture mode, `--settings`) keeps them in there instead of beside the model.
 pub fn jobs_root(scratch: &str, model_file: Option<&Path>) -> PathBuf {
     let name = format!("{}.jobs", stem(model_file));
     let beside = model_file
         .and_then(Path::parent)
         .filter(|p| !p.as_os_str().is_empty());
     let scratch = scratch.trim().trim_matches('"');
+    if let Some(data) = crate::safeio::data_folder() {
+        // `join` leaves an absolute scratch folder as it is.
+        return match scratch {
+            "" => data.join("jobs").join(name),
+            _ => data.join(scratch).join(name),
+        };
+    }
     if !scratch.is_empty() {
         let folder = PathBuf::from(scratch);
         let folder = match beside {

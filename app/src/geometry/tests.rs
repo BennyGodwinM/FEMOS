@@ -115,7 +115,10 @@ fn delete_and_move_take_the_mesh_with_them() {
 
 #[test]
 fn every_form_draws_and_every_scenario_builds() {
-    for name in shot::SCENARIOS.iter().filter(|n| **n != "solved-hole") {
+    for name in shot::SCENARIOS
+        .iter()
+        .filter(|n| !["solved-hole", "solid-solved"].contains(*n))
+    {
         let mut s = state();
         shot::scenario(&mut s, name);
         let errors: Vec<_> = s

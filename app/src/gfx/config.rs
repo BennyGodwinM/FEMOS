@@ -50,6 +50,7 @@ choice!(SelectMode {
     Element = "element", "Elements";
     Node = "node", "Nodes";
     Point = "point", "Points";
+    Solid = "solid", "Solids";
     Curve = "curve", "Curves";
     Surface = "surface", "Surfaces";
 });

@@ -1,0 +1,41 @@
+ISO-10303-21;
+/* Prismatic bar 100 x 10 x 20 mm.
+   Written for the Stressfield tests; see README.md. */
+HEADER;
+FILE_DESCRIPTION(('Stressfield test file'),'2;1');
+FILE_NAME('box.stp','2026-12-23T00:00:00',(''),(''),'','','');
+FILE_SCHEMA(('AUTOMOTIVE_DESIGN'));
+ENDSEC;
+DATA;
+#1=CARTESIAN_POINT('',(0.,0.,0.));
+#2=VERTEX_POINT('',#1);
+#3=CARTESIAN_POINT('',(100.,0.,0.));
+#4=VERTEX_POINT('',#3);
+#5=CARTESIAN_POINT('',(0.,0.,0.));
+#6=DIRECTION('',(1.,0.,0.));
+#7=VECTOR('',#6,100.);
+#8=LINE('',#5,#7);
+#9=EDGE_CURVE('',#2,#4,#8,.T.);
+#10=CARTESIAN_POINT('',(0.,0.,20.));
+#11=VERTEX_POINT('',#10);
+#12=CARTESIAN_POINT('',(100.,0.,20.));
+#13=VERTEX_POINT('',#12);
+#14=CARTESIAN_POINT('',(0.,0.,20.));
+#15=DIRECTION('',(1.,0.,0.));
+#16=VECTOR('',#15,100.);
+#17=LINE('',#14,#16);
+#18=EDGE_CURVE('',#11,#13,#17,.T.);
+#19=CARTESIAN_POINT('',(100.,10.,0.));
+#20=VERTEX_POINT('',#19);
+#21=CARTESIAN_POINT('',(100.,0.,0.));
+#22=DIRECTION('',(0.,1.,0.));
+#23=VECTOR('',#22,10.);
+#24=LINE('',#21,#23);
+#25=EDGE_CURVE('',#4,#20,#24,.T.);
+#26=CARTESIAN_POINT('',(100.,10.,20.));
+#27=VERTEX_POINT('',#26);
+#28=CARTESIAN_POINT('',(100.,0.,20.));
+#29=DIRECTION('',(0.,1.,0.));
+#30=VECTOR('',#29,10.);
+#31=LINE('',#28,#30);
+#32=EDGE_CURVE('',#2,#4,

@@ -44,11 +44,14 @@ pub use job::{
 };
 pub use mystran::Mystran;
 pub use options::{MassFormulation, SolutionOptions};
-pub use preflight::{has_errors, preflight, preflight_with, Issue};
+pub use preflight::{
+    has_errors, preflight, preflight_with, CheckRules, Issue, CALCULIX_FEW_BUCKLING_MODES,
+    CALCULIX_MIN_BUCKLING_MODES, MYSTRAN_SOLID_BUCKLING,
+};
 pub use process::Stream;
 pub use promote::{Converted, QUADRATIC_SHELLS_DEFAULT};
 pub use registry::{
-    AnalysisFamily, Availability, DeckText, MethodField, MethodOption, Registry, RunFiles, Solver,
-    SolverDef,
+    AnalysisFamily, Availability, DeckText, MethodField, MethodOption, RaisedModes, Registry,
+    RunFiles, Solver, SolverDef,
 };
 pub use sf_model::validate::Severity;

@@ -1,0 +1,22 @@
+[package]
+name = "sf-gmsh"
+description = "Stressfield's Gmsh engine: writes .geo scripts, runs the Gmsh program, reads its meshes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Gmsh itself (GPL) is a separate program that is run, never linked.
+[dependencies]
+sf-geom.workspace = true
+sf-model.workspace = true
+sf-automesh.workspace = true
+sf-mesh.workspace = true
+serde.workspace = true
+
+# Job objects: cancelling a run takes Gmsh and anything it started with it.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
+
+# The end-to-end test solves the meshes with the bundled solvers.
+[dev-dependencies]
+sf-solve.workspace = true

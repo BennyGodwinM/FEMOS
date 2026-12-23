@@ -382,7 +382,12 @@ pub fn script(s: &mut AppState, what: &Script) {
     s.settings
         .layout
         .activate(crate::settings::Pane::StrengthChecks);
-    s.settings.layout.right_width = s.settings.layout.right_width.max(520.0);
+    s.settings.layout.arrangement.set_extent(
+        crate::settings::Pane::StrengthChecks,
+        crate::dock::model::Axis::Row,
+        520.0,
+        true,
+    );
     match what {
         Script::Load(path) => match crate::checks::store::load(Path::new(path)) {
             Ok(list) if !list.is_empty() => {

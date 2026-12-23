@@ -190,12 +190,21 @@ pub fn check_loops(loops: &[Vec<P2>], outer: usize) -> Result<()> {
     Ok(())
 }
 
+fn snapped(v: f64) -> f64 {
+    if v.abs() < 1e-40 {
+        0.0
+    } else {
+        v
+    }
+}
+
 fn build_cdt(points: &[P2], edges: &[(u32, u32)]) -> Result<Cdt> {
     let mut cdt = Cdt::new();
     let mut handles = Vec::with_capacity(points.len());
     for p in points {
         let h = cdt
-            .insert(Point2::new(p[0], p[1]))
+            // spade refuses values that are tiny but not zero.
+            .insert(Point2::new(snapped(p[0]), snapped(p[1])))
             .map_err(|e| GeomError::Degenerate(format!("cannot triangulate: {e}")))?;
         handles.push(h);
     }
@@ -266,6 +275,16 @@ fn loop_edges(loops: &[Vec<P2>]) -> (Vec<P2>, Vec<(u32, u32)>) {
 /// Triangles filling the loops, using only their points (for display).
 pub fn triangulate(loops: &[Vec<P2>]) -> Result<(Vec<P2>, Vec<[u32; 3]>)> {
     let (points, edges) = loop_edges(loops);
+    let cdt = build_cdt(&points, &edges)?;
+    Ok((points, inner_triangles(&cdt)))
+}
+
+/// Triangles filling the loops with the extra interior points inner; the
+/// points come back with the loop points first.
+pub fn triangulate_with(loops: &[Vec<P2>], inner: &[P2]) -> Result<(Vec<P2>, Vec<[u32; 3]>)> {
+    check_loops(loops, 0)?;
+    let (mut points, edges) = loop_edges(loops);
+    points.extend_from_slice(inner);
     let cdt = build_cdt(&points, &edges)?;
     Ok((points, inner_triangles(&cdt)))
 }

@@ -9,10 +9,12 @@ mod crash;
 mod demo;
 mod diagnostics;
 mod dialogs;
+mod dock;
 mod document;
 mod entity;
 mod geometry;
 mod gfx;
+mod gmsh;
 mod icons;
 mod includes;
 mod interop;
@@ -40,7 +42,7 @@ use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 use theme::ThemeChoice;
 
-const USAGE: &str = "stressfield [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo] [--theme dark|light] [--settings <file>] \
+const USAGE: &str = "stressfield [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo] [--theme dark|light] [--settings <file>] [--data <dir>] \
 [--show <spec>[,<spec>...]] [--shot <file.png>] [--solvers <dir>]... [--analyze <id|all>]... \
 [--run <script> [--arg <name>=<value>]... [--allow <folder>]...]";
 
@@ -51,6 +53,8 @@ struct Args {
     demo: bool,
     theme: Option<ThemeChoice>,
     settings: Option<PathBuf>,
+    /// Folder for job scratch, logs, recovery and crash files.
+    data: Option<PathBuf>,
     show: Vec<shot::Show>,
     shot: Option<PathBuf>,
     help: bool,
@@ -103,6 +107,7 @@ fn parse_args(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args
                 });
             }
             "--settings" => out.settings = Some(value()?.into()),
+            "--data" => out.data = Some(value()?.into()),
             "--shot" => out.shot = Some(value()?.into()),
             "--show" => out
                 .show
@@ -132,10 +137,28 @@ fn window_icon() -> eframe::egui::IconData {
         })
         .unwrap_or_default()
 }
+/// Where this run keeps what would otherwise go to the user's own folders:
+/// `--data`, else beside the `--settings` file, else for a picture a folder in
+/// the temporary directory. `None` for an ordinary run.
+fn data_folder(args: &Args) -> Option<PathBuf> {
+    let absolute = |p: &PathBuf| std::path::absolute(p).unwrap_or_else(|_| p.clone());
+    let beside = |f: &PathBuf| absolute(f).parent().map(PathBuf::from);
+    let picture = || {
+        let name = format!("stressfield-picture-{}", std::process::id());
+        args.shot.is_some().then(|| std::env::temp_dir().join(name))
+    };
+    args.data
+        .as_ref()
+        .map(absolute)
+        .or_else(|| args.settings.as_ref().and_then(beside))
+        .or_else(picture)
+}
+
 /// Settings come from `--settings`, else `%APPDATA%`. A picture run never
 /// writes them, and without `--settings` does not read the user's either.
 fn startup_state(args: &Args) -> state::AppState {
     let picture = args.shot.is_some();
+    safeio::set_data_folder(data_folder(args));
     let read_from = args.settings.clone().or_else(|| {
         if picture {
             None
@@ -251,6 +274,7 @@ fn main() -> ExitCode {
     }
 
     let picture = args.shot.is_some();
+    safeio::set_data_folder(data_folder(&args));
     if !picture {
         // Before anything that reads a file; the folder follows from the settings below.
         crash::install(safeio::SafetySettings::default().crash_folder(), 200);
@@ -426,6 +450,47 @@ mod tests {
             }
         }
         assert_eq!(d.names(), ["settings.json"]);
+    }
+
+    #[test]
+    fn pictures_and_given_settings_stay_out_of_the_users_folders() {
+        let d = safeio::test_dir::TestDir::new("data-folder");
+        let file = d.path("settings.json");
+        let file = file.to_string_lossy();
+        let spare = d.path("spare");
+        let model = d.path("models").join("wing.sfm");
+        let temp = std::env::temp_dir();
+        for (list, root) in [
+            (vec!["--shot", "x.png", "--settings", &file], d.path("")),
+            (vec!["--settings", &file], d.path("")),
+            (
+                vec!["--settings", &file, "--data", spare.to_str().unwrap_or("")],
+                spare.clone(),
+            ),
+            (vec!["--shot", "x.png"], temp.clone()),
+        ] {
+            let a = args(&list).unwrap_or_default();
+            let mut s = startup_state(&a);
+            let safety = &s.settings.safety;
+            let mut folders = vec![
+                safety.recovery_folder(),
+                safety.log_folder(),
+                safety.crash_folder(),
+                Some(solve::jobs_root(&s)),
+            ];
+            // A model with a file of its own gets no `.jobs` folder beside it.
+            s.doc.source = Some(model.clone());
+            folders.push(Some(solve::jobs_root(&s)));
+            for folder in folders {
+                assert!(
+                    folder.as_ref().is_some_and(|f| f.starts_with(&root)),
+                    "{list:?}: {folder:?} is not in {root:?}"
+                );
+            }
+        }
+        // An ordinary run is as it was.
+        let _ = startup_state(&args(&["--demo"]).unwrap_or_default());
+        assert_eq!(safeio::data_folder(), None);
     }
 
     #[test]

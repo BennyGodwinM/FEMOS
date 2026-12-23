@@ -12,10 +12,14 @@ pub mod curve;
 pub mod intersect;
 pub mod mesh2d;
 pub mod nurbs;
+pub mod param;
+pub mod solid;
 pub mod surface;
 pub mod transform;
 pub mod vec;
 
+#[cfg(test)]
+mod solid_tests;
 #[cfg(test)]
 mod tests;
 
@@ -66,12 +70,17 @@ pub struct Point {
     pub xyz: V3,
 }
 
-/// A solid: a closed shell of surfaces. A placeholder for the solid meshing
-/// stage; nothing creates one yet.
+/// A solid: a closed shell of surfaces sharing their edges.
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct Solid {
     pub id: Id,
     pub surfaces: Vec<Id>,
+    /// A name, such as the product name of an imported file.
+    #[serde(default)]
+    pub title: String,
+    /// Element size for this solid; `None` takes the global size.
+    #[serde(default)]
+    pub mesh_size: Option<f64>,
 }
 
 /// The nodes and line elements a curve was meshed into, in order along it.
@@ -89,6 +98,26 @@ pub struct CurveMesh {
 #[serde(default)]
 pub struct SurfaceMesh {
     pub nodes: Vec<Id>,
+    /// Shell elements on the surface.
+    pub elements: Vec<Id>,
+    /// Faces of solid elements lying on the surface, when a solid was meshed.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub faces: Vec<SolidFace>,
+}
+
+/// One face of a solid element.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub struct SolidFace {
+    pub element: Id,
+    /// Index into the element kind's faces.
+    pub face: u8,
+}
+
+/// The volume mesh of a solid. `nodes` holds the nodes inside it only.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SolidMesh {
+    pub nodes: Vec<Id>,
     pub elements: Vec<Id>,
 }
 
@@ -99,11 +128,16 @@ pub struct MeshLinks {
     pub points: BTreeMap<Id, Id>,
     pub curves: BTreeMap<Id, CurveMesh>,
     pub surfaces: BTreeMap<Id, SurfaceMesh>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub solids: BTreeMap<Id, SolidMesh>,
 }
 
 impl MeshLinks {
     pub fn is_empty(&self) -> bool {
-        self.points.is_empty() && self.curves.is_empty() && self.surfaces.is_empty()
+        self.points.is_empty()
+            && self.curves.is_empty()
+            && self.surfaces.is_empty()
+            && self.solids.is_empty()
     }
 
     /// Follows a renumbering or merge of nodes.
@@ -115,6 +149,9 @@ impl MeshLinks {
         for s in self.surfaces.values_mut() {
             s.nodes.iter_mut().for_each(|n| *n = map(*n));
         }
+        for s in self.solids.values_mut() {
+            s.nodes.iter_mut().for_each(|n| *n = map(*n));
+        }
     }
 
     pub fn remap_elements(&mut self, map: impl Fn(Id) -> Id) {
@@ -122,6 +159,10 @@ impl MeshLinks {
             c.elements.iter_mut().for_each(|n| *n = map(*n));
         }
         for s in self.surfaces.values_mut() {
+            s.elements.iter_mut().for_each(|n| *n = map(*n));
+            s.faces.iter_mut().for_each(|f| f.element = map(f.element));
+        }
+        for s in self.solids.values_mut() {
             s.elements.iter_mut().for_each(|n| *n = map(*n));
         }
     }
@@ -288,6 +329,11 @@ impl Geometry {
     ) -> Result<()> {
         for &id in surfaces {
             self.surface(id)?;
+            if let Some(s) = self.solids_of_surface(id).first() {
+                return Err(GeomError::InUse(format!(
+                    "surface {id} is a face of solid {s}; delete the solid first or with it"
+                )));
+            }
         }
         for &id in curves {
             self.curve(id)?;
@@ -338,6 +384,76 @@ impl Geometry {
         }
         self.prune_attachments();
         Ok(())
+    }
+
+    /// Deletes solids with the surfaces no other solid uses, their curves and
+    /// their points. Mesh links go; the caller removes the mesh first.
+    pub fn delete_solids(&mut self, solids: &[Id]) -> Result<()> {
+        let mut surfaces = BTreeSet::new();
+        for &id in solids {
+            surfaces.extend(self.solid(id)?.surfaces.iter().copied());
+        }
+        for id in solids {
+            self.solids.remove(id);
+            self.mesh.solids.remove(id);
+        }
+        surfaces
+            .retain(|&s| self.surfaces.contains_key(&s) && self.solids_of_surface(s).is_empty());
+        let surfaces: Vec<Id> = surfaces.into_iter().collect();
+        let mut curves = BTreeSet::new();
+        for &s in &surfaces {
+            curves.extend(self.curves_of_surface(s));
+        }
+        for &s in &surfaces {
+            self.surfaces.remove(&s);
+            self.mesh.surfaces.remove(&s);
+        }
+        curves.retain(|&c| self.surfaces_of_curve(c).is_empty());
+        let curves: Vec<Id> = curves.into_iter().collect();
+        self.delete(&[], &curves, &[], true)
+    }
+
+    /// Adds the entities of `other` under new ids and returns what was added.
+    pub fn absorb(&mut self, other: &Geometry) -> Result<transform::Picked> {
+        let mut made = transform::Picked::default();
+        let mut points = BTreeMap::new();
+        for (&old, p) in &other.points {
+            let id = self.add_point(p.xyz)?;
+            points.insert(old, id);
+            made.points.push(id);
+        }
+        let mut curves = BTreeMap::new();
+        for (&old, c) in &other.curves {
+            let id = next_id(&self.curves);
+            let mut c = c.clone();
+            c.id = id;
+            c.start = points.get(&c.start).copied().unwrap_or(0);
+            c.end = points.get(&c.end).copied().unwrap_or(0);
+            self.curves.insert(id, c);
+            curves.insert(old, id);
+            made.curves.push(id);
+        }
+        let mut surfaces = BTreeMap::new();
+        for (&old, s) in &other.surfaces {
+            let id = next_id(&self.surfaces);
+            let mut s = s.clone();
+            s.id = id;
+            s.remap_curves(|c| curves.get(&c).copied().unwrap_or(c));
+            self.surfaces.insert(id, s);
+            surfaces.insert(old, id);
+            made.surfaces.push(id);
+        }
+        for s in other.solids.values() {
+            let id = next_id(&self.solids);
+            let mut s = s.clone();
+            s.id = id;
+            s.surfaces
+                .iter_mut()
+                .for_each(|f| *f = surfaces.get(f).copied().unwrap_or(0));
+            self.solids.insert(id, s);
+            made.solids.push(id);
+        }
+        Ok(made)
     }
 
     /// Drops loads and constraints whose geometry no longer exists.

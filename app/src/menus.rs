@@ -1,6 +1,7 @@
 //! The menu bar, laid out like FEMAP's. Menus are data, drawn in one place.
 
 use crate::commands::{Command, Stage};
+use crate::dock::Action as Dock;
 use crate::entity::Kind;
 use crate::geometry::{Action as Geo, FormKind as Form};
 use crate::icons::Icon;
@@ -20,6 +21,8 @@ pub enum Item {
     Check(Command, bool),
     /// A tick entry with a label of its own.
     CheckAs(&'static str, Command, bool),
+    /// An entry whose label is made at run time, ticked or not.
+    Named(String, Command, Option<bool>),
     Sub(&'static str, Vec<Item>),
     Sep,
 }
@@ -85,7 +88,12 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
                         Do(C::ImportDeck(Format::CalculiX)),
                         Do(C::ImportResults),
                         Sep,
-                        plan("Geometry...", Stage::Cad),
+                        Do(C::Gmsh(crate::gmsh::Action::ImportPick)),
+                        // The built-in reader: the alternative to Gmsh.
+                        Item::As(
+                            "Geometry - built-in reader (STEP)...",
+                            C::Geometry(Geo::ImportPick),
+                        ),
                     ],
                 ),
                 Sub(
@@ -108,18 +116,17 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
         "Tools" => {
             let mut v = vec![Do(C::Undo), Do(C::Redo), Sep];
             v.extend(Pane::ALL.map(|p| Item::Check(C::TogglePane(p), s.settings.layout.shows(p))));
-            let bars = crate::toolbars::bars();
-            let mut toolbars: Vec<Item> = bars
-                .iter()
+            let mut toolbars: Vec<Item> = s
+                .settings
+                .toolbars
+                .all_bars()
+                .into_iter()
                 .map(|b| {
-                    Item::CheckAs(
-                        b.title,
-                        C::ToggleToolbar(b.id),
-                        s.settings.toolbars.shows(b.id),
-                    )
+                    let on = s.settings.toolbars.shows(&b.id);
+                    Item::Named(b.title, C::ToggleToolbar(b.id), Some(on))
                 })
                 .collect();
-            toolbars.extend([Sep, Do(C::ResetToolbars)]);
+            toolbars.extend([Sep, Do(C::Window(Dock::Customize)), Do(C::ResetToolbars)]);
             v.push(Sub("Toolbars", toolbars));
             v.extend([Do(C::ResetLayout), Do(C::SwitchTheme), Sep]);
             use crate::script::Action as Scripts;
@@ -174,7 +181,17 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
                 open("Options...", Form::Options),
                 Sep,
             ];
-            v.extend(planned(Stage::Geometry, &["Volume", "Solid"]));
+            v.push(Sub(
+                "Solid",
+                vec![
+                    open("Box...", Form::Box),
+                    open("Cylinder...", Form::Cylinder),
+                    open("Extrude Surface...", Form::ExtrudeSolid),
+                    open("Revolve Surface...", Form::RevolveSolid),
+                    open("From Surfaces...", Form::Solid),
+                ],
+            ));
+            v.extend(planned(Stage::Geometry, &["Volume"]));
             v
         }
         "Connect" => planned(
@@ -273,6 +290,7 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
                 form("Size on Surface...", Form::SizeSurface),
                 form("Geometry - Curve...", Form::MeshCurve),
                 form("Geometry - Surface...", Form::MeshSurface),
+                form("Geometry - Solid...", Form::MeshSolid),
             ];
             v.extend(planned(Stage::Geometry, &["Region..."]));
             v.extend([
@@ -367,6 +385,13 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
                 Do(C::Redraw),
                 Sep,
                 Sub(
+                    "Panes",
+                    Pane::ALL
+                        .map(|p| Item::Check(C::TogglePane(p), s.settings.layout.shows(p)))
+                        .into_iter()
+                        .collect(),
+                ),
+                Sub(
                     "Orientation",
                     View::ALL.iter().map(|o| Do(C::Orient(*o))).collect(),
                 ),
@@ -379,14 +404,7 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
                 Do(C::ClearSelection),
             ]
         }
-        "Window" => {
-            let mut v = vec![Do(C::NewView), Do(C::CloseView), Sep];
-            v.extend(planned(
-                Stage::Viewport,
-                &["Tile Horizontally", "Tile Vertically", "Cascade"],
-            ));
-            v
-        }
+        "Window" => window(s),
         "Help" => vec![
             plan("User Guide", Stage::Release),
             Do(C::OpenExample),
@@ -398,6 +416,60 @@ pub fn items(name: &str, s: &AppState) -> Vec<Item> {
         ],
         _ => Vec::new(),
     }
+}
+
+/// Views, how they are laid out, and the named layouts.
+fn window(s: &AppState) -> Vec<Item> {
+    use crate::dock::arrange::BUILT_IN;
+    use Command as C;
+    use Item::{Do, Sep, Sub};
+    let w = |a: Dock| Do(C::Window(a));
+    let named = |name: &str, a: Dock| Item::Named(name.to_string(), C::Window(a), None);
+    let mut load: Vec<Item> = s
+        .settings
+        .layout
+        .names()
+        .iter()
+        .map(|n| named(n, Dock::LoadLayout(n.clone())))
+        .collect();
+    load.extend([Sep, w(Dock::ImportLayout)]);
+    let mut v = vec![
+        Do(C::NewView),
+        Do(C::CloseView),
+        w(Dock::NextView),
+        Sep,
+        w(Dock::TileHorizontal),
+        w(Dock::TileVertical),
+        w(Dock::Cascade),
+        w(Dock::TabViews),
+        Sep,
+        w(Dock::NextPane),
+        w(Dock::SaveLayoutAs),
+        Sub("Load Layout", load),
+        w(Dock::ExportLayout),
+    ];
+    let own: Vec<Item> = s
+        .settings
+        .layout
+        .named
+        .keys()
+        .filter(|n| !BUILT_IN.contains(&n.as_str()))
+        .map(|n| named(n, Dock::DeleteLayout(n.clone())))
+        .collect();
+    if !own.is_empty() {
+        v.push(Sub("Delete Layout", own));
+    }
+    v.extend([Item::As("Reset Layout", C::ResetLayout), Sep]);
+    let active = crate::dock::views::active_number(s);
+    v.extend(s.views.iter().map(|view| {
+        let n = view.number;
+        Item::Named(
+            format!("View {n}"),
+            C::Window(Dock::ActivateView(n)),
+            Some(n == active),
+        )
+    }));
+    v
 }
 
 /// A menu label with room for a tick before it.
@@ -504,6 +576,7 @@ fn draw(ui: &mut egui::Ui, s: &AppState, list: &[Item], out: &mut Option<Command
             Item::As(label, c) => entry(ui, s, (*label).to_string(), c, None, out),
             Item::Check(c, on) => entry(ui, s, c.label(), c, Some(*on), out),
             Item::CheckAs(label, c, on) => entry(ui, s, (*label).to_string(), c, Some(*on), out),
+            Item::Named(label, c, on) => entry(ui, s, label.clone(), c, *on, out),
             Item::Sub(name, inner) => {
                 let icon = match *name {
                     "Import" => Some(Icon::Import),

@@ -849,3 +849,31 @@ fn closing_with_jobs_running_asks_first() {
     s.settings.analysis.ask_before_closing_with_jobs = false;
     assert!(!hold_for_jobs(&mut s, &Command::New));
 }
+
+#[test]
+fn solver_weakness_rules_follow_the_settings() {
+    let dir = TestDir::new("rules");
+    let mut s = open(&dir, "solid_block/solid_block_buckling_v2.bdf");
+    let registry = Registry::builtin();
+    let analysis = s.doc.model.analyses.values().next().cloned();
+    let analysis = analysis.unwrap_or_else(|| panic!("no analysis"));
+    let warned = |s: &AppState, rule: &str, analysis: &Analysis| {
+        setup::check(&registry, &s.doc.model, analysis, &s.settings, &[])
+            .iter()
+            .any(|i| i.message.contains(rule))
+    };
+    assert!(warned(&s, sf_solve::MYSTRAN_SOLID_BUCKLING, &analysis));
+    s.settings.analysis.checks.mystran_solid_buckling = false;
+    assert!(!warned(&s, sf_solve::MYSTRAN_SOLID_BUCKLING, &analysis));
+
+    let mut other = analysis.clone();
+    other.solver = "calculix".into();
+    let rule = sf_solve::CALCULIX_FEW_BUCKLING_MODES;
+    let deck = setup::deck(&registry, &s.doc.model, &other, &s.settings);
+    assert!(deck.is_ok_and(|d| d.warnings.iter().any(|w| w.contains(rule))));
+    assert!(!warned(&s, rule, &other));
+    s.settings.analysis.checks.calculix_request_min_modes = false;
+    assert!(warned(&s, rule, &other));
+    s.settings.analysis.checks.calculix_few_buckling_modes = false;
+    assert!(!warned(&s, rule, &other));
+}

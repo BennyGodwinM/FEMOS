@@ -7,7 +7,7 @@ use sf_model::{
 
 use crate::{
     AnalysisFamily, Availability, DeckText, Error, Issue, JobSettings, MassFormulation,
-    MethodField, MethodOption, RunFiles, Solver, SolverDef,
+    MethodField, MethodOption, RunFiles, Solver, SolverDef, MYSTRAN_SOLID_BUCKLING,
 };
 
 /// The MYSTRAN solver.
@@ -122,6 +122,19 @@ impl Solver for Mystran {
             };
             if used(&[ElementKind::Tetra10]) && used(&[ElementKind::Hexa8, ElementKind::Penta6]) {
                 out.push(Issue::error("MYSTRAN needs separate solid properties for 10-node tetrahedra and 8-node hexahedra / 6-node wedges").on(EntityKind::Property, p.id));
+            }
+        }
+        if settings.checks.mystran_solid_buckling
+            && matches!(analysis.kind, AnalysisKind::Buckling { .. })
+        {
+            if let Some(e) = model
+                .elements
+                .values()
+                .find(|e| e.kind.shape() == sf_model::topology::Shape::Solid)
+            {
+                out.push(Issue::warning(format!(
+                    "MYSTRAN 19.0.0 is known to under-predict linear buckling of solid elements when the preload carries shear: about 17% below CalculiX on a tip-loaded block of 8-node hexahedra (10-node tetrahedra 18%), but 3% above it on an axial column. Compare with CalculiX [rule {MYSTRAN_SOLID_BUCKLING}]"
+                )).on(EntityKind::Element, e.id));
             }
         }
         let solution = &settings.solution;

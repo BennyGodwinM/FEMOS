@@ -37,10 +37,16 @@ pub enum FormKind {
     Load,
     Constraint,
     Options,
+    Box,
+    Cylinder,
+    ExtrudeSolid,
+    RevolveSolid,
+    Solid,
+    MeshSolid,
 }
 
 impl FormKind {
-    pub const ALL: [FormKind; 23] = [
+    pub const ALL: [FormKind; 29] = [
         FormKind::Point,
         FormKind::Line,
         FormKind::Arc,
@@ -64,6 +70,12 @@ impl FormKind {
         FormKind::Load,
         FormKind::Constraint,
         FormKind::Options,
+        FormKind::Box,
+        FormKind::Cylinder,
+        FormKind::ExtrudeSolid,
+        FormKind::RevolveSolid,
+        FormKind::Solid,
+        FormKind::MeshSolid,
     ];
 
     pub fn label(self) -> &'static str {
@@ -91,6 +103,12 @@ impl FormKind {
             FormKind::Load => "Load on Geometry",
             FormKind::Constraint => "Constraint on Geometry",
             FormKind::Options => "Geometry Options",
+            FormKind::Box => "Solid Box",
+            FormKind::Cylinder => "Solid Cylinder",
+            FormKind::ExtrudeSolid => "Extrude Solid",
+            FormKind::RevolveSolid => "Revolve Solid",
+            FormKind::Solid => "Solid from Surfaces",
+            FormKind::MeshSolid => "Mesh Solid",
         }
     }
 
@@ -117,7 +135,12 @@ impl FormKind {
             | FormKind::Revolve
             | FormKind::SizeCurve
             | FormKind::MeshCurve => Some(On::Curve),
-            FormKind::SizeSurface | FormKind::MeshSurface => Some(On::Surface),
+            FormKind::SizeSurface
+            | FormKind::MeshSurface
+            | FormKind::ExtrudeSolid
+            | FormKind::RevolveSolid
+            | FormKind::Solid => Some(On::Surface),
+            FormKind::MeshSolid => Some(On::Solid),
             _ => None,
         }
     }
@@ -199,6 +222,8 @@ pub struct Form {
     pub radius: f64,
     pub width: f64,
     pub height: f64,
+    /// The lengths of a box.
+    pub extent: [f64; 3],
     pub surface: bool,
     pub vector: [f64; 3],
     pub origin: [f64; 3],
@@ -218,6 +243,8 @@ pub struct Form {
     pub value: f64,
     pub dofs: Dofs,
     pub set: Id,
+    /// The last element count preview.
+    pub preview: Option<String>,
 }
 
 impl Default for Form {
@@ -232,6 +259,7 @@ impl Default for Form {
             radius: 1.0,
             width: 10.0,
             height: 5.0,
+            extent: [10.0, 10.0, 10.0],
             surface: true,
             vector: [0.0, 0.0, 1.0],
             origin: [0.0; 3],
@@ -251,6 +279,7 @@ impl Default for Form {
             value: 0.0,
             dofs: Dofs(0b11_1111),
             set: 0,
+            preview: None,
         }
     }
 }
@@ -261,6 +290,7 @@ pub fn opened(s: &mut AppState, kind: FormKind) {
     f.a.clear();
     f.b.clear();
     f.c.clear();
+    f.preview = None;
     match kind {
         FormKind::Load | FormKind::Constraint => {
             let active = if kind == FormKind::Load {
@@ -495,7 +525,7 @@ fn rows(
                 ui,
                 "Geometry",
                 &mut f.on,
-                &[On::Point, On::Curve, On::Surface],
+                &[On::Point, On::Curve, On::Surface, On::Solid],
                 |o| format!("{}s", o.label()),
             );
             pick(ui, s, "Entities", &mut f.a, f.on);
@@ -526,7 +556,7 @@ fn rows(
                 ui,
                 "Geometry",
                 &mut f.on,
-                &[On::Point, On::Curve, On::Surface],
+                &[On::Point, On::Curve, On::Surface, On::Solid],
                 |o| format!("{}s", o.label()),
             );
             pick(ui, s, "Entities", &mut f.a, f.on);
@@ -683,6 +713,62 @@ fn rows(
             fields::number(ui, "Enforced value", &mut f.value);
             go = ok(ui, "Apply Constraint");
         }
+        FormKind::Box => {
+            fields::vector(ui, "Corner", &mut f.xyz);
+            fields::vector(ui, "Size (X, Y, Z)", &mut f.extent);
+            go = ok(ui, "Create Box");
+        }
+        FormKind::Cylinder => {
+            fields::vector(ui, "Base centre", &mut f.xyz);
+            fields::vector(ui, "Axis", &mut f.axis);
+            fields::number(ui, "Radius", &mut f.radius);
+            fields::number(ui, "Height", &mut f.height);
+            go = ok(ui, "Create Cylinder");
+        }
+        FormKind::ExtrudeSolid => {
+            pick(ui, s, "Surface", &mut f.a, On::Surface);
+            fields::vector(ui, "Vector", &mut f.vector);
+            go = ok(ui, "Extrude");
+        }
+        FormKind::RevolveSolid => {
+            pick(ui, s, "Surface", &mut f.a, On::Surface);
+            fields::vector(ui, "Axis origin", &mut f.origin);
+            fields::vector(ui, "Axis direction", &mut f.axis);
+            fields::number(ui, "Angle (deg)", &mut f.angle);
+            go = ok(ui, "Revolve");
+        }
+        FormKind::Solid => {
+            pick(ui, s, "Surfaces", &mut f.a, On::Surface);
+            go = ok(ui, "Create Solid");
+        }
+        FormKind::MeshSolid => {
+            pick(ui, s, "Solids", &mut f.a, On::Solid);
+            solid_property_row(ui, s);
+            let o = &mut s.settings.geometry.tet;
+            fields::number(ui, "Element size", &mut o.size);
+            choose(ui, "Elements", &mut o.quadratic, &[true, false], |q| {
+                if q {
+                    "10-node tetrahedra".into()
+                } else {
+                    "4-node tetrahedra".into()
+                }
+            });
+            fields::number(ui, "Size growth", &mut o.growth);
+            whole(ui, "Min circle divisions", &mut o.min_circle_divisions, 3);
+            whole(ui, "Quality passes", &mut o.optimize_passes, 0);
+            fields::number(ui, "Target dihedral (deg)", &mut o.target_dihedral);
+            fields::number(ui, "Boundary clearance", &mut o.boundary_clearance);
+            whole(ui, "Node limit", &mut o.max_nodes, 1000);
+            if ok(ui, "Preview Count") {
+                f.preview = Some(preview(s, &f.a));
+            }
+            if let Some(text) = &f.preview {
+                fields::row(ui, "Estimate", |ui| {
+                    ui.add(egui::Label::new(text).wrap());
+                });
+            }
+            go = ok(ui, "Mesh Solid");
+        }
         FormKind::Options => {
             let m = &mut s.settings.geometry.mesh;
             category(ui, "Meshing");
@@ -702,6 +788,7 @@ fn rows(
             color(ui, "Point color", &mut colors.point);
             color(ui, "Curve color", &mut colors.curve);
             color(ui, "Surface color", &mut colors.surface);
+            color(ui, "Solid color", &mut colors.solid);
             slider(ui, "Point size", &mut look.point_size, 1.0, 20.0);
             slider(ui, "Curve width", &mut look.curve_width, 0.5, 8.0);
             slider(ui, "Surface opacity", &mut look.surface_opacity, 0.0, 1.0);
@@ -726,6 +813,38 @@ fn rows(
         return Some(Ok(op));
     }
     go.then(|| operation(s, kind, f))
+}
+
+/// How many elements the solids of a pick box would get.
+fn preview(s: &AppState, text: &str) -> String {
+    let mut options = s.settings.geometry.tet;
+    options.sanitise();
+    let total = ids(s, text, On::Solid).and_then(|list| {
+        list.iter().try_fold(0usize, |sum, &id| {
+            sf_automesh::estimate(&s.doc.model, id, &options)
+                .map(|n| sum.saturating_add(n))
+                .map_err(|e| e.to_string())
+        })
+    });
+    match total {
+        Ok(n) => format!("about {n} tetrahedra"),
+        Err(why) => why,
+    }
+}
+
+fn solid_property_row(ui: &mut egui::Ui, s: &mut AppState) {
+    let properties: Vec<(Id, String)> = s
+        .doc
+        .model
+        .properties
+        .values()
+        .filter(|p| matches!(p.data, sf_model::PropertyData::Solid { .. }))
+        .map(|p| (p.id, p.title.clone()))
+        .collect();
+    let pid = &mut s.settings.geometry.tet.pid;
+    fields::row(ui, "Property", |ui| {
+        fields::id_picker(ui, "geo-solid-pid", pid, &properties, "0..None")
+    });
 }
 
 fn property_row(ui: &mut egui::Ui, s: &mut AppState) {
@@ -879,6 +998,36 @@ pub fn operation(s: &AppState, kind: FormKind, f: &Form) -> Result<Op, String> {
             value: f.value,
         },
         FormKind::Options => return Err("there is nothing to run".into()),
+        FormKind::Box => Op::SolidBox {
+            corner: f.xyz,
+            size: f.extent,
+        },
+        FormKind::Cylinder => Op::SolidCylinder {
+            base: f.xyz,
+            axis: f.axis,
+            radius: f.radius,
+            height: f.height,
+        },
+        FormKind::ExtrudeSolid => Op::ExtrudeSolid {
+            surface: one(s, &f.a, On::Surface)?,
+            vector: f.vector,
+        },
+        FormKind::RevolveSolid => Op::RevolveSolid {
+            surface: one(s, &f.a, On::Surface)?,
+            origin: f.origin,
+            axis: f.axis,
+            degrees: f.angle,
+        },
+        FormKind::Solid => Op::SolidFromSurfaces(ids(s, &f.a, On::Surface)?),
+        FormKind::MeshSolid => {
+            let mut tet = s.settings.geometry.tet;
+            tet.sanitise();
+            Op::MeshSolid {
+                solids: ids(s, &f.a, On::Solid)?,
+                options: tet,
+                smoothing: options.smoothing,
+            }
+        }
     })
 }
 
@@ -907,6 +1056,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState, kind: FormKind) -> Vec<Command>
 
 /// The floating form, when one is open.
 pub fn window(ctx: &egui::Context, s: &mut AppState) {
+    super::import::window(ctx, s);
     let Some(kind) = s.geometry.open.filter(|_| !s.geometry.docked) else {
         return;
     };

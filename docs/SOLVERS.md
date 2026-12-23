@@ -240,3 +240,40 @@ the largest value. To repeat: `cargo test -p sf-solve --test solution -- --ignor
 No option gave a large gain on these builds: threads do little while the factorisation stays on one thread, and the
 iterative solver with diagonal scaling takes about as long as SPOOLES on this mesh. On MYSTRAN, banded was about 10%
 faster than sparse, within the noise; most of its time is in assembly and output, not in the solver.
+
+## Gmsh (mesher and CAD import)
+
+Obtained on 2026-12-23 from the Gmsh project's own site (no other source).
+
+| File | URL | Bytes | SHA256 |
+|---|---|---|---|
+| `gmsh-5.0.0-Windows64.zip` | https://gmsh.info/bin/Windows/gmsh-5.0.0-Windows64.zip | 44,935,303 | `4e6736340f574497f443704a580425a03613108f22ed5ad2649decb360d9044c` |
+| `solvers\gmsh\gmsh.exe` (from the zip) | | 100,242,432 | `f527a04f397bd0667553f3c99efab9f34dc51fa32dffcaaafaa77afadfa099ca` |
+| `solvers\gmsh\LICENSE.txt` (from the zip) | | 19,676 | `ceba51be320a6ac4c246b85fe9aca6a21bbd8a170bff30bfc7499eeaf481a44d` |
+
+`gmsh --version` prints `5.0.0` (on stderr). `gmsh -info`: built 2026-12-17 on gmsh.info, Windows64, OpenCASCADE 8.0.1,
+with HXT, MMG, Netgen and Blossom. `CREDITS.txt`, `README.txt`, `CHANGELOG.txt` and `licenses\` are kept beside the exe.
+
+**Licence.** GNU GPL version 2 or later, with an exception allowing it to be combined with Netgen, METIS,
+OpenCASCADE and others (`LICENSE.txt`). Stressfield runs `gmsh.exe` as a separate program: it writes `.geo` scripts,
+passes command-line options and reads MSH files. It never links Gmsh, loads it as a library or contains its code, so
+Stressfield's own licence is unaffected. **For the installer:** ship the official binary unmodified, with `LICENSE.txt`,
+`CREDITS.txt` and `licenses\`, and offer the corresponding source: https://gmsh.info/src/gmsh-5.0.0-source.tgz. Keep a
+copy of that archive with each release, so the offer does not depend on the site (not downloaded yet).
+
+### Invocation
+
+    # working directory = the job folder
+    gmsh.exe model.geo -2 -o mesh.msh -format msh41 -nopopup        # -3 for solid meshes; -nt N for threads
+
+* stdin closed, no window; `GMSH_HOME` is set to the job folder so that the user's Gmsh option files play no part.
+* Errors are lines starting `Error   :`, with exit code 1. Gmsh 5.0.0 writes MSH 4.2 unless `-format msh41` is given.
+* **Never pass an option it does not know, and always pass `-nopopup` with `-2` or `-3`:** otherwise it may open its
+  window and wait (`-help_fields` did).
+* Observed hang: `Mesh.MeshSizeFromCurvature` beside a *flat* face written as a filled `Surface` never finishes.
+  Stressfield writes flat patches as `Plane Surface`.
+* CAD files are copied into the job folder as `input.<ext>`, so user paths never appear inside a script.
+* Cancel, the time limit and closing Stressfield end the whole process tree (a Windows job object).
+* Found as the solvers are: configured path, `--solvers` folders, `STRESSFIELD_SOLVERS`, `solvers` beside the program
+  (each also its `gmsh` subfolder); parent folders and `PATH` only when "also search" is on. A program not named by
+  folder for the run is confirmed by the user before its first run.

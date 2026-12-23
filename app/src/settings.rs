@@ -93,7 +93,7 @@ impl Graphics {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Default, Serialize, Deserialize)]
 pub enum Pane {
     #[default]
     ModelInfo,
@@ -146,63 +146,7 @@ impl Pane {
     }
 }
 
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Layout {
-    /// Visibility in the order of `Pane::ALL`.
-    #[serde(deserialize_with = "pane_flags")]
-    pub visible: [bool; 8],
-    pub left_width: f32,
-    pub right_width: f32,
-    pub bottom_height: f32,
-    pub right_tab: Pane,
-    pub bottom_tab: Pane,
-    pub window: [f32; 2],
-}
-
-impl Default for Layout {
-    fn default() -> Self {
-        Layout {
-            visible: [true; 8],
-            left_width: 270.0,
-            right_width: 340.0,
-            bottom_height: 180.0,
-            right_tab: Pane::EntityEditor,
-            bottom_tab: Pane::Messages,
-            window: [1440.0, 880.0],
-        }
-    }
-}
-
-impl Layout {
-    pub fn shows(&self, p: Pane) -> bool {
-        self.visible[p as usize]
-    }
-    pub fn set_shown(&mut self, p: Pane, on: bool) {
-        self.visible[p as usize] = on;
-    }
-    /// Shows a pane and brings its tab to the front.
-    pub fn activate(&mut self, p: Pane) {
-        self.set_shown(p, true);
-        match p {
-            Pane::EntityEditor
-            | Pane::MeshingToolbox
-            | Pane::PostProcessing
-            | Pane::StrengthChecks
-            | Pane::Script => self.right_tab = p,
-            Pane::Messages | Pane::DataTable => self.bottom_tab = p,
-            Pane::ModelInfo => {}
-        }
-    }
-}
-
-/// A file written before a pane existed shows the new one.
-fn pane_flags<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[bool; 8], D::Error> {
-    let stored = Vec::<bool>::deserialize(d)?;
-    let mut out = [true; 8];
-    out.iter_mut().zip(stored).for_each(|(o, s)| *o = s);
-    Ok(out)
-}
+pub use crate::dock::arrange::Layout;
 
 /// The machine-wide defaults file, looked for beside the program.
 pub const DEFAULTS_FILE: &str = "stressfield.defaults.json";
@@ -321,6 +265,8 @@ pub struct Settings {
     /// Meshing tolerances, id rules and quality limits.
     pub meshing: crate::meshing::settings::MeshSettings,
     pub geometry: crate::geometry::settings::GeometrySettings,
+    /// Gmsh: mesher choice, program path, options.
+    pub gmsh: crate::gmsh::GmshSettings,
     /// Script folders, limits and the script toolbar.
     pub script: crate::script::ScriptSettings,
 }
@@ -357,6 +303,7 @@ impl Default for Settings {
             post: Default::default(),
             meshing: Default::default(),
             geometry: Default::default(),
+            gmsh: Default::default(),
             script: Default::default(),
             safety: Default::default(),
         }
@@ -458,12 +405,11 @@ impl Settings {
             |v: f32, lo: f32, hi: f32, d: f32| if v.is_finite() { v.clamp(lo, hi) } else { d };
         self.meshing.sanitise();
         self.geometry.sanitise();
+        self.gmsh.sanitise();
         self.ui_scale = clamp(self.ui_scale, 0.6, 2.5, 1.0);
         self.font_size = clamp(self.font_size, 9.0, 22.0, 12.5);
+        self.layout.arrangement.sanitise();
         let l = &mut self.layout;
-        l.left_width = clamp(l.left_width, 160.0, 700.0, 270.0);
-        l.right_width = clamp(l.right_width, 220.0, 800.0, 340.0);
-        l.bottom_height = clamp(l.bottom_height, 80.0, 600.0, 180.0);
         l.window = [
             clamp(l.window[0], 800.0, 7680.0, 1440.0),
             clamp(l.window[1], 500.0, 4320.0, 880.0),
@@ -543,7 +489,7 @@ mod tests {
         );
 
         let text = r#"{"font_size":15.0,"undo_levels":"many","nothing_known":1,
-            "safety":{"backups":4,"autosave":"yes"},"layout":{"window":7,"left_width":300}}"#;
+            "safety":{"backups":4,"autosave":"yes"},"layout":{"window":7,"arrangement":3}}"#;
         write(&path, text);
         let (back, warning) = Settings::load(&path);
         assert_eq!(
@@ -551,8 +497,8 @@ mod tests {
             (15.0, 50, 4)
         );
         assert_eq!(
-            (back.safety.autosave, back.layout.left_width),
-            (true, 300.0)
+            (back.safety.autosave, back.layout.arrangement.damaged),
+            (true, true)
         );
         let w = warning.unwrap_or_default();
         assert!(

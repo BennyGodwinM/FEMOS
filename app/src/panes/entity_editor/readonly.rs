@@ -19,7 +19,9 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, r: EntityRef) {
     ui.horizontal_wrapped(|ui| {
         ui.add_space(4.0);
         ui.weak(match r.kind {
-            Kind::Point | Kind::Curve | Kind::Surface => "Change geometry with the Geometry menu.",
+            Kind::Point | Kind::Curve | Kind::Surface | Kind::Solid => {
+                "Change geometry with the Geometry menu."
+            }
             _ => "Results are read-only.",
         });
     });

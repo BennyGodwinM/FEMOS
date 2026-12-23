@@ -17,6 +17,7 @@ pub struct Drawn {
     pub points: Vec<(Id, Vec3)>,
     pub curves: Vec<(Id, Vec<Vec3>)>,
     pub surfaces: Vec<(Id, Vec<[Vec3; 3]>)>,
+    pub solids: Vec<(Id, Vec<[Vec3; 3]>)>,
 }
 
 fn v3(p: [f64; 3]) -> Vec3 {
@@ -53,8 +54,20 @@ pub fn add(built: &mut Built, i: &Inputs<'_>) {
     let shown = |kind: Kind, id: Id| !i.hidden.contains(&EntityRef::new(kind, id));
     let tolerance = (g.extent() * f64::from(look.chord_tolerance)).max(1e-12);
     let mut drawn = Drawn::default();
+    // The solid each surface bounds; its faces are shaded with the solid.
+    let of_solid: std::collections::BTreeMap<Id, Id> = g
+        .solids
+        .values()
+        .flat_map(|s| s.surfaces.iter().map(move |&f| (f, s.id)))
+        .collect();
+    let mut solids: std::collections::BTreeMap<Id, Vec<[Vec3; 3]>> = Default::default();
     if v.show_surfaces {
-        for &id in g.surfaces.keys().filter(|&&id| shown(Kind::Surface, id)) {
+        let hidden = |id| of_solid.get(&id).is_some_and(|&s| !shown(Kind::Solid, s));
+        for &id in g
+            .surfaces
+            .keys()
+            .filter(|&&id| shown(Kind::Surface, id) && !hidden(id))
+        {
             // A surface that cannot be drawn still has its boundary.
             let Ok(t) = g.tessellate_surface(id, tolerance) else {
                 continue;
@@ -68,10 +81,20 @@ pub fn add(built: &mut Built, i: &Inputs<'_>) {
                 })
                 .collect();
             built.fit_points.extend(triangles.iter().flatten().copied());
-            faces(&mut built.geo_faces, &triangles, rgba(colors.surface));
+            match of_solid.get(&id) {
+                Some(&solid) => {
+                    // A meshed solid shows its elements instead.
+                    if !g.mesh.solids.contains_key(&solid) {
+                        faces(&mut built.solid_faces, &triangles, rgba(colors.solid));
+                    }
+                    solids.entry(solid).or_default().extend(&triangles);
+                }
+                None => faces(&mut built.geo_faces, &triangles, rgba(colors.surface)),
+            }
             drawn.surfaces.push((id, triangles));
         }
     }
+    drawn.solids = solids.into_iter().collect();
     if v.show_curves {
         for &id in g.curves.keys().filter(|&&id| shown(Kind::Curve, id)) {
             let Ok(shape) = g.shape(id) else { continue };
@@ -135,6 +158,11 @@ pub fn highlight(
             faces(&mut out.faces, triangles, color);
         }
     }
+    for (id, triangles) in &built.geo.solids {
+        if has(Kind::Solid, *id) {
+            faces(&mut out.faces, triangles, color);
+        }
+    }
 }
 
 /// Projects to window points; `None` behind the eye.
@@ -190,10 +218,15 @@ pub fn pick(
                 })
                 .collect(),
         ),
-        Kind::Surface => {
-            // The nearest surface the point is over.
+        Kind::Surface | Kind::Solid => {
+            // The nearest surface or solid the point is over.
             let mut best: Option<(Id, f32)> = None;
-            for (id, triangles) in &drawn.surfaces {
+            let list = if kind == Kind::Solid {
+                &drawn.solids
+            } else {
+                &drawn.surfaces
+            };
+            for (id, triangles) in list {
                 for t in triangles {
                     let (Some(a), Some(b), Some(c)) = (to(t[0]), to(t[1]), to(t[2])) else {
                         continue;
@@ -250,6 +283,12 @@ pub fn pick_box(
             .collect(),
         Kind::Surface => drawn
             .surfaces
+            .iter()
+            .filter(|(_, t)| take(t.as_flattened()))
+            .map(|x| x.0)
+            .collect(),
+        Kind::Solid => drawn
+            .solids
             .iter()
             .filter(|(_, t)| take(t.as_flattened()))
             .map(|x| x.0)

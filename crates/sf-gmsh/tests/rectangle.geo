@@ -1,0 +1,25 @@
+// Written by Stressfield for Gmsh.
+Point(1) = {0, 0, 0, 0.5};
+Point(2) = {2, 0, 0, 0.5};
+Point(3) = {2, 1, 0, 0.5};
+Point(4) = {0, 1, 0, 0.5};
+Line(1) = {1, 2};
+Line(2) = {2, 3};
+Line(3) = {3, 4};
+Line(4) = {4, 1};
+Curve Loop(1) = {1, 2, 3, 4};
+Plane Surface(1) = {1};
+Physical Point(1) = {1};
+Physical Point(2) = {2};
+Physical Point(3) = {3};
+Physical Point(4) = {4};
+Physical Curve(1) = {1};
+Physical Curve(2) = {2};
+Physical Curve(3) = {3};
+Physical Curve(4) = {4};
+Physical Surface(1) = {1};
+Mesh.Algorithm = 8;
+Mesh.RecombineAll = 1;
+Mesh.ElementOrder = 1;
+Mesh.SecondOrderIncomplete = 1;
+Mesh.MeshSizeFromCurvature = 16;

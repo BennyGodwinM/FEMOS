@@ -10,6 +10,8 @@ serde.workspace = true
 sf-geom.workspace = true
 sf-model.workspace = true
 sf-mesh.workspace = true
+# Exact geometric predicates (MIT OR Apache-2.0, pure Rust; already used by spade).
+robust = "1"
 
 [dev-dependencies]
 serde_json.workspace = true

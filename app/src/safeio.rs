@@ -76,8 +76,29 @@ impl SafetySettings {
     }
 }
 
-/// `%LOCALAPPDATA%\Stressfield`, if the variable is set.
+thread_local! {
+    /// What stands in for `%LOCALAPPDATA%\Stressfield` in this run. Per thread:
+    /// everything that asks runs on the window's thread, and tests stay apart.
+    static DATA_FOLDER: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Makes `dir` the data folder of this run (picture mode, `--settings`,
+/// `--data`); `None` gives the user's own folder again.
+pub fn set_data_folder(dir: Option<PathBuf>) {
+    DATA_FOLDER.with(|d| *d.borrow_mut() = dir);
+}
+
+/// The folder given by [`set_data_folder`], if this run has one.
+pub fn data_folder() -> Option<PathBuf> {
+    DATA_FOLDER.with(|d| d.borrow().clone())
+}
+
+/// The data folder of this run, else `%LOCALAPPDATA%\Stressfield` if the
+/// variable is set.
 pub fn local_folder() -> Option<PathBuf> {
+    if let Some(dir) = data_folder() {
+        return Some(dir);
+    }
     std::env::var_os("LOCALAPPDATA")
         .filter(|v| !v.is_empty())
         .map(|d| PathBuf::from(d).join("Stressfield"))

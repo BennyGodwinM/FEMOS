@@ -9,8 +9,8 @@ use crate::log::Level;
 use crate::model_ops::{self, PropKind};
 use crate::panes::entity_editor::draft::{Draft, DraftKind};
 use crate::post;
-use crate::settings::{Layout, Pane};
-use crate::state::{AppState, View};
+use crate::settings::Pane;
+use crate::state::AppState;
 use crate::theme::ThemeChoice;
 use crate::viewport::Viewport;
 use std::path::{Path, PathBuf};
@@ -19,7 +19,6 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Stage {
     Results,
-    Viewport,
     Editors,
     Mesh,
     Geometry,
@@ -32,7 +31,6 @@ impl Stage {
     pub fn note(self) -> &'static str {
         match self {
             Stage::Results => "Stage 1: result readers (packages E and F)",
-            Stage::Viewport => "Stage 1: 3D viewport and selection (package I)",
             Stage::Editors => "Stage 1: entity editors and post-processing (package K)",
             Stage::Mesh => "Stage 2: hand-built mesh",
             Stage::Geometry => "Stage 3: solid geometry and solid meshing",
@@ -73,7 +71,7 @@ pub enum Command {
     ResetLayout,
     SwitchTheme,
     /// Show or hide one toolbar, by id.
-    ToggleToolbar(&'static str),
+    ToggleToolbar(String),
     ResetToolbars,
     /// Tick or clear the visibility boxes of the Model Info tree.
     SetVisible(Vec<EntityRef>, bool),
@@ -118,6 +116,8 @@ pub enum Command {
     Post(post::Action),
     /// Geometry, sizing and automatic meshing.
     Geometry(crate::geometry::Action),
+    /// Gmsh: CAD import and meshing.
+    Gmsh(crate::gmsh::Action),
     /// Hand-built mesh.
     Mesh(crate::meshing::Action),
     /// Analysis Manager and running solvers.
@@ -125,6 +125,8 @@ pub enum Command {
     /// Scripts and command recording.
     Script(crate::script::Action),
     /// Shown in its place in the menus, disabled, until its stage lands.
+    /// Views, panes and layouts.
+    Window(crate::dock::Action),
     Planned(&'static str, Stage),
 }
 
@@ -170,7 +172,7 @@ impl Command {
                 let title = crate::toolbars::bars()
                     .into_iter()
                     .find(|b| b.id == *id)
-                    .map_or(*id, |b| b.title);
+                    .map_or_else(|| id.clone(), |b| b.title);
                 format!("Show / Hide {title} Toolbar")
             }
             ResetToolbars => "Reset Toolbars".into(),
@@ -218,9 +220,11 @@ impl Command {
             NewDraft(k) => format!("{}...", k.label()),
             Post(a) => a.label(),
             Geometry(a) => a.label(),
+            Gmsh(a) => a.label(),
             Mesh(a) => a.label(),
             Analysis(a) => a.label(),
             Script(a) => a.label(),
+            Window(a) => a.label(),
             Planned(name, _) => (*name).into(),
         }
     }
@@ -240,7 +244,9 @@ impl Command {
             ClearSelection => "Esc",
             Autoscale => "Ctrl+A",
             ViewSelect => "F5",
-            ViewOptions => "F6",
+            ViewOptions => "Shift+F6",
+            Window(crate::dock::Action::NextPane) => "F6",
+            Window(crate::dock::Action::NextView) => "Ctrl+Tab",
             _ => return None,
         })
     }
@@ -424,7 +430,8 @@ fn execute(s: &mut AppState, cmd: Command) {
             s.settings.recent.clear();
             s.save_settings();
         }
-        Geometry(a) => crate::geometry::run(s, a),
+        Geometry(a) => crate::gmsh::geometry(s, a),
+        Gmsh(a) => crate::gmsh::run(s, a),
         Mesh(a) => crate::meshing::run(s, a),
         Preferences => s.prefs = Some(crate::dialogs::preferences::Preferences::new(&s.settings)),
         Exit => s.quit = true,
@@ -465,11 +472,8 @@ fn execute(s: &mut AppState, cmd: Command) {
             s.save_settings();
         }
         ResetLayout => {
-            s.settings.layout = Layout {
-                window: s.settings.layout.window,
-                ..Layout::default()
-            };
-            s.save_settings();
+            let name = s.settings.chrome.default_layout.clone();
+            crate::dock::reset(s, &name);
         }
         SwitchTheme => {
             s.settings.theme = match s.theme() {
@@ -480,7 +484,7 @@ fn execute(s: &mut AppState, cmd: Command) {
             s.save_settings();
         }
         ToggleToolbar(id) => {
-            s.settings.toolbars.toggle(id);
+            s.settings.toolbars.toggle(&id);
             s.save_settings();
         }
         ResetToolbars => {
@@ -565,18 +569,12 @@ fn execute(s: &mut AppState, cmd: Command) {
         }
         ClearSelection => s.doc.selection.clear(),
         List(k) => list(s, k),
-        NewView => {
-            let number = s.views.iter().map(|v| v.number).max().unwrap_or(0) + 1;
-            s.views.push(View {
-                number,
-                viewport: Viewport::default(),
-            });
-            s.active_view = s.views.len() - 1;
-        }
+        NewView => crate::dock::views::new_view(s),
         CloseView => {
-            s.views.remove(s.active_view.min(s.views.len() - 1));
-            s.active_view = s.active_view.min(s.views.len() - 1);
+            let number = crate::dock::views::active_number(s);
+            crate::dock::views::close(s, number);
         }
+        Window(action) => crate::dock::run(s, action),
         CopyTable => {
             let tsv = crate::panes::data_table::selection_tsv(&s.doc, &s.table);
             s.clipboard = Some(tsv);

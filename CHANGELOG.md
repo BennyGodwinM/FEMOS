@@ -8,6 +8,9 @@ All notable changes to Stressfield are recorded here. The format follows
 
 ### Added
 
+- Checks for two solver weaknesses, each switchable: a warning for MYSTRAN buckling of solid elements, and
+  CalculiX buckling asked for at least 6 modes with only the lowest asked ones kept.
+- `--data` option; runs with `--settings` or `--shot` no longer write to the user's data folders.
 - Neutral finite element model with coordinate systems, topology, validation,
   mass summary, edits and a native JSON file format.
 - Nastran bulk data reader and writer.

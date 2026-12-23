@@ -13,16 +13,18 @@ pub enum Tab {
     Appearance,
     General,
     Solvers,
+    Meshing,
     Graphics,
     Layout,
     Safety,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 6] = [
+    pub const ALL: [Tab; 7] = [
         Tab::Appearance,
         Tab::General,
         Tab::Solvers,
+        Tab::Meshing,
         Tab::Graphics,
         Tab::Layout,
         Tab::Safety,
@@ -32,6 +34,7 @@ impl Tab {
             Tab::Appearance => "Appearance",
             Tab::General => "General",
             Tab::Solvers => "Solvers",
+            Tab::Meshing => "Meshing",
             Tab::Graphics => "Graphics",
             Tab::Layout => "Layout",
             Tab::Safety => "Safety",
@@ -257,6 +260,7 @@ fn solvers(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, forget: &mut V
     for key in keys {
         solver_block(ui, d, s, key, forget);
     }
+    crate::gmsh::prefs::solver_block(ui, d, s, forget);
     ui.separator();
     ui.strong("Running analyses");
     let a = &mut d.analysis;
@@ -344,6 +348,32 @@ fn solvers(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, forget: &mut V
                 "Solve linear shells as quadratic (S8R, S6)",
             );
             ui.end_row();
+            ui.label("MYSTRAN buckling");
+            ui.checkbox(
+                &mut a.checks.mystran_solid_buckling,
+                "Warn when solid elements are buckled",
+            );
+            ui.end_row();
+            ui.label("CalculiX buckling");
+            ui.vertical(|ui| {
+                let checks = &mut a.checks;
+                ui.horizontal(|ui| {
+                    ui.label("Fewest modes to ask for");
+                    let range = 1..=1000;
+                    ui.add(
+                        egui::DragValue::new(&mut checks.calculix_min_buckling_modes).range(range),
+                    );
+                });
+                ui.checkbox(
+                    &mut checks.calculix_request_min_modes,
+                    "Request that many and report the lowest",
+                );
+                ui.checkbox(
+                    &mut checks.calculix_few_buckling_modes,
+                    "Otherwise warn when fewer are asked for",
+                );
+            });
+            ui.end_row();
             ui.label("Closing with jobs running");
             ui.checkbox(
                 &mut a.ask_before_closing_with_jobs,
@@ -401,6 +431,7 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
                 Tab::Appearance => appearance(ui, &mut prefs.draft),
                 Tab::General => general(ui, &mut prefs.draft),
                 Tab::Solvers => solvers(ui, &mut prefs.draft, s, &mut forget),
+                Tab::Meshing => crate::gmsh::prefs::meshing(ui, &mut prefs.draft, s),
                 Tab::Graphics => graphics(ui, &mut prefs.draft),
                 Tab::Layout => layout(ui, &mut prefs.draft),
                 Tab::Safety => crate::dialogs::recovery::preferences(ui, &mut prefs.draft.safety),

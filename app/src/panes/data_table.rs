@@ -203,6 +203,7 @@ pub fn table(
             "Mesh nodes",
         ],
         Kind::Surface => vec!["ID", "Type", "Curves", "Area", "Element size", "Elements"],
+        Kind::Solid => vec!["ID", "Title", "Surfaces", "Volume", "Area", "Elements"],
     };
     let row = |r: &EntityRef| -> Option<Vec<Cell>> {
         let id = Cell::Int(r.id);
@@ -231,6 +232,25 @@ pub fn table(
                         .map_or_else(|_| text(String::new()), Cell::Num),
                     get("Sizing"),
                     get("Mesh nodes"),
+                ]
+            }
+            Kind::Solid => {
+                let said = crate::geometry::describe(m, *r);
+                let get = |name: &str| {
+                    Cell::Text(
+                        said.iter()
+                            .find(|x| x.0 == name)
+                            .map(|x| x.1.clone())
+                            .unwrap_or_default(),
+                    )
+                };
+                vec![
+                    id,
+                    get("Title"),
+                    get("Surfaces"),
+                    get("Volume"),
+                    get("Area"),
+                    get("Mesh elements"),
                 ]
             }
             Kind::Surface => {
@@ -856,6 +876,10 @@ mod tests {
         model
             .geometry
             .add_rectangle([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], true, 1e-9)
+            .unwrap_or_else(|e| panic!("{e}"));
+        model
+            .geometry
+            .add_box([0.0, 0.0, 5.0], [1.0; 3], 1e-9)
             .unwrap_or_else(|e| panic!("{e}"));
         let mut doc = Document::new(model, 1);
         doc.results = crate::demo::sample_results(&doc.model);

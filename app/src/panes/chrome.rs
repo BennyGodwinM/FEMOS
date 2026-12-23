@@ -1,5 +1,5 @@
 //! The dockable-pane look: caption bars, the tab strip along the bottom of a
-//! tab group, the strip an unpinned dock collapses to, the graphics view tabs
+//! tab group, the edge strips of auto-hidden panes
 //! and the status bar.
 
 use crate::commands::Command;
@@ -11,21 +11,10 @@ use crate::theme::{rgb, Palette};
 use eframe::egui::{self, Align2, FontId, Sense, Stroke};
 use serde::{Deserialize, Serialize};
 
-/// A group of panes sharing one place in the window.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Dock {
-    Left,
-    Right,
-    Bottom,
-}
-
 /// Sizes and switches of the window layout that are not pane sizes.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ChromeSettings {
-    pub pinned_left: bool,
-    pub pinned_right: bool,
-    pub pinned_bottom: bool,
     pub caption_height: f32,
     pub splitter_width: f32,
     pub tree_icon_size: f32,
@@ -33,14 +22,34 @@ pub struct ChromeSettings {
     pub row_tint: bool,
     /// Width of the name column in property grids.
     pub property_label_width: f32,
+    /// Smallest docked pane group.
+    pub group_min_width: f32,
+    pub group_min_height: f32,
+    /// Smallest graphics area.
+    pub center_min_width: f32,
+    pub center_min_height: f32,
+    /// Seconds the pointer rests before an auto-hidden pane flies out, and
+    /// after leaving before it goes back.
+    pub flyout_delay: f32,
+    /// Floating panes are OS windows of their own, not windows inside ours.
+    pub native_floating: bool,
+    /// Points the pointer moves before a press becomes a drag.
+    pub drag_threshold: f32,
+    /// What Reset Pane Layout puts back.
+    pub default_layout: String,
 }
 
 impl Default for ChromeSettings {
     fn default() -> Self {
         ChromeSettings {
-            pinned_left: true,
-            pinned_right: true,
-            pinned_bottom: true,
+            group_min_width: 160.0,
+            group_min_height: 80.0,
+            center_min_width: 240.0,
+            center_min_height: 160.0,
+            flyout_delay: 0.3,
+            native_floating: false,
+            drag_threshold: 6.0,
+            default_layout: crate::dock::arrange::FEMAP.to_string(),
             caption_height: 22.0,
             splitter_width: 4.0,
             tree_icon_size: 16.0,
@@ -52,20 +61,6 @@ impl Default for ChromeSettings {
 }
 
 impl ChromeSettings {
-    pub fn pinned(&self, dock: Dock) -> bool {
-        match dock {
-            Dock::Left => self.pinned_left,
-            Dock::Right => self.pinned_right,
-            Dock::Bottom => self.pinned_bottom,
-        }
-    }
-    pub fn set_pinned(&mut self, dock: Dock, on: bool) {
-        match dock {
-            Dock::Left => self.pinned_left = on,
-            Dock::Right => self.pinned_right = on,
-            Dock::Bottom => self.pinned_bottom = on,
-        }
-    }
     pub fn sanitise(&mut self) {
         let clamp =
             |v: f32, lo: f32, hi: f32, d: f32| if v.is_finite() { v.clamp(lo, hi) } else { d };
@@ -73,6 +68,12 @@ impl ChromeSettings {
         self.splitter_width = clamp(self.splitter_width, 0.0, 12.0, 4.0);
         self.tree_icon_size = clamp(self.tree_icon_size, 12.0, 28.0, 16.0);
         self.property_label_width = clamp(self.property_label_width, 90.0, 320.0, 146.0);
+        self.group_min_width = clamp(self.group_min_width, 100.0, 500.0, 160.0);
+        self.group_min_height = clamp(self.group_min_height, 50.0, 400.0, 80.0);
+        self.center_min_width = clamp(self.center_min_width, 160.0, 900.0, 240.0);
+        self.center_min_height = clamp(self.center_min_height, 100.0, 700.0, 160.0);
+        self.flyout_delay = clamp(self.flyout_delay, 0.0, 3.0, 0.3);
+        self.drag_threshold = clamp(self.drag_threshold, 2.0, 30.0, 6.0);
     }
 }
 
@@ -90,26 +91,49 @@ pub fn preferences(ui: &mut egui::Ui, c: &mut ChromeSettings) {
                     &mut c.property_label_width,
                     90.0..=320.0,
                 ),
+                ("Smallest pane width", &mut c.group_min_width, 100.0..=500.0),
+                (
+                    "Smallest pane height",
+                    &mut c.group_min_height,
+                    50.0..=400.0,
+                ),
+                (
+                    "Smallest graphics width",
+                    &mut c.center_min_width,
+                    160.0..=900.0,
+                ),
+                (
+                    "Smallest graphics height",
+                    &mut c.center_min_height,
+                    100.0..=700.0,
+                ),
+                ("Drag starts after", &mut c.drag_threshold, 2.0..=30.0),
             ] {
                 ui.label(label);
                 ui.add(egui::Slider::new(v, range).step_by(1.0));
                 ui.end_row();
             }
+            ui.label("Fly-out delay, seconds");
+            ui.add(egui::Slider::new(&mut c.flyout_delay, 0.0..=3.0).step_by(0.05));
+            ui.end_row();
+            ui.label("Floating panes as OS windows");
+            ui.checkbox(&mut c.native_floating, "");
+            ui.end_row();
+            ui.label("Default layout");
+            egui::ComboBox::from_id_salt("default-layout")
+                .selected_text(c.default_layout.clone())
+                .show_ui(ui, |ui| {
+                    for name in crate::dock::arrange::BUILT_IN {
+                        ui.selectable_value(&mut c.default_layout, name.to_string(), name);
+                    }
+                });
+            ui.end_row();
             ui.label("Model Info tree lines");
             ui.checkbox(&mut c.tree_lines, "");
             ui.end_row();
             ui.label("Alternate row tint");
             ui.checkbox(&mut c.row_tint, "");
             ui.end_row();
-            for (label, v) in [
-                ("Model Info pinned", &mut c.pinned_left),
-                ("Right panes pinned", &mut c.pinned_right),
-                ("Bottom panes pinned", &mut c.pinned_bottom),
-            ] {
-                ui.label(label);
-                ui.checkbox(v, "");
-                ui.end_row();
-            }
         });
     ui.add_space(4.0);
     ui.horizontal(|ui| {
@@ -163,23 +187,27 @@ fn caption_button(ui: &mut egui::Ui, rect: egui::Rect, icon: Icon, label: &str) 
     r.on_hover_text(label).clicked()
 }
 
-#[derive(Default)]
 pub struct CaptionClick {
     pub pin: bool,
     pub close: bool,
+    /// The bar itself, for dragging and double clicks.
+    pub title: egui::Response,
 }
 
-/// A pane's caption bar: icon, title, pin and close.
+/// A pane's caption bar: icon, title, pin and close. A floating pane has no
+/// pin (`pinned` is `None`).
 pub fn caption(
     ui: &mut egui::Ui,
     p: &Palette,
     pane: Pane,
     height: f32,
     active: bool,
-    pinned: bool,
+    pinned: Option<bool>,
 ) -> CaptionClick {
-    let (rect, _) =
-        ui.allocate_exact_size(egui::vec2(ui.available_width(), height), Sense::hover());
+    let (rect, title) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width(), height),
+        Sense::click_and_drag(),
+    );
     let (fill, text) = if active {
         (p.caption_active, p.caption_active_text)
     } else {
@@ -210,25 +238,31 @@ pub fn caption(
     };
     // On the accent bar the pale outline icons stay readable in both themes.
     if active {
-        for slot in [0.0, 1.0] {
+        let slots: &[f32] = if pinned.is_some() {
+            &[0.0, 1.0]
+        } else {
+            &[0.0]
+        };
+        for &slot in slots {
             ui.painter().rect_filled(button(slot), 2.0, rgb(p.caption));
         }
     }
-    let pin_icon = if pinned { Icon::Pin } else { Icon::Unpin };
-    let pin_label = format!("{} {}", if pinned { "Unpin" } else { "Pin" }, pane.label());
-    CaptionClick {
-        pin: caption_button(ui, button(1.0), pin_icon, &pin_label),
-        close: caption_button(
-            ui,
-            button(0.0),
-            Icon::Close,
-            &format!("Close {}", pane.label()),
-        ),
-    }
+    let pin = pinned.is_some_and(|pinned| {
+        let pin_icon = if pinned { Icon::Pin } else { Icon::Unpin };
+        let pin_label = format!("{} {}", if pinned { "Unpin" } else { "Pin" }, pane.label());
+        caption_button(ui, button(1.0), pin_icon, &pin_label)
+    });
+    let close = caption_button(
+        ui,
+        button(0.0),
+        Icon::Close,
+        &format!("Close {}", pane.label()),
+    );
+    CaptionClick { pin, close, title }
 }
 
-/// One tab: icon and name. Returns its response.
-fn tab(
+/// One tab: icon and name. Returns its response, which can be dragged.
+pub fn tab(
     ui: &mut egui::Ui,
     p: &Palette,
     icon: Icon,
@@ -243,7 +277,7 @@ fn tab(
         .layout_no_wrap(label.to_string(), FontId::proportional(size), color);
     let width = galley.size().x + 34.0;
     let height = (size + 9.0).round();
-    let (rect, r) = ui.allocate_exact_size(egui::vec2(width, height), Sense::click());
+    let (rect, r) = ui.allocate_exact_size(egui::vec2(width, height), Sense::click_and_drag());
     r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, label));
     // The active tab is open towards its pane.
     let radius = if from_bottom {
@@ -310,28 +344,37 @@ fn tab(
     r
 }
 
-/// The tabs along the bottom of a tab group. Returns the one clicked.
-pub fn tabs(ui: &mut egui::Ui, p: &Palette, panes: &[Pane], active: Pane) -> Option<Pane> {
-    let mut picked = None;
+/// The tabs along the bottom of a tab group, each with its response.
+pub fn tabs(
+    ui: &mut egui::Ui,
+    p: &Palette,
+    panes: &[Pane],
+    active: Pane,
+) -> Vec<(Pane, egui::Response)> {
+    let mut out = Vec::with_capacity(panes.len());
     // A second row rather than a clipped name when the dock is narrow.
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = egui::vec2(0.0, 1.0);
         ui.add_space(3.0);
         for &pane in panes {
-            if tab(ui, p, pane_icon(pane), pane.label(), pane == active, true).clicked() {
-                picked = Some(pane);
-            }
+            let r = tab(ui, p, pane_icon(pane), pane.label(), pane == active, true);
+            out.push((pane, r));
         }
     });
-    picked
+    out
 }
 
 pub const STRIP: f32 = 24.0;
 
-/// What an unpinned dock shows: its pane names on a narrow strip. Returns the
-/// pane whose name was clicked.
-pub fn strip(ui: &mut egui::Ui, p: &Palette, panes: &[Pane], upright: bool) -> Option<Pane> {
-    let mut picked = None;
+/// The names of auto-hidden panes on a narrow strip along a window edge.
+pub fn strip(
+    ui: &mut egui::Ui,
+    p: &Palette,
+    panes: &[Pane],
+    upright: bool,
+    open: Option<Pane>,
+) -> Vec<(Pane, egui::Response)> {
+    let mut out = Vec::with_capacity(panes.len());
     let size = egui::TextStyle::Body.resolve(ui.style()).size;
     let layout = if upright {
         egui::Layout::top_down(egui::Align::Min)
@@ -339,6 +382,7 @@ pub fn strip(ui: &mut egui::Ui, p: &Palette, panes: &[Pane], upright: bool) -> O
         egui::Layout::left_to_right(egui::Align::Min)
     };
     ui.with_layout(layout, |ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(2.0, 2.0);
         for &pane in panes {
             let galley = ui.painter().layout_no_wrap(
                 pane.label().to_string(),
@@ -352,9 +396,13 @@ pub fn strip(ui: &mut egui::Ui, p: &Palette, panes: &[Pane], upright: bool) -> O
                 egui::vec2(long, STRIP)
             };
             let (rect, r) = ui.allocate_exact_size(extent, Sense::click());
-            let label = format!("Pin {}", pane.label());
+            let label = format!("Show {}", pane.label());
             r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
-            let fill = if r.hovered() { p.hover } else { p.caption };
+            let fill = if r.hovered() || open == Some(pane) {
+                p.hover
+            } else {
+                p.caption
+            };
             ui.painter().rect(
                 rect.shrink(1.0),
                 3.0,
@@ -382,62 +430,10 @@ pub fn strip(ui: &mut egui::Ui, p: &Palette, panes: &[Pane], upright: bool) -> O
                 let at = egui::pos2(rect.left() + 26.0, rect.center().y - galley.size().y / 2.0);
                 ui.painter().galley(at, galley, rgb(p.caption_text));
             }
-            if r.on_hover_text(label).clicked() {
-                picked = Some(pane);
-            }
+            out.push((pane, r));
         }
     });
-    picked
-}
-
-/// The tabs over the graphics area, one per view.
-pub fn view_tabs(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
-    let p = s.palette();
-    let mut command = None;
-    let title = if s.doc.model.title.is_empty() {
-        s.doc.file_name()
-    } else {
-        s.doc.model.title.clone()
-    };
-    let short: String = title.chars().take(30).collect();
-    let cut = if short.len() < title.len() { "..." } else { "" };
-    egui::Frame::new()
-        .fill(rgb(p.tab_strip))
-        .inner_margin(egui::Margin {
-            left: 3,
-            right: 3,
-            top: 2,
-            bottom: 0,
-        })
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 1.0;
-                for i in 0..s.views.len() {
-                    let label = format!("{} - {short}{cut}", s.views[i].number);
-                    if tab(ui, &p, Icon::View, &label, i == s.active_view, false).clicked() {
-                        s.active_view = i;
-                    }
-                }
-                ui.add_space(4.0);
-                if icons::small_button(ui, Icon::NewView, "New View")
-                    .on_hover_text("New View")
-                    .clicked()
-                {
-                    command = Some(Command::NewView);
-                }
-                if s.views.len() > 1 {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if icons::small_button(ui, Icon::Close, "Close View")
-                            .on_hover_text("Close View")
-                            .clicked()
-                        {
-                            command = Some(Command::CloseView);
-                        }
-                    });
-                }
-            });
-        });
-    command
+    out
 }
 
 /// A sunken status-bar field: icon and text.

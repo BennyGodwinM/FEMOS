@@ -511,7 +511,7 @@ fn every_fixture_has_its_sets_and_vectors() {
     for dir in std::fs::read_dir(fixtures())
         .unwrap()
         .flatten()
-        .filter(|e| e.path().is_dir())
+        .filter(|e| e.path().join("calculix").is_dir())
     {
         for file in std::fs::read_dir(dir.path().join("calculix"))
             .unwrap()

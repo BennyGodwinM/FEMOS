@@ -39,7 +39,10 @@ impl Geometry {
         }
     }
 
-    fn add_curve(&mut self, kind: CurveKind, start: Id, end: Id) -> Result<Id> {
+    /// A curve of any kind between two existing points, as importers need.
+    pub fn add_curve(&mut self, kind: CurveKind, start: Id, end: Id) -> Result<Id> {
+        self.point(start)?;
+        self.point(end)?;
         let id = next_id(&self.curves);
         self.curves.insert(
             id,
@@ -53,6 +56,35 @@ impl Geometry {
         );
         if let Err(e) = self.shape(id) {
             self.curves.remove(&id);
+            return Err(e);
+        }
+        Ok(id)
+    }
+
+    /// A surface of any kind bounded by loops of existing curves (outer loop
+    /// first), each walked counter-clockwise about `du x dv`, holes clockwise.
+    pub fn add_surface(&mut self, kind: SurfaceKind, loops: Vec<Vec<CurveUse>>) -> Result<Id> {
+        if loops.iter().any(Vec::is_empty) {
+            return invalid("a surface loop needs at least one curve");
+        }
+        for u in loops.iter().flatten() {
+            self.curve(u.curve)?;
+        }
+        if let SurfaceKind::Spline(n) = &kind {
+            n.check()?;
+        }
+        let id = next_id(&self.surfaces);
+        self.surfaces.insert(
+            id,
+            Surface {
+                id,
+                kind,
+                loops,
+                mesh_size: None,
+            },
+        );
+        if let Err(e) = crate::param::Face::new(self, id) {
+            self.surfaces.remove(&id);
             return Err(e);
         }
         Ok(id)

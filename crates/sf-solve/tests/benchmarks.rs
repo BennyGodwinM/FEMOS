@@ -83,3 +83,19 @@ fn quadratic_shells_are_never_further_from_the_reference() {
         );
     }
 }
+
+/// The v2 column again, this time imported from the CalculiX deck, so that the
+/// other reader is in the chain too: both writers, both solvers, both result
+/// readers.
+#[test]
+fn solid_column_imported_from_calculix() {
+    let path = root().join("fixtures/solid_block/solid_block_buckling_v2.inp");
+    let model = sf_calculix::read_inp_file(&path).unwrap().model;
+    let analysis = model.analyses.values().next().unwrap().clone();
+    for (key, low, high) in [("mystran", 668.0, 704.0), ("calculix", 670.0, 682.0)] {
+        let Some(config) = config(key) else { continue };
+        let outcome = solve(&config, &model, &analysis, cross_settings());
+        let factor = buckling_factor(&outcome.results, 1);
+        assert!(factor > low && factor < high, "{key}: {factor}");
+    }
+}

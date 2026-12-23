@@ -25,7 +25,7 @@ to run scripts, allow it for that one command as your policy permits.
 
 ```
 stressfield [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo]
-            [--theme dark|light] [--settings <file>]
+            [--theme dark|light] [--settings <file>] [--data <dir>]
             [--show <spec>[,<spec>...]] [--shot <file.png>]
             [--solvers <dir>]... [--analyze <id|all>]...
             [--run <script> [--arg <name>=<value>]... [--allow <folder>]...]
@@ -40,11 +40,16 @@ stressfield [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo]
 | `--theme` | Theme for this run only |
 | `--settings <file>` | Use this settings file instead of `%APPDATA%\Stressfield\settings.json` |
 | `--show <specs>` | Put the window into a state (below) |
+| `--data <dir>` | Folder for job scratch, logs, recovery and crash files in place of `%LOCALAPPDATA%\Stressfield` |
 | `--shot <png>` | Open without taking the keyboard, save a picture of the window contents, exit |
 | `--solvers <dir>` | Also look for solver executables in this folder (and its `mystran` / `calculix` subfolders); may be repeated. The environment variable `STRESSFIELD_SOLVERS` does the same |
 | `--analyze <id|all>` | Run the analysis (may be repeated) before the picture is taken, or, without `--shot`, run without a window, print the messages and exit. Exit code non-zero if a job fails |
 | `--run <script>` | Run a script without a window, print its output and exit (0 success, 1 failed, 2 bad command line); with `--shot`, run it and then take the picture. See `docs/SCRIPTING.md` |
 | `--arg <name>=<value>`, `--allow <folder>` | For `--run`: a value the script reads from `args`; a further folder it may use |
+
+With `--settings`, `--shot` or `--data`, job folders, logs, recovery and crash files never go to the user's own
+folders or beside the model: they go to the `--data` folder, else beside the settings file, else (a picture) into a
+folder of its own in the temporary directory. Folders set in the given settings file are honoured.
 
 A `--shot` run writes nothing but the picture: no settings, log, crash report or
 recovery copy. It reads settings only if `--settings` is
@@ -96,12 +101,14 @@ window's client area (without the Windows title bar) in physical pixels.
 | `strength:calc:<key>` | A calculator with its worked example: `flexibility`, `bonded`, `crippling`, `column`, `ramberg`, `sandwich`, `notched`, `fatigue`, `growth` |
 | `strength:report:<file.html>` | Write the strength report (and the summary CSV beside it) |
 | `mesh:<scenario>` | A meshing tool on a new model built by the tools themselves: `toolbox`, `between`, `extrude`, `merge-preview`, `quality`, `free-edges` |
-| `geom:<scenario>` | Geometry built with the Geometry commands: `curves`, `surface-hole`, `mesh-free`, `mesh-mapped`, `size-on-curve`, `solved-hole` (needs `--solvers`) |
+| `geom:<scenario>` | Geometry built with the Geometry commands: `curves`, `surface-hole`, `mesh-free`, `mesh-mapped`, `size-on-curve`, `solved-hole` (needs `--solvers`); solids and STEP: `step-bracket`, `step-options`, `solid-extrude`, `solid-tetmesh`, `solid-section`, `solid-solved` (needs `--solvers`) |
 | `geom:form:<name>` | A geometry form, floating: `point`, `line`, `mesh-surface`, `load-on-geometry`, `geometry-options` and so on (the title in lower case with dashes) |
+| `gmsh:<name>` | Gmsh (needs `--solvers`): `mesh-hole`, `import-step`, `tetmesh`, `solved`, `options`, `form` |
 | `pane:script` | Front the Script pane |
 | `script:load:<file>`, `script:run`, `script:start` | Put a script in the editor; run it to the end, or run it while frames are drawn |
 | `script:record`, `script:stop-recording`, `script:command:<name>` | Recording, and a command by its script name |
 | `script:width:<points>`, `script:settings` | Width of the right-hand panes; the script settings |
+| `dock:<name>` | Window arrangement: `floating`, `autohide`, `guides`, `tiled`, `cascade`, `vertical`, `customize`, `layout:femap`, `layout:classic`, `native` (a floating pane as a window of the operating system) |
 
 `tools\shots.sh` (Git Bash) regenerates the reference pictures in `dist\shots`.
 
@@ -174,12 +181,24 @@ renumbers, deletes, and checks the model and element quality
 * Tolerances, first ids, the creation limit and quality limits are under
   Meshing Options, saved in the settings, with Restore Defaults.
 
+## Solids and CAD import
+
+Geometry > Solid makes solids (box, cylinder, extrude, revolve, from surfaces).
+Meshing and CAD import go through Gmsh when it is installed (the default; see
+"Gmsh" in `docs/GEOMETRY.md`), with the built-in mesher and reader as the
+alternative. File > Import > Geometry - built-in reader reads STEP (options for units,
+heal tolerance and what to import; in the background, with Cancel), and Mesh >
+Geometry - Solid fills solids with 4 or 10 node tetrahedra. Pressure, force and
+constraints on a solid's surfaces follow its mesh. Method, supported STEP
+entities and limits: `docs/GEOMETRY.md`.
+
 ## Geometry and automatic meshing
 
 The Geometry menu makes points, curves and surfaces; the Meshing Toolbox (and
 the Mesh menu) sizes and meshes them; Model > Load / Constraint > On Geometry
 applies loads and constraints that follow the mesh. Each operation is one undo
-step. Representation, mesher and limits: [`docs/GEOMETRY.md`](../docs/GEOMETRY.md).
+step. Surfaces and solids are meshed by Gmsh when installed, else built in.
+Representation, meshers and limits: [`docs/GEOMETRY.md`](../docs/GEOMETRY.md).
 
 ## Strength checks
 
@@ -271,16 +290,33 @@ that, or a file that is not JSON, is reported and the file is copied to
 `crash_dir`, `log_dir` (empty = default folder), `backups`, `log_max_kb`,
 `log_files`, `crash_log_lines`, `allow_outside_includes`.
 
+## Windows, views and toolbars
+
+* Drag a pane by its caption or tab onto a guide to dock or tab it; anywhere
+  else inside the window floats it. Esc cancels. A double click floats or docks
+  back. The pin hides it to an edge strip.
+* Window > New View, Tile, Cascade; a view tab dragged to a side splits the
+  graphics area. Selection is shared; camera, display options and hidden
+  entities belong to each view.
+* Drag a toolbar by its grip to another row or edge, or float it. Tools >
+  Toolbars > Customize sets their commands and makes new ones.
+* Window > Save Layout As and Load Layout; "FEMAP default" and the earlier
+  "Classic" arrangement are built in. An unreadable layout falls back to the
+  default with a message.
+* Keys: Ctrl+Tab next view, F6 next pane, Shift+F6 View Options.
+
 ## Modules (`src`)
 
 | Module | Holds |
 |---|---|
 | `main.rs` | Command line, start-up state, window options |
-| `app.rs` | Window layout, docks, status bar, shortcuts, close handling |
+| `app.rs` | Window layout, shortcuts, close handling |
+| `dock/` | Docking panes, tiled and tabbed graphics views, toolbar movement, named layouts; `model` and `geom` are pure and tested without a window |
 | `state.rs` | Everything shown, independent of the window |
 | `commands.rs` | The `Command` enum and the one dispatcher; roadmap stage of unbuilt commands |
-| `menus.rs`, `toolbars.rs` | Menu bar and FEMAP-style toolbars, both as data; rows, order and visibility are settings |
+| `menus.rs`, `toolbars.rs` | Menu bar and FEMAP-style toolbars, both as data; edge, row, order, contents and visibility are settings |
 | `meshing/` | Hand-built mesh: tool forms, operations as undo steps, checks, meshing settings |
+| `gmsh/` | Gmsh: finding and running it, CAD shape window and drawing, Meshing preferences |
 | `geometry/` | Geometry forms, operations, drawing and picking, settings |
 | `script/`, `panes/script.rs` | Scripting: the object model of `crates/sf-script` on the open document, recording, `--run`, settings, script toolbar (`docs/SCRIPTING.md`) |
 | `document.rs` | Model, results, path, selection, snapshot undo, `.sfm` read/write |
@@ -290,7 +326,7 @@ that, or a file that is not JSON, is reported and the file is copied to
 | `settings.rs` | Preferences and pane layout, JSON |
 | `theme.rs` | Colours (both themes, including icon colours) and fonts |
 | `icons/` | Vector icons drawn with the egui painter, one per entity kind and command; the logo |
-| `panes/chrome.rs` | Caption bars, bottom tabs, pinning, graphics view tabs, status bar |
+| `panes/chrome.rs` | Caption bars, tabs, edge strips, status bar |
 | `viewport.rs` | Graphics window: camera, mouse, picking, rebuild triggers |
 | `gfx/` | `config` (settings), `geometry` (vertex lists), `renderer` (OpenGL), `overlay` (legend, labels, axes, min/max markers), `panels`, `prefs` |
 | `post/` | Post-processing logic, testable without a window: vector groups, animation frames, results table, summary, query, settings |

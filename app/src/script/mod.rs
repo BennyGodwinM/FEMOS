@@ -1,7 +1,7 @@
 //! Scripting inside the application: settings, state, the script commands and
 //! where scripts may work. The object model itself is `sf_script`.
 
-mod app_api;
+pub(crate) mod app_api;
 pub mod cli;
 mod host;
 pub mod record;
@@ -394,7 +394,12 @@ impl Show {
                     .log
                     .error(format!("--show: there is no script command '{name}'.")),
             },
-            Show::Width(w) => s.settings.layout.right_width = *w,
+            Show::Width(w) => s.settings.layout.arrangement.set_extent(
+                crate::settings::Pane::Script,
+                crate::dock::model::Axis::Row,
+                *w,
+                false,
+            ),
             Show::Settings => s.script.show_settings = true,
         }
     }

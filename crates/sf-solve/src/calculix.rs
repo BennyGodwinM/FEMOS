@@ -1,14 +1,15 @@
 //! CalculiX CrunchiX 2.x.
 
-use crate::Converted;
+use crate::{Converted, CALCULIX_FEW_BUCKLING_MODES};
 use sf_model::validate::EntityKind;
 use sf_model::{
-    Analysis, Dialect, ElementKind, JobStatus, MaterialData, Model, PropertyData, Results,
+    Analysis, AnalysisKind, Dialect, ElementKind, JobStatus, MaterialData, Model, PropertyData,
+    Results,
 };
 
 use crate::{
     AnalysisFamily, Availability, DeckText, Error, Issue, JobSettings, MassFormulation,
-    MethodField, MethodOption, RunFiles, Solver, SolverConfig, SolverDef,
+    MethodField, MethodOption, RaisedModes, RunFiles, Solver, SolverConfig, SolverDef,
 };
 
 /// The CalculiX solver.
@@ -181,6 +182,16 @@ impl Solver for CalculiX {
         if solution.allow_multithreaded_spooles {
             out.push(Issue::warning("multithreaded SPOOLES is allowed: the bundled ccx can return wrong results without saying so"));
         }
+        if let AnalysisKind::Buckling { count } = analysis.kind {
+            let rules = &settings.checks;
+            let min = rules.calculix_min_buckling_modes;
+            if rules.calculix_few_buckling_modes && !rules.calculix_request_min_modes && count < min
+            {
+                out.push(Issue::warning(format!(
+                    "CalculiX can miss the lowest buckling factor when few are requested (on a solid block: 1 requested gave 12251, 6 gave 8569). {count} asked for; ask for at least {min}, or turn on \"request {min} and report the lowest\" [rule {CALCULIX_FEW_BUCKLING_MODES}]"
+                )).on(EntityKind::Analysis, analysis.id));
+            }
+        }
         if solution.mass == Some(MassFormulation::Lumped) {
             out.push(Issue::warning(
                 "CalculiX has no lumped-mass option: consistent mass is used",
@@ -205,15 +216,34 @@ impl Solver for CalculiX {
         own.extra_lines
             .retain(|l| !l.starts_with("EXEC:") && !l.starts_with("CASE:"));
         let left_out = analysis.extra_lines.len() - own.extra_lines.len();
+        let raised = self.raised_modes(analysis, settings);
+        if let (Some(raised), AnalysisKind::Buckling { count }) = (raised, &mut own.kind) {
+            *count = raised.requested;
+        }
         let written = sf_calculix::write_inp_solver(model, Some(&own), &settings.calculix, solver)
             .map_err(|e| Error::Deck(e.to_string()))?;
         let mut warnings = written.warnings;
+        if let Some(raised) = raised {
+            warnings.push(format!("{raised} [rule {CALCULIX_FEW_BUCKLING_MODES}]"));
+        }
         if left_out > 0 {
             warnings.push(format!("{left_out} Nastran executive / case control line(s) are not written to a CalculiX deck"));
         }
         Ok(DeckText {
             text: written.text,
             warnings,
+        })
+    }
+
+    fn raised_modes(&self, analysis: &Analysis, settings: &JobSettings) -> Option<RaisedModes> {
+        let AnalysisKind::Buckling { count } = analysis.kind else {
+            return None;
+        };
+        let rules = &settings.checks;
+        let requested = rules.calculix_min_buckling_modes;
+        (rules.calculix_request_min_modes && count < requested).then_some(RaisedModes {
+            asked: count.max(1),
+            requested,
         })
     }
 

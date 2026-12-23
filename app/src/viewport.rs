@@ -155,6 +155,9 @@ pub struct Viewport {
     /// Width the legend took when last drawn.
     legend_width: f32,
     reported_error: bool,
+    /// The imported CAD shape drawn over the model, and a click on it.
+    pub cad: Option<crate::gmsh::CadDisplay>,
+    pub cad_clicked: Option<i64>,
 }
 
 fn gv(v: Vec2) -> glam::Vec2 {
@@ -258,6 +261,14 @@ impl Viewport {
         ));
     }
 
+    /// Turns the camera to a stored orientation, fitted at the next frame.
+    pub fn restore_orientation(&mut self, q: Quat) {
+        self.camera.orientation = q;
+        self.started = true;
+        self.moved = false;
+        self.fit_wanted = true;
+    }
+
     /// Builds the buffers again at the next frame.
     pub fn redraw(&mut self) {
         self.key = None;
@@ -335,6 +346,14 @@ impl Viewport {
 
         let mut picked = None;
         self.mouse(ui, &response, rect, doc, graphics, &mut picked);
+        if let (Some(cad), Some(at), true) = (
+            &self.cad,
+            response.interact_pointer_pos(),
+            response.clicked(),
+        ) {
+            let at = gv(at - rect.min);
+            self.cad_clicked = crate::gmsh::view::pick(&cad.shape, &self.camera, gv(self.size), at);
+        }
         if self.frames >= SCRIPT_AFTER {
             for s in std::mem::take(&mut self.scripted) {
                 let at = |x: f32, y: f32| glam::Vec2::new(x * rect.width(), y * rect.height());
@@ -500,6 +519,9 @@ impl Viewport {
             theme,
             display: &display,
         });
+        if let Some(cad) = &self.cad {
+            crate::gmsh::view::add(&mut built, cad, graphics, theme);
+        }
         let shown = geometry::shown_set(&doc.results, &display, doc.active);
         if let (Some(info), Some(set)) = (built.contour.as_mut(), shown) {
             info.set_title =
@@ -840,6 +862,7 @@ impl Viewport {
             SelectMode::Point => geo(Kind::Point),
             SelectMode::Curve => geo(Kind::Curve),
             SelectMode::Surface => geo(Kind::Surface),
+            SelectMode::Solid => geo(Kind::Solid),
         };
         self.query = None;
         self.clicked = found.map(|r| (at, r));
@@ -871,6 +894,7 @@ impl Viewport {
             SelectMode::Point => (None, Kind::Point),
             SelectMode::Curve => (None, Kind::Curve),
             SelectMode::Surface => (None, Kind::Surface),
+            SelectMode::Solid => (None, Kind::Solid),
         };
         let mode = if v.box_touching {
             PickMode::Touching

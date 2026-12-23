@@ -3,7 +3,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use sf_model::{Analysis, AnalysisKind, Dialect, ElementKind, JobStatus, Model, Results};
+use sf_model::{
+    Analysis, AnalysisKind, Dialect, ElementKind, Id, JobStatus, Model, ResultKind, Results,
+};
 
 use crate::{CalculiX, Converted, Error, Issue, JobSettings, Mystran, SolverConfig};
 
@@ -143,6 +145,11 @@ pub trait Solver: Send + Sync {
         settings: &JobSettings,
     ) -> Result<DeckText, Error>;
 
+    /// Whether the deck asks for more eigenvalues than the analysis does.
+    fn raised_modes(&self, _analysis: &Analysis, _settings: &JobSettings) -> Option<RaisedModes> {
+        None
+    }
+
     /// Environment variables set unless the user's configuration says otherwise.
     fn default_environment(&self) -> Vec<(String, String)> {
         Vec::new()
@@ -183,7 +190,51 @@ pub trait Solver: Send + Sync {
     ) -> Result<(Results, Vec<String>), String>;
 }
 
-/// The solvers on offer.
+/// More eigenvalues were asked of the solver than the analysis asks for.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct RaisedModes {
+    /// What the analysis asks for; only these are kept.
+    pub asked: u32,
+    /// What the deck asks the solver for.
+    pub requested: u32,
+}
+
+impl RaisedModes {
+    /// Removes all but the `asked` buckling factors of smallest magnitude of
+    /// each subcase.
+    pub fn keep_asked(&self, results: &mut Results) {
+        let mut by_subcase: std::collections::BTreeMap<Id, Vec<(f64, u32)>> = Default::default();
+        for set in &results.sets {
+            if let ResultKind::Buckling { index, factor } = set.kind {
+                by_subcase
+                    .entry(set.subcase)
+                    .or_default()
+                    .push((factor.abs(), index));
+            }
+        }
+        for found in by_subcase.values_mut() {
+            found.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            found.truncate(self.asked as usize);
+        }
+        results.sets.retain(|set| match set.kind {
+            ResultKind::Buckling { index, .. } => by_subcase
+                .get(&set.subcase)
+                .is_some_and(|kept| kept.iter().any(|k| k.1 == index)),
+            _ => true,
+        });
+    }
+}
+
+impl std::fmt::Display for RaisedModes {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} buckling modes requested for the {} asked, only the lowest kept",
+            self.requested, self.asked
+        )
+    }
+}
+
 #[derive(Clone, Default)]
 pub struct Registry {
     solvers: Vec<Arc<dyn Solver>>,

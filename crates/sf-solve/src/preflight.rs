@@ -3,10 +3,49 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
+use serde::{Deserialize, Serialize};
+
 use sf_model::validate::{validate, EntityKind, EntityRef, Severity};
 use sf_model::{Analysis, AnalysisKind, Model};
 
 use crate::{find_executable, AnalysisFamily, JobSettings, Registry, Solver, SolverConfig};
+
+/// Name of the rule [`CheckRules::mystran_solid_buckling`].
+pub const MYSTRAN_SOLID_BUCKLING: &str = "mystran-solid-buckling";
+/// Name of the rule [`CheckRules::calculix_few_buckling_modes`].
+pub const CALCULIX_FEW_BUCKLING_MODES: &str = "calculix-few-buckling-modes";
+/// Default of [`CheckRules::calculix_min_buckling_modes`]. On the tip-loaded
+/// solid block of `docs/BENCHMARKS.md` the lowest factor was right from 4
+/// requested modes at the latest; 6 leaves a margin.
+pub const CALCULIX_MIN_BUCKLING_MODES: u32 = 6;
+
+/// Rules about known solver weaknesses, each of which can be switched off. The
+/// evidence is in `docs/BENCHMARKS.md`, "Solid-block buckling".
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CheckRules {
+    /// Warn about linear buckling of solid elements on MYSTRAN.
+    pub mystran_solid_buckling: bool,
+    /// Warn when CalculiX is asked for fewer buckling modes than the minimum
+    /// and [`CheckRules::calculix_request_min_modes`] is off.
+    pub calculix_few_buckling_modes: bool,
+    /// The fewest buckling modes CalculiX should be asked for.
+    pub calculix_min_buckling_modes: u32,
+    /// Ask CalculiX for that many when the analysis asks for fewer, and keep
+    /// only the lowest ones it asked for.
+    pub calculix_request_min_modes: bool,
+}
+
+impl Default for CheckRules {
+    fn default() -> Self {
+        CheckRules {
+            mystran_solid_buckling: true,
+            calculix_few_buckling_modes: true,
+            calculix_min_buckling_modes: CALCULIX_MIN_BUCKLING_MODES,
+            calculix_request_min_modes: true,
+        }
+    }
+}
 
 /// One finding. Errors block a run, warnings do not.
 #[derive(Clone, PartialEq, Eq, Debug)]

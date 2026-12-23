@@ -7,6 +7,15 @@
 
 #![allow(clippy::neg_cmp_op_on_partial_ord)] // `!(a > b)` also refuses NaN.
 
+pub mod delaunay;
+pub mod solid;
+pub mod tet;
+
+pub use solid::{clear_solid, estimate, mesh_solids, SolidReport};
+pub use tet::{TetOptions, TetQuality};
+
+#[cfg(test)]
+mod solid_tests;
 #[cfg(test)]
 mod tests;
 
@@ -482,6 +491,18 @@ pub fn mesh_curve(
 /// Removes a surface's elements and interior nodes, and the curve nodes no
 /// other mesh needs.
 pub fn clear_surface(model: &mut Model, surface: Id) {
+    // Faces of a solid mesh go with the whole solid mesh.
+    if model
+        .geometry
+        .mesh
+        .surfaces
+        .get(&surface)
+        .is_some_and(|m| !m.faces.is_empty())
+    {
+        for s in model.geometry.solids_of_surface(surface) {
+            clear_solid(model, s);
+        }
+    }
     if let Some(m) = model.geometry.mesh.surfaces.remove(&surface) {
         remove_elements(model, &m.elements);
         remove_unheld(model, &m.nodes);
@@ -728,7 +749,7 @@ fn mesh_one(model: &mut Model, surface: Id, opts: &Options) -> Result<Report> {
         };
         if matching {
             mapped = Some(sides.clone());
-        } else if opts.method == Method::Mapped || !planar {
+        } else if opts.method == Method::Mapped {
             return invalid(format!(
                 "surface {surface}: mapped meshing needs matching divisions; the sides have {n:?}"
             ));
@@ -762,16 +783,10 @@ fn mesh_one(model: &mut Model, surface: Id, opts: &Options) -> Result<Report> {
             }
             return finish_mapped(model, surface, nodes, planar, opts, report);
         }
-    } else if !planar {
-        return invalid(format!(
-            "surface {surface}: a curved surface can only be mapped, and needs four sides"
-        ));
     }
     // Free.
     let SurfaceKind::Plane { origin, u, v } = s.kind else {
-        return invalid(format!(
-            "surface {surface}: free meshing is available for planar surfaces only"
-        ));
+        return free_curved(model, surface, &loops, size, opts, report);
     };
     let mut ids: Vec<Id> = Vec::new();
     let mut flat: Vec<Vec<P2>> = Vec::new();
@@ -820,6 +835,61 @@ fn mesh_one(model: &mut Model, surface: Id, opts: &Options) -> Result<Report> {
     model.geometry.mesh.surfaces.insert(
         surface,
         SurfaceMesh {
+            faces: Vec::new(),
+            nodes: interior,
+            elements,
+        },
+    );
+    report.method = "free";
+    Ok(report)
+}
+
+/// Free triangles on a curved surface, made in its parameter space between the
+/// nodes of its curves (see `sf_geom::param`).
+fn free_curved(
+    model: &mut Model,
+    surface: Id,
+    loops: &[Vec<CurveUse>],
+    size: f64,
+    opts: &Options,
+    mut report: Report,
+) -> Result<Report> {
+    let mut ids: Vec<Id> = Vec::new();
+    let mut points: Vec<V3> = Vec::new();
+    let mut boundary: Vec<Vec<u32>> = Vec::new();
+    for l in loops {
+        let mut nodes = chain(model, l, size, surface, opts, &mut report)?;
+        nodes.pop();
+        let from = ids.len() as u32;
+        boundary.push((from..from + nodes.len() as u32).collect());
+        for &n in &nodes {
+            points.push(model.node_position_of(n).ok_or(Error::Missing("node", n))?);
+        }
+        ids.extend(nodes);
+    }
+    let fill = sf_geom::param::Fill::Size {
+        size,
+        growth: opts.growth,
+        smoothing: opts.smoothing,
+        max_points: opts.max_nodes as usize,
+    };
+    let triangles =
+        sf_geom::param::mesh_face(&model.geometry, surface, &boundary, &mut points, fill)?;
+    let interior_from = ids.len();
+    for &p in points.iter().skip(interior_from) {
+        ids.push(add_node(model, p, &mut report)?);
+    }
+    let interior = ids[interior_from..].to_vec();
+    let elements = surface_elements(model, &ids, &triangles, &[], opts, &mut report)?;
+    if opts.quads {
+        report.warnings.push(format!(
+            "Surface {surface}: free meshing of a curved surface makes triangles only."
+        ));
+    }
+    model.geometry.mesh.surfaces.insert(
+        surface,
+        SurfaceMesh {
+            faces: Vec::new(),
             nodes: interior,
             elements,
         },
@@ -946,6 +1016,7 @@ fn finish_mapped(
     model.geometry.mesh.surfaces.insert(
         surface,
         SurfaceMesh {
+            faces: Vec::new(),
             nodes: interior,
             elements,
         },
@@ -997,6 +1068,7 @@ pub fn worst_quality(model: &Model, elements: &[Id]) -> Vec<(Metric, f64)> {
 /// Every geometry target that carries a load or constraint but has no mesh.
 pub fn unmeshed_targets(model: &Model) -> Vec<Target> {
     let g = &model.geometry;
+    // A surface is meshed by shells or by the faces of a solid mesh.
     let meshed = |t: &Target| match t {
         Target::Point(p) => g.mesh.points.contains_key(p),
         Target::Curve(c) => g.mesh.curves.contains_key(c),

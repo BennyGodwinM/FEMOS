@@ -2584,6 +2584,7 @@ dependencies = [
 name = "sf-automesh"
 version = "0.1.0"
 dependencies = [
+ "robust",
  "serde",
  "serde_json",
  "sf-geom",
@@ -2629,6 +2630,19 @@ dependencies = [
  "serde",
  "serde_json",
  "spade",
+]
+
+[[package]]
+name = "sf-gmsh"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "sf-automesh",
+ "sf-geom",
+ "sf-mesh",
+ "sf-model",
+ "sf-solve",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2726,6 +2740,15 @@ dependencies = [
  "sf-model",
  "sf-nastran",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "sf-step"
+version = "0.1.0"
+dependencies = [
+ "sf-automesh",
+ "sf-geom",
+ "sf-model",
 ]
 
 [[package]]
@@ -2924,6 +2947,7 @@ dependencies = [
  "sf-f06",
  "sf-fatigue",
  "sf-frd",
+ "sf-gmsh",
  "sf-joints",
  "sf-laminate",
  "sf-mesh",
@@ -2934,6 +2958,7 @@ dependencies = [
  "sf-scene",
  "sf-script",
  "sf-solve",
+ "sf-step",
 ]
 
 [[package]]

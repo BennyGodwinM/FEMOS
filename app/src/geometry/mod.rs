@@ -3,10 +3,13 @@
 //! dialogs, the Meshing Toolbox and `--show` all go through [`run`].
 
 pub mod form;
+pub mod import;
 pub mod settings;
 pub mod shot;
 pub mod view;
 
+#[cfg(test)]
+mod solid_tests;
 #[cfg(test)]
 mod tests;
 
@@ -14,7 +17,7 @@ use crate::entity::{EntityRef, Kind};
 use crate::gfx::config::SelectMode;
 use crate::state::AppState;
 use settings::GeometrySettings;
-use sf_automesh::{LineElement, Options};
+use sf_automesh::{LineElement, Options, TetOptions};
 use sf_model::sf_geom::build::Made;
 use sf_model::sf_geom::transform::{Picked, Transform};
 use sf_model::sf_geom::{GeoConstraint, GeoLoad, GeoLoadKind, Sizing, Target};
@@ -28,6 +31,7 @@ pub enum On {
     Point,
     Curve,
     Surface,
+    Solid,
 }
 
 impl On {
@@ -36,13 +40,15 @@ impl On {
             On::Point => Kind::Point,
             On::Curve => Kind::Curve,
             On::Surface => Kind::Surface,
+            On::Solid => Kind::Solid,
         }
     }
     pub fn target(self, id: Id) -> Target {
         match self {
             On::Point => Target::Point(id),
             On::Curve => Target::Curve(id),
-            On::Surface => Target::Surface(id),
+            // Loads go on surfaces; solids are refused before this.
+            On::Surface | On::Solid => Target::Surface(id),
         }
     }
     pub fn label(self) -> &'static str {
@@ -163,6 +169,32 @@ pub enum Op {
         on: On,
         ids: Vec<Id>,
     },
+    SolidBox {
+        corner: V3,
+        size: V3,
+    },
+    SolidCylinder {
+        base: V3,
+        axis: V3,
+        radius: f64,
+        height: f64,
+    },
+    ExtrudeSolid {
+        surface: Id,
+        vector: V3,
+    },
+    RevolveSolid {
+        surface: Id,
+        origin: V3,
+        axis: V3,
+        degrees: f64,
+    },
+    SolidFromSurfaces(Vec<Id>),
+    MeshSolid {
+        solids: Vec<Id>,
+        options: TetOptions,
+        smoothing: u32,
+    },
 }
 
 impl Op {
@@ -193,6 +225,12 @@ impl Op {
             Op::Load { on, .. } => format!("Load on {}", on.label()),
             Op::Constraint { on, .. } => format!("Constraint on {}", on.label()),
             Op::Unload { on, .. } => format!("Remove Loads on {}", on.label()),
+            Op::SolidBox { .. } => "Create Box".into(),
+            Op::SolidCylinder { .. } => "Create Cylinder".into(),
+            Op::ExtrudeSolid { .. } => "Extrude Surface".into(),
+            Op::RevolveSolid { .. } => "Revolve Surface".into(),
+            Op::SolidFromSurfaces(_) => "Create Solid".into(),
+            Op::MeshSolid { .. } => "Mesh Solid".into(),
         }
     }
 }
@@ -245,6 +283,7 @@ fn picked(on: On, ids: &[Id]) -> Picked {
         On::Point => p.points = ids.to_vec(),
         On::Curve => p.curves = ids.to_vec(),
         On::Surface => p.surfaces = ids.to_vec(),
+        On::Solid => p.solids = ids.to_vec(),
     }
     p
 }
@@ -360,6 +399,7 @@ pub fn apply(m: &mut Model, op: &Op, cfg: &GeometrySettings) -> Result<Outcome, 
                     (Kind::Point, &made.points),
                     (Kind::Curve, &made.curves),
                     (Kind::Surface, &made.surfaces),
+                    (Kind::Solid, &made.solids),
                 ])
             } else {
                 let before = g.clone();
@@ -370,11 +410,15 @@ pub fn apply(m: &mut Model, op: &Op, cfg: &GeometrySettings) -> Result<Outcome, 
         }
         Op::Delete { on, ids } => {
             some(ids, *on)?;
+            if *on == On::Solid {
+                delete_solids(m, ids)?;
+                return Ok(Outcome::say(format!("{} solid(s) deleted.", ids.len())));
+            }
             for &id in ids {
                 match on {
                     On::Surface => sf_automesh::clear_surface(m, id),
                     On::Curve => sf_automesh::clear_curve(m, id),
-                    On::Point => {}
+                    On::Point | On::Solid => {}
                 }
             }
             let what = picked(*on, ids);
@@ -446,12 +490,16 @@ pub fn apply(m: &mut Model, op: &Op, cfg: &GeometrySettings) -> Result<Outcome, 
                     On::Surface => sf_automesh::clear_surface(m, id),
                     On::Curve => sf_automesh::clear_curve(m, id),
                     On::Point => return Err("points have no mesh of their own".into()),
+                    On::Solid => sf_automesh::clear_solid(m, id),
                 }
             }
             Outcome::say("Mesh deleted.")
         }
         Op::Load { set, on, ids, kind } => {
             some(ids, *on)?;
+            if *on == On::Solid {
+                return Err("apply loads to surfaces of the solid".into());
+            }
             let set = if m.load_sets.contains_key(set) {
                 *set
             } else {
@@ -463,7 +511,7 @@ pub fn apply(m: &mut Model, op: &Op, cfg: &GeometrySettings) -> Result<Outcome, 
                     return Err(format!("{target} does not exist"));
                 }
                 match (kind, on) {
-                    (GeoLoadKind::Pressure(_), On::Point | On::Curve) => {
+                    (GeoLoadKind::Pressure(_), On::Point | On::Curve | On::Solid) => {
                         return Err("pressure is applied to surfaces".into())
                     }
                     (GeoLoadKind::ForcePerLength(_), On::Point | On::Surface) => {
@@ -493,6 +541,9 @@ pub fn apply(m: &mut Model, op: &Op, cfg: &GeometrySettings) -> Result<Outcome, 
             value,
         } => {
             some(ids, *on)?;
+            if *on == On::Solid {
+                return Err("apply constraints to surfaces of the solid".into());
+            }
             if *dofs & 0b11_1111 == 0 {
                 return Err("tick at least one degree of freedom".into());
             }
@@ -532,6 +583,53 @@ pub fn apply(m: &mut Model, op: &Op, cfg: &GeometrySettings) -> Result<Outcome, 
             g.constraints.retain(|c| !gone.contains(&c.target));
             let n = before - g.loads.len() - g.constraints.len();
             Outcome::say(format!("{n} load(s) and constraint(s) removed."))
+        }
+        Op::SolidBox { corner, size } => {
+            let id = g.add_box(*corner, *size, tol).map_err(text)?;
+            Outcome::created(&[(Kind::Solid, &[id])])
+        }
+        Op::SolidCylinder {
+            base,
+            axis,
+            radius,
+            height,
+        } => {
+            let id = g
+                .add_cylinder(*base, *axis, *radius, *height, tol)
+                .map_err(text)?;
+            Outcome::created(&[(Kind::Solid, &[id])])
+        }
+        Op::ExtrudeSolid { surface, vector } => {
+            let id = g.extrude_solid(*surface, *vector, tol).map_err(text)?;
+            Outcome::created(&[(Kind::Solid, &[id])])
+        }
+        Op::RevolveSolid {
+            surface,
+            origin,
+            axis,
+            degrees,
+        } => {
+            let id = g
+                .revolve_solid(*surface, *origin, *axis, *degrees, tol)
+                .map_err(text)?;
+            Outcome::created(&[(Kind::Solid, &[id])])
+        }
+        Op::SolidFromSurfaces(surfaces) => {
+            some(surfaces, On::Surface)?;
+            let id = g.add_solid(surfaces, "").map_err(text)?;
+            Outcome::created(&[(Kind::Solid, &[id])])
+        }
+        Op::MeshSolid {
+            solids,
+            options,
+            smoothing,
+        } => {
+            some(solids, On::Solid)?;
+            let r = sf_automesh::mesh_solids(m, solids, options, *smoothing, &|_, _| true)
+                .map_err(text)?;
+            let mut out = Outcome::say(format!("Meshed: {}.", r.summary()));
+            out.warnings = r.base.warnings;
+            out
         }
     })
 }
@@ -590,8 +688,15 @@ fn move_mesh(m: &mut Model, before: &sf_model::sf_geom::Geometry, t: &Transform)
             nodes.extend(&mesh.nodes);
         }
     }
+    let moved_surface = |s: &Id| after.curves_of_surface(*s).iter().any(&moved_curve);
     for (s, mesh) in &links.surfaces {
-        if after.curves_of_surface(*s).iter().any(&moved_curve) {
+        if moved_surface(s) {
+            nodes.extend(&mesh.nodes);
+        }
+    }
+    for (s, mesh) in &links.solids {
+        let surfaces = after.solids.get(s).map(|s| s.surfaces.as_slice());
+        if surfaces.unwrap_or_default().iter().any(moved_surface) {
             nodes.extend(&mesh.nodes);
         }
     }
@@ -616,6 +721,11 @@ pub enum Action {
     /// A form that cannot be used, and why.
     Problem(String),
     RestoreDefaults,
+    /// Asks for a STEP file, then shows the import dialog.
+    ImportPick,
+    ImportOpen(std::path::PathBuf),
+    ImportRun,
+    ImportCancel,
 }
 
 impl Action {
@@ -626,6 +736,9 @@ impl Action {
             Action::Run(op) => op.label(),
             Action::Problem(_) => "Geometry Tool".into(),
             Action::RestoreDefaults => "Restore Geometry Defaults".into(),
+            Action::ImportPick | Action::ImportOpen(_) => "Import STEP Geometry...".into(),
+            Action::ImportRun => "Import STEP Geometry".into(),
+            Action::ImportCancel => "Cancel STEP Import".into(),
         }
     }
 }
@@ -638,6 +751,8 @@ pub struct GeometryState {
     pub form: form::Form,
     /// Why the last form could not be used.
     pub message: Option<String>,
+    /// The STEP import dialog, when open.
+    pub import: Option<import::Dialog>,
 }
 
 pub fn run(s: &mut AppState, action: Action) {
@@ -659,10 +774,15 @@ pub fn run(s: &mut AppState, action: Action) {
                     On::Point => SelectMode::Point,
                     On::Curve => SelectMode::Curve,
                     On::Surface => SelectMode::Surface,
+                    On::Solid => SelectMode::Solid,
                 };
             }
         }
         Action::Close => s.geometry.open = None,
+        Action::ImportPick => import::pick(s),
+        Action::ImportOpen(path) => import::open(s, path),
+        Action::ImportRun => import::start(s),
+        Action::ImportCancel => import::cancel(s),
         Action::Run(op) => {
             let label = op.label();
             let mut model = s.doc.model.clone();
@@ -754,9 +874,64 @@ pub fn describe(m: &Model, r: EntityRef) -> Vec<(&'static str, String)> {
                 }
             }
         }
+        Kind::Solid => {
+            if let Ok(s) = g.solid(r.id) {
+                if !s.title.is_empty() {
+                    out.push(("Title", s.title.clone()));
+                }
+                out.push(("Surfaces", list(&s.surfaces)));
+                if let Ok(p) = g.solid_properties(r.id) {
+                    out.push(("Volume", num(p.volume)));
+                    out.push(("Area", num(p.area)));
+                    let c = p.centroid.map(num).join(", ");
+                    out.push(("Centroid", c));
+                }
+                out.push((
+                    "Element size",
+                    s.mesh_size.map_or_else(|| "default".into(), num),
+                ));
+                if let Some(mesh) = g.mesh.solids.get(&r.id) {
+                    out.push(("Mesh elements", mesh.elements.len().to_string()));
+                }
+            }
+        }
         _ => {}
     }
     out
+}
+
+/// Deletes solids with their meshes, and the surfaces, curves and points that
+/// nothing else uses.
+fn delete_solids(m: &mut Model, ids: &[Id]) -> Result<(), String> {
+    let text = |e: sf_model::sf_geom::GeomError| e.to_string();
+    let mut surfaces = std::collections::BTreeSet::new();
+    for &id in ids {
+        surfaces.extend(m.geometry.solid(id).map_err(text)?.surfaces.iter().copied());
+        sf_automesh::clear_solid(m, id);
+    }
+    // Shell and line meshes on what goes with the solids.
+    for s in surfaces {
+        if m.geometry
+            .solids_of_surface(s)
+            .iter()
+            .all(|x| ids.contains(x))
+        {
+            let curves = m.geometry.curves_of_surface(s);
+            sf_automesh::clear_surface(m, s);
+            for c in curves {
+                let shared = m
+                    .geometry
+                    .surfaces_of_curve(c)
+                    .iter()
+                    .flat_map(|&f| m.geometry.solids_of_surface(f))
+                    .any(|x| !ids.contains(&x));
+                if !shared {
+                    sf_automesh::clear_curve(m, c);
+                }
+            }
+        }
+    }
+    m.geometry.delete_solids(ids).map_err(text)
 }
 
 /// One line for each load and constraint on geometry.
@@ -800,10 +975,27 @@ pub fn delete(m: &mut Model, items: &[EntityRef]) -> Result<usize, String> {
             .collect()
     };
     let (points, curves, surfaces) = (of(Kind::Point), of(Kind::Curve), of(Kind::Surface));
-    let n = points.len() + curves.len() + surfaces.len();
+    let solids = of(Kind::Solid);
+    let n = points.len() + curves.len() + surfaces.len() + solids.len();
     if n == 0 {
         return Ok(0);
     }
+    // A solid takes its own faces with it.
+    if !solids.is_empty() {
+        delete_solids(m, &solids)?;
+    }
+    let surfaces: Vec<Id> = surfaces
+        .into_iter()
+        .filter(|s| m.geometry.surfaces.contains_key(s))
+        .collect();
+    let curves: Vec<Id> = curves
+        .into_iter()
+        .filter(|c| m.geometry.curves.contains_key(c))
+        .collect();
+    let points: Vec<Id> = points
+        .into_iter()
+        .filter(|p| m.geometry.points.contains_key(p))
+        .collect();
     for &s in &surfaces {
         sf_automesh::clear_surface(m, s);
     }

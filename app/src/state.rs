@@ -42,31 +42,35 @@ pub struct AppState {
     pub strength: crate::panes::strength::StrengthState,
     pub meshing: crate::meshing::MeshingState,
     pub geometry: crate::geometry::GeometryState,
+    /// Gmsh runs and the imported CAD shape.
+    pub gmsh: crate::gmsh::GmshState,
     /// Analysis jobs and the Analysis Manager.
     pub solve: crate::solve::SolveState,
     /// The script editor, its output, the running script and the recorder.
     pub script: crate::script::ScriptState,
+    /// Drags, fly-outs and dialogs of the window arrangement.
+    pub dock: crate::dock::Workspace,
 }
 
 pub struct View {
     pub number: u32,
     pub viewport: Viewport,
+    /// Display options and hidden entities while the view is not the active one.
+    pub look: crate::dock::look::Look,
+    pub hidden: std::collections::BTreeSet<crate::entity::EntityRef>,
 }
 
 impl AppState {
     pub fn new(settings: Settings, settings_path: Option<PathBuf>) -> Self {
         let mut doc = Document::default();
         doc.undo_levels = settings.undo_levels;
-        AppState {
+        let mut state = AppState {
             doc,
             settings,
             settings_path,
             theme_override: None,
             log: MessageLog::default(),
-            views: vec![View {
-                number: 1,
-                viewport: Viewport::default(),
-            }],
+            views: Vec::new(),
             active_view: 0,
             tree: Default::default(),
             table: Default::default(),
@@ -85,9 +89,13 @@ impl AppState {
             strength: Default::default(),
             meshing: Default::default(),
             geometry: Default::default(),
+            gmsh: Default::default(),
             solve: Default::default(),
             script: Default::default(),
-        }
+            dock: Default::default(),
+        };
+        crate::dock::views::restore(&mut state);
+        state
     }
 
     pub fn theme(&self) -> ThemeChoice {
@@ -107,6 +115,7 @@ impl AppState {
     }
 
     pub fn save_settings(&mut self) {
+        crate::dock::views::capture(self);
         if let Some(path) = &self.settings_path {
             if let Err(e) = self.settings.save(path) {
                 self.log.error(format!("Settings were not saved: {e}"));
@@ -142,6 +151,7 @@ impl AppState {
         self.strength.reset();
         self.meshing = Default::default();
         self.geometry = Default::default();
+        self.gmsh.document_replaced();
         self.solve.generation += 1;
         self.solve.pane.selected = None;
         self.solve.pane.checked.clear();
@@ -149,9 +159,10 @@ impl AppState {
         self.editor = Default::default();
         self.table = Default::default();
         self.tree.reset();
-        self.views
-            .iter_mut()
-            .for_each(|v| v.viewport.document_replaced());
+        self.views.iter_mut().for_each(|v| {
+            v.viewport.document_replaced();
+            v.hidden.clear();
+        });
     }
 
     /// The graphics window that view commands act on.

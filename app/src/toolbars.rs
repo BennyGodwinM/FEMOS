@@ -1,7 +1,10 @@
-//! FEMAP-style toolbars: named strips with a grip, docked in rows under the
-//! menu bar. They are data; every button sends a [`Command`].
+//! FEMAP-style toolbars: named strips with a grip, docked in rows along any
+//! edge or floating as small palettes. They are data; every button sends a
+//! [`Command`]. What is on each bar can be chosen, and new bars made.
 
 use crate::commands::{Command, Stage};
+use crate::dock::bars::{self as docking, BarHit, Dest};
+use crate::dock::{Drag, Moving};
 use crate::entity::Kind;
 use crate::geometry::FormKind as Form;
 use crate::gfx::config::{DisplayMode, MouseTool, SelectMode, View, ViewItem};
@@ -13,15 +16,20 @@ use crate::panes::entity_editor::draft::DraftKind;
 use crate::post::Action as PostAction;
 use crate::settings::Pane;
 use crate::state::AppState;
-use crate::theme::rgb;
-use eframe::egui::{self, Frame, Margin, Sense, Stroke};
+use crate::theme::{rgb, Palette};
+use eframe::egui::{self, pos2, vec2, Frame, Id, Margin, Order, Rect, Sense, Stroke};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::OnceLock;
 
+#[derive(Clone)]
 pub struct Entry {
     pub icon: Icon,
     pub cmd: Command,
 }
 
+#[derive(Clone)]
 pub enum Tool {
     Button(Entry),
     /// A button with a drop-down arrow beside it listing related commands.
@@ -30,20 +38,42 @@ pub enum Tool {
 }
 
 pub struct Bar {
-    pub id: &'static str,
-    pub title: &'static str,
+    pub id: String,
+    pub title: String,
     /// Dock row it starts on.
     pub row: u8,
     pub tools: Vec<Tool>,
 }
 
-/// Where a toolbar is docked and whether it is shown.
-#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+/// The edge a toolbar is docked to, or floating.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum Edge {
+    #[default]
+    Top,
+    Bottom,
+    Left,
+    Right,
+    Float,
+}
+
+/// Where a toolbar is and whether it is shown.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Place {
     pub id: String,
     pub row: u8,
     pub visible: bool,
+    pub edge: Edge,
+    /// Where it floats, from the top left below the menu bar.
+    pub pos: [f32; 2],
+}
+
+/// A toolbar the user made.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CustomBar {
+    pub id: String,
+    pub title: String,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -54,9 +84,16 @@ pub struct ToolbarSettings {
     pub icon_size: f32,
     /// How much colour a disabled button keeps, 0 to 1.
     pub disabled_strength: f32,
+    /// Toolbars the user made.
+    pub custom: Vec<CustomBar>,
+    /// The command keys on a bar, where they are not the built-in ones.
+    pub contents: BTreeMap<String, Vec<String>>,
 }
 
 pub const MOST_ROWS: u8 = 4;
+
+/// A separator in a bar's list of command keys.
+pub const SEPARATOR: &str = "-";
 
 impl Default for ToolbarSettings {
     fn default() -> Self {
@@ -64,33 +101,161 @@ impl Default for ToolbarSettings {
             bars: bars()
                 .iter()
                 .map(|b| Place {
-                    id: b.id.to_string(),
+                    id: b.id.clone(),
                     row: b.row,
                     visible: true,
+                    ..Place::default()
                 })
                 .collect(),
             icon_size: 18.0,
             disabled_strength: 0.5,
+            custom: Vec::new(),
+            contents: BTreeMap::new(),
         }
     }
 }
 
+/// The name a command is stored under.
+pub fn key_of(cmd: &Command) -> String {
+    match cmd {
+        Command::Script(crate::script::Action::RunFile(p)) => format!("script:{}", p.display()),
+        _ => crate::script::app_api::name_of(cmd).unwrap_or_else(|| format!("cmd:{}", cmd.label())),
+    }
+}
+
+/// Every command a toolbar can carry, scripts apart, by key.
+pub fn registry() -> &'static [(String, Command)] {
+    static ALL: OnceLock<Vec<(String, Command)>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let mut out: Vec<(String, Command)> = Vec::new();
+        let on_bars = bars()
+            .into_iter()
+            .flat_map(|b| b.tools)
+            .flat_map(|t| match t {
+                Tool::Button(e) => vec![e.cmd],
+                Tool::Drop(e, more) => std::iter::once(e).chain(more).map(|e| e.cmd).collect(),
+                Tool::Sep => Vec::new(),
+            });
+        let named = crate::script::app_api::table().into_iter().map(|t| t.1);
+        for cmd in on_bars.chain(named) {
+            if matches!(cmd, Command::Planned(..)) {
+                continue;
+            }
+            let key = key_of(&cmd);
+            if !out.iter().any(|o| o.0 == key) {
+                out.push((key, cmd));
+            }
+        }
+        out
+    })
+}
+
+/// The button for a stored key, if it still names something.
+pub fn entry_of(key: &str) -> Option<Entry> {
+    let cmd = match key.strip_prefix("script:") {
+        Some(path) => Command::Script(crate::script::Action::RunFile(PathBuf::from(path))),
+        None => registry().iter().find(|r| r.0 == key)?.1.clone(),
+    };
+    let icon = icon_for(&cmd).unwrap_or(Icon::Script);
+    Some(Entry { icon, cmd })
+}
+
 impl ToolbarSettings {
+    /// The built-in bars with the user's changes, then the user's own.
+    pub fn all_bars(&self) -> Vec<Bar> {
+        let mut out = bars();
+        out.extend(self.custom.iter().map(|c| Bar {
+            id: c.id.clone(),
+            title: c.title.clone(),
+            row: 2,
+            tools: Vec::new(),
+        }));
+        for bar in &mut out {
+            if let Some(keys) = self.contents.get(&bar.id) {
+                bar.tools = keys
+                    .iter()
+                    .filter_map(|k| {
+                        if k == SEPARATOR {
+                            Some(Tool::Sep)
+                        } else {
+                            entry_of(k).map(Tool::Button)
+                        }
+                    })
+                    .collect();
+            }
+        }
+        out
+    }
+
+    /// The keys on a bar as it stands.
+    pub fn keys_of(&self, id: &str) -> Vec<String> {
+        if let Some(keys) = self.contents.get(id) {
+            return keys.clone();
+        }
+        bars()
+            .iter()
+            .filter(|b| b.id == id)
+            .flat_map(|b| &b.tools)
+            .map(|t| match t {
+                Tool::Button(e) | Tool::Drop(e, _) => key_of(&e.cmd),
+                Tool::Sep => SEPARATOR.to_string(),
+            })
+            .collect()
+    }
+
+    /// Makes a toolbar, floating so that it is seen. Returns its id.
+    pub fn create(&mut self, title: &str) -> Option<String> {
+        let title = title.trim();
+        if title.is_empty() || self.custom.len() >= 32 {
+            return None;
+        }
+        let id = (1..)
+            .map(|n| format!("custom-{n}"))
+            .find(|id| !self.custom.iter().any(|c| &c.id == id))?;
+        self.bars = self.places();
+        self.custom.push(CustomBar {
+            id: id.clone(),
+            title: title.to_string(),
+        });
+        self.contents.insert(id.clone(), Vec::new());
+        self.bars.push(Place {
+            id: id.clone(),
+            row: 2,
+            visible: true,
+            edge: Edge::Float,
+            pos: [420.0, 120.0],
+        });
+        Some(id)
+    }
+
+    pub fn remove_custom(&mut self, id: &str) {
+        if self.custom.iter().any(|c| c.id == id) {
+            self.custom.retain(|c| c.id != id);
+            self.contents.remove(id);
+            self.bars.retain(|p| p.id != id);
+        }
+    }
+
     /// Every known toolbar once: the stored order first, new ones at the end.
     pub fn places(&self) -> Vec<Place> {
-        let all = bars();
+        let all: Vec<(String, u8)> = bars()
+            .into_iter()
+            .map(|b| (b.id, b.row))
+            .chain(self.custom.iter().map(|c| (c.id.clone(), 2)))
+            .collect();
         let mut out: Vec<Place> = Vec::new();
         for p in &self.bars {
-            if all.iter().any(|b| b.id == p.id) && !out.iter().any(|o| o.id == p.id) {
+            if all.iter().any(|b| b.0 == p.id) && !out.iter().any(|o| o.id == p.id) {
                 out.push(p.clone());
             }
         }
-        for b in &all {
-            if !out.iter().any(|o| o.id == b.id) {
+        for (id, row) in all {
+            if !out.iter().any(|o| o.id == id) {
                 out.push(Place {
-                    id: b.id.to_string(),
-                    row: b.row,
+                    id,
+                    row,
                     visible: true,
+                    ..Place::default()
                 });
             }
         }
@@ -113,9 +278,13 @@ impl ToolbarSettings {
             |v: f32, lo: f32, hi: f32, d: f32| if v.is_finite() { v.clamp(lo, hi) } else { d };
         self.icon_size = clamp(self.icon_size, 12.0, 32.0, 18.0);
         self.disabled_strength = clamp(self.disabled_strength, 0.1, 1.0, 0.5);
+        self.custom.truncate(32);
         self.bars = self.places();
         for p in &mut self.bars {
             p.row = p.row.min(MOST_ROWS - 1);
+            for v in &mut p.pos {
+                *v = clamp(*v, 0.0, 10_000.0, 40.0);
+            }
         }
     }
 }
@@ -142,9 +311,9 @@ pub fn bars() -> Vec<Bar> {
     };
     let drop = |i: Icon, c: Command, more: Vec<Entry>| Tool::Drop(entry(i, c), more);
     let pane = |i: Icon, p: Pane| Tool::Button(entry(i, C::TogglePane(p)));
-    let bar = |id, title, row, tools| Bar {
-        id,
-        title,
+    let bar = |id: &str, title: &str, row, tools| Bar {
+        id: id.to_string(),
+        title: title.to_string(),
         row,
         tools,
     };
@@ -526,21 +695,52 @@ fn button(ui: &mut egui::Ui, s: &AppState, e: &Entry, out: &mut Option<Command>)
     }
 }
 
-/// The drop-down arrow beside a button.
-fn arrow(ui: &mut egui::Ui, s: &AppState, head: &Entry, more: &[Entry], out: &mut Option<Command>) {
-    let h = s.settings.toolbars.icon_size + 6.0;
-    let (rect, r) = ui.allocate_exact_size(egui::vec2(ARROW, h), Sense::click());
+const ARROW: f32 = 11.0;
+const GRIP: f32 = 8.0;
+const SEP: f32 = 7.0;
+const GAP: f32 = 1.0;
+const PAD: f32 = 3.0;
+const BETWEEN: f32 = 4.0;
+/// Widest floating toolbar before its buttons wrap.
+const PALETTE_WIDTH: f32 = 320.0;
+
+/// What the toolbars asked for in a frame.
+#[derive(Default)]
+struct Out {
+    command: Option<Command>,
+    /// The bar whose grip or title is being dragged.
+    grabbed: Option<String>,
+    /// A bar double-clicked: to float it, or to dock it.
+    toggled: Option<String>,
+}
+
+/// The drop-down arrow beside a button, or under it on an upright bar.
+fn arrow(
+    ui: &mut egui::Ui,
+    s: &AppState,
+    head: &Entry,
+    more: &[Entry],
+    upright: bool,
+    out: &mut Out,
+) {
+    let side = s.settings.toolbars.icon_size + 6.0;
+    let extent = if upright {
+        vec2(side, ARROW)
+    } else {
+        vec2(ARROW, side)
+    };
+    let (rect, r) = ui.allocate_exact_size(extent, Sense::click());
     let label = format!("More: {}", head.cmd.label());
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
     if r.hovered() {
         ui.painter()
             .rect_filled(rect, 2.0, ui.visuals().widgets.hovered.weak_bg_fill);
     }
-    let c = rect.center() + egui::vec2(0.0, 2.0);
+    let c = rect.center() + vec2(0.0, if upright { 0.0 } else { 2.0 });
     let tri = vec![
-        c + egui::vec2(-3.5, -2.0),
-        c + egui::vec2(3.5, -2.0),
-        c + egui::vec2(0.0, 2.0),
+        c + vec2(-3.5, -2.0),
+        c + vec2(3.5, -2.0),
+        c + vec2(0.0, 2.0),
     ];
     ui.painter().add(egui::Shape::convex_polygon(
         tri,
@@ -554,21 +754,15 @@ fn arrow(ui: &mut egui::Ui, s: &AppState, head: &Entry, more: &[Entry], out: &mu
             if !enabled {
                 item.on_hover_text(e.cmd.disabled_note());
             } else if item.clicked() {
-                *out = Some(e.cmd.clone());
+                out.command = Some(e.cmd.clone());
                 ui.close();
             }
         }
     });
 }
 
-const ARROW: f32 = 11.0;
-const GRIP: f32 = 8.0;
-const SEP: f32 = 7.0;
-const GAP: f32 = 1.0;
-const PAD: f32 = 3.0;
-const BETWEEN: f32 = 4.0;
-
-fn width(bar: &Bar, size: f32) -> f32 {
+/// The length of a docked bar along its own direction.
+fn length(bar: &Bar, size: f32) -> f32 {
     let b = size + 6.0;
     let inner: f32 = bar
         .tools
@@ -582,101 +776,168 @@ fn width(bar: &Bar, size: f32) -> f32 {
     GRIP + inner + 2.0 * PAD
 }
 
-fn strip(ui: &mut egui::Ui, s: &AppState, bar: &Bar, out: &mut Option<Command>) {
-    let p = s.palette();
-    let size = s.settings.toolbars.icon_size;
+/// The dotted handle. Dragging it moves the bar, a double click floats it.
+fn grip(ui: &mut egui::Ui, p: &Palette, bar: &Bar, side: f32, upright: bool, out: &mut Out) {
+    let extent = if upright {
+        vec2(side, GRIP)
+    } else {
+        vec2(GRIP, side)
+    };
+    let (rect, r) = ui.allocate_exact_size(extent, Sense::click_and_drag());
+    let label = format!("Move {} toolbar", bar.title);
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
+    let edge = rgb(if r.hovered() {
+        p.accent
+    } else {
+        p.toolbar_edge
+    });
+    let long = if upright { rect.width() } else { rect.height() };
+    let mut along = 4.0;
+    while along < long - 3.0 {
+        for across in [1.0, 4.0] {
+            let at = if upright {
+                pos2(rect.left() + along, rect.top() + across)
+            } else {
+                pos2(rect.left() + across, rect.top() + along)
+            };
+            ui.painter()
+                .rect_filled(Rect::from_min_size(at, egui::Vec2::splat(2.0)), 0.0, edge);
+        }
+        along += 4.0;
+    }
+    if r.drag_started_by(egui::PointerButton::Primary) {
+        out.grabbed = Some(bar.id.clone());
+    }
+    if r.double_clicked() {
+        out.toggled = Some(bar.id.clone());
+    }
+    r.on_hover_text(format!(
+        "{} toolbar. Drag to move it; right-click to show or hide toolbars.",
+        bar.title
+    ));
+}
+
+/// The buttons of a bar, in the direction the `ui` lays out.
+fn tools(ui: &mut egui::Ui, s: &AppState, p: &Palette, bar: &Bar, upright: bool, out: &mut Out) {
+    let side = s.settings.toolbars.icon_size + 6.0;
     let edge = rgb(p.toolbar_edge);
-    let margin = Margin {
-        left: PAD as i8,
-        right: PAD as i8,
-        top: 1,
-        bottom: 1,
+    for tool in &bar.tools {
+        match tool {
+            Tool::Button(e) => button(ui, s, e, &mut out.command),
+            Tool::Drop(e, more) => {
+                button(ui, s, e, &mut out.command);
+                arrow(ui, s, e, more, upright, out);
+            }
+            Tool::Sep => {
+                let extent = if upright {
+                    vec2(side, SEP)
+                } else {
+                    vec2(SEP, side)
+                };
+                let (r, _) = ui.allocate_exact_size(extent, Sense::hover());
+                if upright {
+                    ui.painter().hline(
+                        r.x_range().shrink(2.0),
+                        r.center().y,
+                        Stroke::new(1.0, edge),
+                    );
+                } else {
+                    ui.painter().vline(
+                        r.center().x,
+                        r.y_range().shrink(2.0),
+                        Stroke::new(1.0, edge),
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// One docked bar. Returns where it was drawn.
+fn strip(ui: &mut egui::Ui, s: &AppState, bar: &Bar, upright: bool, out: &mut Out) -> Rect {
+    let p = s.palette();
+    let side = s.settings.toolbars.icon_size + 6.0;
+    let (across, along) = (1, PAD as i8);
+    let margin = if upright {
+        Margin::symmetric(across, along)
+    } else {
+        Margin::symmetric(along, across)
     };
     Frame::new()
         .fill(rgb(p.toolbar))
-        .stroke(Stroke::new(1.0, edge))
+        .stroke(Stroke::new(1.0, rgb(p.toolbar_edge)))
         .corner_radius(3.0)
         .inner_margin(margin)
         .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = GAP;
-                let (grip, g) =
-                    ui.allocate_exact_size(egui::vec2(GRIP, size + 6.0), Sense::hover());
-                g.on_hover_text(format!(
-                    "{} toolbar. Right-click to show or hide toolbars.",
-                    bar.title
-                ));
-                let mut y = grip.top() + 4.0;
-                while y < grip.bottom() - 3.0 {
-                    for x in [1.0, 4.0] {
-                        let dot = egui::Rect::from_min_size(
-                            egui::pos2(grip.left() + x, y),
-                            egui::Vec2::splat(2.0),
-                        );
-                        ui.painter().rect_filled(dot, 0.0, edge);
-                    }
-                    y += 4.0;
-                }
-                for tool in &bar.tools {
-                    match tool {
-                        Tool::Button(e) => button(ui, s, e, out),
-                        Tool::Drop(e, more) => {
-                            button(ui, s, e, out);
-                            arrow(ui, s, e, more, out);
-                        }
-                        Tool::Sep => {
-                            let (r, _) =
-                                ui.allocate_exact_size(egui::vec2(SEP, size + 6.0), Sense::hover());
-                            ui.painter().vline(
-                                r.center().x,
-                                r.y_range().shrink(2.0),
-                                Stroke::new(1.0, edge),
-                            );
-                        }
-                    }
-                }
-            });
-        });
+            let body = |ui: &mut egui::Ui| {
+                ui.spacing_mut().item_spacing = egui::Vec2::splat(GAP);
+                grip(ui, &p, bar, side, upright, out);
+                tools(ui, s, &p, bar, upright, out);
+            };
+            if upright {
+                ui.vertical(body);
+            } else {
+                ui.horizontal(body);
+            }
+        })
+        .response
+        .rect
 }
 
-fn list(ui: &mut egui::Ui, s: &AppState, out: &mut Option<Command>) {
+fn list(ui: &mut egui::Ui, s: &AppState, out: &mut Out) {
     ui.set_min_width(200.0);
     ui.strong("Toolbars");
     ui.separator();
     let places = s.settings.toolbars.places();
-    for bar in bars() {
+    for bar in s.settings.toolbars.all_bars() {
         let on = places.iter().any(|p| p.id == bar.id && p.visible);
-        if menu_item(ui, None, bar.title, true, Some(on)).clicked() {
-            *out = Some(Command::ToggleToolbar(bar.id));
+        if menu_item(ui, None, &bar.title, true, Some(on)).clicked() {
+            out.command = Some(Command::ToggleToolbar(bar.id.clone()));
             ui.close();
         }
     }
     ui.separator();
+    if menu_item(ui, Some(Icon::Preferences), "Customize...", true, None).clicked() {
+        out.command = Some(Command::Window(crate::dock::Action::Customize));
+        ui.close();
+    }
     if menu_item(ui, Some(Icon::ResetLayout), "Reset Toolbars", true, None).clicked() {
-        *out = Some(Command::ResetToolbars);
+        out.command = Some(Command::ResetToolbars);
         ui.close();
     }
 }
 
-/// Draws the docked rows. `force_open` holds the show/hide list open
-/// (`--show toolbars`).
-pub fn show(ui: &mut egui::Ui, s: &AppState, force_open: bool) -> Option<Command> {
-    let mut out = None;
-    let all = bars();
-    let places = s.settings.toolbars.places();
+/// The rows of one edge, each wrapped to the room there is.
+fn rows(
+    ui: &mut egui::Ui,
+    s: &AppState,
+    all: &[Bar],
+    places: &[Place],
+    edge: Edge,
+    hits: &mut Vec<BarHit>,
+    out: &mut Out,
+) {
+    let upright = matches!(edge, Edge::Left | Edge::Right);
     let size = s.settings.toolbars.icon_size;
-    let room = ui.available_width();
-    ui.spacing_mut().item_spacing.y = 2.0;
-    let mut drawn = false;
-    for row in 0..MOST_ROWS {
-        // A row that does not fit the window continues on the next line.
+    let room = if upright {
+        ui.available_height()
+    } else {
+        ui.available_width()
+    };
+    // Row 0 is the one at the edge of the window.
+    let inward = matches!(edge, Edge::Top | Edge::Left);
+    for k in 0..MOST_ROWS {
+        let row = if inward { k } else { MOST_ROWS - 1 - k };
         let mut lines: Vec<Vec<&Bar>> = Vec::new();
         let mut used = 0.0;
-        for place in places.iter().filter(|p| p.visible && p.row == row) {
+        for place in places
+            .iter()
+            .filter(|p| p.visible && p.edge == edge && p.row == row)
+        {
             let Some(bar) = all.iter().find(|b| b.id == place.id) else {
                 continue;
             };
-            let w = width(bar, size);
+            let w = length(bar, size);
             if lines.is_empty() || used + w > room {
                 lines.push(Vec::new());
                 used = 0.0;
@@ -687,27 +948,36 @@ pub fn show(ui: &mut egui::Ui, s: &AppState, force_open: bool) -> Option<Command
             }
         }
         for line in lines {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = BETWEEN;
+            let body = |ui: &mut egui::Ui| {
+                ui.spacing_mut().item_spacing = egui::Vec2::splat(BETWEEN);
                 for bar in line {
-                    drawn = true;
-                    strip(ui, s, bar, &mut out);
+                    let rect = strip(ui, s, bar, upright, out);
+                    hits.push(BarHit {
+                        id: bar.id.clone(),
+                        rect,
+                        edge,
+                        row,
+                    });
                 }
-            });
+            };
+            if upright {
+                ui.vertical(body);
+            } else {
+                ui.horizontal(body);
+            }
         }
     }
-    if !drawn {
-        ui.weak("All toolbars are hidden. Right-click here to show them.");
-    }
+}
 
-    // Right-click anywhere on the toolbar area, buttons included.
+/// The show/hide list on a right click anywhere on a toolbar area.
+fn context_list(ui: &egui::Ui, s: &AppState, edge: Edge, force_open: bool, out: &mut Out) {
     let area = ui.max_rect().with_max_y(ui.min_rect().bottom()).expand(3.0);
     let clicked = ui.input(|i| i.pointer.secondary_clicked())
         && ui
             .ctx()
             .pointer_interact_pos()
             .is_some_and(|p| area.contains(p) && ui.ctx().layer_id_at(p) == Some(ui.layer_id()));
-    let id = egui::Id::unique("toolbar-list");
+    let id = Id::unique(("toolbar-list", edge as u8));
     let mut popup = egui::Popup::new(
         id,
         ui.ctx().clone(),
@@ -720,10 +990,313 @@ pub fn show(ui: &mut egui::Ui, s: &AppState, force_open: bool) -> Option<Command
     if force_open {
         popup = popup
             .open(true)
-            .at_position(egui::pos2(area.left() + 320.0, area.bottom() - 4.0));
+            .at_position(pos2(area.left() + 320.0, area.bottom() - 4.0));
     }
-    popup.show(|ui| list(ui, s, &mut out));
-    out
+    popup.show(|ui| list(ui, s, out));
+}
+
+/// The floating palettes.
+fn floating(
+    ctx: &egui::Context,
+    s: &AppState,
+    all: &[Bar],
+    places: &[Place],
+    window: Rect,
+    out: &mut Out,
+) {
+    let p = s.palette();
+    let size = s.settings.toolbars.icon_size;
+    for place in places.iter().filter(|p| p.visible && p.edge == Edge::Float) {
+        let Some(bar) = all.iter().find(|b| b.id == place.id) else {
+            continue;
+        };
+        let width = (length(bar, size) - GRIP).clamp(110.0, PALETTE_WIDTH);
+        let lines = ((length(bar, size) - GRIP) / width).ceil().max(1.0);
+        let height = 24.0 + lines * (size + 7.0);
+        let at = crate::dock::geom::keep_inside(
+            place.pos,
+            [width + 6.0, height],
+            window,
+            vec2(110.0, 40.0),
+        )
+        .min;
+        egui::Area::new(Id::unique(("floating-toolbar", &bar.id)))
+            .order(Order::Middle)
+            .fixed_pos(at)
+            .constrain(false)
+            .fade_in(false)
+            .show(ctx, |ui| {
+                Frame::new()
+                    .fill(rgb(p.toolbar))
+                    .stroke(Stroke::new(1.0, rgb(p.accent)))
+                    .corner_radius(3.0)
+                    .inner_margin(Margin::same(2))
+                    .show(ui, |ui| {
+                        ui.set_width(width);
+                        ui.spacing_mut().item_spacing = egui::Vec2::splat(GAP);
+                        let (title, r) =
+                            ui.allocate_exact_size(vec2(width, 19.0), Sense::click_and_drag());
+                        ui.painter().rect_filled(title, 2.0, rgb(p.caption));
+                        ui.painter_at(title.with_max_x(title.right() - 20.0)).text(
+                            title.left_center() + vec2(6.0, 0.0),
+                            egui::Align2::LEFT_CENTER,
+                            &bar.title,
+                            egui::FontId::proportional(12.0),
+                            rgb(p.caption_text),
+                        );
+                        let close = Rect::from_center_size(
+                            title.right_center() - vec2(10.0, 0.0),
+                            egui::Vec2::splat(16.0),
+                        );
+                        let x = ui.interact(close, ui.scope_id().with("close"), Sense::click());
+                        let label = format!("Close {} toolbar", bar.title);
+                        x.widget_info(|| {
+                            egui::WidgetInfo::labeled(egui::Role::Button, true, &label)
+                        });
+                        icons::paint(ui.painter(), close.shrink(2.0), Icon::Close, true);
+                        if x.clicked() {
+                            out.command = Some(Command::ToggleToolbar(bar.id.clone()));
+                        }
+                        if r.drag_started_by(egui::PointerButton::Primary) {
+                            out.grabbed = Some(bar.id.clone());
+                        }
+                        if r.double_clicked() {
+                            out.toggled = Some(bar.id.clone());
+                        }
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = egui::Vec2::splat(GAP);
+                            if bar.tools.is_empty() {
+                                ui.weak("Empty. Use Customize.");
+                            }
+                            tools(ui, s, &p, bar, false, out);
+                        });
+                    });
+            });
+    }
+}
+
+/// Draws the toolbars along the edges of `ui` and the floating ones, and moves
+/// any being dragged. `force_open` holds the show/hide list open
+/// (`--show toolbars`).
+pub fn show(ui: &mut egui::Ui, s: &mut AppState, force_open: bool) -> Vec<Command> {
+    let mut out = Out::default();
+    let mut commands = Vec::new();
+    let window = ui.available_rect_before_wrap();
+    let all = s.settings.toolbars.all_bars();
+    let places = s.settings.toolbars.places();
+    let p = s.palette();
+    let mut hits = std::mem::take(&mut s.dock.toolbars.hits);
+    hits.clear();
+    let shown = |edge: Edge| places.iter().any(|p| p.visible && p.edge == edge);
+    let frame = Frame::new()
+        .fill(rgb(p.bar))
+        .stroke(Stroke::new(1.0, rgb(p.border)))
+        .inner_margin(Margin::symmetric(3, 3));
+    let state = &*s;
+    egui::Panel::top("toolbars")
+        .resizable(false)
+        .frame(frame)
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            rows(ui, state, &all, &places, Edge::Top, &mut hits, &mut out);
+            if !places.iter().any(|p| p.visible) {
+                ui.weak("All toolbars are hidden. Right-click here to show them.");
+            }
+            commands.extend(crate::script::toolbar(ui, state));
+            context_list(ui, state, Edge::Top, force_open, &mut out);
+        });
+    if shown(Edge::Bottom) {
+        egui::Panel::bottom("toolbars-bottom")
+            .resizable(false)
+            .frame(frame)
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                rows(ui, state, &all, &places, Edge::Bottom, &mut hits, &mut out);
+                context_list(ui, state, Edge::Bottom, false, &mut out);
+            });
+    }
+    for (edge, id) in [
+        (Edge::Left, "toolbars-left"),
+        (Edge::Right, "toolbars-right"),
+    ] {
+        if !shown(edge) {
+            continue;
+        }
+        let panel = if edge == Edge::Left {
+            egui::Panel::left(id)
+        } else {
+            egui::Panel::right(id)
+        };
+        // As narrow as its columns.
+        let size = state.settings.toolbars.icon_size;
+        let mut columns: Vec<u8> = places
+            .iter()
+            .filter(|p| p.visible && p.edge == edge)
+            .map(|p| p.row)
+            .collect();
+        columns.sort_unstable();
+        columns.dedup();
+        let count = columns.len() as f32;
+        panel
+            .resizable(false)
+            .exact_size(count * (size + 10.0) + (count - 1.0).max(0.0) * BETWEEN + 8.0)
+            .frame(frame)
+            .show(ui, |ui| {
+                ui.horizontal_top(|ui| {
+                    ui.spacing_mut().item_spacing.x = BETWEEN;
+                    rows(ui, state, &all, &places, edge, &mut hits, &mut out);
+                });
+                context_list(ui, state, edge, false, &mut out);
+            });
+    }
+    floating(ui.ctx(), state, &all, &places, window, &mut out);
+    s.dock.toolbars.hits = hits;
+    s.dock.toolbars.window = Some(window);
+
+    if let Some(id) = out.grabbed {
+        let from = ui
+            .input(|i| i.pointer.press_origin().or(i.pointer.latest_pos()))
+            .unwrap_or_default();
+        s.dock.drag = Some(Drag {
+            moving: Moving::Toolbar(id),
+            from,
+            live: false,
+            grab: None,
+            staged: None,
+        });
+    }
+    if let Some(id) = out.toggled {
+        toggle_float(s, &id);
+    }
+    drag(ui.ctx(), s);
+    commands.extend(out.command);
+    commands
+}
+
+/// Floats a docked bar, or docks a floating one on its own row at the top.
+pub fn toggle_float(s: &mut AppState, id: &str) {
+    let mut places = s.settings.toolbars.places();
+    let row = s
+        .settings
+        .toolbars
+        .all_bars()
+        .iter()
+        .find(|b| b.id == id)
+        .map_or(0, |b| b.row);
+    let Some(place) = places.iter().find(|p| p.id == id) else {
+        return;
+    };
+    let dest = if place.edge == Edge::Float {
+        Dest::Dock {
+            edge: Edge::Top,
+            row,
+            before: None,
+        }
+    } else {
+        Dest::Float([160.0, 90.0])
+    };
+    docking::move_bar(&mut places, id, &dest);
+    s.settings.toolbars.bars = places;
+    s.save_settings();
+}
+
+/// Where the dragged bar would land, as a shape to show.
+fn preview(window: Rect, hits: &[BarHit], dest: &Dest) -> Rect {
+    match dest {
+        Dest::Float(pos) => {
+            Rect::from_min_size(window.min + vec2(pos[0], pos[1]), vec2(200.0, 44.0))
+        }
+        Dest::Dock { edge, row, before } => {
+            let upright = matches!(edge, Edge::Left | Edge::Right);
+            let row_hits = || hits.iter().filter(|h| h.edge == *edge && h.row == *row);
+            if let Some(h) = before
+                .as_ref()
+                .and_then(|b| row_hits().find(|h| &h.id == b))
+            {
+                return if upright {
+                    Rect::from_min_size(h.rect.min - vec2(0.0, 3.0), vec2(h.rect.width(), 5.0))
+                } else {
+                    Rect::from_min_size(h.rect.min - vec2(3.0, 0.0), vec2(5.0, h.rect.height()))
+                };
+            }
+            if let Some(end) = row_hits().map(|h| h.rect).reduce(Rect::union) {
+                return if upright {
+                    Rect::from_min_size(end.left_bottom(), vec2(end.width(), 24.0))
+                } else {
+                    Rect::from_min_size(end.right_top(), vec2(60.0, end.height()))
+                };
+            }
+            let thick = 28.0;
+            match edge {
+                Edge::Left => window.with_max_x(window.left() + thick),
+                Edge::Right => window.with_min_x(window.right() - thick),
+                Edge::Bottom => window.with_min_y(window.bottom() - thick),
+                _ => {
+                    let y = hits
+                        .iter()
+                        .filter(|h| h.edge == Edge::Top)
+                        .fold(window.top(), |y, h| y.max(h.rect.bottom()));
+                    Rect::from_min_size(pos2(window.left(), y), vec2(window.width(), thick))
+                }
+            }
+        }
+    }
+}
+
+/// Moves a toolbar drag on; drops it when the button is let go.
+fn drag(ctx: &egui::Context, s: &mut AppState) {
+    let Some(mut d) = s.dock.drag.take() else {
+        return;
+    };
+    let Moving::Toolbar(id) = d.moving.clone() else {
+        s.dock.drag = Some(d);
+        return;
+    };
+    let (at, down, screen) = ctx.input(|i| {
+        (
+            i.pointer.latest_pos(),
+            i.pointer.primary_down(),
+            i.viewport_rect(),
+        )
+    });
+    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        return;
+    }
+    let at = d.staged.or(at);
+    let down = down || d.staged.is_some();
+    let Some(at) = at else {
+        if down {
+            s.dock.drag = Some(d);
+        }
+        return;
+    };
+    d.live |= at.distance(d.from) >= s.settings.chrome.drag_threshold;
+    let window = s.dock.toolbars.window.unwrap_or(screen);
+    let dest = docking::destination(at, window, &s.dock.toolbars.hits, &id);
+    if down {
+        if d.live {
+            let p = s.palette();
+            let painter = ctx.layer_painter(egui::LayerId::new(
+                Order::Tooltip,
+                Id::unique("toolbar-guide"),
+            ));
+            painter.rect(
+                preview(window, &s.dock.toolbars.hits, &dest),
+                2.0,
+                rgb(p.accent).gamma_multiply(0.3),
+                Stroke::new(2.0, rgb(p.accent)),
+                egui::StrokeKind::Inside,
+            );
+            ctx.set_cursor_icon(egui::CursorIcon::Grabbing);
+        }
+        ctx.request_repaint();
+        s.dock.drag = Some(d);
+    } else if d.live && screen.contains(at) {
+        let mut places = s.settings.toolbars.places();
+        docking::move_bar(&mut places, &id, &dest);
+        s.settings.toolbars.bars = places;
+        s.save_settings();
+    }
 }
 
 /// The Preferences section for toolbars.
@@ -741,14 +1314,14 @@ pub fn preferences(ui: &mut egui::Ui, t: &mut ToolbarSettings) {
             ui.end_row();
         });
     ui.add_space(6.0);
-    let all = bars();
+    let all = t.all_bars();
     let mut swap = None;
     egui::Grid::new("toolbar-places")
-        .num_columns(4)
+        .num_columns(5)
         .striped(true)
         .spacing([14.0, 3.0])
         .show(ui, |ui| {
-            for h in ["Toolbar", "Shown", "Row", "Order"] {
+            for h in ["Toolbar", "Shown", "Edge", "Row", "Order"] {
                 ui.strong(h);
             }
             ui.end_row();
@@ -757,9 +1330,23 @@ pub fn preferences(ui: &mut egui::Ui, t: &mut ToolbarSettings) {
                 ui.label(
                     all.iter()
                         .find(|b| b.id == p.id)
-                        .map_or(p.id.as_str(), |b| b.title),
+                        .map_or(p.id.as_str(), |b| b.title.as_str()),
                 );
                 ui.checkbox(&mut p.visible, "");
+                egui::ComboBox::from_id_salt(("toolbar-edge", i))
+                    .width(70.0)
+                    .selected_text(format!("{:?}", p.edge))
+                    .show_ui(ui, |ui| {
+                        for e in [
+                            Edge::Top,
+                            Edge::Bottom,
+                            Edge::Left,
+                            Edge::Right,
+                            Edge::Float,
+                        ] {
+                            ui.selectable_value(&mut p.edge, e, format!("{e:?}"));
+                        }
+                    });
                 let mut row = p.row + 1;
                 ui.add(egui::DragValue::new(&mut row).range(1..=MOST_ROWS));
                 p.row = row - 1;
@@ -828,11 +1415,13 @@ mod tests {
                     id: "model".into(),
                     row: 0,
                     visible: false,
+                    ..Place::default()
                 },
                 Place {
                     id: "gone".into(),
                     row: 0,
                     visible: true,
+                    ..Place::default()
                 },
             ],
             ..ToolbarSettings::default()
@@ -845,9 +1434,59 @@ mod tests {
     #[test]
     fn the_command_toggles_a_toolbar() {
         let mut s = AppState::new(crate::settings::Settings::default(), None);
-        crate::commands::dispatch(&mut s, Command::ToggleToolbar("mesh"));
+        crate::commands::dispatch(&mut s, Command::ToggleToolbar("mesh".into()));
         assert!(!s.settings.toolbars.shows("mesh"));
         crate::commands::dispatch(&mut s, Command::ResetToolbars);
         assert!(s.settings.toolbars.shows("mesh"));
+    }
+
+    #[test]
+    fn bars_can_be_made_filled_and_removed() {
+        let mut t = ToolbarSettings::default();
+        assert_eq!(t.create("  "), None);
+        let id = t.create("Mine").unwrap_or_default();
+        assert!(t.shows(&id));
+        let keys = vec![
+            "autoscale".to_string(),
+            SEPARATOR.to_string(),
+            "script:a.rhai".to_string(),
+            "no_such_command".to_string(),
+        ];
+        t.contents.insert(id.clone(), keys);
+        let bar = t.all_bars().into_iter().find(|b| b.id == id);
+        assert_eq!(bar.map(|b| b.tools.len()), Some(3));
+        let text = serde_json::to_string(&t).unwrap_or_default();
+        let back: ToolbarSettings = serde_json::from_str(&text).unwrap_or_default();
+        assert_eq!(back, t);
+        t.remove_custom(&id);
+        t.remove_custom("standard");
+        assert_eq!(t.places().len(), bars().len());
+    }
+
+    #[test]
+    fn every_built_in_button_can_be_stored_and_found_again() {
+        let t = ToolbarSettings::default();
+        for bar in bars() {
+            for key in t.keys_of(&bar.id) {
+                let planned = key.starts_with("cmd:") && entry_of(&key).is_none();
+                assert!(
+                    key == SEPARATOR || planned || entry_of(&key).is_some(),
+                    "{key}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_bar_floats_and_docks_again() {
+        let mut s = AppState::new(crate::settings::Settings::default(), None);
+        let edge = |s: &AppState| {
+            let places = s.settings.toolbars.places();
+            places.iter().find(|p| p.id == "post").map(|p| p.edge)
+        };
+        toggle_float(&mut s, "post");
+        assert_eq!(edge(&s), Some(Edge::Float));
+        toggle_float(&mut s, "post");
+        assert_eq!(edge(&s), Some(Edge::Top));
     }
 }

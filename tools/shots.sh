@@ -122,6 +122,14 @@ shot geom-mesh-mapped --show geom:mesh-mapped
 shot geom-size-on-curve --show geom:size-on-curve
 shot geom-solved-hole --solvers solvers --show geom:solved-hole
 shot geom-light --theme light --show geom:mesh-free,geom:form:mesh-surface
+# Solids, tetrahedral meshing and STEP import.
+shot step-import-bracket --show geom:step-bracket
+shot step-import-options --show geom:step-options
+shot geom-solid-extrude --show geom:solid-extrude
+shot solid-tetmesh --show geom:solid-tetmesh,geom:form:mesh-solid
+shot solid-tetmesh-section --show geom:solid-section
+shot solid-solved --solvers solvers --show geom:solid-solved
+shot solid-light --theme light --show geom:step-bracket,geom:form:mesh-solid
 # Scripting: the Script pane after a run, and while recording.
 script=tools/script-demo/report.rhai
 shot script-pane $plate --results $f06 --show "script:width:520,script:load:$script,script:run,pane:script"
@@ -129,3 +137,21 @@ shot script-recording --demo \
     --show "script:width:520,script:record,script:command:orient_top,script:command:style_wire,script:command:new_group,script:command:select_all_element,script:command:autoscale,pane:script"
 shot script-light $plate --results $f06 --theme light \
     --show "script:width:520,script:load:$script,script:run,pane:script"
+# Docking, views and toolbars. The states are built by `--show dock:<name>`
+# (see app/src/dock/shot.rs).
+shot dock-default $plate --results $f06
+shot dock-floating $plate --results $f06 --show "dock:floating,contour:1:T3 Translation"
+shot dock-autohide --show dock:autohide
+shot dock-drag-guides --show dock:guides
+shot views-tiled $plate --results $f06 --show dock:tiled
+shot views-cascade $plate --results $f06 --show dock:cascade
+shot toolbar-vertical --show dock:vertical
+shot toolbar-customize --show dock:customize
+shot dock-light $plate --results $f06 --theme light --show "dock:floating,contour:1:T3 Translation"
+# Gmsh: meshing native geometry and CAD imported through OpenCASCADE
+# (see app/src/gmsh/shot.rs). Needs solvers/gmsh.
+for name in mesh-hole import-step tetmesh solved options form; do
+    out_name=gmsh-$name
+    shot "$out_name" --solvers solvers --show "gmsh:$name"
+done
+shot prefs-solvers --solvers solvers --show prefs:solvers

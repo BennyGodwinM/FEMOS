@@ -1,0 +1,13 @@
+[package]
+name = "sf-step"
+description = "Stressfield CAD import: a STEP (ISO 10303-21) reader for boundary representations"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sf-geom.workspace = true
+
+[dev-dependencies]
+sf-model.workspace = true
+sf-automesh.workspace = true

@@ -55,6 +55,8 @@ pub struct AnalysisSettings {
     pub quadratic_shells: bool,
     /// Ask before closing the program or the model while jobs are running.
     pub ask_before_closing_with_jobs: bool,
+    /// Rules about known solver weaknesses.
+    pub checks: sf_solve::CheckRules,
     pub trusted: Vec<Trusted>,
 }
 
@@ -72,6 +74,7 @@ impl Default for AnalysisSettings {
             default_solver: "mystran".into(),
             quadratic_shells: sf_solve::QUADRATIC_SHELLS_DEFAULT,
             ask_before_closing_with_jobs: true,
+            checks: Default::default(),
             trusted: Vec::new(),
         }
     }

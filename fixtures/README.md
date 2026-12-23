@@ -84,6 +84,14 @@ MYSTRAN vs CalculiX S8R: 3.2% displacement, 1.7% frequency. Vs S4/S3: about 65% 
 * MYSTRAN is 0.9 points outside the 5% target on this two-element-deep mesh. It is 3.8% below the TET10 result (0.012004), which is the better 3D reference: the fully fixed end is stiffer than beam theory assumes.
 * MYSTRAN vs C3D8: **9.9% displacement (fails 5%)**, 4.7% frequency. Vs C3D8I: 3.1% and 1.6%.
 
+**solid_block buckling (v2).** `solid_block_buckling_v2.bdf` / `.inp`: the block meshed 20 x 4 x 4, x = 0 fixed, 1000 N
+compression on the tip face (consistent nodal loads), so the factor is the critical load in kN. Reference: fixed-free
+column with Engesser shear correction, P = P_E / (1 + P_E / (k G A)), P_E = pi^2 E I / (4 L^2), k = 5/6 = **673.6 kN**
+(Euler 690.9 kN). **Formula recalled, not checked against the source** (Timoshenko & Gere, *Theory of Elastic
+Stability*). Through Stressfield: MYSTRAN 700.64 (+4.0%), CalculiX C3D8I 678.08 (+0.7%). Limits: MYSTRAN 4.5%,
+CalculiX 1.2%, difference 3.8%. This agreement holds for axial compression only: under shear preload MYSTRAN is about
+17% below CalculiX (`docs/BENCHMARKS.md`, "Solid-block buckling").
+
 ## 4b. solid_block_tet (TET10)
 Same block, each hex cut into 6 ten-node tets; consistent tip traction on the face mid-side nodes.
 

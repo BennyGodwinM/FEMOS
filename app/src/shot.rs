@@ -44,11 +44,15 @@ pub enum Show {
     ViewSelect,
     /// A geometry scenario.
     Geom(String),
+    /// A Gmsh scenario.
+    Gmsh(String),
     /// A meshing tool scenario.
     Mesh(String),
     Script(crate::script::Show),
     /// The recovery dialog, listing what the recovery folder holds.
     Recovery,
+    /// A window-arrangement state.
+    Dock(crate::dock::shot::Show),
 }
 
 /// Post-processing states.
@@ -125,7 +129,12 @@ fn apply_post(s: &mut AppState, what: &PostShow) {
             s.settings.layout.activate(Pane::DataTable);
         }
         PostShow::Summary => commands::dispatch(s, Command::Post(Action::Summary)),
-        PostShow::Bottom(h) => s.settings.layout.bottom_height = *h,
+        PostShow::Bottom(h) => s.settings.layout.arrangement.set_extent(
+            Pane::Messages,
+            crate::dock::model::Axis::Column,
+            *h,
+            false,
+        ),
         PostShow::Csv(path) => {
             commands::dispatch(s, Command::Post(Action::SaveResultsCsvPath(path.clone())))
         }
@@ -183,6 +192,7 @@ fn parse_one(spec: &str) -> Result<Show, String> {
         ["script", rest @ ..] => crate::script::Show::parse(rest)
             .map(Show::Script)
             .ok_or_else(bad),
+        ["gmsh", name] if crate::gmsh::shot::known(name) => Ok(Show::Gmsh((*name).to_string())),
         ["about"] => Ok(Show::About),
         ["view", key] => View::from_key(key).map(Show::Orient).ok_or_else(bad),
         ["mode", key] => DisplayMode::from_key(key).map(Show::Mode).ok_or_else(bad),
@@ -239,6 +249,9 @@ fn parse_one(spec: &str) -> Result<Show, String> {
         ["geom", "form", key] => Ok(Show::Geom(format!("form:{key}"))),
         ["geom", name] if crate::geometry::shot::known(name) => Ok(Show::Geom((*name).to_string())),
         ["recovery"] => Ok(Show::Recovery),
+        ["dock", rest @ ..] => crate::dock::shot::Show::parse(rest)
+            .map(Show::Dock)
+            .ok_or_else(bad),
         // Held open like a menu: the toolbar show/hide list, and the icon sheet.
         ["toolbars"] => Ok(Show::Menu("toolbars".into())),
         ["icons"] => Ok(Show::Menu("icons".into())),
@@ -329,6 +342,8 @@ pub fn apply(s: &mut AppState, shows: &[Show]) -> Option<String> {
             }
             Show::Mesh(name) => crate::meshing::shot::scenario(s, name),
             Show::Geom(name) => crate::geometry::shot::scenario(s, name),
+            Show::Gmsh(name) => crate::gmsh::shot::scenario(s, name),
+            Show::Dock(what) => what.apply(s),
             Show::Recovery => match &mut s.recovery {
                 Some(r) => r.dialog = true,
                 None => s.log.error("--show: no recovery folder to list."),

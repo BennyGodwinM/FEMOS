@@ -84,12 +84,27 @@ impl Transform {
     }
 }
 
+/// The frame of an analytic surface. The axis is a direction here: under a
+/// reflection the surface is mirrored and its angle runs the other way.
+fn frame_moved(t: &Transform, origin: &mut V3, axis: &mut V3, x: &mut V3) {
+    *origin = t.point(*origin);
+    *axis = unit(t.direction(*axis)).unwrap_or(*axis);
+    *x = unit(t.direction(*x)).unwrap_or(*x);
+}
+
+fn scaled(t: &Transform, length: &mut f64) {
+    if let Transform::Scale { factor, .. } = t {
+        *length *= factor;
+    }
+}
+
 /// What to transform, by id.
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct Picked {
     pub points: Vec<Id>,
     pub curves: Vec<Id>,
     pub surfaces: Vec<Id>,
+    pub solids: Vec<Id>,
 }
 
 impl Geometry {
@@ -98,7 +113,11 @@ impl Geometry {
         let mut surfaces = BTreeSet::new();
         let mut curves = BTreeSet::new();
         let mut points = BTreeSet::new();
-        for &s in &what.surfaces {
+        let mut picked = what.surfaces.clone();
+        for &s in &what.solids {
+            picked.extend(self.solid(s)?.surfaces.iter().copied());
+        }
+        for &s in &picked {
             self.surface(s)?;
             surfaces.insert(s);
             curves.extend(self.curves_of_surface(s));
@@ -150,6 +169,42 @@ impl Geometry {
                     *axis = t.axial(*axis);
                 }
                 SurfaceKind::Spline(n) => n.points.iter_mut().for_each(|p| *p = t.point(*p)),
+                SurfaceKind::Cylinder {
+                    origin,
+                    axis,
+                    x,
+                    radius,
+                }
+                | SurfaceKind::Sphere {
+                    origin,
+                    axis,
+                    x,
+                    radius,
+                } => {
+                    frame_moved(t, origin, axis, x);
+                    scaled(t, radius);
+                }
+                SurfaceKind::Cone {
+                    origin,
+                    axis,
+                    x,
+                    radius,
+                    ..
+                } => {
+                    frame_moved(t, origin, axis, x);
+                    scaled(t, radius);
+                }
+                SurfaceKind::Torus {
+                    origin,
+                    axis,
+                    x,
+                    major,
+                    minor,
+                } => {
+                    frame_moved(t, origin, axis, x);
+                    scaled(t, major);
+                    scaled(t, minor);
+                }
             }
             if let (Some(size), Transform::Scale { factor, .. }) = (&mut s.mesh_size, t) {
                 *size *= factor;
@@ -222,6 +277,7 @@ impl Geometry {
             made.points.push(id);
         }
         let mut curve_map = BTreeMap::new();
+        let mut surface_map = BTreeMap::new();
         for c in curves {
             let mut k = self.curve(c)?.clone();
             k.id = next_id(&self.curves);
@@ -237,21 +293,20 @@ impl Geometry {
             let mut k = self.surface(s)?.clone();
             k.id = next_id(&self.surfaces);
             let id = k.id;
-            let map = |c: &mut Id| *c = curve_map.get(c).copied().unwrap_or(*c);
-            k.loops.iter_mut().flatten().for_each(|u| map(&mut u.curve));
-            match &mut k.kind {
-                SurfaceKind::Ruled { a, b } => {
-                    map(&mut a.curve);
-                    map(&mut b.curve);
-                }
-                SurfaceKind::Extruded { profile, .. } | SurfaceKind::Revolved { profile, .. } => {
-                    map(&mut profile.curve);
-                }
-                _ => {}
-            }
+            k.remap_curves(|c| curve_map.get(&c).copied().unwrap_or(c));
+            surface_map.insert(s, id);
             made.surfaces.push(id);
             self.surfaces.insert(id, k);
             self.apply_surface(id, t);
+        }
+        for &s in &what.solids {
+            let mut k = self.solid(s)?.clone();
+            k.id = next_id(&self.solids);
+            k.surfaces
+                .iter_mut()
+                .for_each(|f| *f = surface_map.get(f).copied().unwrap_or(*f));
+            made.solids.push(k.id);
+            self.solids.insert(k.id, k);
         }
         Ok(made)
     }

@@ -98,6 +98,7 @@ fn record(spec: &Spec, deck: &Path, started: log::Stamp) -> Value {
         "environment": setup::environment(&spec.registry, &spec.config, &spec.settings),
         "inherited_environment": inherited,
         "timeout_seconds": spec.config.timeout_seconds,
+        "checks": spec.settings.checks,
         "started": started.long(),
         "started_order": started.compact(),
         "ended": Value::Null,

@@ -29,10 +29,11 @@ pub enum Kind {
     Point,
     Curve,
     Surface,
+    Solid,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 16] = [
+    pub const ALL: [Kind; 17] = [
         Kind::CoordSys,
         Kind::Node,
         Kind::Element,
@@ -49,6 +50,7 @@ impl Kind {
         Kind::Point,
         Kind::Curve,
         Kind::Surface,
+        Kind::Solid,
     ];
 
     pub fn label(self) -> &'static str {
@@ -69,6 +71,7 @@ impl Kind {
             Kind::Point => "Point",
             Kind::Curve => "Curve",
             Kind::Surface => "Surface",
+            Kind::Solid => "Solid",
         }
     }
 
@@ -91,6 +94,7 @@ impl Kind {
             Kind::Point => "point",
             Kind::Curve => "curve",
             Kind::Surface => "surface",
+            Kind::Solid => "solid",
         }
     }
 
@@ -301,6 +305,7 @@ pub fn title(doc: &Document, r: EntityRef) -> String {
             .curve(r.id)
             .ok()
             .map(|c| c.type_name().to_string()),
+        Kind::Solid => m.geometry.solids.get(&r.id).map(|s| s.title.clone()),
         Kind::Surface => m
             .geometry
             .surface(r.id)
@@ -345,6 +350,7 @@ pub fn all_of(doc: &Document, kind: Kind) -> Vec<EntityRef> {
         Kind::Point => of(m.geometry.points.keys().copied().collect()),
         Kind::Curve => of(m.geometry.curves.keys().copied().collect()),
         Kind::Surface => of(m.geometry.surfaces.keys().copied().collect()),
+        Kind::Solid => of(m.geometry.solids.keys().copied().collect()),
         Kind::OutputSet => of((1..=doc.results.sets.len() as u32).collect()),
         Kind::OutputVector => doc
             .results
@@ -378,6 +384,7 @@ pub fn exists(doc: &Document, r: EntityRef) -> bool {
         Kind::Point => m.geometry.points.contains_key(&r.id),
         Kind::Curve => m.geometry.curves.contains_key(&r.id),
         Kind::Surface => m.geometry.surfaces.contains_key(&r.id),
+        Kind::Solid => m.geometry.solids.contains_key(&r.id),
         Kind::OutputSet => result_set(doc, r.id).is_some(),
         Kind::OutputVector => {
             result_set(doc, r.id).is_some_and(|s| (r.sub as usize) < s.vectors.len())
