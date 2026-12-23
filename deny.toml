@@ -1,0 +1,40 @@
+# cargo-deny policy, checked by the "Licences and advisories" CI job.
+# Run locally with: cargo deny --locked check
+
+[graph]
+# Only what ships: the Windows build.
+targets = ["x86_64-pc-windows-gnullvm"]
+
+[advisories]
+version = 2
+# Vulnerabilities always fail. Yanked and unmaintained crates fail too.
+yanked = "deny"
+unmaintained = "all"
+# Each entry here needs a reason and a date in a comment.
+ignore = []
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+# Permissive licences the dependency tree needs. Adding one is a review decision.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSL-1.0",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+]
+# Font licences for the fonts built into egui: allowed for that crate only.
+exceptions = [
+    { crate = "epaint_default_fonts", allow = ["OFL-1.1", "Ubuntu-font-1.0"] },
+]
+
+[bans]
+multiple-versions = "warn"
+# Workspace crates depend on each other by path without a version.
+wildcards = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
