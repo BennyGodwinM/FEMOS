@@ -206,17 +206,42 @@ fn used_once(items: Vec<(Vec<Id>, Id, usize)>) -> Vec<(Id, usize)> {
 /// Solid faces used by exactly one element, as (element id, face index into
 /// [`ElementKind::faces`]), in id order. Faces are matched by corner nodes.
 pub fn free_faces(model: &Model) -> Vec<(Id, usize)> {
-    let mut items = Vec::new();
+    // One fixed-size record per face, sorted so that equal faces are adjacent:
+    // a solid face has at most four corners, so nothing is allocated per face.
+    struct Face {
+        /// Sorted corner ids, packed; unused places are zero.
+        key: u128,
+        element: Id,
+        index: u8,
+        corners: u8,
+    }
+    let mut faces = Vec::new();
     for (&id, e) in &model.elements {
-        if e.kind.shape() == Shape::Solid {
-            for (i, face) in e.kind.faces().iter().enumerate() {
-                if let Some(key) = key_of(e, face) {
-                    items.push((key, id, i));
-                }
+        if e.kind.shape() != Shape::Solid {
+            continue;
+        }
+        'face: for (index, face) in (0u8..).zip(e.kind.faces()) {
+            let mut ids = [0; 4];
+            let Some(used) = ids.get_mut(..face.len()) else { continue };
+            for (slot, &i) in used.iter_mut().zip(*face) {
+                let Some(&node) = e.nodes.get(i) else { continue 'face };
+                *slot = node;
             }
+            used.sort_unstable();
+            let key = ids.iter().fold(0u128, |key, &n| (key << 32) | u128::from(n));
+            faces.push(Face { key, element: id, index, corners: face.len() as u8 });
         }
     }
-    used_once(items)
+    faces.sort_unstable_by_key(|f| (f.key, f.corners));
+    let mut free: Vec<(Id, usize)> = faces
+        .chunk_by(|a, b| (a.key, a.corners) == (b.key, b.corners))
+        .filter_map(|same| match same {
+            [only] => Some((only.element, usize::from(only.index))),
+            _ => None,
+        })
+        .collect();
+    free.sort_unstable();
+    free
 }
 
 /// Shell (and shear panel) edges used by exactly one such element, as
@@ -291,6 +316,16 @@ pub(crate) fn measure_and_centroid(element: &Element, positions: &BTreeMap<Id, V
         }
         Shape::Surface => surface(&corner_points(element, positions)?),
         Shape::Solid => solid(&corner_points(element, positions)?),
+    }
+}
+
+/// Signed measure and weighted centroid of a shell or solid from its corner
+/// positions, for callers that have already looked them up.
+pub(crate) fn measure_of_corners(shape: Shape, corners: &[V3]) -> Option<(f64, V3)> {
+    match shape {
+        Shape::Surface => surface(corners),
+        Shape::Solid => solid(corners),
+        Shape::Point | Shape::Line | Shape::Constraint => None,
     }
 }
 

@@ -1,10 +1,10 @@
 # Large-model performance
 
-Measured on 2026-12-22 with `tools/bigmodel`. At one million nodes the model
-imports, saves and reloads in acceptable time. **Picking is far from
-interactive** (25 to 35 ms a click against a 5 ms budget), box selection takes
-seconds, and peak memory, solid-model validation and solid-model scene building
-are over budget.
+Measured on 2026-12-22 with `tools/bigmodel`. At one million nodes every time
+budget is now met by the library crates; **peak memory while reading is still
+over budget**. The pick budgets are met through `sf_scene::PickIndex`, which a
+caller has to keep beside its scene: code that still calls
+`Picker::pick_element` directly scans every primitive (39 ms on the barrel).
 
 ## Method
 
@@ -50,7 +50,7 @@ four times each):
 
 Stages: read deck to `Model`; `Model::node_positions`;
 `sf_model::validate::validate`; `sf_scene::build_scene` with default options;
-`build_annotations` with default options; 1000 picks (500 `pick_node` and 500
+`build_annotations` with default options; `PickIndex::prepare`; 1000 picks through the index (500 `pick_node` and 500
 `pick_element`, 6 px tolerance, seeded random points in the middle 60 % of a
 1600x900 fitted isometric view); one visible-only box pick of the middle quarter
 of the view; `sf_model::io::save` and `load`. Memory is the process working set
@@ -89,7 +89,57 @@ rebuilt and smoke-tested against the newer source.
 
 The INP decks have been read by `sf-calculix` but not run in CalculiX.
 
-## Results
+## Results at one million nodes, before and after
+
+"Before" is the first measurement (the table further down); "after" is the
+median of four `bench` runs with the picking, free-face and validation changes.
+The old binary was re-run alternately with the new one on the same decks and
+agreed with "before" within the noise (barrel box pick 5.6 s, block validate
+2.5 s, block scene 4.6 s).
+
+| Stage (s unless marked) | barrel before | barrel after | block before | block after |
+|---|---|---|---|---|
+| read deck | 6.8 | 6.9 | 6.3 | 6.0 |
+| node_positions | 0.062 | 0.061 | 0.063 | 0.072 |
+| validate | 1.35 | 0.76 | 2.22 | **0.78** |
+| build_scene | 2.93 | 2.72 | 4.54 | **1.87** |
+| build_annotations | 0.095 | 0.084 | 0.087 | 0.085 |
+| build pick index (once per scene) | - | 0.27 | - | 0.074 |
+| node pick, median ms | 25 | **0.010** | 24 | **0.058** |
+| element pick, median ms | 34 | **0.013** | 1.5 | **0.020** |
+| worst single pick, ms | 150 | 0.28 | 160 | 0.22 |
+| node pick without the index, median ms | 25 | 4.0 | 24 | 4.1 |
+| element pick without the index, median ms | 34 | 39 | 1.5 | 2.5 |
+| 1000 picks | 34 | 0.036 | 13 | 0.042 |
+| box pick, visible only | 5.6 | **0.44** | 0.094 | 0.028 |
+| save .sfm | 1.18 | 1.26 | 0.73 | 0.74 |
+| load .sfm | 1.49 | 1.55 | 1.09 | 1.16 |
+| peak memory, MB | 1984 | 1985 | 1652 | 1652 |
+
+The box pick is the call without an index (`Picker::pick_box`), so existing
+callers get that gain. The index adds about 60 MB to the barrel's working set
+(10 MB for the block) and does not change the peak.
+
+## Budgets at one million nodes
+
+| Stage | Budget | Worst median before | After | Verdict |
+|---|---|---|---|---|
+| read deck | 10 s | 6.8 s | 6.9 s | met |
+| node_positions | 0.2 s | 0.07 s | 0.07 s | met |
+| validate | 2 s (runs after import, so it adds to the wait) | 2.22 s | 0.78 s | met |
+| build_scene | 3 s | 4.54 s | 2.72 s (barrel; single runs up to 3.1 s) | met, little margin on the barrel |
+| build_annotations | 0.5 s | 0.10 s | 0.09 s | met |
+| single pick | 5 ms | 34 ms | 0.06 ms with `PickIndex`; first pick also builds it, up to 0.27 s | **met with the index**; without it element pick is missed (39 ms) |
+| visible-only box pick | 1 s (a drag-release should feel immediate) | 6.2 s | 0.44 s | met |
+| save .sfm | 5 s | 1.33 s | 1.26 s | met |
+| load .sfm | 5 s | 1.85 s | 1.55 s | met |
+| peak memory | 1.5 GB (leaves room for results and the GPU buffers on a 16 GB machine) | 1.98 GB | 1.99 GB | **missed** |
+
+A 1000-pick total has no budget of its own: it is 1000 single picks. The INP
+barrel was not re-run.
+
+## First measurements (before)
+
 
 Times in seconds unless marked. Each column is `bench` on the deck made by `gen`
 with the column's model, node count and format.
@@ -117,87 +167,31 @@ Every saved model reloaded equal to the original. Working set of the 1M barrel:
 about 500 MB with the model, 810 MB with model and scene (2.0 M triangles, 2.2 M
 segments).
 
-## Budgets at one million nodes
+## What changed
 
-| Stage | Budget | Worst 1M median | Verdict |
-|---|---|---|---|
-| read deck | 10 s | 6.8 s | met |
-| node_positions | 0.2 s | 0.07 s | met |
-| validate | 2 s (runs after import, so it adds to the wait) | 2.22 s | **missed** (block) |
-| build_scene | 3 s | 4.54 s | **missed** (block); barrel only just inside at 2.93 s |
-| build_annotations | 0.5 s | 0.10 s | met |
-| single pick | 5 ms | 34 ms, worst single query 150 ms | **missed** |
-| visible-only box pick | 1 s (a drag-release should feel immediate) | 6.2 s | **missed** (barrel) |
-| save .sfm | 5 s | 1.33 s | met |
-| load .sfm | 5 s | 1.85 s | met |
-| peak memory | 1.5 GB (leaves room for results and the GPU buffers on a 16 GB machine) | 1.98 GB | **missed** |
+* Picking: `PickIndex` sorts nodes, triangles, pickable segments and points
+  along a Morton curve and boxes them in runs. A pick visits only what can
+  project within reach of the pointer and then applies the same rules as the
+  linear scan, which a test compares it with. The camera is evaluated once per
+  pick, not once per point.
+* Visible-only box pick: visibility is tested only for elements the box covers,
+  on a finer screen grid whose cells are sorted nearest first; per-element state
+  is an array, and no vectors are allocated per triangle.
+* Free faces (`sf-model/src/topology.rs`): one fixed-size record per face,
+  sorted, in place of a heap key per face and a hash map.
+* Validation: each element's corner positions are looked up once and reused, and
+  nothing is allocated unless a node is missing. Findings are unchanged, except
+  that an isotropic material with only E is now a warning.
 
-A 1000-pick total has no budget of its own: it is 1000 single picks.
+## Where the time goes (open items)
 
-## Where the time goes
-
-The timings below come from one run of each 1M deck against a throw-away copy of
-the crates with timers added (under `target/bigmodel/profile`; the real crates
-were not changed). That run was slower than the medians, so use the shares, not
-the absolute values. Line numbers are for the source as of this date.
-
-### Picking (missed)
-
-* `Picker::pick_node`, `crates/sf-scene/src/pick.rs:116`, is a linear loop over
-  all nodes. Each step calls `Camera::project` (`camera.rs:260`), which
-  recomputes `eye`, `forward`, `right` and `up` (quaternion rotations) every
-  time. Projecting all 1M nodes and testing the distance took **33.9 ms** that
-  way and **4.4 ms** with `view_proj` computed once.
-* `Picker::pick_element`, `pick.rs:156`, ray-tests every triangle (2.0 M on the
-  barrel) and walks every segment (2.2 M). The block has 140 k triangles and
-  picks elements in 1.5 ms, so the cost is proportional to the buffer sizes.
-
-Fix, in two steps: (1) precompute the projection once per pick (about 8x for
-node picks, a few lines); this alone leaves node picks at the edge of the budget
-and element picks over it. (2) Build a camera-independent bounding volume
-hierarchy over triangles, bar segments and nodes with the scene (or on first
-pick) and query it with the pick ray, which makes a pick roughly logarithmic.
-
-### Box pick, visible only (missed)
-
-The same box with `front_only = false` takes 0.64 s, so about 90 % of the time is
-the visibility test. `occluders` (`pick.rs:197`) projects all 2 M triangles and
-bins them into at most 256x256 cells (30 or more triangles a cell), and
-`visible` (`pick.rs:224`) scans a whole cell list for up to four sample points
-per element. `pick_box` (`pick.rs:245`) also allocates two vectors per triangle
-or segment and updates a `BTreeMap`.
-
-Fix: rasterise a coarse depth buffer (or read back a GPU id buffer) once and test
-samples against it; use a per-element array in place of the `BTreeMap` and stack
-arrays in place of the vectors.
-
-### build_scene (missed on solids)
-
-Block (7.65 s in the profiled run):
-
-| Part | s | Location | Cause and fix |
-|---|---|---|---|
-| `free_faces` | 4.26 | `sf-model/src/topology.rs:192-219` | A heap `Vec` key for each of 5.8 M faces, then a `HashMap` of them. Use `[Id; 4]` keys in one vector and `sort_unstable`; sorting can run in parallel. |
-| element loop for lines and constraints | 1.82 | `sf-scene/src/scene.rs:464` | Collects a `Vec` of node positions for every element before looking at its shape, including solids that are then ignored. Move the collection into the line, point and constraint arms. |
-| displayed nodes and bounds | 0.74 | `scene.rs:502-506` | Two `HashSet`s of every element node id. Use a bit set or a sorted vector indexed like the positions. |
-
-Barrel (2.9 s BDF, 6.7 s INP in the profiled runs): `draw_edges` (`scene.rs:342`)
-is the largest and most variable part, 1.07 s and 4.54 s on the two identical
-meshes. It builds a `Vec` of `Vec`s per face and deduplicates through a `HashSet`
-of 2 M+ keys. Push `(lo, hi)` pairs into one vector, then sort and dedup.
-`resolve_faces` (0.6 s, `scene.rs:318`, a `Vec` per face and `BTreeMap` position
-lookups) is next: an id-to-index table with positions in a flat array would
-speed it, `draw_edges` and the displayed-node pass together.
-
-### validate (missed on solids)
-
-`Check::elements` (`sf-model/src/validate.rs:190`) is 2.35 s of 2.47 s on the
-block and 1.4 s of 1.6 s on the barrel. It allocates a `BTreeSet` of missing
-nodes for every element (`validate.rs:205`) and computes each element's volume
-and edge lengths (`element_size`, `validate.rs:276`); the two were not timed
-separately. Fix: build the set only when `any` node is missing, and split the
-element check over threads (it only reads the model). Running validation off the
-UI thread would also remove it from the import wait.
+`build_scene` on the barrel is the closest to its budget. In the profiled runs
+`draw_edges` (`sf-scene/src/scene.rs`) was its largest and most variable part
+(1.07 s and 4.54 s on two identical meshes): it builds a `Vec` of `Vec`s per face
+and deduplicates through a `HashSet` of 2 M+ keys; push `(lo, hi)` pairs into one
+vector, then sort and dedup. Next are `resolve_faces` (0.6 s) and, for solids,
+the loop that collects node positions for every element before looking at its
+shape.
 
 ### Peak memory (missed)
 

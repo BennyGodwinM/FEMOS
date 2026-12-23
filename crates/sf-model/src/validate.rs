@@ -2,7 +2,7 @@
 
 use crate::coords::{CoordError, Frames};
 use crate::edit::Grid;
-use crate::topology::{line_ends, measure_and_centroid, Shape};
+use crate::topology::{line_ends, measure_of_corners, Shape};
 use crate::types::*;
 use crate::vec3::{norm, sub};
 use std::collections::{BTreeMap, BTreeSet};
@@ -202,14 +202,39 @@ impl Check<'_> {
             if !count_ok {
                 self.error(E, id, format!("{} has {count} nodes", e.kind.name()));
             }
-            let missing: BTreeSet<Id> = e.nodes.iter().copied().filter(|n| !model.nodes.contains_key(n)).collect();
+            // Corner positions are looked up once, here, and reused for the
+            // size check. A node with a position exists, so only the others
+            // need a second look. Nothing is allocated unless one is missing.
+            let shape = e.kind.shape();
+            let wanted = if matches!(shape, Shape::Surface | Shape::Solid) { e.kind.corner_count() } else { 0 };
+            let mut corners = [[0.0; 3]; 8];
+            let mut placed = 0;
+            let mut missing = Vec::new();
+            for (i, &n) in e.nodes.iter().enumerate() {
+                if i < wanted {
+                    if let Some(&p) = self.positions.get(&n) {
+                        if let Some(slot) = corners.get_mut(i) {
+                            *slot = p;
+                            placed += 1;
+                        }
+                        continue;
+                    }
+                }
+                if !model.nodes.contains_key(&n) {
+                    missing.push(n);
+                }
+            }
+            missing.sort_unstable();
+            missing.dedup();
             for &n in &missing {
                 self.node_ref(E, id, n, "element");
             }
             self.element_extra(id, e);
             self.element_property(id, e);
             if count_ok && missing.is_empty() {
-                self.element_size(id, e);
+                // Short of a corner position, there is no size to check.
+                let corners = corners.get(..wanted).filter(|_| placed == wanted);
+                self.element_size(id, e, corners);
             }
         }
     }
@@ -273,7 +298,8 @@ impl Check<'_> {
         }
     }
 
-    fn element_size(&mut self, id: Id, e: &Element) {
+    /// `corners` holds the corner positions of a shell or solid, if all are known.
+    fn element_size(&mut self, id: Id, e: &Element, corners: Option<&[V3]>) {
         let tol = self.options.degenerate_tol;
         let shape = e.kind.shape();
         // Springs and bushes may join coincident nodes.
@@ -284,18 +310,17 @@ impl Check<'_> {
                 }
             }
         } else if matches!(shape, Shape::Surface | Shape::Solid) {
-            let Some((measure, _)) = measure_and_centroid(e, &self.positions) else {
+            let Some(corners) = corners else {
+                return;
+            };
+            let Some((measure, _)) = measure_of_corners(shape, corners) else {
                 return;
             };
             let size = e
                 .kind
                 .edges()
                 .iter()
-                .filter_map(|&[i, j]| {
-                    let a = self.positions.get(e.nodes.get(i)?)?;
-                    let b = self.positions.get(e.nodes.get(j)?)?;
-                    Some(norm(sub(*b, *a)))
-                })
+                .filter_map(|&[i, j]| Some(norm(sub(*corners.get(j)?, *corners.get(i)?))))
                 .fold(0.0, f64::max);
             let (power, what) = if shape == Shape::Surface { (2, "area") } else { (3, "volume") };
             if measure.abs() <= tol * size.powi(power) {
@@ -392,7 +417,14 @@ impl Check<'_> {
         let model = self.model;
         for (&id, m) in &model.materials {
             if let MaterialData::Isotropic { e, g, nu, .. } = m.data {
-                if [e, g, nu].iter().flatten().count() < 2 {
+                if [e, g, nu].iter().flatten().count() >= 2 {
+                    continue;
+                }
+                // E alone is enough for rods and bars, and Nastran accepts it.
+                if e.is_some() {
+                    let message = "only E is given; shell and solid elements need at least two of E, G and nu";
+                    self.warning(EntityKind::Material, id, message);
+                } else {
                     self.error(EntityKind::Material, id, "needs at least two of E, G and nu");
                 }
             }
@@ -532,9 +564,8 @@ mod tests {
         assert_eq!(validate(&block([2, 2, 2], [1.0; 3])), vec![]);
     }
 
-    #[test]
-    fn broken_references_and_values_are_found() {
-        use EntityKind as K;
+    /// A model with one of nearly every fault.
+    fn broken_model() -> Model {
         let mut m = block([1, 1, 1], [1.0; 3]);
         m.nodes.insert(20, Node { id: 20, cs: 7, ..Node::default() });
         m.nodes.insert(21, Node { id: 21, ..Node::default() });
@@ -595,6 +626,13 @@ mod tests {
                 extra_lines: Vec::new(),
             },
         );
+        m
+    }
+
+    #[test]
+    fn broken_references_and_values_are_found() {
+        use EntityKind as K;
+        let m = broken_model();
         let i = validate_with(&m, &ValidateOptions { coincident_tol: Some(1e-6), ..Default::default() });
         for (kind, id, text) in [
             (K::Node, 20, "coordinate system 7 does not exist"),
@@ -625,6 +663,85 @@ mod tests {
             assert!(has(&i, kind, id, text), "missing {kind:?} {id} {text}: {i:#?}");
         }
         assert!(!validate(&m).iter().any(|i| i.message.contains("coincides")));
+    }
+
+    #[test]
+    fn findings_and_their_order_are_unchanged() {
+        let expected = "\
+Error|node 20|position coordinate system 7 does not exist
+Warning|node 21|coincides with node 1
+Warning|node 22|coincides with node 1
+Error|element 2|Quad4 has 3 nodes
+Error|element 2|Quad4 has no property
+Error|element 3|element refers to node 99, which does not exist
+Error|element 3|Rod has no property
+Error|element 4|property 1 is the wrong type for a Rod
+Error|element 4|has zero length
+Error|element 5|property 44 does not exist
+Error|element 5|has zero area
+Warning|element 6|is inside out (negative volume); check its node order
+Error|element 10|has zero volume
+Error|element 11|element refers to node 97, which does not exist
+Error|element 11|element refers to node 98, which does not exist
+Error|element 12|Tetra4 has 3 nodes
+Error|element 13|element refers to node 96, which does not exist
+Warning|element 14|is inside out (negative volume); check its node order
+Error|element 15|property 1 is the wrong type for a Quad4
+Error|element 16|property 1 is the wrong type for a Tria3
+Error|property 2|material 8 does not exist
+Error|property 2|thickness is not positive
+Warning|material 1|only E is given; shell and solid elements need at least two of E, G and nu
+Error|load set 1|force refers to node 50, which does not exist
+Error|load set 1|force coordinate system 9 does not exist
+Error|load set 1|pressure refers to element 77, which does not exist
+Error|load set 1|pressure on solid element 1 does not name a face
+Error|load combination 2|load set 5 does not exist
+Error|constraint set 1|constraint refers to node 51, which does not exist
+Error|constraint set 1|equation refers to node 52, which does not exist
+Error|group 1|group refers to node 53, which does not exist
+Error|group 1|element 54 does not exist
+Error|analysis 1|subcase 3: load set 60 does not exist
+Error|analysis 1|subcase 3: constraint set 61 does not exist";
+        assert_eq!(snapshot().join("\n"), expected);
+    }
+
+    #[test]
+    fn an_isotropic_material_needs_two_constants_unless_only_e_is_given() {
+        let case = |e, g, nu| {
+            let mut m = block([1, 1, 1], [1.0; 3]);
+            if let Some(MaterialData::Isotropic { e: a, g: b, nu: c, .. }) =
+                m.materials.get_mut(&1).map(|m| &mut m.data)
+            {
+                (*a, *b, *c) = (e, g, nu);
+            }
+            validate(&m).first().map(|i| i.severity)
+        };
+        assert_eq!(case(Some(1.0), None, None), Some(Severity::Warning));
+        assert_eq!(case(None, Some(1.0), None), Some(Severity::Error));
+        assert_eq!(case(None, None, Some(0.3)), Some(Severity::Error));
+        assert_eq!(case(None, None, None), Some(Severity::Error));
+        assert_eq!(case(Some(1.0), None, Some(0.3)), None);
+    }
+
+    /// Every finding, in order, for the broken model plus awkward elements.
+    fn snapshot() -> Vec<String> {
+        let mut m = broken_model();
+        let mut extra = |id, kind, nodes: &[Id]| {
+            let mut e = element(id, kind, nodes);
+            e.pid = 1;
+            m.elements.insert(id, e);
+        };
+        // Flat solid, missing and repeated missing nodes, short and long node lists.
+        extra(10, ElementKind::Hexa8, &[1, 2, 4, 3, 1, 2, 4, 3]);
+        extra(11, ElementKind::Hexa8, &[1, 2, 4, 3, 98, 97, 98, 7]);
+        extra(12, ElementKind::Tetra4, &[1, 2, 3]);
+        extra(13, ElementKind::Tetra10, &[1, 2, 3, 5, 1, 1, 1, 1, 1, 96]);
+        extra(14, ElementKind::Penta6, &[5, 6, 7, 1, 2, 3]);
+        extra(15, ElementKind::Quad4, &[1, 2, 4, 20]);
+        extra(16, ElementKind::Tria3, &[20, 1, 2]);
+        let options = ValidateOptions { coincident_tol: Some(1e-6), ..Default::default() };
+        let found = validate_with(&m, &options);
+        found.iter().map(|i| format!("{:?}|{}|{}", i.severity, i.entity, i.message)).collect()
     }
 
     #[test]

@@ -3,7 +3,9 @@
 use crate::mem;
 use glam::Vec2;
 use serde_json::{json, Value};
-use sf_scene::{build_annotations, build_scene, AnnotationOptions, Camera, PickMode, PickWhat, Picker, Rect, SceneOptions};
+use sf_scene::{
+    build_annotations, build_scene, AnnotationOptions, Camera, PickIndex, PickMode, PickWhat, Picker, Rect, SceneOptions,
+};
 use std::hint::black_box;
 use std::path::Path;
 use std::time::Instant;
@@ -104,6 +106,9 @@ pub fn run(path: &Path, json_path: Option<&Path>, picks: usize) -> Result<(), St
     let mut camera = Camera::default();
     camera.fit(scene.bounds.ok_or("the scene is empty")?, VIEWPORT.x / VIEWPORT.y);
     let picker = Picker::new(&scene, &camera, VIEWPORT);
+    // Built once per scene and kept by the caller.
+    let index = PickIndex::new();
+    stages.time("build pick index", || index.prepare(&scene));
     let mut rng = Rng(0x9E37_79B9_7F4A_7C15);
     // Screen points over the middle of the view, where the model is.
     let mut point = || Vec2::new(0.2 + 0.6 * rng.unit(), 0.2 + 0.6 * rng.unit()) * VIEWPORT;
@@ -114,10 +119,10 @@ pub fn run(path: &Path, json_path: Option<&Path>, picks: usize) -> Result<(), St
         let at = point();
         let t = Instant::now();
         if i % 2 == 0 {
-            node_hits += usize::from(black_box(picker.pick_node(at, TOLERANCE)).is_some());
+            node_hits += usize::from(black_box(index.pick_node(&picker, at, TOLERANCE)).is_some());
             node_times.push(t.elapsed().as_secs_f64());
         } else {
-            element_hits += usize::from(black_box(picker.pick_element(at, TOLERANCE)).is_some());
+            element_hits += usize::from(black_box(index.pick_element(&picker, at, TOLERANCE)).is_some());
             element_times.push(t.elapsed().as_secs_f64());
         }
     }
@@ -125,6 +130,23 @@ pub fn run(path: &Path, json_path: Option<&Path>, picks: usize) -> Result<(), St
     let (node_pick, element_pick) = (percentiles(node_times), percentiles(element_times));
     println!("  node pick {node_pick} ({node_hits} hits)");
     println!("  element pick {element_pick} ({element_hits} hits)");
+
+    // The same picks without the index, as a caller that keeps none would get.
+    let (mut node_scan, mut element_scan) = (Vec::new(), Vec::new());
+    for i in 0..picks.min(100) {
+        let at = point();
+        let t = Instant::now();
+        if i % 2 == 0 {
+            black_box(picker.pick_node(at, TOLERANCE));
+            node_scan.push(t.elapsed().as_secs_f64());
+        } else {
+            black_box(picker.pick_element(at, TOLERANCE));
+            element_scan.push(t.elapsed().as_secs_f64());
+        }
+    }
+    let (node_scan, element_scan) = (percentiles(node_scan), percentiles(element_scan));
+    println!("  unindexed node pick {node_scan}");
+    println!("  unindexed element pick {element_scan}");
 
     let rect = Rect::from_corners(VIEWPORT * 0.375, VIEWPORT * 0.625);
     let boxed = stages.time("box pick (visible only)", || {
@@ -157,6 +179,8 @@ pub fn run(path: &Path, json_path: Option<&Path>, picks: usize) -> Result<(), St
         "available_memory_mb": mem::physical().map(|(_, free)| free as f64 / MB),
         "node_pick": node_pick,
         "element_pick": element_pick,
+        "unindexed_node_pick": node_scan,
+        "unindexed_element_pick": element_scan,
         "stages": stages.0.iter().map(|s| json!({
             "stage": s.name,
             "seconds": s.seconds,
