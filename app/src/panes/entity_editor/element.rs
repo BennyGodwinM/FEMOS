@@ -58,7 +58,12 @@ pub fn properties_for(m: &Model, kind: ElementKind) -> Vec<(u32, String)> {
     m.properties
         .values()
         .filter(|p| accepts(kind, &p.data))
-        .map(|p| (p.id, p.title.clone()))
+        .map(|p| {
+            (
+                p.id,
+                crate::entity::shown_title(m, crate::entity::Kind::Property, p.id),
+            )
+        })
         .collect()
 }
 
@@ -231,7 +236,7 @@ fn extra(
             number(ui, "Mid-surface offset", z_offset);
             row(ui, "Corner values", |ui| {
                 let mut given = corner_thickness.is_some();
-                if ui.checkbox(&mut given, "override the property").changed() {
+                if crate::theme::checkbox(ui, &mut given, "override the property").changed() {
                     *corner_thickness = given.then_some([0.0; 4]);
                 }
             });

@@ -43,7 +43,7 @@ count is now 12.
 | 3. Geometry and auto-meshing with Gmsh | partial: 2D geometry, simple solids, Gmsh (default) and built-in meshing done; general solid modelling not built |
 | 4. CAD import (STEP/IGES) through Gmsh's OpenCASCADE kernel | done through Gmsh (STEP, IGES, BREP); a built-in STEP reader as well; limits in `docs/GEOMETRY.md` |
 | 5. More analyses: buckling, nonlinear static, heat transfer, frequency and transient response, per solver capability | done for what MYSTRAN and CalculiX can do (`docs/SOLVERS.md`, "Analysis types"); not available: direct frequency response, response spectrum, complex modes, contact |
-| 6. More solvers: NASTRAN-95 (built from NASA source), then Code_Aster, OpenRadioss, Elmer | partial: NASTRAN-95 translator and build script written, no executable (owner decision open); the other three not started |
+| 6. More solvers: NASTRAN-95 (built from NASA source), then Code_Aster, OpenRadioss, Elmer | partial: NASTRAN-95 built from NASA source and run (docs/SOLVERS.md); the other three not started |
 | 7. User guide with theory, installer, GitHub repo, first release | partial: repository, CI and guide published; installer and release workflow written (`docs/RELEASING.md`), no release made |
 
 ## Stage 1 packages
@@ -229,7 +229,7 @@ Limits to keep honest:
   general MAT9, tapered unknown-shape PBEAML. Contract has no place for CBUSH
   CID, PSOLID IN/ISOP, or a second SectionShape for tapered beams.
 - MYSTRAN 19 cannot run CBEAM or CTRIA6 and rejects grounded springs (writer
-  warns). NASTRAN-95 flavour is untested; its solids and rigid elements are
+  warns). The importer's NASTRAN-95 flavour is untested (the solver path, `sf-n95`, is not); its solids and rigid elements are
   not translated yet.
 
 ## Owner requirement: enterprise grade (2026-12-22)

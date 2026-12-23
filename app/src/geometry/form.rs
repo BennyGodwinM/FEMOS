@@ -6,6 +6,7 @@ use crate::commands::Command;
 use crate::meshing::{form::picked, select};
 use crate::panes::entity_editor::{category, fields};
 use crate::state::AppState;
+use crate::theme::space;
 use eframe::egui;
 use sf_automesh::{LineElement, Method};
 use sf_model::sf_geom::transform::Transform;
@@ -361,7 +362,7 @@ fn choose<T: Copy + PartialEq>(
 
 fn tick(ui: &mut egui::Ui, label: &str, v: &mut bool) {
     fields::row(ui, label, |ui| {
-        let r = ui.checkbox(v, "");
+        let r = crate::theme::checkbox(ui, v, "");
         let on = *v;
         r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, label));
     });
@@ -435,7 +436,12 @@ fn rows(
         .model
         .coord_systems
         .values()
-        .map(|c| (c.id, c.title.clone()))
+        .map(|c| {
+            (
+                c.id,
+                crate::entity::shown_title(&s.doc.model, crate::entity::Kind::CoordSys, c.id),
+            )
+        })
         .collect();
     let mut go = false;
     let ok = |ui: &mut egui::Ui, text: &str| fields::button(ui, "", text);
@@ -666,7 +672,16 @@ fn rows(
                 .model
                 .load_sets
                 .values()
-                .map(|l| (l.id, l.title.clone()))
+                .map(|l| {
+                    (
+                        l.id,
+                        crate::entity::shown_title(
+                            &s.doc.model,
+                            crate::entity::Kind::LoadSet,
+                            l.id,
+                        ),
+                    )
+                })
                 .collect();
             fields::row(ui, "Load set", |ui| {
                 fields::id_picker(ui, "geo-load-set", &mut f.set, &sets, "New set")
@@ -696,7 +711,16 @@ fn rows(
                 .model
                 .constraint_sets
                 .values()
-                .map(|l| (l.id, l.title.clone()))
+                .map(|l| {
+                    (
+                        l.id,
+                        crate::entity::shown_title(
+                            &s.doc.model,
+                            crate::entity::Kind::ConstraintSet,
+                            l.id,
+                        ),
+                    )
+                })
                 .collect();
             fields::row(ui, "Constraint set", |ui| {
                 fields::id_picker(ui, "geo-spc-set", &mut f.set, &sets, "New set")
@@ -839,7 +863,12 @@ fn solid_property_row(ui: &mut egui::Ui, s: &mut AppState) {
         .properties
         .values()
         .filter(|p| matches!(p.data, sf_model::PropertyData::Solid { .. }))
-        .map(|p| (p.id, p.title.clone()))
+        .map(|p| {
+            (
+                p.id,
+                crate::entity::shown_title(&s.doc.model, crate::entity::Kind::Property, p.id),
+            )
+        })
         .collect();
     let pid = &mut s.settings.geometry.tet.pid;
     fields::row(ui, "Property", |ui| {
@@ -853,7 +882,12 @@ fn property_row(ui: &mut egui::Ui, s: &mut AppState) {
         .model
         .properties
         .values()
-        .map(|p| (p.id, p.title.clone()))
+        .map(|p| {
+            (
+                p.id,
+                crate::entity::shown_title(&s.doc.model, crate::entity::Kind::Property, p.id),
+            )
+        })
         .collect();
     let pid = &mut s.settings.geometry.mesh.pid;
     fields::row(ui, "Property", |ui| {
@@ -1046,7 +1080,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState, kind: FormKind) -> Vec<Command>
         }
         if let Some(why) = &s.geometry.message {
             let error = crate::theme::rgb(crate::icons::palette(ui.ctx()).error);
-            ui.add_space(4.0);
+            ui.add_space(space::XS);
             ui.add(egui::Label::new(egui::RichText::new(why).color(error)).wrap());
         }
     });

@@ -194,7 +194,7 @@ pub fn show(ui: &mut egui::Ui, x: &mut Material) {
             category(ui, "Plasticity (isotropic hardening)");
             row(ui, "Plastic", |ui| {
                 let mut has = !x.plastic.is_empty();
-                if ui.checkbox(&mut has, "Has a yield curve").changed() {
+                if crate::theme::checkbox(ui, &mut has, "Has a yield curve").changed() {
                     x.plastic = if has { vec![[0.0, 0.0]] } else { Vec::new() };
                 }
             });
@@ -202,7 +202,7 @@ pub fn show(ui: &mut egui::Ui, x: &mut Material) {
         category(ui, "Thermal");
         row(ui, "Heat transfer", |ui| {
             let mut has = x.thermal.is_some();
-            if ui.checkbox(&mut has, "Has thermal constants").changed() {
+            if crate::theme::checkbox(ui, &mut has, "Has thermal constants").changed() {
                 x.thermal = has.then(Thermal::default);
             }
         });

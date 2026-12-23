@@ -241,7 +241,7 @@ pub fn command(s: &mut AppState, action: Action) {
             Err(e) => s.log.error(e),
         },
         Action::RunChosen => {
-            let mut dialog = rfd::FileDialog::new()
+            let mut dialog = crate::filedialog::FileDialog::new()
                 .add_filter("Script", &[EXTENSION])
                 .add_filter("All files", &["*"]);
             if let Some(dir) = s.settings.script.scripts_dir() {

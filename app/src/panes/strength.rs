@@ -8,6 +8,8 @@ use crate::checks::{
 };
 use crate::entity::{EntityRef, Kind};
 use crate::state::AppState;
+use crate::theme::space;
+use crate::theme::stroke;
 use crate::theme::{rgb, Palette};
 use eframe::egui::{self, RichText};
 use egui_extras::{Column, TableBuilder};
@@ -274,10 +276,11 @@ pub fn poll(s: &mut AppState, ctx: &egui::Context) {
         }
         Err(mpsc::TryRecvError::Empty) => {
             let progress = job.progress.clone();
-            egui::Modal::new(egui::Id::unique("strength-job")).show(ctx, |ui| {
+            crate::theme::modal(ctx, egui::Id::unique("strength-job")).show(ctx, |ui| {
                 ui.label("Running strength checks");
                 ui.add(
                     egui::ProgressBar::new(progress.fraction())
+                        .fill(ui.visuals().selection.stroke.color)
                         .desired_width(260.0)
                         .show_percentage(),
                 );
@@ -360,7 +363,7 @@ pub fn export_report(s: &AppState, path: &Path) -> Result<(), String> {
 }
 
 fn export_dialog(s: &mut AppState) {
-    let dialog = rfd::FileDialog::new()
+    let dialog = crate::filedialog::FileDialog::new()
         .add_filter("HTML report", &["html"])
         .set_file_name("strength-report.html");
     let Some(path) = dialog.save_file() else {
@@ -460,8 +463,12 @@ fn margin(m: f64) -> String {
 pub fn show(ui: &mut egui::Ui, s: &mut AppState) {
     let palette = s.palette();
     ui.horizontal(|ui| {
-        ui.selectable_value(&mut s.strength.tab, Tab::Checks, "Checks");
-        ui.selectable_value(&mut s.strength.tab, Tab::Calculators, "Calculators");
+        let tabs = [(Tab::Checks, "Checks"), (Tab::Calculators, "Calculators")];
+        crate::theme::tabs(
+            ui,
+            &mut s.strength.tab,
+            tabs.map(|(t, l)| (t, l.to_string())),
+        );
     });
     ui.separator();
     match s.strength.tab {
@@ -511,7 +518,7 @@ fn checks_tab(ui: &mut egui::Ui, s: &mut AppState, p: &Palette) {
         }
     });
     if s.doc.checks.is_empty() {
-        ui.add_space(8.0);
+        ui.add_space(space::M);
         ui.label("No strength checks yet. Add one, enter its allowables and factors, and run it on the results.");
         return;
     }
@@ -713,7 +720,8 @@ fn band(ui: &mut egui::Ui, p: &Palette, title: &str) {
         egui::vec2(ui.available_width(), height),
         egui::Sense::hover(),
     );
-    ui.painter().rect_filled(rect, 0.0, rgb(p.category));
+    ui.painter()
+        .rect_filled(rect, crate::theme::tokens::SQUARE, rgb(p.category));
     let font = egui::TextStyle::Body.resolve(ui.style());
     ui.painter().text(
         egui::pos2(rect.left() + 8.0, rect.center().y),
@@ -736,7 +744,7 @@ fn row(ui: &mut egui::Ui, p: &Palette, width: f32, label: &str, add: impl FnOnce
             egui::Layout::left_to_right(egui::Align::Center),
             |ui| {
                 ui.set_min_width(lw);
-                ui.add_space(8.0);
+                ui.add_space(space::M);
                 ui.add(egui::Label::new(label).truncate())
                     .on_hover_text(label);
             },
@@ -746,7 +754,7 @@ fn row(ui: &mut egui::Ui, p: &Palette, width: f32, label: &str, add: impl FnOnce
     ui.painter().hline(
         done.response.rect.x_range(),
         done.response.rect.bottom(),
-        egui::Stroke::new(1.0, rgb(p.gridline)),
+        egui::Stroke::new(stroke::THIN, rgb(p.gridline)),
     );
 }
 
@@ -786,7 +794,7 @@ fn field_rows(
             }
             FieldKind::Flag => {
                 let mut on = current == "yes";
-                if ui.checkbox(&mut on, "").changed() {
+                if crate::theme::checkbox(ui, &mut on, "").changed() {
                     changes.push((f.key.clone(), if on { "yes" } else { "no" }.to_string()));
                 }
             }
@@ -877,11 +885,19 @@ fn editor(ui: &mut egui::Ui, s: &mut AppState, p: &Palette, id: u32) {
     match &def.selection {
         Selection::Group(g) => row(ui, p, width, "Group", |ui| {
             let title = |g: u32| {
-                s.doc
-                    .model
-                    .groups
-                    .get(&g)
-                    .map_or_else(|| format!("{g} (missing)"), |x| format!("{g} {}", x.title))
+                s.doc.model.groups.get(&g).map_or_else(
+                    || format!("{g} (missing)"),
+                    |x| {
+                        format!(
+                            "{g} {}",
+                            crate::entity::shown_title(
+                                &s.doc.model,
+                                crate::entity::Kind::Group,
+                                x.id
+                            )
+                        )
+                    },
+                )
             };
             let mut chosen = *g;
             egui::ComboBox::from_id_salt("group")
@@ -961,7 +977,7 @@ fn editor(ui: &mut egui::Ui, s: &mut AppState, p: &Palette, id: u32) {
         .iter()
         .zip(1u32..)
         .filter(|(r, _)| !checks::is_derived(r))
-        .map(|(r, n)| (n, r.title.clone()))
+        .map(|(r, n)| (n, crate::entity::set_name(r).to_string()))
         .collect();
     row(ui, p, width, "Output sets", |ui| {
         let label = if def.sets.is_empty() {
@@ -989,7 +1005,7 @@ fn editor(ui: &mut egui::Ui, s: &mut AppState, p: &Palette, id: u32) {
                 }
                 for (n, title) in &sets {
                     let mut on = chosen.contains(n);
-                    if ui.checkbox(&mut on, format!("{n} {title}")).changed() {
+                    if crate::theme::checkbox(ui, &mut on, format!("{n} {title}")).changed() {
                         if on {
                             chosen.push(*n);
                             chosen.sort_unstable();
@@ -1040,7 +1056,7 @@ fn working(ui: &mut egui::Ui, s: &mut AppState, p: &Palette, id: u32) {
     let Some(Run { answer: Ok(r), .. }) = s.strength.runs.get(&id) else {
         return;
     };
-    ui.add_space(6.0);
+    ui.add_space(space::S);
     let critical = r.critical().map(|c| c.id);
     let word = r.entity_word();
     let mut wanted = None;
@@ -1130,7 +1146,7 @@ fn calculators_tab(ui: &mut egui::Ui, s: &mut AppState, p: &Palette) {
                     if let Some(k) = out.stiffness {
                         write_back(ui, s, p, width, k);
                     }
-                    ui.add_space(8.0);
+                    ui.add_space(space::M);
                 }
                 Some(Err(e)) => note(ui, p.error, e),
                 None => {}
@@ -1158,7 +1174,16 @@ fn write_back(ui: &mut egui::Ui, s: &mut AppState, p: &Palette, width: f32, k: f
                 PropertyData::Spring { .. } | PropertyData::Bush { .. }
             )
         })
-        .map(|x| (x.id, format!("{} {}", x.id, x.title)))
+        .map(|x| {
+            (
+                x.id,
+                format!(
+                    "{} {}",
+                    x.id,
+                    crate::entity::shown_title(&s.doc.model, crate::entity::Kind::Property, x.id)
+                ),
+            )
+        })
         .collect();
     if properties.is_empty() {
         note(

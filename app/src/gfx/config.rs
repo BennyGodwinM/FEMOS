@@ -2,6 +2,7 @@
 //! All fields have serde defaults, so older settings files load unchanged.
 
 use crate::settings::Graphics;
+use crate::theme::tokens::data;
 use crate::theme::ThemeChoice;
 use serde::{Deserialize, Serialize};
 use sf_scene::{ColorMap, StandardView};
@@ -378,12 +379,12 @@ pub struct Elements {
 impl Default for Extra {
     fn default() -> Self {
         Extra {
-            edge: [8, 14, 24],
-            highlight: [255, 222, 40],
-            label: [236, 238, 242],
-            undeformed: [80, 88, 104],
-            element_label: [255, 232, 140],
-            label_halo: [0, 0, 0],
+            edge: data::dark::EDGE,
+            highlight: data::dark::HIGHLIGHT,
+            label: data::dark::LABEL,
+            undeformed: data::dark::UNDEFORMED,
+            element_label: data::dark::ELEMENT_LABEL,
+            label_halo: data::dark::LABEL_HALO,
         }
     }
 }
@@ -391,14 +392,14 @@ impl Default for Extra {
 impl Default for Elements {
     fn default() -> Self {
         Elements {
-            node: [40, 46, 58],
-            line_element: [176, 116, 0],
-            shell_element: [104, 168, 224],
-            solid_element: [124, 188, 146],
-            connection: [168, 52, 168],
-            mass: [206, 92, 40],
-            load: [206, 34, 44],
-            constraint: [0, 128, 156],
+            node: data::light::NODE,
+            line_element: data::light::LINE_ELEMENT,
+            shell_element: data::light::SHELL_ELEMENT,
+            solid_element: data::light::SOLID_ELEMENT,
+            connection: data::light::CONNECTION,
+            mass: data::light::MASS,
+            load: data::light::LOAD,
+            constraint: data::light::CONSTRAINT,
         }
     }
 }
@@ -530,17 +531,8 @@ impl Default for ViewConfig {
         ViewConfig {
             display_mode: DisplayMode::ShadedEdges,
             color_by: ColorBy::Type,
-            palette: vec![
-                [86, 156, 214],
-                [220, 160, 70],
-                [110, 190, 120],
-                [200, 100, 110],
-                [160, 130, 210],
-                [80, 190, 190],
-                [190, 190, 90],
-                [210, 130, 180],
-            ],
-            single_color: [150, 165, 185],
+            palette: data::CATEGORIES.to_vec(),
+            single_color: data::SINGLE,
             default_view: View::Isometric,
             perspective: false,
             fov_deg: 30.0,
@@ -590,7 +582,7 @@ impl Default for ViewConfig {
             contour_split: SplitChoice::Breaks,
             contour_corners: false,
             contour_common_axes: true,
-            no_data: [128, 128, 128],
+            no_data: data::GREY,
             legend_width: 18.0,
             legend_height: 0.6,
             deform_fraction: 0.05,
@@ -599,11 +591,11 @@ impl Default for ViewConfig {
             labels_visible_only: true,
             label_size: 11.0,
             axes_size: 34.0,
-            axis_colors: [[230, 70, 70], [60, 190, 90], [76, 140, 255]],
-            moment_color: [255, 170, 40],
-            pressure_color: [205, 90, 240],
-            gravity_color: [90, 190, 235],
-            interp_color: [60, 200, 100],
+            axis_colors: data::AXES,
+            moment_color: data::MOMENT,
+            pressure_color: data::PRESSURE,
+            gravity_color: data::GRAVITY,
+            interp_color: data::INTERP,
             show_points: true,
             show_curves: true,
             show_surfaces: true,
@@ -615,12 +607,12 @@ impl Default for ViewConfig {
             mouse: Mouse::default(),
             dark: Extra::default(),
             light: Extra {
-                edge: [28, 36, 52],
-                highlight: [255, 122, 0],
-                label: [20, 24, 32],
-                undeformed: [150, 158, 172],
-                element_label: [10, 34, 96],
-                label_halo: [255, 255, 255],
+                edge: data::light::EDGE,
+                highlight: data::light::HIGHLIGHT,
+                label: data::light::LABEL,
+                undeformed: data::light::UNDEFORMED,
+                element_label: data::light::ELEMENT_LABEL,
+                label_halo: data::light::LABEL_HALO,
             },
             light_elements: Elements::default(),
         }

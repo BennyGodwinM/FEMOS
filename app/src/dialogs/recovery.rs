@@ -3,6 +3,7 @@
 use crate::commands::{self, Command};
 use crate::safeio::SafetySettings;
 use crate::state::AppState;
+use crate::theme::space;
 use eframe::egui;
 
 pub fn show(ctx: &egui::Context, s: &mut AppState) {
@@ -23,7 +24,7 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
         Close,
     }
     let mut answer = None;
-    let modal = egui::Modal::new(egui::Id::unique("recovery")).show(ctx, |ui| {
+    let modal = crate::theme::modal(ctx, egui::Id::unique("recovery")).show(ctx, |ui| {
         ui.set_width(620.0);
         ui.heading("Recover unsaved work");
         ui.label("Stressfield did not close normally. These copies of unsaved work were kept.");
@@ -100,7 +101,7 @@ pub fn preferences(ui: &mut egui::Ui, d: &mut SafetySettings) {
             let size = egui::vec2(420.0, ui.spacing().interact_size.y);
             ui.add_sized(size, egui::TextEdit::singleline(value).hint_text(hint));
             if ui.button("Browse...").clicked() {
-                if let Some(p) = rfd::FileDialog::new().pick_folder() {
+                if let Some(p) = crate::filedialog::FileDialog::new().pick_folder() {
                     *value = p.display().to_string();
                 }
             }
@@ -109,10 +110,10 @@ pub fn preferences(ui: &mut egui::Ui, d: &mut SafetySettings) {
     let defaults = SafetySettings::default();
     egui::Grid::new("safety")
         .num_columns(2)
-        .spacing([12.0, 6.0])
+        .spacing([space::L, 6.0])
         .show(ui, |ui| {
             ui.label("Autosave");
-            ui.checkbox(&mut d.autosave, "Keep a recovery copy of unsaved work");
+            crate::theme::checkbox(ui, &mut d.autosave, "Keep a recovery copy of unsaved work");
             ui.end_row();
             ui.label("Autosave interval");
             ui.add_enabled(
@@ -152,7 +153,8 @@ pub fn preferences(ui: &mut egui::Ui, d: &mut SafetySettings) {
             ui.add(egui::DragValue::new(&mut d.crash_log_lines).range(0..=5000));
             ui.end_row();
             ui.label("Deck includes");
-            ui.checkbox(
+            crate::theme::checkbox(
+                ui,
                 &mut d.allow_outside_includes,
                 "Allow includes outside the deck's folder tree",
             );
@@ -160,7 +162,7 @@ pub fn preferences(ui: &mut egui::Ui, d: &mut SafetySettings) {
         });
     ui.weak("Includes outside the folder can name network shares, which makes Windows sign in to that server.");
     ui.weak("A changed recovery folder is used from the next start.");
-    ui.add_space(6.0);
+    ui.add_space(space::S);
     if ui.button("Restore defaults").clicked() {
         *d = company;
     }

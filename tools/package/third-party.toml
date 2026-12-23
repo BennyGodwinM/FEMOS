@@ -301,12 +301,43 @@ url = "https://gmsh.info/"
 id = "nastran95"
 name = "NASA NASTRAN-95"
 group = "bundled"
-status = "pending"
-note = "Pending build: NASA publishes no Windows binary. See docs/NASTRAN95-BUILD.md."
-version = ""
+# Built from NASA's source on the packaging machine: NASA publishes no Windows
+# binary. Left out, as not yet built, where the build has not been run.
+status = "built"
+build = "tools/build-nastran95.ps1"
+version = "1995 (commit 65e29e9)"
 licence = "NASA-1.3"
 dir = "nastran95"
 url = "https://github.com/nasa/NASTRAN-95"
+tree = ["rf", "patches"]
+modified = "Built by the Stressfield project from NASA's source with the changes listed in solvers/nastran95/CHANGES.txt and patches/. The modified source is solvers/nastran95/nastran95-source-modified.zip. Distributed under the NASA Open Source Agreement 1.3, a copy of which is beside it. No endorsement by NASA is implied."
+notice = "This software may be used, reproduced, and provided to others only as permitted under the terms of the agreement under which it was acquired from the U.S. Government. Neither title to, nor ownership of, the software is hereby transferred. This notice shall remain on all copies of the software."
+
+  [[program.source]]
+  file = "NASTRAN-95-master.zip"
+  url = "https://github.com/nasa/NASTRAN-95/archive/65e29e9db7b21a02bb42e723afa74fa7635ed765.zip"
+  size = 90624507
+  sha256 = "3ac2560e376a147c188862ed1550ddc1cda07e09d68e5b7c87556ea653aee20e"
+
+  [[program.file]]
+  path = "nastran95.exe"
+  role = "program"
+
+  [[program.file]]
+  path = "NASA Open Source Agreement-NASTRAN 95.doc"
+  role = "licence"
+
+  [[program.file]]
+  path = "CHANGES.txt"
+  role = "licence"
+
+  [[program.file]]
+  path = "PROVENANCE.txt"
+  role = "data"
+
+  [[program.file]]
+  path = "nastran95-source-modified.zip"
+  role = "source"
 
 [[program]]
 id = "code_aster"

@@ -15,7 +15,7 @@ param(
 )
 . (Join-Path $PSScriptRoot 'common.ps1')
 
-$m = Get-Manifest $Manifest
+$m = Get-Manifest $Manifest $Solvers
 $package = $m['package']
 if (-not $Solvers) { $Solvers = Join-Path $script:RepoRoot 'solvers' }
 if (-not $OutDir) { $OutDir = Join-Path $script:RepoRoot 'dist\package' }

@@ -230,6 +230,8 @@ struct Reader<'a> {
     positions: BTreeMap<Id, V3>,
     recognised: bool,
     buckling: bool,
+    /// How many eigensolutions passed FEER's accuracy test (message 2399).
+    accurate: Option<u32>,
     roots: Vec<Eigenvalue>,
     sets: Vec<(SetKey, Set)>,
     index: HashMap<SetKey, usize>,
@@ -256,6 +258,7 @@ impl<'a> Reader<'a> {
             positions,
             recognised: false,
             buckling: false,
+            accurate: None,
             roots: Vec::new(),
             sets: Vec::new(),
             index: HashMap::new(),
@@ -314,6 +317,11 @@ impl<'a> Reader<'a> {
         let trimmed = line.trim();
         if trimmed.is_empty() {
             return;
+        }
+        if let Some((_, rest)) = trimmed.split_once("ONLY THE FIRST ") {
+            if rest.contains("EIGENSOLUTIONS") {
+                self.accurate = rest.split_whitespace().next().and_then(integer);
+            }
         }
         // The executive control echo tells buckling from normal modes.
         if let Some(rest) = trimmed.strip_prefix("SOL ") {
@@ -874,7 +882,14 @@ impl<'a> Reader<'a> {
             || (!self.roots.is_empty()
                 && self.sets.iter().any(|s| matches!(s.0, SetKey::Static(_))));
         let mut sets = Vec::new();
+        let mut inaccurate = 0;
         for (key, set) in std::mem::take(&mut self.sets) {
+            if let (SetKey::Mode(_, mode), Some(accurate)) = (key, self.accurate) {
+                if mode > accurate {
+                    inaccurate += 1;
+                    continue;
+                }
+            }
             let (subcase, kind, title) = match key {
                 SetKey::Static(subcase) => {
                     (subcase, ResultKind::Static, format!("Subcase {subcase}"))
@@ -925,6 +940,11 @@ impl<'a> Reader<'a> {
                 vectors,
                 provenance: None,
             });
+        }
+        if inaccurate > 0 {
+            self.warnings.push(format!(
+                "{inaccurate} further mode(s) failed FEER's accuracy test (message 2399) and are not shown"
+            ));
         }
         let results = Results { sets };
         (results, self.warnings)

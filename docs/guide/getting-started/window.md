@@ -23,6 +23,9 @@ nav_order: 3
 * **Graphics views**: *Window > New View* opens another
   view of the same model; tile, cascade or tab them from the *Window* menu.
   Each view has its own camera and display settings.
+* **Appearance**: dark (true black), light or as Windows is set; the accent,
+  greys, corner radius and density are under *File > Preferences > Appearance*
+  (see [Preferences](../reference/preferences.md#appearance)).
 * **Status bar**: node and element counts, the active property, load set,
   constraint set, group, output set and vector, and the running job.
 

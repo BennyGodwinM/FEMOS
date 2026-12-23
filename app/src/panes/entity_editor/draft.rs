@@ -8,6 +8,7 @@ use crate::document::Document;
 use crate::entity::{EntityRef, Kind};
 use crate::icons::Icon;
 use crate::model_ops::next_id;
+use crate::theme::space;
 use eframe::egui;
 use sf_model::*;
 
@@ -352,8 +353,8 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Cx<'_>) {
     let mut cancel = false;
     let mut bad = None;
     ui.horizontal(|ui| {
-        ui.add_space(4.0);
-        create = ui.button("Create").clicked();
+        ui.add_space(space::XS);
+        create = crate::theme::primary(ui, "Create").clicked();
         cancel = ui.button("Cancel").clicked();
     });
     egui::ScrollArea::both()
@@ -365,12 +366,22 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Cx<'_>) {
             let load_sets: Vec<(u32, String)> = m
                 .load_sets
                 .values()
-                .map(|s| (s.id, s.title.clone()))
+                .map(|s| {
+                    (
+                        s.id,
+                        crate::entity::shown_title(m, crate::entity::Kind::LoadSet, s.id),
+                    )
+                })
                 .collect();
             let constraint_sets: Vec<(u32, String)> = m
                 .constraint_sets
                 .values()
-                .map(|s| (s.id, s.title.clone()))
+                .map(|s| {
+                    (
+                        s.id,
+                        crate::entity::shown_title(m, crate::entity::Kind::ConstraintSet, s.id),
+                    )
+                })
                 .collect();
             match &mut draft {
                 Draft::Element(e) => {

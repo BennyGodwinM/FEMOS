@@ -2,6 +2,8 @@
 //! forms and the Charting window both use it.
 
 use crate::theme::rgb;
+use crate::theme::stroke;
+use crate::theme::tokens::data;
 use eframe::egui;
 
 pub struct Series {
@@ -10,14 +12,7 @@ pub struct Series {
 }
 
 /// Distinct in both themes.
-const COLOURS: [[u8; 3]; 6] = [
-    [52, 120, 246],
-    [230, 126, 34],
-    [39, 174, 96],
-    [192, 57, 43],
-    [142, 68, 173],
-    [22, 160, 160],
-];
+const COLOURS: [[u8; 3]; 6] = data::SERIES;
 
 /// Round steps (1, 2 or 5 times a power of ten) giving about `about` intervals.
 pub fn ticks(lo: f64, hi: f64, about: usize) -> Vec<f64> {
@@ -62,7 +57,11 @@ pub fn show(ui: &mut egui::Ui, series: &[Series], x_label: &str, y_label: &str, 
     let p = crate::icons::palette(ui.ctx());
     let (rect, response) = ui.allocate_exact_size(size, egui::Sense::hover());
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 3.0, ui.visuals().extreme_bg_color);
+    painter.rect_filled(
+        rect,
+        crate::theme::radii(painter.ctx()).md,
+        ui.visuals().extreme_bg_color,
+    );
     let font = egui::TextStyle::Small.resolve(ui.style());
     let ink = rgb(p.text);
     let (Some(x), Some(y)) = (range(series, 0), range(series, 1)) else {
@@ -87,7 +86,7 @@ pub fn show(ui: &mut egui::Ui, series: &[Series], x_label: &str, y_label: &str, 
             area.bottom() - ((q[1] - y.0) / (y.1 - y.0)) as f32 * area.height(),
         )
     };
-    let grid = egui::Stroke::new(1.0, rgb(p.gridline));
+    let grid = egui::Stroke::new(stroke::THIN, rgb(p.gridline));
     for v in ticks(x.0, x.1, 6) {
         let at = to([v, y.0]).x;
         painter.vline(at, area.y_range(), grid);
@@ -138,7 +137,10 @@ pub fn show(ui: &mut egui::Ui, series: &[Series], x_label: &str, y_label: &str, 
                 painter.circle_filled(at, 2.5, colour);
             }
         }
-        painter.add(egui::Shape::line(line, egui::Stroke::new(1.8, colour)));
+        painter.add(egui::Shape::line(
+            line,
+            egui::Stroke::new(crate::theme::stroke::MEDIUM, colour),
+        ));
         if series.len() > 1 {
             let drawn = painter.text(
                 egui::pos2(legend, rect.top() + 3.0),
@@ -168,7 +170,7 @@ pub fn show(ui: &mut egui::Ui, series: &[Series], x_label: &str, y_label: &str, 
                 ))
             })
             .collect();
-        painter.vline(at.x, area.y_range(), egui::Stroke::new(1.0, ink));
+        painter.vline(at.x, area.y_range(), egui::Stroke::new(stroke::THIN, ink));
         response.on_hover_text_at_pointer(lines.join("\n"));
     }
 }

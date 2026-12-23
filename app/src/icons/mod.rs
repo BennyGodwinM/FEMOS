@@ -189,28 +189,19 @@ pub fn tool_button(
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
     if ui.is_rect_visible(rect) {
         let visuals = ui.visuals();
-        if enabled && (response.hovered() || response.has_focus()) {
-            let w = if response.is_pointer_button_down_on() {
-                visuals.widgets.active
-            } else {
-                visuals.widgets.hovered
-            };
-            ui.painter().rect(
-                rect,
-                2.0,
-                w.weak_bg_fill,
-                w.bg_stroke,
-                egui::StrokeKind::Inside,
-            );
+        let radius = crate::theme::radii(ui.ctx()).md;
+        // Ghost until pointed at; soft accent while its function is on.
+        let fill = if enabled && response.is_pointer_button_down_on() {
+            Some(visuals.widgets.open.bg_fill)
         } else if on {
-            let w = visuals.widgets.active;
-            ui.painter().rect(
-                rect,
-                2.0,
-                w.weak_bg_fill,
-                w.bg_stroke,
-                egui::StrokeKind::Inside,
-            );
+            Some(visuals.selection.bg_fill)
+        } else if enabled && (response.hovered() || response.has_focus()) {
+            Some(visuals.widgets.hovered.weak_bg_fill)
+        } else {
+            None
+        };
+        if let Some(fill) = fill {
+            ui.painter().rect_filled(rect, radius, fill);
         }
         paint(ui.painter(), rect.shrink(3.0), icon, enabled);
     }

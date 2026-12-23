@@ -4,6 +4,7 @@ use super::fields::*;
 use super::Ids;
 use crate::entity::{num, property_type_name};
 use crate::model_ops::PropKind;
+use crate::theme::space;
 use eframe::egui;
 use egui_extras::{Column, TableBuilder};
 use sf_model::{BarSection, Ply, Property, PropertyData, SectionShape};
@@ -27,7 +28,7 @@ fn section(ui: &mut egui::Ui, salt: &str, s: &mut BarSection) {
 fn shape(ui: &mut egui::Ui, s: &mut Option<SectionShape>) {
     row(ui, "Library shape", |ui| {
         let mut has = s.is_some();
-        if ui.checkbox(&mut has, "").changed() {
+        if crate::theme::checkbox(ui, &mut has, "").changed() {
             *s = has.then(|| SectionShape {
                 kind: "BAR".into(),
                 dims: vec![0.0, 0.0],
@@ -59,7 +60,7 @@ fn shape(ui: &mut egui::Ui, s: &mut Option<SectionShape>) {
 fn ply_table(ui: &mut egui::Ui, plies: &mut Vec<Ply>, ids: &Ids) {
     category(ui, "Plies");
     ui.horizontal(|ui| {
-        ui.add_space(4.0);
+        ui.add_space(space::XS);
         let total: f64 = plies.iter().map(|p| p.thickness).sum();
         ui.weak(format!(
             "{} plies, total thickness {}",
@@ -127,7 +128,7 @@ fn ply_table(ui: &mut egui::Ui, plies: &mut Vec<Ply>, ids: &Ids) {
                             value(ui, &mut p.angle, ui.available_width());
                         });
                         r.col(|ui| {
-                            ui.checkbox(&mut p.output, "");
+                            crate::theme::checkbox(ui, &mut p.output, "");
                         });
                         r.col(|ui| {
                             ui.spacing_mut().item_spacing.x = 0.0;
@@ -158,7 +159,7 @@ fn ply_table(ui: &mut egui::Ui, plies: &mut Vec<Ply>, ids: &Ids) {
             });
     });
     ui.horizontal(|ui| {
-        ui.add_space(4.0);
+        ui.add_space(space::XS);
         if ui.button("Add ply").clicked() {
             let next = plies.last().cloned().unwrap_or(Ply {
                 mid: ids.materials.first().map_or(0, |m| m.0),
@@ -260,7 +261,10 @@ pub fn show(ui: &mut egui::Ui, x: &mut Property, ids: &Ids) {
                 row(ui, "Taper", |ui| {
                     let mut tapered = b.is_some();
                     if ui
-                        .checkbox(&mut tapered, "Separate end B section")
+                        .add(crate::theme::Check::new(
+                            &mut tapered,
+                            "Separate end B section",
+                        ))
                         .changed()
                     {
                         *b = tapered.then(|| a.clone());

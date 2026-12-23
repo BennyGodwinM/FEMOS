@@ -1,15 +1,15 @@
 //! NASA NASTRAN-95 (rigid formats 1, 3 and 5). The dialect itself is in
 //! `sf-n95`; this module says how the program is run.
 //!
-//! **The run path is untested.** No NASTRAN-95 executable existed when it was
-//! written: the invocation follows NASA's run script (`bin/nastran`) and main
-//! program (`mds/nastrn.f`) and the build of `docs/NASTRAN95-BUILD.md`. In
-//! particular the deck is named on the command line, which NASA's program does
-//! not read; `tools/build-nastran95.ps1` adds it.
+//! The program is the one `tools/build-nastran95.ps1` builds from NASA's source
+//! (`docs/NASTRAN95-BUILD.md`). The deck is named on the command line (one of
+//! that build's patches), the listing is the console output, the rigid formats
+//! are read from `rf` beside the program and all other files are written to the
+//! job folder.
 
 use std::path::{Path, PathBuf};
 
-use sf_model::{Analysis, AnalysisKind, Dialect, JobStatus, Model, Results};
+use sf_model::{Analysis, Dialect, JobStatus, Model, Results};
 
 use crate::{
     find_executable, AnalysisFamily, Availability, DeckText, Error, Issue, JobSettings,
@@ -71,6 +71,8 @@ static DEF: SolverDef = SolverDef {
         "scr62", "scr63", "scr64", "scr65", "scr66", "scr67", "scr68", "scr69", "scr70", "scr71",
         "scr72", "scr73", "scr74", "scr75", "scr76", "scr77", "scr78", "scr79", "scr80", "scr81",
         "scr82", "scr83", "scr84", "scr85", "scr86", "scr87", "scr88", "scr89", "scr90",
+        // The program opens the file names given as `none` for units it does not use.
+        "none",
     ],
     output_extensions: &["log", "f03", "pun", "nptp", "dic", "plt"],
     methods: &[
@@ -205,14 +207,6 @@ impl Solver for Nastran95 {
         if solution.threads.is_some_and(|n| n > 1) {
             out.push(Issue::warning(
                 "the thread count is ignored: NASTRAN-95 is single-threaded",
-            ));
-        }
-        if matches!(
-            analysis.kind,
-            AnalysisKind::Static | AnalysisKind::Modes { .. } | AnalysisKind::Buckling { .. }
-        ) {
-            out.push(Issue::warning(
-                "NASTRAN-95 support is untested: no executable existed when it was written; compare results with another solver",
             ));
         }
         out

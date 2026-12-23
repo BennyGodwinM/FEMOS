@@ -12,6 +12,7 @@ use crate::panes::entity_editor::draft::DraftKind;
 use crate::post;
 use crate::settings::Pane;
 use crate::state::AppState;
+use crate::theme::space;
 use crate::tools::{Action as Tools, Dialog};
 use eframe::egui::{self, text::LayoutJob};
 
@@ -541,6 +542,21 @@ fn gutter_icon(ui: &egui::Ui, r: &egui::Response, icon: Option<Icon>, enabled: b
     }
 }
 
+/// The keyboard chip round a menu entry's shortcut, which egui sets at the right.
+pub(crate) fn kbd_chip(ui: &egui::Ui, r: &egui::Response, key: &str) {
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let text = ui
+        .painter()
+        .layout_no_wrap(key.to_string(), font, egui::Color32::PLACEHOLDER);
+    let size = text.size() + egui::vec2(space::S, space::HAIR);
+    let right = r.rect.right() - ui.spacing().button_padding.x + space::S / 2.0;
+    let rect = egui::Rect::from_min_size(
+        egui::pos2(right - size.x, r.rect.center().y - size.y / 2.0),
+        size,
+    );
+    crate::theme::kbd_ring(ui, rect);
+}
+
 fn entry(
     ui: &mut egui::Ui,
     s: &AppState,
@@ -558,6 +574,14 @@ fn entry(
     }
     let enabled = cmd.enabled(s);
     let r = ui.add_enabled(enabled, button);
+    if let Some(key) = cmd.shortcut() {
+        kbd_chip(ui, &r, key);
+    }
+    // The name without the tick glyph and the gutter that are drawn with it.
+    r.widget_info(|| match check {
+        Some(on) => egui::WidgetInfo::selected(egui::Role::MenuItemCheckBox, enabled, on, &label),
+        None => egui::WidgetInfo::labeled(egui::Role::Button, enabled, &label),
+    });
     if check.is_none() {
         gutter_icon(ui, &r, crate::toolbars::icon_for(cmd), enabled);
     }

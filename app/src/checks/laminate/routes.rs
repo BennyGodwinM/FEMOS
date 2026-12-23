@@ -197,7 +197,10 @@ impl Laminate {
         }
         if let Some(t) = trail {
             t.head("Loads");
-            t.text("Output set", format!("{set} {}", r.title));
+            t.text(
+                "Output set",
+                format!("{set} {}", crate::entity::set_name(r)),
+            );
             t.text("Stresses from", Route::Plies.describe());
             t.head("Plies (solver stresses in material axes)");
             for (p, layer) in strength.plies.iter().zip(&laminate.plies) {

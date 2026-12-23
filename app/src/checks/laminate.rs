@@ -81,7 +81,10 @@ fn place_name(p: PlyLocation) -> &'static str {
 fn material_title(model: &Model, mid: Id) -> String {
     model.materials.get(&mid).map_or_else(
         || format!("material {mid}"),
-        |m| format!("material {mid} {}", m.title),
+        |_| {
+            let title = crate::entity::shown_title(model, crate::entity::Kind::Material, mid);
+            format!("material {mid} {title}")
+        },
     )
 }
 
@@ -684,7 +687,10 @@ impl Evaluator for Laminate {
 
         if let Some(t) = trail {
             t.head("Loads");
-            t.text("Output set", format!("{set} {}", r.title));
+            t.text(
+                "Output set",
+                format!("{set} {}", crate::entity::set_name(r)),
+            );
             t.text("Stresses from", route.describe());
             t.list("Nxx, Nyy, Nxy (element axes, as read)", &forces.n);
             t.list("Mxx, Myy, Mxy (element axes, as read)", &forces.m);

@@ -202,3 +202,14 @@ shot script-completion $plate --show "script:width:700,script:type:model.add_,pa
 shot script-api-browser $plate --show "script:width:760,script:browse:mesh,script:type:mesh.node(,pane:script"
 shot script-error-marker $plate \
     --show "script:width:600,script:load:tools/script-demo/error.rhai,script:run,pane:script"
+# The Nuxt UI look.
+shot nuxt-main-dark
+shot nuxt-main-light --theme light
+shot nuxt-dialog --show analysis-manager:1
+shot nuxt-preferences --show prefs:appearance
+post nuxt-postprocessing --show "contour:1:Plate Top VonMises Stress,deform:auto,bands:10,pane:post"
+shot nuxt-components --show components
+green="$out/work/green.json"
+mkdir -p "$out/work"
+printf '{"appearance":{"primary":"Green"}}' >"$green"
+"$exe" --demo --settings "$green" --shot "$out/nuxt-main-green.png" && echo "ok   nuxt-main-green" || echo "FAIL nuxt-main-green"

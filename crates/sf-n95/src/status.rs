@@ -3,7 +3,12 @@
 use sf_model::JobStatus;
 
 const END: &str = "* * * END OF JOB * * *";
-const FATAL: [&str; 2] = ["USER FATAL MESSAGE", "SYSTEM FATAL MESSAGE"];
+// The last is how a crash of its file system shows: the job still "ends".
+const FATAL: [&str; 3] = [
+    "USER FATAL MESSAGE",
+    "SYSTEM FATAL MESSAGE",
+    "I/O SUBSYSTEM ERROR",
+];
 const WARNING: [&str; 3] = [
     "USER WARNING MESSAGE",
     "SYSTEM WARNING MESSAGE",

@@ -386,7 +386,10 @@ impl Evaluator for Isotropic {
         };
         if let Some(t) = trail.as_deref_mut() {
             t.head("Stresses");
-            t.text("Output set", format!("{set} {}", r.title));
+            t.text(
+                "Output set",
+                format!("{set} {}", crate::entity::set_name(r)),
+            );
         }
         let mut best: Option<(Eval, StaticCheck, Id)> = None;
         for s in sources {

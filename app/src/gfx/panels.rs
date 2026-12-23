@@ -4,6 +4,7 @@ use super::config::DisplayMode;
 use super::geometry::{shown_set, DeformScale, Range};
 use crate::document::Document;
 use crate::settings::Graphics;
+use crate::theme::space;
 use crate::viewport::Viewport;
 use eframe::egui::{self, Rect};
 
@@ -60,7 +61,7 @@ fn view_select(ui: &mut egui::Ui, view: &mut Viewport, doc: &Document, graphics:
     let v = &mut graphics.view;
     egui::Grid::new("view-select")
         .num_columns(2)
-        .spacing([10.0, 5.0])
+        .spacing([space::L, 5.0])
         .show(ui, |ui| {
             ui.label("Model style");
             egui::ComboBox::from_id_salt("mode")
@@ -73,8 +74,8 @@ fn view_select(ui: &mut egui::Ui, view: &mut Viewport, doc: &Document, graphics:
             ui.end_row();
             ui.label("Projection");
             ui.horizontal(|ui| {
-                ui.radio_value(&mut v.perspective, false, "Orthographic");
-                ui.radio_value(&mut v.perspective, true, "Perspective");
+                crate::theme::radio_value(ui, &mut v.perspective, false, "Orthographic");
+                crate::theme::radio_value(ui, &mut v.perspective, true, "Perspective");
             });
             ui.end_row();
         });
@@ -86,11 +87,11 @@ fn view_select(ui: &mut egui::Ui, view: &mut Viewport, doc: &Document, graphics:
     let d = &mut view.display;
     egui::Grid::new("results")
         .num_columns(2)
-        .spacing([10.0, 5.0])
+        .spacing([space::L, 5.0])
         .show(ui, |ui| {
             let current = d.output_set.or(doc.active.output_set).unwrap_or(1);
             let title = |id: u32| match doc.results.sets.get((id as usize).saturating_sub(1)) {
-                Some(s) => format!("{id}..{}", s.title),
+                Some(s) => format!("{id}..{}", crate::entity::set_name(s)),
                 None => "none".into(),
             };
             ui.label("Output set");
@@ -107,9 +108,9 @@ fn view_select(ui: &mut egui::Ui, view: &mut Viewport, doc: &Document, graphics:
 
             ui.label("Deformed shape");
             ui.horizontal(|ui| {
-                ui.checkbox(&mut d.deform, "On");
+                crate::theme::checkbox(ui, &mut d.deform, "On");
                 let mut auto = d.deform_scale == DeformScale::Auto;
-                if ui.checkbox(&mut auto, "Auto scale").changed() {
+                if crate::theme::checkbox(ui, &mut auto, "Auto scale").changed() {
                     d.deform_scale = if auto {
                         DeformScale::Auto
                     } else {
@@ -123,7 +124,7 @@ fn view_select(ui: &mut egui::Ui, view: &mut Viewport, doc: &Document, graphics:
             ui.end_row();
 
             ui.label("Contour");
-            ui.checkbox(&mut d.contour, "On");
+            crate::theme::checkbox(ui, &mut d.contour, "On");
             ui.end_row();
 
             let set = shown_set(&doc.results, d, doc.active);
@@ -150,7 +151,7 @@ fn view_select(ui: &mut egui::Ui, view: &mut Viewport, doc: &Document, graphics:
             ui.label("Colour range");
             ui.horizontal(|ui| {
                 let mut auto = d.range == Range::Auto;
-                if ui.checkbox(&mut auto, "Auto").changed() {
+                if crate::theme::checkbox(ui, &mut auto, "Auto").changed() {
                     let now = set
                         .and_then(|s| s.vector(&name))
                         .and_then(|v| v.range())

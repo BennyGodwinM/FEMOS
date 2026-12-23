@@ -9,6 +9,7 @@ use crate::commands::Command;
 use crate::panes::{self, chrome};
 use crate::settings::Pane;
 use crate::state::AppState;
+use crate::theme::stroke;
 use crate::theme::{rgb, Palette};
 use eframe::egui::{
     self, pos2, vec2, CursorIcon, Id, LayerId, Order, PointerButton, Pos2, Rect, Sense, Stroke,
@@ -226,7 +227,7 @@ fn framed(ui: &mut egui::Ui, rect: Rect, p: &Palette, salt: (&str, Pane)) -> egu
         rect,
         0.0,
         rgb(p.panel),
-        Stroke::new(1.0, rgb(p.border)),
+        Stroke::new(stroke::THIN, rgb(p.border)),
         egui::StrokeKind::Inside,
     );
     let inner = rect.shrink(1.0);
@@ -259,9 +260,15 @@ pub fn splitters(
                 .expand2(vec2(0.0, (6.0 - sp.rect.height()).max(0.0) / 2.0))
         };
         let r = ui.interact(grab, Id::unique((salt, i)), Sense::drag());
+        r.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::Role::Splitter, true, format!("Splitter {}", i + 1))
+        });
         let lit = r.hovered() || r.dragged();
-        ui.painter()
-            .rect_filled(sp.rect, 0.0, rgb(if lit { p.accent } else { p.splitter }));
+        ui.painter().rect_filled(
+            sp.rect,
+            crate::theme::tokens::SQUARE,
+            rgb(if lit { p.accent } else { p.splitter }),
+        );
         if lit {
             ui.ctx().set_cursor_icon(if row {
                 CursorIcon::ResizeHorizontal
@@ -323,6 +330,9 @@ pub fn resize_handles(
     let mut out = None;
     for (i, (area, cursor, axes)) in handles.into_iter().enumerate() {
         let r = ui.interact(area, base.with(i), Sense::drag());
+        r.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::Role::Splitter, true, format!("Resize edge {}", i + 1))
+        });
         if r.hovered() || r.dragged() {
             ui.ctx().set_cursor_icon(cursor);
         }
@@ -340,7 +350,7 @@ pub fn resize_handles(
     for d in [4.0, 8.0] {
         ui.painter().line_segment(
             [c - vec2(d, 2.0), c - vec2(2.0, d)],
-            Stroke::new(1.0, color),
+            Stroke::new(stroke::THIN, color),
         );
     }
     out
@@ -394,7 +404,8 @@ fn strips(ui: &mut egui::Ui, s: &mut AppState, area: &mut Rect) -> Vec<Rect> {
             2 => area.min.y += wide,
             _ => area.max.y -= wide,
         }
-        ui.painter().rect_filled(rect, 0.0, rgb(p.tab_strip));
+        ui.painter()
+            .rect_filled(rect, crate::theme::tokens::SQUARE, rgb(p.tab_strip));
         let mut child = ui.new_child(
             UiBuilder::new()
                 .max_rect(rect.shrink(1.0))
@@ -492,9 +503,12 @@ fn flyout(
         .fade_in(false)
         .show(&ctx, |ui| {
             ui.set_clip_rect(rect.expand(4.0));
-            ui.allocate_rect(rect, Sense::click_and_drag());
-            ui.painter()
-                .rect_filled(rect.expand(3.0), 3.0, egui::Color32::from_black_alpha(70));
+            backing(ui, rect, "Fly-out pane");
+            ui.painter().rect_filled(
+                rect.expand(3.0),
+                crate::theme::radii(ui.ctx()).md,
+                crate::theme::tokens::scrim(),
+            );
             let mut child = framed(ui, rect, &p, ("flyout", front));
             group(&mut child, s, front, Kind::Flyout, commands);
         });
@@ -579,14 +593,17 @@ fn floating(
             .fade_in(false)
             .show(&ctx, |ui| {
                 ui.set_clip_rect(rect.expand(5.0));
-                ui.allocate_rect(rect, Sense::click_and_drag());
+                backing(ui, rect, "Floating window");
                 ui.painter().rect_filled(
                     rect.expand(4.0).translate(vec2(2.0, 3.0)),
-                    4.0,
-                    egui::Color32::from_black_alpha(80),
+                    crate::theme::radii(ui.ctx()).lg,
+                    crate::theme::tokens::scrim(),
                 );
-                ui.painter()
-                    .rect_filled(rect.expand(2.0), 2.0, rgb(p.splitter));
+                ui.painter().rect_filled(
+                    rect.expand(2.0),
+                    crate::theme::radii(ui.ctx()).sm,
+                    rgb(p.splitter),
+                );
                 let mut child = framed(ui, rect, &p, ("float", key));
                 group(&mut child, s, front, Kind::Floating, commands);
                 if let Some(size) = resize_handles(ui, ("float-size", key.key()), rect) {
@@ -667,6 +684,48 @@ fn native_window(
 }
 
 /// Draws everything between the toolbars and the status bar.
+/// Sizes the left and bottom panes from the window when it, or the model,
+/// changes. A size chosen by hand is left alone.
+fn size_to_window(ctx: &egui::Context, s: &mut AppState, area: Rect) {
+    let key = (
+        [area.width().round(), area.height().round()],
+        s.doc.file_name(),
+    );
+    if s.dock.sized_for.as_ref() == Some(&key) {
+        return;
+    }
+    s.dock.sized_for = Some(key);
+    let needed = crate::panes::model_info::content_width(ctx, s);
+    let c = &s.settings.chrome;
+    // Never more than two fifths of the window, unless the minimum asks it.
+    let fit = |want: f32, least: f32, whole: f32| want.max(least).min((whole * 0.4).max(least));
+    let wanted = [
+        fit(
+            (area.width() * c.dock_width_percent / 100.0).max(needed),
+            c.dock_min_width,
+            area.width(),
+        ),
+        fit(
+            area.height() * c.dock_height_percent / 100.0,
+            c.dock_min_height,
+            area.height(),
+        ),
+    ];
+    let docks = [(Pane::ModelInfo, Axis::Row), (Pane::Messages, Axis::Column)];
+    for (i, (pane, axis)) in docks.into_iter().enumerate() {
+        let layout = &mut s.settings.layout;
+        let now = layout.arrangement.extent(pane, axis);
+        let untouched = [layout.auto_dock[i], DOCK_SIZE[i]]
+            .iter()
+            .any(|was| (now - was).abs() < 0.5);
+        if untouched {
+            let px = wanted[i].round();
+            layout.arrangement.set_extent(pane, axis, px, false);
+            layout.auto_dock[i] = px;
+        }
+    }
+}
+
 pub fn show(ui: &mut egui::Ui, s: &mut AppState, commands: &mut Vec<Command>) {
     let whole = ui.available_rect_before_wrap();
     ui.allocate_rect(whole, Sense::hover());
@@ -707,6 +766,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState, commands: &mut Vec<Command>) {
         }
     }
     s.dock.hits.clear();
+    size_to_window(&ctx, s, whole);
     let floating_before: Vec<Pane> = s
         .settings
         .layout
@@ -716,7 +776,8 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState, commands: &mut Vec<Command>) {
         .iter()
         .filter_map(|f| key_of(&f.group.tabs))
         .collect();
-    ui.painter().rect_filled(whole, 0.0, rgb(p.splitter));
+    ui.painter()
+        .rect_filled(whole, crate::theme::tokens::SQUARE, rgb(p.splitter));
     let mut area = whole;
     let strip_rects = strips(ui, s, &mut area);
     s.dock.area = Some(area);
@@ -841,17 +902,17 @@ fn zone_icon(painter: &egui::Painter, square: Rect, zone: Zone, p: &Palette, lit
         Zone::Bottom => window.with_min_y(window.center().y),
         Zone::Tab => window,
     };
-    painter.rect_filled(fill, 0.0, rgb(p.accent));
+    painter.rect_filled(fill, crate::theme::tokens::SQUARE, rgb(p.accent));
     painter.rect_stroke(
         window,
         0.0,
-        Stroke::new(1.0, rgb(p.text)),
+        Stroke::new(stroke::THIN, rgb(p.text)),
         egui::StrokeKind::Inside,
     );
     painter.hline(
         window.x_range(),
         window.top() + 3.0,
-        Stroke::new(1.0, rgb(p.text)),
+        Stroke::new(stroke::THIN, rgb(p.text)),
     );
 }
 
@@ -861,9 +922,9 @@ fn paint_guides<T: Item>(ctx: &egui::Context, p: &Palette, drop: &Drop<T>, at: P
     if let Some((_, preview)) = drop.hit {
         painter.rect(
             preview,
-            2.0,
+            crate::theme::radii(ctx).md,
             rgb(p.accent).gamma_multiply(0.28),
-            Stroke::new(2.0, rgb(p.accent)),
+            Stroke::new(stroke::THICK, rgb(p.accent)),
             egui::StrokeKind::Inside,
         );
     }
@@ -871,14 +932,14 @@ fn paint_guides<T: Item>(ctx: &egui::Context, p: &Palette, drop: &Drop<T>, at: P
         let lit = drop.hit.is_some_and(|(t, _)| t == g.target);
         zone_icon(&painter, g.square, g.zone, p, lit);
     }
-    let font = egui::FontId::proportional(13.0);
+    let font = egui::TextStyle::Body.resolve(&ctx.global_style());
     let galley = painter.layout_no_wrap(label.to_string(), font, rgb(p.text));
     let tag = Rect::from_min_size(at + vec2(14.0, 16.0), galley.size() + vec2(14.0, 6.0));
     painter.rect(
         tag,
-        3.0,
+        crate::theme::radii(ctx).md,
         rgb(p.panel),
-        Stroke::new(1.0, rgb(p.accent)),
+        Stroke::new(stroke::THIN, rgb(p.accent)),
         egui::StrokeKind::Inside,
     );
     painter.galley(tag.min + vec2(7.0, 3.0), galley, rgb(p.text));
@@ -1049,4 +1110,10 @@ pub fn drop_pane(
     }
     s.dock.raise_floats = true;
     s.save_settings();
+}
+
+/// Takes the clicks that fall between the controls of a window over the others.
+fn backing(ui: &mut egui::Ui, rect: Rect, name: &str) {
+    ui.allocate_rect(rect, Sense::click_and_drag())
+        .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Pane, true, name));
 }

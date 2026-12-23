@@ -1,6 +1,7 @@
 //! Preferences, stored as JSON. Nothing the program assumes is hidden from here.
 
-use crate::theme::{Palette, ThemeChoice};
+use crate::theme::tokens::data;
+use crate::theme::{Appearance, Overrides, ThemeChoice};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -57,18 +58,18 @@ impl Default for Graphics {
     fn default() -> Self {
         Graphics {
             // FEMAP's blue-to-black shading; the light theme fades blue to white.
-            dark_top: [24, 50, 102],
-            dark_bottom: [0, 0, 0],
-            light_top: [176, 198, 236],
-            light_bottom: [250, 251, 254],
-            node: [230, 232, 236],
-            line_element: [255, 196, 66],
-            shell_element: [86, 156, 214],
-            solid_element: [120, 180, 140],
-            connection: [214, 112, 214],
-            mass: [240, 130, 80],
-            load: [255, 92, 92],
-            constraint: [80, 200, 220],
+            dark_top: data::DARK_TOP,
+            dark_bottom: data::DARK_BOTTOM,
+            light_top: data::LIGHT_TOP,
+            light_bottom: data::LIGHT_BOTTOM,
+            node: data::dark::NODE,
+            line_element: data::dark::LINE_ELEMENT,
+            shell_element: data::dark::SHELL_ELEMENT,
+            solid_element: data::dark::SOLID_ELEMENT,
+            connection: data::dark::CONNECTION,
+            mass: data::dark::MASS,
+            load: data::dark::LOAD,
+            constraint: data::dark::CONSTRAINT,
             view: Default::default(),
         }
     }
@@ -236,9 +237,11 @@ fn overlay(base: &Settings, user: &Value) -> (Settings, Vec<String>) {
 #[serde(default)]
 pub struct Settings {
     pub theme: ThemeChoice,
-    pub dark: Palette,
-    #[serde(deserialize_with = "crate::theme::light_palette")]
-    pub light: Palette,
+    /// Primary and neutral colour, radius, density, font, follow Windows.
+    pub appearance: Appearance,
+    /// Colours changed one by one, over the theme's own.
+    pub dark_overrides: Overrides,
+    pub light_overrides: Overrides,
     /// Toolbar rows, visibility and icon size.
     pub toolbars: crate::toolbars::ToolbarSettings,
     /// Caption bars, splitters, tree and property grid sizes.
@@ -284,8 +287,9 @@ impl Default for Settings {
         };
         Settings {
             theme: ThemeChoice::Dark,
-            dark: Palette::dark(),
-            light: Palette::light(),
+            appearance: Default::default(),
+            dark_overrides: Default::default(),
+            light_overrides: Default::default(),
             toolbars: Default::default(),
             chrome: Default::default(),
             ui_scale: 1.0,
@@ -413,6 +417,7 @@ impl Settings {
         self.meshing.sanitise();
         self.geometry.sanitise();
         self.gmsh.sanitise();
+        self.appearance.sanitise();
         self.ui_scale = clamp(self.ui_scale, 0.6, 2.5, 1.0);
         self.font_size = clamp(self.font_size, 9.0, 22.0, 12.5);
         self.layout.arrangement.sanitise();
@@ -453,7 +458,7 @@ mod tests {
             undo_levels: 7,
             ..Settings::default()
         };
-        s.dark.accent = [1, 2, 3];
+        s.dark_overrides.insert("accent".into(), [1, 2, 3]);
         s.solvers[0].path = r"C:\solvers\mystran.exe".into();
         s.layout.set_shown(Pane::Messages, false);
         s.add_recent(Path::new("panel.sfm"));

@@ -92,10 +92,40 @@ function Assert-RelativePath([string]$Path) {
     }
 }
 
-function Get-Manifest([string]$Path) {
+# A program built on this machine from source (`build` names the script) has no
+# download and no fixed hash: it is packaged when the build is present under the
+# solvers folder and its program's hash is the one in the build's PROVENANCE.txt,
+# and is otherwise left out as not yet built.
+function Resolve-Built($p, [string]$Solvers) {
+    $root = Join-Path $Solvers $p['dir']
+    $record = Join-Path $root 'PROVENANCE.txt'
+    $p['download'] = @()
+    $p['status'] = 'pending'
+    if (-not (Test-Path -LiteralPath $record)) { return }
+    $files = @(Get-Field $p 'file' @())
+    foreach ($tree in @(Get-Field $p 'tree' @())) {
+        Assert-RelativePath $tree
+        foreach ($item in @(Get-ChildItem -LiteralPath (Join-Path $root $tree) -File | Sort-Object Name)) {
+            $files += @{ path = "$tree/$($item.Name)"; role = 'data' }
+        }
+    }
+    foreach ($f in $files) {
+        $at = Join-Path $root $f['path']
+        if (-not (Test-Path -LiteralPath $at -PathType Leaf)) { throw "$($p['id']): the build in $root lacks $($f['path']); run $($p['build'])" }
+        $f['sha256'] = Get-Sha256 $at
+        if ($f['role'] -eq 'program' -and -not (Select-String -LiteralPath $record -SimpleMatch $f['sha256'] -Quiet)) {
+            throw "$($p['id']): $($f['path']) is not the program recorded in $record; run $($p['build'])"
+        }
+    }
+    $p['file'] = $files
+    $p['status'] = 'available'
+}
+
+function Get-Manifest([string]$Path, [string]$Solvers) {
     if (-not $Path) { $Path = Join-Path $PSScriptRoot 'third-party.toml' }
     $m = Read-Toml (Resolve-Path -LiteralPath $Path).Path
     if ((Get-Field $m 'schema') -ne 1) { throw "unknown manifest schema in $Path" }
+    if (-not $Solvers) { $Solvers = Join-Path $script:RepoRoot 'solvers' }
     $ids = @{}
     foreach ($p in $m['program']) {
         foreach ($key in 'id', 'name', 'group', 'status', 'dir', 'licence') {
@@ -105,17 +135,21 @@ function Get-Manifest([string]$Path) {
         if ($ids.ContainsKey($p['id'])) { throw "program '$($p['id'])' listed twice" }
         $ids[$p['id']] = $true
         if ('bundled', 'optional' -cnotcontains $p['group']) { throw "$($p['id']): unknown group" }
-        if ('available', 'pending', 'unavailable' -cnotcontains $p['status']) { throw "$($p['id']): unknown status" }
+        if ('available', 'built', 'pending', 'unavailable' -cnotcontains $p['status']) { throw "$($p['id']): unknown status" }
         Assert-RelativePath $p['dir']
+        $built = $p['status'] -eq 'built'
+        if ($built) { Resolve-Built $p $Solvers }
         foreach ($d in @(Get-Field $p 'download' @()) + @(Get-Field $p 'source' @())) {
             Assert-RelativePath $d['file']
             if ($d['sha256'] -and $d['sha256'] -cnotmatch '^[0-9a-f]{64}$') { throw "$($d['file']): bad sha256" }
         }
         foreach ($f in @(Get-Field $p 'file' @())) {
             Assert-RelativePath $f['path']
+            # A build that is not there has nothing to hash yet.
+            if ($built -and $p['status'] -eq 'pending') { continue }
             if ($f['sha256'] -cnotmatch '^[0-9a-f]{64}$') { throw "$($p['id'])/$($f['path']): a sha256 is required" }
         }
-        if ($p['status'] -eq 'available' -and (-not (Get-Field $p 'download') -or -not (Get-Field $p 'file'))) {
+        if ($p['status'] -eq 'available' -and -not $built -and (-not (Get-Field $p 'download') -or -not (Get-Field $p 'file'))) {
             throw "$($p['id']): 'available' needs downloads and files"
         }
     }

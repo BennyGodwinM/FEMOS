@@ -3,6 +3,7 @@
 //! reaches a deck is shown here or left to the solver.
 
 use crate::charting::{plot, table};
+use crate::theme::space;
 use eframe::egui::{self, RichText};
 use sf_model::{Analysis, AnalysisKind, Function, FunctionDomain, Id, ModalDamping, Model};
 use sf_solve::{AnalysisType, Availability, SolverDef};
@@ -64,7 +65,7 @@ fn optional(ui: &mut egui::Ui, label: &str, v: &mut Option<f64>, start: f64, abs
     ui.label(label);
     ui.horizontal(|ui| {
         let mut on = v.is_some();
-        if ui.checkbox(&mut on, "").changed() {
+        if crate::theme::checkbox(ui, &mut on, "").changed() {
             *v = on.then_some(start);
         }
         match v {
@@ -89,7 +90,7 @@ fn optional_whole(ui: &mut egui::Ui, label: &str, v: &mut Option<u32>, start: u3
     ui.label(label);
     ui.horizontal(|ui| {
         let mut on = v.is_some();
-        if ui.checkbox(&mut on, "").changed() {
+        if crate::theme::checkbox(ui, &mut on, "").changed() {
             *v = on.then_some(start);
         }
         match v {
@@ -107,12 +108,12 @@ fn optional_whole(ui: &mut egui::Ui, label: &str, v: &mut Option<u32>, start: u3
 fn grid(ui: &mut egui::Ui, id: &str, add: impl FnOnce(&mut egui::Ui)) {
     egui::Grid::new(id)
         .num_columns(2)
-        .spacing([8.0, 4.0])
+        .spacing([space::M, 4.0])
         .show(ui, add);
 }
 
 fn title(ui: &mut egui::Ui, text: &str) {
-    ui.add_space(6.0);
+    ui.add_space(space::S);
     ui.strong(text);
 }
 
@@ -150,7 +151,7 @@ fn load_functions(ui: &mut egui::Ui, model: &Model, a: &mut Analysis, domain: Fu
     }
     grid(ui, "am-functions-of-loads", |ui| {
         for set in sets {
-            let title = model.load_sets.get(&set).map_or("", |s| &s.title);
+            let title = crate::entity::shown_title(model, crate::entity::Kind::LoadSet, set);
             ui.label(format!("Load set {set} {title}"));
             let before = a.settings.load_functions.get(&set).copied();
             let mut chosen = before;
@@ -189,7 +190,7 @@ fn damping(ui: &mut egui::Ui, a: &mut Analysis, modal: bool) {
         }
         ui.label("Rayleigh, C = alpha M + beta K");
         let mut on = a.settings.rayleigh.is_some();
-        if ui.checkbox(&mut on, "use instead").changed() {
+        if crate::theme::checkbox(ui, &mut on, "use instead").changed() {
             a.settings.rayleigh = on.then_some([0.0, 0.0]);
         }
         ui.end_row();
@@ -275,7 +276,7 @@ pub fn settings(ui: &mut egui::Ui, model: &Model, a: &mut Analysis) {
                 } = &mut a.kind
                 {
                     ui.label("Large displacement");
-                    ui.checkbox(large_displacement, "geometric nonlinearity");
+                    crate::theme::checkbox(ui, large_displacement, "geometric nonlinearity");
                     ui.end_row();
                     number(ui, "First increment", initial_increment);
                     whole(ui, "Most increments", max_increments);
@@ -289,7 +290,11 @@ pub fn settings(ui: &mut egui::Ui, model: &Model, a: &mut Analysis) {
                     "1 (load factor)",
                 );
                 ui.label("Increment size");
-                ui.checkbox(&mut s.fixed_increment, "keep fixed (no automatic control)");
+                crate::theme::checkbox(
+                    ui,
+                    &mut s.fixed_increment,
+                    "keep fixed (no automatic control)",
+                );
                 ui.end_row();
                 optional(
                     ui,
@@ -441,7 +446,7 @@ pub fn settings(ui: &mut egui::Ui, model: &Model, a: &mut Analysis) {
                 ui.label("Initial velocity");
                 ui.horizontal(|ui| {
                     let mut on = s.initial_velocity.is_some();
-                    if ui.checkbox(&mut on, "").changed() {
+                    if crate::theme::checkbox(ui, &mut on, "").changed() {
                         s.initial_velocity = on.then_some([0.0; 3]);
                     }
                     match &mut s.initial_velocity {
@@ -462,7 +467,7 @@ pub fn settings(ui: &mut egui::Ui, model: &Model, a: &mut Analysis) {
         }
     }
     if matches!(t, T::SteadyHeat | T::TransientHeat) {
-        ui.add_space(4.0);
+        ui.add_space(space::XS);
         ui.add(egui::Label::new(RichText::new("Units: no conversion is made. With N, mm, t, s give conductivity in mW/(mm K), specific heat in mm²/(s² K), film coefficient in mW/(mm² K), heat flux in mW/mm², power in mW (steel: k 45, cp 4.6e8).").weak().small()).wrap());
     }
 }

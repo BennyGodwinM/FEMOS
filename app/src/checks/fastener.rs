@@ -435,7 +435,10 @@ impl Evaluator for Fastener {
         }
         if let Some(t) = trail {
             t.head("Loads");
-            t.text("Output set", format!("{set} {}", r.title));
+            t.text(
+                "Output set",
+                format!("{set} {}", crate::entity::set_name(r)),
+            );
             let members = self
                 .units
                 .get(&unit)

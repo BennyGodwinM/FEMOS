@@ -273,14 +273,14 @@ pub fn show(
 /// The opt-in, on the General page of Preferences.
 pub fn preferences(ui: &mut egui::Ui, d: &mut UpdateSettings) {
     ui.separator();
-    ui.checkbox(&mut d.check, "Check for a newer version at start-up")
+    crate::theme::checkbox(ui, &mut d.check, "Check for a newer version at start-up")
         .on_hover_text(
             "Asks the release list once per run. Nothing about you or your models is sent, \
              and nothing is downloaded.",
         );
     ui.add_enabled(
         d.check,
-        egui::Checkbox::new(&mut d.include_prereleases, "Include pre-releases"),
+        crate::theme::Check::new(&mut d.include_prereleases, "Include pre-releases"),
     );
 }
 

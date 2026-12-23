@@ -1,0 +1,22 @@
+Reason: Does not compile: gfortran's ETIME subroutine needs the total-time argument.
+--- a/mds/cputim.f
++++ b/mds/cputim.f
+@@ -77,7 +77,7 @@
+ C     INTO TROUBLE, SUCH AS DIVIDED BY ZERO.        
+ C        
+       REAL ARRAY(2)        
+-      CALL ETIME(ARRAY)
++      CALL ETIME(ARRAY,TOTAL)
+       T=ARRAY(2)
+       IF (IFLAG .NE. 0) GO TO 30        
+       ICPUSC = T + .49        
+--- a/mds/nastim.f
++++ b/mds/nastim.f
+@@ -1,6 +1,6 @@
+       SUBROUTINE NASTIM (IHR, IMN, ISC, CPUSEC)
+       REAL ARRAY(2)
+-      CALL ETIME(ARRAY)
++      CALL ETIME(ARRAY,TOTAL)
+       SECS   = ARRAY(2)
+       IHR    = SECS / 3600.  
+       IMN    = ( SECS - 3600.*IHR ) / 60.

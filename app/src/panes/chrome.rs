@@ -7,6 +7,8 @@ use crate::entity::{self, Kind};
 use crate::icons::{self, Icon};
 use crate::settings::Pane;
 use crate::state::AppState;
+use crate::theme::space;
+use crate::theme::stroke;
 use crate::theme::{rgb, Palette};
 use eframe::egui::{self, Align2, FontId, Sense, Stroke};
 use serde::{Deserialize, Serialize};
@@ -22,6 +24,12 @@ pub struct ChromeSettings {
     pub row_tint: bool,
     /// Width of the name column in property grids.
     pub property_label_width: f32,
+    /// Default size of the pane columns, as percent of the window.
+    pub dock_width_percent: f32,
+    pub dock_height_percent: f32,
+    /// Smallest default size of the left panes and the bottom panes.
+    pub dock_min_width: f32,
+    pub dock_min_height: f32,
     /// Smallest docked pane group.
     pub group_min_width: f32,
     pub group_min_height: f32,
@@ -42,6 +50,10 @@ pub struct ChromeSettings {
 impl Default for ChromeSettings {
     fn default() -> Self {
         ChromeSettings {
+            dock_width_percent: 18.0,
+            dock_height_percent: 20.0,
+            dock_min_width: crate::dock::arrange::DOCK_SIZE[0],
+            dock_min_height: crate::dock::arrange::DOCK_SIZE[1],
             group_min_width: 160.0,
             group_min_height: 80.0,
             center_min_width: 240.0,
@@ -65,6 +77,10 @@ impl ChromeSettings {
         let clamp =
             |v: f32, lo: f32, hi: f32, d: f32| if v.is_finite() { v.clamp(lo, hi) } else { d };
         self.caption_height = clamp(self.caption_height, 18.0, 40.0, 22.0);
+        self.dock_width_percent = clamp(self.dock_width_percent, 10.0, 40.0, 18.0);
+        self.dock_height_percent = clamp(self.dock_height_percent, 10.0, 50.0, 20.0);
+        self.dock_min_width = clamp(self.dock_min_width, 160.0, 900.0, 330.0);
+        self.dock_min_height = clamp(self.dock_min_height, 80.0, 600.0, 180.0);
         self.splitter_width = clamp(self.splitter_width, 0.0, 12.0, 4.0);
         self.tree_icon_size = clamp(self.tree_icon_size, 12.0, 28.0, 16.0);
         self.property_label_width = clamp(self.property_label_width, 90.0, 320.0, 146.0);
@@ -80,7 +96,7 @@ impl ChromeSettings {
 pub fn preferences(ui: &mut egui::Ui, c: &mut ChromeSettings) {
     egui::Grid::new("chrome")
         .num_columns(2)
-        .spacing([12.0, 4.0])
+        .spacing([space::L, 4.0])
         .show(ui, |ui| {
             for (label, v, range) in [
                 ("Caption bar height", &mut c.caption_height, 18.0..=40.0),
@@ -90,6 +106,22 @@ pub fn preferences(ui: &mut egui::Ui, c: &mut ChromeSettings) {
                     "Property name column",
                     &mut c.property_label_width,
                     90.0..=320.0,
+                ),
+                (
+                    "Side panes, percent of window",
+                    &mut c.dock_width_percent,
+                    10.0..=40.0,
+                ),
+                (
+                    "Bottom panes, percent of window",
+                    &mut c.dock_height_percent,
+                    10.0..=50.0,
+                ),
+                ("Side panes, at least", &mut c.dock_min_width, 160.0..=900.0),
+                (
+                    "Bottom panes, at least",
+                    &mut c.dock_min_height,
+                    80.0..=600.0,
                 ),
                 ("Smallest pane width", &mut c.group_min_width, 100.0..=500.0),
                 (
@@ -117,7 +149,7 @@ pub fn preferences(ui: &mut egui::Ui, c: &mut ChromeSettings) {
             ui.add(egui::Slider::new(&mut c.flyout_delay, 0.0..=3.0).step_by(0.05));
             ui.end_row();
             ui.label("Floating panes as OS windows");
-            ui.checkbox(&mut c.native_floating, "");
+            crate::theme::switch(ui, &mut c.native_floating, "");
             ui.end_row();
             ui.label("Default layout");
             egui::ComboBox::from_id_salt("default-layout")
@@ -129,13 +161,13 @@ pub fn preferences(ui: &mut egui::Ui, c: &mut ChromeSettings) {
                 });
             ui.end_row();
             ui.label("Model Info tree lines");
-            ui.checkbox(&mut c.tree_lines, "");
+            crate::theme::switch(ui, &mut c.tree_lines, "");
             ui.end_row();
             ui.label("Alternate row tint");
-            ui.checkbox(&mut c.row_tint, "");
+            crate::theme::switch(ui, &mut c.row_tint, "");
             ui.end_row();
         });
-    ui.add_space(4.0);
+    ui.add_space(space::XS);
     ui.horizontal(|ui| {
         if ui.button("Restore layout defaults").clicked() {
             *c = ChromeSettings::default();
@@ -180,8 +212,11 @@ fn caption_button(ui: &mut egui::Ui, rect: egui::Rect, icon: Icon, label: &str) 
     let r = ui.interact(rect, ui.scope_id().with(label), Sense::click());
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     if r.hovered() {
-        ui.painter()
-            .rect_filled(rect, 2.0, ui.visuals().widgets.hovered.weak_bg_fill);
+        ui.painter().rect_filled(
+            rect,
+            crate::theme::radii(ui.ctx()).sm,
+            ui.visuals().widgets.hovered.weak_bg_fill,
+        );
     }
     icons::paint(ui.painter(), rect.shrink(2.0), icon, true);
     r.on_hover_text(label).clicked()
@@ -208,12 +243,17 @@ pub fn caption(
         egui::vec2(ui.available_width(), height),
         Sense::click_and_drag(),
     );
+    title.widget_info(|| {
+        let name = format!("{} caption", pane.label());
+        egui::WidgetInfo::labeled(egui::Role::TitleBar, true, name)
+    });
     let (fill, text) = if active {
         (p.caption_active, p.caption_active_text)
     } else {
         (p.caption, p.caption_text)
     };
-    ui.painter().rect_filled(rect, 0.0, rgb(fill));
+    ui.painter()
+        .rect_filled(rect, crate::theme::tokens::SQUARE, rgb(fill));
     let icon = egui::Rect::from_center_size(
         egui::pos2(rect.left() + 13.0, rect.center().y),
         egui::Vec2::splat(16.0),
@@ -244,7 +284,9 @@ pub fn caption(
             &[0.0]
         };
         for &slot in slots {
-            ui.painter().rect_filled(button(slot), 2.0, rgb(p.caption));
+            let radius = crate::theme::radii(ui.ctx()).sm;
+            ui.painter()
+                .rect_filled(button(slot), radius, rgb(p.caption));
         }
     }
     let pin = pinned.is_some_and(|pinned| {
@@ -261,7 +303,8 @@ pub fn caption(
     CaptionClick { pin, close, title }
 }
 
-/// One tab: icon and name. Returns its response, which can be dragged.
+/// One tab: icon and name, in Nuxt UI's "link" style: muted text, and the
+/// chosen one with an accent line. Returns its response, which can be dragged.
 pub fn tab(
     ui: &mut egui::Ui,
     p: &Palette,
@@ -271,65 +314,40 @@ pub fn tab(
     from_bottom: bool,
 ) -> egui::Response {
     let size = egui::TextStyle::Body.resolve(ui.style()).size;
-    let color = if on { rgb(p.text) } else { rgb(p.weak) };
+    let radius = crate::theme::radii(ui.ctx()).md;
+    let font = FontId::proportional(size);
     let galley = ui
         .painter()
-        .layout_no_wrap(label.to_string(), FontId::proportional(size), color);
+        .layout_no_wrap(label.to_string(), font, egui::Color32::PLACEHOLDER);
     let width = galley.size().x + 34.0;
-    let height = (size + 9.0).round();
+    let height = (size + 11.0).round();
     let (rect, r) = ui.allocate_exact_size(egui::vec2(width, height), Sense::click_and_drag());
-    r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, label));
-    // The active tab is open towards its pane.
-    let radius = if from_bottom {
-        egui::CornerRadius {
-            nw: 0,
-            ne: 0,
-            sw: 4,
-            se: 4,
-        }
-    } else {
-        egui::CornerRadius {
-            nw: 4,
-            ne: 4,
-            sw: 0,
-            se: 0,
-        }
-    };
-    let fill = if on {
-        rgb(p.panel)
+    // A tab, with a selected state: not a toggle, so it can be invoked.
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Tab, true, label));
+    ui.ctx()
+        .accesskit_node_builder(r.id, |node| node.set_selected(on));
+    let color = if on {
+        rgb(p.highlighted)
     } else if r.hovered() {
-        rgb(p.hover)
+        rgb(p.text)
     } else {
-        rgb(p.tab_strip)
+        rgb(p.weak)
     };
-    ui.painter().rect(
-        rect,
-        radius,
-        fill,
-        Stroke::new(1.0, rgb(p.border)),
-        egui::StrokeKind::Inside,
-    );
     if on {
+        ui.painter().rect_filled(rect, radius, rgb(p.panel));
         let y = if from_bottom {
-            rect.bottom() - 1.5
+            rect.bottom() - 1.0
         } else {
-            rect.top() + 1.5
+            rect.top() + 1.0
         };
         ui.painter().hline(
-            rect.x_range().shrink(3.0),
+            rect.x_range().shrink(radius.max(4.0)),
             y,
-            Stroke::new(2.0, rgb(p.accent)),
+            Stroke::new(stroke::THICK, rgb(p.accent)),
         );
-        let join = if from_bottom {
-            rect.top() + 0.5
-        } else {
-            rect.bottom() - 0.5
-        };
-        ui.painter().hline(
-            rect.x_range().shrink(1.0),
-            join,
-            Stroke::new(1.0, rgb(p.panel)),
-        );
+    } else if r.hovered() {
+        ui.painter()
+            .rect_filled(rect.shrink(1.0), radius, rgb(p.hover));
     }
     let at = egui::Rect::from_center_size(
         egui::pos2(rect.left() + 14.0, rect.center().y),
@@ -355,7 +373,7 @@ pub fn tabs(
     // A second row rather than a clipped name when the dock is narrow.
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = egui::vec2(0.0, 1.0);
-        ui.add_space(3.0);
+        ui.add_space(space::XS);
         for &pane in panes {
             let r = tab(ui, p, pane_icon(pane), pane.label(), pane == active, true);
             out.push((pane, r));
@@ -405,9 +423,9 @@ pub fn strip(
             };
             ui.painter().rect(
                 rect.shrink(1.0),
-                3.0,
+                crate::theme::radii(ui.ctx()).md,
                 rgb(fill),
-                Stroke::new(1.0, rgb(p.border)),
+                Stroke::new(stroke::THIN, rgb(p.border)),
                 egui::StrokeKind::Inside,
             );
             let centre = if upright {
@@ -451,17 +469,23 @@ fn cell(ui: &mut egui::Ui, p: &Palette, icon: Icon, text: &str, clickable: bool)
             Sense::hover()
         },
     );
-    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, clickable, text));
+    r.widget_info(|| {
+        if clickable {
+            egui::WidgetInfo::labeled(egui::Role::Button, true, text)
+        } else {
+            egui::WidgetInfo::labeled(egui::Role::Label, true, text)
+        }
+    });
     let fill = if clickable && r.hovered() {
         p.hover
     } else {
-        p.toolbar
+        p.panel
     };
     ui.painter().rect(
         rect,
-        2.0,
+        crate::theme::radii(ui.ctx()).md,
         rgb(fill),
-        Stroke::new(1.0, rgb(p.toolbar_edge)),
+        Stroke::new(stroke::THIN, rgb(p.toolbar_edge)),
         egui::StrokeKind::Inside,
     );
     let at = egui::Rect::from_center_size(
@@ -498,7 +522,7 @@ pub fn status_bar(ui: &mut egui::Ui, s: &AppState) -> Option<Command> {
             &format!("Elements: {}", m.elements.len()),
             false,
         );
-        ui.add_space(10.0);
+        ui.add_space(space::L);
         let a = s.doc.active;
         let trays = [
             ("Prop", "Active property", Kind::Property, a.property),
@@ -600,7 +624,7 @@ pub fn status_bar(ui: &mut egui::Ui, s: &AppState) -> Option<Command> {
             });
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.add_space(4.0);
+            ui.add_space(space::XS);
             ui.weak(s.solve.status_text());
         });
     });

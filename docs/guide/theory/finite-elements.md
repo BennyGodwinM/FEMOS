@@ -53,8 +53,8 @@ triangles, and not a 2D anisotropic (MAT2) material.
 
 "No" for MYSTRAN means that version 19.0.0 accepts only static, modes and
 buckling (SOL 101, 103, 105 and 31). Contact is not modelled: it can only be
-added as extra deck lines. NASA NASTRAN-95 has a deck writer for static, modes
-and buckling but no executable, so it runs nothing.
+added as extra deck lines. NASA NASTRAN-95 (built from NASA's source) runs
+static, modes and buckling.
 
 The evidence behind each entry is in
 [`docs/SOLVERS.md`](https://github.com/BennyGodwinM/stressfield/blob/main/docs/SOLVERS.md),

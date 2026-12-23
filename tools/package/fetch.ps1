@@ -78,7 +78,7 @@ New-Item -ItemType Directory -Force $Cache | Out-Null
 $Cache = (Resolve-Path -LiteralPath $Cache).Path
 
 if (-not $Id) {
-    $Id = @($m['program'] | Where-Object { $_['group'] -eq 'bundled' -and $_['status'] -eq 'available' } | ForEach-Object { $_['id'] })
+    $Id = @($m['program'] | Where-Object { $_['group'] -eq 'bundled' -and $_['status'] -eq 'available' -and -not (Get-Field $_ 'build') } | ForEach-Object { $_['id'] })
 }
 # Accept -Id a,b given through -File, where it arrives as one string.
 $Id = @($Id | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
@@ -87,6 +87,7 @@ foreach ($one in $Id) {
     $p = @($m['program'] | Where-Object { $_['id'] -ceq $one })
     if ($p.Count -ne 1) { throw "no program '$one' in the manifest" }
     $p = $p[0]
+    if (Get-Field $p 'build') { throw "$($p['name']) is not fetched: build it with $($p['build'])" }
     if ($p['status'] -ne 'available') {
         throw "$($p['name']) cannot be fetched ($($p['status'])): $(Get-Field $p 'note' '')"
     }

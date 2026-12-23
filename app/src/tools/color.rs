@@ -2,6 +2,7 @@
 //! from Modify > Color, and the legend that goes with them.
 
 use crate::gfx::config::{ColorBy, ViewConfig};
+use crate::theme::tokens::data;
 use sf_model::{Id, Model};
 use std::collections::BTreeMap;
 
@@ -13,7 +14,7 @@ pub fn from_palette(palette: &[[u8; 3]], n: usize) -> [u8; 3] {
     palette
         .get(n % palette.len().max(1))
         .copied()
-        .unwrap_or([128, 128, 128])
+        .unwrap_or(data::GREY)
 }
 
 /// What an element is coloured by.
@@ -72,7 +73,7 @@ pub fn element_colors(model: &Model, view: &ViewConfig) -> BTreeMap<Id, [u8; 3]>
                     let k = key(model, by, &groups, id)?;
                     // Grey for "none of them".
                     if k == 0 {
-                        [128, 128, 128]
+                        data::GREY
                     } else {
                         from_palette(&view.palette, k as usize)
                     }
@@ -103,7 +104,7 @@ pub fn legend(model: &Model, view: &ViewConfig) -> Option<(String, Vec<Row>)> {
             let own = model.colors.properties.get(&e.pid);
             match own {
                 Some(c) if by == ColorBy::Property => *c,
-                _ if k == 0 => [128, 128, 128],
+                _ if k == 0 => data::GREY,
                 _ => from_palette(&view.palette, k as usize),
             }
         });
@@ -111,7 +112,6 @@ pub fn legend(model: &Model, view: &ViewConfig) -> Option<(String, Vec<Row>)> {
     if found.is_empty() {
         return None;
     }
-    let title = |t: Option<&String>| t.map(String::as_str).unwrap_or("").to_string();
     let total = found.len();
     let mut rows: Vec<Row> = found
         .into_iter()
@@ -120,19 +120,19 @@ pub fn legend(model: &Model, view: &ViewConfig) -> Option<(String, Vec<Row>)> {
             let text = match by {
                 _ if k == 0 => "None".to_string(),
                 ColorBy::Property => {
-                    format!("{k}..{}", title(model.properties.get(&k).map(|p| &p.title)))
+                    crate::entity::id_title(model, crate::entity::Kind::Property, k)
                 }
                 ColorBy::Material => {
-                    format!("{k}..{}", title(model.materials.get(&k).map(|m| &m.title)))
+                    crate::entity::id_title(model, crate::entity::Kind::Material, k)
                 }
-                ColorBy::Group => format!("{k}..{}", title(model.groups.get(&k).map(|g| &g.title))),
+                ColorBy::Group => crate::entity::id_title(model, crate::entity::Kind::Group, k),
                 _ => k.to_string(),
             };
             (color, text)
         })
         .collect();
     if total > LEGEND_ROWS {
-        rows.push(([128, 128, 128], format!("and {} more", total - LEGEND_ROWS)));
+        rows.push((data::GREY, format!("and {} more", total - LEGEND_ROWS)));
     }
     let name = match by {
         ColorBy::Property => "Property",

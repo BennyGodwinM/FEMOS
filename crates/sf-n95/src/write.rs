@@ -338,6 +338,14 @@ impl<'a> Deck<'a> {
                 self.warn(format!("case control {word} left out"));
             }
         }
+        // The listing is cut off with USER FATAL MESSAGE 3019 after 20000 lines
+        // unless MAXLINES says otherwise.
+        if !analysis.extra_lines.iter().any(|l| {
+            l.strip_prefix("CASE:")
+                .is_some_and(|l| first_word(l) == "MAXLINES")
+        }) {
+            self.cards.line("MAXLINES = 99999999");
+        }
         let outputs = analysis.outputs;
         if outputs.strain {
             self.warn("strain output is not written for NASTRAN-95");
@@ -435,6 +443,10 @@ impl<'a> Deck<'a> {
             params.insert(name.to_ascii_uppercase(), value.clone());
         }
         for (name, value) in params {
+            // For other programs' output files; NASTRAN-95 warns that it is unused.
+            if name == "POST" {
+                continue;
+            }
             let mut fields = vec![F::S(name)];
             fields.extend(value.split(',').map(param_value));
             self.cards.entry("PARAM", &fields)?;

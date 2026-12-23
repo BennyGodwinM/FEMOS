@@ -4,6 +4,7 @@ use super::app_api;
 use super::host::{AppHost, Message, Options, Reply};
 use crate::document::Document;
 use crate::state::AppState;
+use crate::theme::space;
 use eframe::egui;
 use serde_json::Value;
 use sf_script::{ErrorKind, Level, ScriptError};
@@ -373,18 +374,18 @@ pub fn poll(s: &mut AppState, ctx: &egui::Context) {
         return;
     }
     let mut stopped = false;
-    egui::Modal::new(egui::Id::unique("script-running")).show(ctx, |ui| {
+    crate::theme::modal(ctx, egui::Id::unique("script-running")).show(ctx, |ui| {
         ui.set_width(380.0);
         ui.horizontal(|ui| {
             ui.spinner();
             ui.strong(format!("Running {}", running.name));
         });
-        ui.add_space(4.0);
+        ui.add_space(space::XS);
         let from = s.script.console.len().saturating_sub(6);
         for (_, line) in s.script.console.iter().skip(from) {
             ui.add(egui::Label::new(egui::RichText::new(line).monospace()).truncate());
         }
-        ui.add_space(6.0);
+        ui.add_space(space::S);
         stopped = ui.button("Stop").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
     });
     if stopped {

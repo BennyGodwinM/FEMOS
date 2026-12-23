@@ -559,7 +559,7 @@ fn finish(s: &mut AppState, title: &str, mesher: &str, done: Done) {
 pub fn run(s: &mut AppState, action: Action) {
     match action {
         Action::ImportPick => {
-            let found = rfd::FileDialog::new()
+            let found = crate::filedialog::FileDialog::new()
                 .add_filter("CAD (STEP, IGES, BREP)", &sf_gmsh::CAD_EXTENSIONS)
                 .pick_file();
             if let Some(path) = found {
@@ -603,7 +603,7 @@ pub fn mesher_row(ui: &mut egui::Ui, s: &mut AppState) {
     };
     ui.horizontal(|ui| {
         ui.label("Mesh with");
-        let gmsh = egui::RadioButton::new(shown == Engine::Gmsh, Engine::Gmsh.label());
+        let gmsh = crate::theme::Radio::new(shown == Engine::Gmsh, Engine::Gmsh.label());
         let r = ui.add_enabled(found.is_ok(), gmsh);
         let r = match &found {
             Ok(f) => r.on_hover_text(f.path.display().to_string()),
@@ -613,7 +613,10 @@ pub fn mesher_row(ui: &mut egui::Ui, s: &mut AppState) {
             s.settings.gmsh.engine = Engine::Gmsh;
         }
         if ui
-            .radio(shown == Engine::BuiltIn, Engine::BuiltIn.label())
+            .add(crate::theme::Radio::new(
+                shown == Engine::BuiltIn,
+                Engine::BuiltIn.label(),
+            ))
             .clicked()
         {
             s.settings.gmsh.engine = Engine::BuiltIn;
@@ -690,7 +693,7 @@ pub fn windows(ctx: &egui::Context, s: &mut AppState) {
         ctx.request_repaint_after(Duration::from_millis(100));
     }
     if let Some((found, _)) = &s.gmsh.ask {
-        egui::Modal::new(egui::Id::unique("gmsh-question")).show(ctx, |ui| {
+        crate::theme::modal(ctx, egui::Id::unique("gmsh-question")).show(ctx, |ui| {
             ui.set_width(520.0);
             ui.heading("Run this program?");
             ui.label("Stressfield has not run this Gmsh before, or it has changed since.");

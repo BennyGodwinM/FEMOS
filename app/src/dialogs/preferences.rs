@@ -4,7 +4,8 @@ use crate::panes::analysis_manager::date;
 use crate::settings::{Settings, SolverEntry, Startup};
 use crate::solve::setup;
 use crate::state::AppState;
-use crate::theme::{Palette, ThemeChoice};
+use crate::theme::tokens::{RADII, S400};
+use crate::theme::{space, Density, FontChoice, Neutral, Overrides, Palette, Primary, ThemeChoice};
 use eframe::egui;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -61,51 +62,147 @@ impl Preferences {
     }
 }
 
-fn swatch(ui: &mut egui::Ui, label: &str, c: &mut [u8; 3]) {
+/// One editable colour; a change is kept as laid over the theme.
+fn swatch(ui: &mut egui::Ui, key: &str, label: &str, c: [u8; 3], changed: &mut Overrides) {
     ui.horizontal(|ui| {
-        ui.color_edit_button_srgb(c);
+        let mut value = c;
+        if ui.color_edit_button_srgb(&mut value).changed() {
+            changed.insert(key.to_string(), value);
+        }
         ui.label(label);
     });
+}
+
+fn choice<T: PartialEq + Copy>(
+    ui: &mut egui::Ui,
+    salt: &str,
+    value: &mut T,
+    all: &[T],
+    label: impl Fn(T) -> &'static str,
+) {
+    egui::ComboBox::from_id_salt(salt)
+        .selected_text(label(*value))
+        .width(200.0)
+        .show_ui(ui, |ui| {
+            for &v in all {
+                ui.selectable_value(value, v, label(v));
+            }
+        });
 }
 
 fn appearance(ui: &mut egui::Ui, d: &mut Settings) {
     egui::Grid::new("appearance")
         .num_columns(2)
-        .spacing([12.0, 5.0])
+        .spacing([space::L, space::S])
         .show(ui, |ui| {
             ui.label("Theme");
             ui.horizontal(|ui| {
-                ui.radio_value(&mut d.theme, ThemeChoice::Dark, "Dark");
-                ui.radio_value(&mut d.theme, ThemeChoice::Light, "Light");
+                let look = &mut d.appearance;
+                for (theme, name) in [(ThemeChoice::Dark, "Dark"), (ThemeChoice::Light, "Light")] {
+                    let on = !look.follow_system && d.theme == theme;
+                    if crate::theme::radio(ui, on, name).clicked() {
+                        look.follow_system = false;
+                        d.theme = theme;
+                    }
+                }
+                if crate::theme::radio(ui, look.follow_system, "System").clicked() {
+                    look.follow_system = true;
+                }
             });
             ui.end_row();
-            ui.label("UI scale");
-            ui.add(
-                egui::Slider::new(&mut d.ui_scale, 0.6..=2.5)
-                    .step_by(0.05)
-                    .update_while_editing(false),
+            ui.label("Primary colour");
+            ui.horizontal(|ui| {
+                let look = &mut d.appearance;
+                choice(
+                    ui,
+                    "primary",
+                    &mut look.primary,
+                    Primary::ALL,
+                    Primary::label,
+                );
+                let dot = ui.spacing().icon_width;
+                let (rect, _) =
+                    ui.allocate_exact_size(egui::Vec2::splat(dot), egui::Sense::hover());
+                let shown = crate::theme::tokens::srgb(look.primary.scale()[S400]);
+                ui.painter()
+                    .circle_filled(rect.center(), dot / 2.0, crate::theme::rgb(shown));
+            });
+            ui.end_row();
+            ui.label("Neutral colour");
+            let look = &mut d.appearance;
+            choice(
+                ui,
+                "neutral",
+                &mut look.neutral,
+                Neutral::ALL,
+                Neutral::label,
             );
+            ui.end_row();
+            ui.label("Corner radius");
+            ui.horizontal(|ui| {
+                for r in RADII {
+                    ui.selectable_value(&mut d.appearance.radius, r, format!("{r}"));
+                }
+            });
+            ui.end_row();
+            ui.label("Density");
+            ui.horizontal(|ui| {
+                for v in Density::ALL {
+                    ui.selectable_value(&mut d.appearance.density, v, v.label());
+                }
+            });
+            ui.end_row();
+            ui.label("Font");
+            let look = &mut d.appearance;
+            choice(
+                ui,
+                "font",
+                &mut look.font,
+                &FontChoice::ALL,
+                FontChoice::label,
+            );
+            ui.end_row();
+            ui.label("UI scale");
+            ui.horizontal(|ui| {
+                ui.add(
+                    egui::Slider::new(&mut d.ui_scale, 0.6..=2.5)
+                        .step_by(0.05)
+                        .custom_formatter(|v, _| format!("{:.0} %", v * 100.0))
+                        .custom_parser(|t| {
+                            let t = t.trim().trim_end_matches('%').trim();
+                            t.parse::<f64>().ok().map(|v| v / 100.0)
+                        })
+                        .update_while_editing(false),
+                );
+                let system = (d.ui_scale - 1.0).abs() < 0.001;
+                if crate::theme::radio(ui, system, "Follow system").clicked() {
+                    d.ui_scale = 1.0;
+                }
+            });
             ui.end_row();
             ui.label("Font size");
             ui.add(egui::Slider::new(&mut d.font_size, 9.0..=22.0).step_by(0.5));
             ui.end_row();
         });
-    ui.add_space(8.0);
+    ui.add_space(space::M);
+    let look = d.appearance;
     ui.columns(2, |cols| {
-        for (ui, (title, palette, reset)) in cols.iter_mut().zip([
-            ("Dark theme colours", &mut d.dark, Palette::dark()),
-            ("Light theme colours", &mut d.light, Palette::light()),
+        for (ui, (title, dark, changed)) in cols.iter_mut().zip([
+            ("Dark theme colours", true, &mut d.dark_overrides),
+            ("Light theme colours", false, &mut d.light_overrides),
         ]) {
-            ui.strong(title);
-            ui.add_space(2.0);
-            ui.push_id(title, |ui| {
-                for (label, c) in palette.colors_mut() {
-                    swatch(ui, label, c);
-                }
-                ui.add_space(4.0);
-                if ui.button("Restore defaults").clicked() {
-                    *palette = reset;
-                }
+            crate::theme::card(ui, title, |ui| {
+                ui.set_width(ui.available_width());
+                ui.push_id(title, |ui| {
+                    let shown = Palette::make(dark, &look).with(changed);
+                    for (key, label, c) in shown.entries() {
+                        swatch(ui, key, label, c, changed);
+                    }
+                    ui.add_space(space::XS);
+                    if ui.button("Restore defaults").clicked() {
+                        changed.clear();
+                    }
+                });
             });
         }
     });
@@ -114,7 +211,7 @@ fn appearance(ui: &mut egui::Ui, d: &mut Settings) {
 fn general(ui: &mut egui::Ui, d: &mut Settings) {
     egui::Grid::new("general")
         .num_columns(2)
-        .spacing([12.0, 6.0])
+        .spacing([space::L, 6.0])
         .show(ui, |ui| {
             ui.label("Undo levels");
             ui.add(egui::DragValue::new(&mut d.undo_levels).range(0..=1000));
@@ -125,19 +222,33 @@ fn general(ui: &mut egui::Ui, d: &mut Settings) {
             ui.label("When Stressfield starts");
             ui.vertical(|ui| {
                 for s in Startup::ALL {
-                    ui.radio_value(&mut d.startup, s, s.label());
+                    crate::theme::radio_value(ui, &mut d.startup, s, s.label());
                 }
             });
             ui.end_row();
             ui.label("Unsaved imports");
-            ui.checkbox(
+            crate::theme::checkbox(
+                ui,
                 &mut d.ask_save_imported,
                 "Ask to save imported models that were not edited",
             );
             ui.end_row();
+            ui.label("After an analysis");
+            crate::theme::checkbox(
+                ui,
+                &mut d.post.show_results_after_analyze,
+                "Show the new results deformed and contoured",
+            );
+            ui.end_row();
+            ui.label("Default contour vector");
+            field(ui, &mut d.post.default_contour_vector, 220.0, "vector name");
+            ui.end_row();
+            ui.label("Default deformation vector");
+            field(ui, &mut d.post.default_deform_vector, 220.0, "vector name");
+            ui.end_row();
         });
     crate::update::preferences(ui, &mut d.update);
-    ui.add_space(6.0);
+    ui.add_space(space::S);
     if ui.button("Restore defaults").clicked() {
         let company = Settings::company();
         d.undo_levels = company.undo_levels;
@@ -146,13 +257,16 @@ fn general(ui: &mut egui::Ui, d: &mut Settings) {
         d.ask_save_imported = company.ask_save_imported;
         d.update = company.update;
         d.tools = company.tools;
+        d.post.show_results_after_analyze = company.post.show_results_after_analyze;
+        d.post.default_contour_vector = company.post.default_contour_vector;
+        d.post.default_deform_vector = company.post.default_deform_vector;
     }
     tool_defaults(ui, &mut d.tools);
 }
 
 /// The guide address and the defaults of the Connect and Fastener dialogs.
 fn tool_defaults(ui: &mut egui::Ui, t: &mut crate::tools::settings::ToolSettings) {
-    ui.add_space(6.0);
+    ui.add_space(space::S);
     ui.collapsing("Help, Connect and solid mesh defaults", |ui| {
         egui::Grid::new("tool-defaults")
             .num_columns(2)
@@ -221,14 +335,14 @@ fn solver_block(
     let found = setup::locate(d, &s.solve.solver_dirs, def);
     egui::Grid::new(("solver", def.key))
         .num_columns(2)
-        .spacing([10.0, 3.0])
+        .spacing([space::L, 3.0])
         .show(ui, |ui| {
             let entry = &mut d.solvers[i];
             ui.label("Executable");
             ui.horizontal(|ui| {
                 field(ui, &mut entry.path, 400.0, "empty: search for it");
                 if ui.button("Browse...").clicked() {
-                    if let Some(p) = rfd::FileDialog::new()
+                    if let Some(p) = crate::filedialog::FileDialog::new()
                         .add_filter("Programs", &["exe", "bat", "cmd"])
                         .pick_file()
                     {
@@ -293,7 +407,7 @@ fn solver_block(
                 }
             }
         });
-    ui.add_space(6.0);
+    ui.add_space(space::S);
 }
 
 fn solvers(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, forget: &mut Vec<String>) {
@@ -307,7 +421,7 @@ fn solvers(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, forget: &mut V
     let a = &mut d.analysis;
     egui::Grid::new("analysis-settings")
         .num_columns(2)
-        .spacing([10.0, 4.0])
+        .spacing([space::L, 4.0])
         .show(ui, |ui| {
             ui.label("Scratch folder for jobs");
             ui.horizontal(|ui| {
@@ -318,7 +432,7 @@ fn solvers(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, forget: &mut V
                     "empty: <model>.jobs beside the model",
                 );
                 if ui.button("Browse...").clicked() {
-                    if let Some(p) = rfd::FileDialog::new().pick_folder() {
+                    if let Some(p) = crate::filedialog::FileDialog::new().pick_folder() {
                         a.scratch_folder = p.display().to_string();
                     }
                 }
@@ -366,25 +480,29 @@ fn solvers(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, forget: &mut V
             );
             ui.end_row();
             ui.label("Solver working files");
-            ui.checkbox(
+            crate::theme::checkbox(
+                ui,
                 &mut a.keep_solver_files,
                 "Keep them in the job folder after a good run",
             );
             ui.end_row();
             ui.label("Warnings");
-            ui.checkbox(
+            crate::theme::checkbox(
+                ui,
                 &mut a.ask_on_warnings,
                 "Ask before running when the check warns",
             );
             ui.end_row();
             ui.label("Solver search");
-            ui.checkbox(
+            crate::theme::checkbox(
+                ui,
                 &mut a.search_elsewhere,
                 "Also search parent folders and PATH",
             );
             ui.end_row();
             ui.label("New CalculiX analyses");
-            ui.checkbox(
+            crate::theme::checkbox(
+                ui,
                 &mut a.quadratic_shells,
                 "Solve linear shells as quadratic (S8R, S6)",
             );
@@ -398,7 +516,8 @@ fn solvers(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, forget: &mut V
                 ui.end_row();
             }
             ui.label("MYSTRAN buckling");
-            ui.checkbox(
+            crate::theme::checkbox(
+                ui,
                 &mut a.checks.mystran_solid_buckling,
                 "Warn when solid elements are buckled",
             );
@@ -413,11 +532,13 @@ fn solvers(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, forget: &mut V
                         egui::DragValue::new(&mut checks.calculix_min_buckling_modes).range(range),
                     );
                 });
-                ui.checkbox(
+                crate::theme::checkbox(
+                    ui,
                     &mut checks.calculix_request_min_modes,
                     "Request that many and report the lowest",
                 );
-                ui.checkbox(
+                crate::theme::checkbox(
+                    ui,
                     &mut checks.calculix_few_buckling_modes,
                     "Otherwise warn when fewer are asked for",
                 );
@@ -435,14 +556,15 @@ fn solvers(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, forget: &mut V
             });
             ui.end_row();
             ui.label("Closing with jobs running");
-            ui.checkbox(
+            crate::theme::checkbox(
+                ui,
                 &mut a.ask_before_closing_with_jobs,
                 "Ask before cancelling them",
             );
             ui.end_row();
         });
     ui.weak("Off: only the paths above and the solvers folder beside Stressfield. On: a program planted in another folder could be found.");
-    ui.add_space(4.0);
+    ui.add_space(space::XS);
     if ui.button("Restore defaults").clicked() {
         let company = Settings::company();
         let trusted = std::mem::take(&mut a.trusted);
@@ -458,12 +580,12 @@ fn graphics(ui: &mut egui::Ui, d: &mut Settings) {
 
 /// Toolbars, caption bars, tree and property grid.
 fn layout(ui: &mut egui::Ui, d: &mut Settings) {
-    ui.columns(2, |cols| {
-        cols[0].strong("Toolbars");
-        crate::toolbars::preferences(&mut cols[0], &mut d.toolbars);
-        cols[1].strong("Panes");
-        crate::panes::chrome::preferences(&mut cols[1], &mut d.chrome);
-    });
+    // One under the other: side by side they are wider than the dialog.
+    ui.strong("Toolbars");
+    crate::toolbars::preferences(ui, &mut d.toolbars);
+    ui.add_space(space::M);
+    ui.strong("Panes");
+    crate::panes::chrome::preferences(ui, &mut d.chrome);
 }
 
 pub fn show(ctx: &egui::Context, s: &mut AppState) {
@@ -473,14 +595,15 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
     let (mut apply, mut close) = (false, false);
     let mut forget = Vec::new();
     let height = (ctx.content_rect().height() - 130.0).clamp(200.0, 470.0);
-    let modal = egui::Modal::new(egui::Id::unique("preferences")).show(ctx, |ui| {
-        ui.set_width(720.0);
+    let modal = crate::theme::modal(ctx, egui::Id::unique("preferences")).show(ctx, |ui| {
+        ui.set_width((ui.ctx().content_rect().width() - 4.0 * space::XL).min(720.0));
         ui.heading("Preferences");
-        ui.horizontal(|ui| {
-            for t in Tab::ALL {
-                ui.selectable_value(&mut prefs.tab, t, t.label());
-            }
-        });
+        ui.add_space(space::XS);
+        crate::theme::tabs(
+            ui,
+            &mut prefs.tab,
+            Tab::ALL.into_iter().map(|t| (t, t.label().to_string())),
+        );
         ui.separator();
         egui::ScrollArea::both()
             .id_salt(prefs.tab.label())
@@ -513,7 +636,7 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
                 if ui.button("Apply").clicked() {
                     apply = true;
                 }
-                if ui.button("OK").clicked() {
+                if crate::theme::primary(ui, "OK").clicked() {
                     apply = true;
                     close = true;
                 }
@@ -537,7 +660,9 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
         new.analysis.trusted = s.settings.analysis.trusted.clone();
         new.recent.truncate(new.recent_count);
         new.sanitise();
-        if new.theme != s.settings.theme {
+        if new.theme != s.settings.theme
+            || new.appearance.follow_system != s.settings.appearance.follow_system
+        {
             s.theme_override = None;
         }
         s.doc.undo_levels = new.undo_levels;

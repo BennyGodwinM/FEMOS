@@ -6,7 +6,8 @@ use super::geometry::{Built, ContourInfo};
 use crate::post::format::NumberFormat;
 use crate::post::settings::PostSettings;
 use crate::settings::Graphics;
-use crate::theme::{rgb, Palette};
+use crate::theme::stroke;
+use crate::theme::{radii, rgb, Palette};
 use eframe::egui::{self, Align2, Color32, FontId, Painter, Pos2, Rect, Stroke};
 use glam::{Vec2, Vec3};
 use sf_model::Id;
@@ -94,14 +95,22 @@ pub fn swatches(
         Pos2::new(rect.right() - width - 8.0, rect.top() + 8.0),
         egui::vec2(width, line * (rows.len() as f32 + 1.0) + 10.0),
     );
-    painter.rect_filled(panel, 3.0, rgb(p.panel).gamma_multiply(0.82));
+    painter.rect_filled(
+        panel,
+        radii(painter.ctx()).lg,
+        rgb(p.elevated).gamma_multiply(0.88),
+    );
     let mut at = panel.min + egui::vec2(8.0, 5.0);
     painter.galley(at, title, rgb(p.text));
     for (row, text) in rows.iter().zip(texts) {
         at.y += line;
         let [r, g, b] = row.0;
         let square = Rect::from_min_size(at + egui::vec2(0.0, 1.0), egui::vec2(size, size));
-        painter.rect_filled(square, 1.0, egui::Color32::from_rgb(r, g, b));
+        painter.rect_filled(
+            square,
+            radii(painter.ctx()).xs,
+            egui::Color32::from_rgb(r, g, b),
+        );
         painter.galley(at + egui::vec2(size + 6.0, 0.0), text, rgb(p.text));
     }
 }
@@ -155,11 +164,15 @@ pub fn legend(
         Pos2::new(rect.right() - width - 8.0, rect.top() + 8.0),
         egui::vec2(width, head + height + 14.0),
     );
-    painter.rect_filled(panel, 3.0, rgb(p.panel).gamma_multiply(0.82));
+    painter.rect_filled(
+        panel,
+        radii(painter.ctx()).lg,
+        rgb(p.elevated).gamma_multiply(0.88),
+    );
     painter.rect_stroke(
         panel,
-        3.0,
-        Stroke::new(1.0, rgb(p.border)),
+        radii(painter.ctx()).lg,
+        Stroke::new(stroke::THIN, rgb(p.border)),
         egui::StrokeKind::Inside,
     );
     let left = panel.left() + 8.0;
@@ -196,7 +209,11 @@ pub fn legend(
             Pos2::new(left, y1 - step),
             Pos2::new(left + v.legend_width, y1),
         );
-        painter.rect_filled(band, 0.0, Color32::from_rgb(c[0], c[1], c[2]));
+        painter.rect_filled(
+            band,
+            crate::theme::tokens::SQUARE,
+            Color32::from_rgb(c[0], c[1], c[2]),
+        );
     }
     // Every tick is marked; values are skipped where they would overlap.
     let gap = height / levels as f32;
@@ -207,7 +224,7 @@ pub fn legend(
         let x = left + v.legend_width;
         painter.line_segment(
             [Pos2::new(x, y), Pos2::new(x + 4.0, y)],
-            Stroke::new(1.0, rgb(p.weak)),
+            Stroke::new(stroke::THIN, rgb(p.weak)),
         );
         if i == last || (i % every == 0 && last - i >= every) {
             painter.text(
@@ -256,7 +273,7 @@ pub fn markers(
         painter.add(egui::Shape::convex_polygon(
             diamond.to_vec(),
             color,
-            Stroke::new(1.0, rgb(p.panel)),
+            Stroke::new(stroke::THIN, rgb(p.panel)),
         ));
         let (entity, id) = match m.at {
             ValueAt::Node(id) => ("Node", id),
@@ -278,12 +295,16 @@ pub fn markers(
             boxed = boxed.translate(egui::vec2(0.0, extent.y + 4.0));
         }
         placed.push(boxed);
-        painter.line_segment([at, boxed.left_center()], Stroke::new(1.0, color));
-        painter.rect_filled(boxed, 3.0, rgb(p.panel).gamma_multiply(0.9));
+        painter.line_segment([at, boxed.left_center()], Stroke::new(stroke::THIN, color));
+        painter.rect_filled(
+            boxed,
+            radii(painter.ctx()).sm,
+            rgb(p.elevated).gamma_multiply(0.92),
+        );
         painter.rect_stroke(
             boxed,
-            3.0,
-            Stroke::new(1.0, color),
+            radii(painter.ctx()).lg,
+            Stroke::new(stroke::THIN, color),
             egui::StrokeKind::Inside,
         );
         painter.galley(boxed.min + egui::vec2(5.0, 2.0), galley, rgb(p.text));
@@ -306,7 +327,7 @@ pub fn axes(painter: &Painter, rect: Rect, camera: &Camera, g: &Graphics, size: 
     axes.sort_by(|a, b| a.0.z.total_cmp(&b.0.z));
     for (d, color, name) in axes {
         let tip = centre + egui::vec2(d.x, -d.y) * length;
-        painter.line_segment([centre, tip], Stroke::new(2.0, rgb(color)));
+        painter.line_segment([centre, tip], Stroke::new(stroke::THICK, rgb(color)));
         let beyond = centre + egui::vec2(d.x, -d.y) * (length + size * 0.7);
         painter.text(
             beyond,

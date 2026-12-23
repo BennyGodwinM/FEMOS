@@ -1,6 +1,7 @@
 //! The "Element formulation" choice, shared by the Analysis Manager and
 //! Preferences. The choices and defaults are those of `sf_solve`.
 
+use crate::theme::space;
 use eframe::egui;
 use sf_model::ElementKind;
 use std::collections::BTreeMap;
@@ -29,7 +30,7 @@ pub fn choices(
     }
     egui::Grid::new(("formulations", solver))
         .num_columns(2)
-        .spacing([10.0, 4.0])
+        .spacing([space::L, 4.0])
         .show(ui, |ui| {
             for f in rows {
                 let key = f.key();

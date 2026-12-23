@@ -6,6 +6,7 @@ use super::fields::*;
 use super::ops::EditOp;
 use super::{Cx, Ids};
 use crate::entity::{self, num, EntityRef, Kind};
+use crate::theme::space;
 use eframe::egui;
 use sf_model::*;
 
@@ -52,7 +53,12 @@ pub fn combination(ui: &mut egui::Ui, cx: &mut Cx<'_>, id: Id) {
         .model
         .load_sets
         .values()
-        .map(|s| (s.id, s.title.clone()))
+        .map(|s| {
+            (
+                s.id,
+                crate::entity::shown_title(&cx.doc.model, crate::entity::Kind::LoadSet, s.id),
+            )
+        })
         .collect();
     let mut remove = None;
     grid(ui, "combination", |ui| {
@@ -290,7 +296,7 @@ pub fn load_fields(ui: &mut egui::Ui, l: &mut Load, ids: &Ids, m: &Model, target
                 }
                 row(ui, "Direction", |ui| {
                     let mut given = direction.is_some();
-                    if ui.checkbox(&mut given, "not the face normal").changed() {
+                    if crate::theme::checkbox(ui, &mut given, "not the face normal").changed() {
                         *direction = given.then_some((0, [0.0, 0.0, 1.0]));
                     }
                 });
@@ -389,7 +395,7 @@ fn load_grid(ui: &mut egui::Ui, cx: &mut Cx<'_>, set: Id, at: usize) {
     if l != before {
         cx.submit(ui, &label, EditOp::SetLoad(set, at, l));
     }
-    ui.add_space(4.0);
+    ui.add_space(space::XS);
     if ui.button("Remove this load").clicked() {
         cx.submit(
             ui,
@@ -593,7 +599,7 @@ pub fn constraint_set(ui: &mut egui::Ui, cx: &mut Cx<'_>, id: Id) {
         }
     }
 
-    ui.add_space(6.0);
+    ui.add_space(space::S);
     new_button(ui, cx, "New equation", DraftKind::Equation);
     let at = cx.state.equation.min(equations.saturating_sub(1));
     let Some(set) = cx.doc.model.constraint_sets.get(&id) else {

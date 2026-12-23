@@ -270,6 +270,8 @@ fn parse_one(spec: &str) -> Result<Show, String> {
         // Held open like a menu: the toolbar show/hide list, and the icon sheet.
         ["toolbars"] => Ok(Show::Menu("toolbars".into())),
         ["icons"] => Ok(Show::Menu("icons".into())),
+        // Every styled component in every state, to check the look.
+        ["components"] => Ok(Show::Menu("components".into())),
         ["export-nastran"] => Ok(Show::Export(Format::Nastran)),
         ["export-calculix"] => Ok(Show::Export(Format::CalculiX)),
         _ => Err(bad()),

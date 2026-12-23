@@ -66,7 +66,7 @@ pub fn totals(set: &ResultSet, quantity: [Quantity; 2]) -> Vec<(String, f64)> {
 
 /// The summary as lines of text.
 pub fn text(id: u32, set: &ResultSet, format: NumberFormat) -> Vec<String> {
-    let mut out = vec![format!("Output set {id}: {}", set.title)];
+    let mut out = vec![format!("Output set {id}: {}", crate::entity::set_name(set))];
     if set.vectors.is_empty() {
         out.push("  The set holds no output vectors.".into());
         return out;

@@ -6,6 +6,7 @@ use crate::document::Document;
 use crate::entity::{self, EntityRef, Kind};
 use crate::icons::{self, Icon};
 use crate::post::format::NumberFormat;
+use crate::theme::{space, stroke};
 
 use crate::state::AppState;
 use crate::theme::rgb;
@@ -340,7 +341,8 @@ impl Builder<'_> {
                     let loads: Vec<EntityRef> = (0..set.loads.len() as u32)
                         .map(|i| EntityRef::sub(Kind::Load, set.id, i))
                         .collect();
-                    let label = format!("{}..{}  ({})", set.id, set.title, set.loads.len());
+                    let name = entity::id_title(m, Kind::LoadSet, set.id);
+                    let label = format!("{name}  ({})", set.loads.len());
                     let r = EntityRef::new(Kind::LoadSet, set.id);
                     if self.branch(
                         2,
@@ -534,7 +536,7 @@ fn pane_toolbar(ui: &mut egui::Ui, s: &mut AppState, command: &mut Option<Comman
     let mut expand = None;
     egui::Frame::new()
         .fill(rgb(p.header))
-        .inner_margin(egui::Margin::symmetric(3, 1))
+        .inner_margin(egui::Margin::symmetric(space::XS as i8, space::HAIR as i8))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 1.0;
@@ -572,7 +574,7 @@ fn pane_toolbar(ui: &mut egui::Ui, s: &mut AppState, command: &mut Option<Comman
                     ui.painter().vline(
                         r.center().x,
                         r.y_range().shrink(3.0),
-                        Stroke::new(1.0, rgb(p.toolbar_edge)),
+                        Stroke::new(stroke::THIN, rgb(p.toolbar_edge)),
                     );
                     for (icon, cmd) in group {
                         let enabled = cmd.enabled(s);
@@ -622,6 +624,36 @@ fn dots(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2, color: egui::
     }
 }
 
+/// The width the tree needs for none of its rows to be cut off.
+pub fn content_width(ctx: &egui::Context, s: &AppState) -> f32 {
+    let rows = Builder {
+        doc: &s.doc,
+        open: &s.tree.open,
+        rows: Vec::new(),
+        everything: false,
+        value_format: s.settings.post.value_format,
+    }
+    .build();
+    let style = ctx.global_style();
+    let size = egui::TextStyle::Body.resolve(&style).size;
+    let icon = s.settings.chrome.tree_icon_size;
+    let font = FontId::proportional(size);
+    ctx.fonts_mut(|fonts| {
+        rows.iter()
+            .take(500)
+            .map(|row| {
+                let text = fonts.layout_no_wrap(row.label.clone(), font.clone(), egui::Color32::WHITE);
+                // Indent, expand box, tick box, icon, the "active" mark, text.
+                let tick = if row.boxed.is_empty() { 0.0 } else { 17.0 };
+                let mark = if row.active { size } else { 0.0 };
+                5.0 + row.depth as f32 * 16.0 + 13.0 + tick + icon + 4.0 + mark + text.size().x
+            })
+            .fold(0.0, f32::max)
+            // A scroll bar and a margin.
+            + 20.0
+    })
+}
+
 pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
     let mut command = None;
     ui.spacing_mut().item_spacing.y = 0.0;
@@ -662,12 +694,19 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
                 ui.allocate_exact_size(egui::vec2(ui.available_width(), height), Sense::click());
             let selected = row.entity.is_some_and(|r| s.doc.selection.contains(r));
             let painter = ui.painter_at(rect);
+            let round = crate::theme::radii(ui.ctx()).md;
             if selected {
-                painter.rect_filled(rect, 0.0, rgb(palette.selection));
-                let edge = egui::Rect::from_min_size(rect.min, egui::vec2(2.0, rect.height()));
-                painter.rect_filled(edge, 0.0, rgb(palette.accent));
+                painter.rect_filled(
+                    rect.shrink2(egui::vec2(2.0, 0.0)),
+                    round,
+                    rgb(palette.selection),
+                );
             } else if response.hovered() {
-                painter.rect_filled(rect, 0.0, rgb(palette.hover));
+                painter.rect_filled(
+                    rect.shrink2(egui::vec2(2.0, 0.0)),
+                    round,
+                    rgb(palette.hover),
+                );
             }
             let x = rect.left() + 5.0 + row.depth as f32 * INDENT;
             let mid = rect.center().y;
@@ -697,12 +736,12 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
                     egui::Rect::from_center_size(egui::pos2(x + 5.0, mid), egui::Vec2::splat(11.0));
                 painter.rect(
                     b,
-                    1.0,
+                    crate::theme::radii(ui.ctx()).xs,
                     rgb(palette.input),
-                    Stroke::new(1.0, weak),
+                    Stroke::new(stroke::THIN, weak),
                     egui::StrokeKind::Inside,
                 );
-                let ink = Stroke::new(1.0, rgb(palette.text));
+                let ink = Stroke::new(stroke::THIN, rgb(palette.text));
                 painter.hline(b.x_range().shrink(2.5), b.center().y, ink);
                 if !s.tree.open.contains(key) {
                     painter.vline(b.center().x, b.y_range().shrink(2.5), ink);
@@ -757,8 +796,14 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
             } else {
                 text.clone()
             };
-            response.widget_info(|| {
-                egui::WidgetInfo::selected(egui::Role::Button, true, selected, &spoken)
+            // A tree item with a selected state: not a toggle, so it can be invoked.
+            response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TreeItem, true, &spoken));
+            let open = row.branch.as_ref().map(|key| s.tree.open.contains(key));
+            ui.ctx().accesskit_node_builder(response.id, |node| {
+                node.set_selected(selected);
+                if let Some(open) = open {
+                    node.set_expanded(open);
+                }
             });
             let response = if cut {
                 response.on_hover_text(&text)
@@ -781,16 +826,22 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
                         format!("Show {}", row.label),
                     )
                 });
-                let edge = if r.hovered() {
+                let filled = off == 0;
+                let edge = if filled || r.hovered() {
                     rgb(palette.accent)
                 } else {
-                    weak
+                    rgb(palette.border_accented)
+                };
+                let ground = if filled {
+                    palette.accent
+                } else {
+                    palette.input
                 };
                 painter.rect(
                     b,
-                    2.0,
-                    rgb(palette.input),
-                    Stroke::new(1.0, edge),
+                    crate::theme::radii(ui.ctx()).sm.min(4.0),
+                    rgb(ground),
+                    Stroke::new(stroke::THIN, edge),
                     egui::StrokeKind::Inside,
                 );
                 if off == 0 {
@@ -801,11 +852,15 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
                     ];
                     painter.add(egui::Shape::line(
                         mark,
-                        Stroke::new(1.8, rgb(palette.accent)),
+                        Stroke::new(stroke::MEDIUM, rgb(palette.on_accent)),
                     ));
                 } else if shown {
                     // Some of the branch is hidden.
-                    painter.rect_filled(b.shrink(3.5), 1.0, rgb(palette.accent));
+                    painter.rect_filled(
+                        b.shrink(3.5),
+                        crate::theme::radii(ui.ctx()).xs,
+                        rgb(palette.accent),
+                    );
                 }
                 if r.clicked() {
                     command = Some(Command::SetVisible(row.boxed.clone(), off > 0));

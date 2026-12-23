@@ -191,7 +191,7 @@ fn customize(ctx: &egui::Context, s: &mut AppState) {
                             ui.selectable_value(&mut c.bar, b.id.clone(), &b.title);
                         }
                     });
-                if ui.checkbox(&mut shown, "Shown").changed() {
+                if crate::theme::checkbox(ui, &mut shown, "Shown").changed() {
                     change = Some(Change::Show(shown));
                 }
                 if custom {
@@ -259,7 +259,7 @@ fn naming(ctx: &egui::Context, s: &mut AppState, commands: &mut Vec<Command>) {
         return;
     };
     let mut done = None;
-    let modal = egui::Modal::new(egui::Id::unique("save-layout")).show(ctx, |ui| {
+    let modal = crate::theme::modal(ctx, egui::Id::unique("save-layout")).show(ctx, |ui| {
         ui.set_width(300.0);
         ui.strong("Save Layout As");
         let field = ui.add(

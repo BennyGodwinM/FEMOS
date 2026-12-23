@@ -60,7 +60,7 @@ recovery copy. It reads settings only if `--settings` is
 given. It exits non-zero if the picture could not be saved. The picture is the
 window's client area (without the Windows title bar) in physical pixels.
 
-`--show` specs (53 spec names; several take arguments):
+`--show` specs (54 spec names; several take arguments):
 
 | Spec | Effect |
 |---|---|
@@ -73,6 +73,7 @@ window's client area (without the Windows title bar) in physical pixels.
 | `tool:<name>` | A dialog of Connect, Tools, Modify, Output or Group, filled in and applied on a small lap-joint model: `connect-auto`, `connect-fastener`, `tools-measure`, `tools-mass-properties`, `modify-project`, `view-color-by-property`, `output-calculate`, `output-envelope`, `group-auto` |
 | `toolbars` | The toolbar show/hide list, held open |
 | `icons` | Every icon with its name at 16 and 20 points |
+| `components` | Developer view: every styled component in every state |
 | `view:<name>` | Standard view: `iso`, `top`, `bottom`, `front`, `back`, `left`, `right`, `dimetric`, `trimetric` |
 | `mode:<style>` | `shaded-edges`, `shaded`, `wire`, `hidden` |
 | `contour:<output set id>:<vector name>` | Contour that vector, with the legend |
@@ -119,6 +120,17 @@ window's client area (without the Windows title bar) in physical pixels.
 
 `tools\shots.sh` (Git Bash) regenerates the reference pictures in `dist\shots`.
 
+## Testing the window with real input
+
+`cargo test -p stressfield testing::` drives the whole application without a
+window or a GPU (`src/testing/`). `Harness` feeds egui raw pointer, key, text,
+wheel and accessibility events frame by frame and reads back the accessibility
+tree, hit-tested by the code Windows uses. File choosers are answered by the
+test (`filedialog::answers`). The tests import and solve the cantilever, run
+every menu entry, press every toolbar button, move panes, type in fields and
+audit every control for a role, a name and a hit test at its centre. Solver
+tests print `SKIPPED` when `solvers/` is absent. A screen reader's view of the
+tree, and drags that arrive in one frame, are corrected in `src/input.rs`.
 ## Running analyses
 
 Model > Analysis, File > Analyze or the toolbar. Sources: `solve/` (queue,
@@ -335,7 +347,7 @@ Stressfield makes itself. All keys are listed in the guide's Preferences page.
 | `entity.rs` | Naming any entity as kind + id |
 | `model_ops.rs` | New, copy, delete, dangling-reference check |
 | `settings.rs` | Preferences and pane layout, JSON |
-| `theme.rs` | Colours (both themes, including icon colours) and fonts |
+| `theme.rs`, `theme/` | Design tokens (`tokens.rs`), palettes, fonts, shared widgets (`widgets.rs`); see `docs/DESIGN.md` |
 | `icons/` | Vector icons drawn with the egui painter, one per entity kind and command; the logo |
 | `panes/chrome.rs` | Caption bars, tabs, edge strips, status bar |
 | `viewport.rs` | Graphics window: camera, mouse, picking, rebuild triggers |

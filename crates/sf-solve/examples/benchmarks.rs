@@ -6,6 +6,8 @@
 mod common;
 #[path = "parts/formulations.rs"]
 mod formulations_section;
+#[path = "parts/nastran95.rs"]
+mod nastran95_section;
 
 use std::fmt::Write as _;
 use std::path::PathBuf;
@@ -116,22 +118,29 @@ fn main() -> std::io::Result<()> {
             );
         }
     }
+    let nastran95 = nastran95_section::section(&rows);
+    text.push_str(nastran95.as_deref().unwrap_or_default());
     text.push_str(&formulations_section::section(
         mystran.as_ref(),
         calculix.as_ref(),
     ));
     // Sections written by hand stay.
     if let Ok(old) = std::fs::read_to_string(&out) {
-        const OWN: [&str; 3] = [
+        let own = [
             "## Notes",
             "## CalculiX shells as modelled",
             "## Solid element formulations",
+            if nastran95.is_some() {
+                "## NASTRAN-95"
+            } else {
+                "## Notes"
+            },
         ];
         let mut keep = false;
         for line in old.lines() {
             if line.starts_with("## ") {
-                keep = !OWN.iter().any(|h| line.starts_with(h));
-                if keep {
+                keep = !own.iter().any(|h| line.starts_with(h));
+                if keep && !text.ends_with("\n\n") {
                     text.push('\n');
                 }
             }

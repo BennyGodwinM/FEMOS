@@ -21,6 +21,7 @@ use crate::entity::{self, EntityRef, Kind};
 use crate::log::MessageLog;
 use crate::state::AppState;
 use crate::theme::rgb;
+use crate::theme::space;
 use eframe::egui;
 use fields::*;
 use ops::EditOp;
@@ -91,12 +92,22 @@ impl Ids {
             materials: m
                 .materials
                 .values()
-                .map(|x| (x.id, x.title.clone()))
+                .map(|x| {
+                    (
+                        x.id,
+                        crate::entity::shown_title(m, crate::entity::Kind::Material, x.id),
+                    )
+                })
                 .collect(),
             coords: m
                 .coord_systems
                 .values()
-                .map(|x| (x.id, x.title.clone()))
+                .map(|x| {
+                    (
+                        x.id,
+                        crate::entity::shown_title(m, crate::entity::Kind::CoordSys, x.id),
+                    )
+                })
                 .collect(),
         }
     }
@@ -159,16 +170,16 @@ fn coord_sys(ui: &mut egui::Ui, c: &mut CoordSys, ids: &Ids) {
 }
 
 fn heading(ui: &mut egui::Ui, icon: crate::icons::Icon, title: &str, note: &str) {
-    ui.add_space(2.0);
+    ui.add_space(space::XXS);
     ui.horizontal(|ui| {
-        ui.add_space(4.0);
+        ui.add_space(space::XS);
         crate::icons::image(ui, icon, 18.0);
         ui.strong(title);
         if !note.is_empty() {
             ui.weak(note);
         }
     });
-    ui.add_space(2.0);
+    ui.add_space(space::XXS);
 }
 
 fn refusal(ui: &mut egui::Ui, cx: &mut Cx<'_>) {
@@ -181,7 +192,7 @@ fn refusal(ui: &mut egui::Ui, cx: &mut Cx<'_>) {
     }
     let p = crate::icons::palette(ui.ctx());
     ui.horizontal_wrapped(|ui| {
-        ui.add_space(4.0);
+        ui.add_space(space::XS);
         ui.colored_label(rgb(p.warning), format!("Not changed: {why}."));
     });
 }
@@ -205,7 +216,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) {
         .primary
         .filter(|r| entity::exists(cx.doc, *r))
     else {
-        ui.add_space(8.0);
+        ui.add_space(space::M);
         ui.vertical_centered(|ui| ui.weak("Nothing selected."));
         return;
     };

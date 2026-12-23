@@ -8,6 +8,7 @@ use crate::entity::{EntityRef, Kind};
 use crate::meshing::select;
 use crate::post::calc;
 use crate::state::AppState;
+use crate::theme::tokens::data;
 use sf_mesh::connect::{self, FastenerAt, FastenerSpec, MakeOptions, Sides};
 use sf_mesh::measure;
 use sf_mesh::place::{self, Onto};
@@ -208,7 +209,7 @@ impl Default for Form {
             toward: [0.0, 1.0, 0.0],
             target: Target::default(),
             geometry_id: 0,
-            color: [220, 90, 60],
+            color: data::NEW_SHAPE,
             color_properties: false,
             calculate: CalculateWhat::default(),
             name: String::new(),

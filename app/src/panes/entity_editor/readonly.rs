@@ -3,6 +3,7 @@
 use super::fields::*;
 use crate::document::Document;
 use crate::entity::{EntityRef, Kind};
+use crate::theme::space;
 use eframe::egui;
 
 pub fn show(ui: &mut egui::Ui, doc: &Document, r: EntityRef) {
@@ -15,9 +16,9 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, r: EntityRef) {
             }
         }
     });
-    ui.add_space(6.0);
+    ui.add_space(space::S);
     ui.horizontal_wrapped(|ui| {
-        ui.add_space(4.0);
+        ui.add_space(space::XS);
         ui.weak(match r.kind {
             Kind::Point | Kind::Curve | Kind::Surface | Kind::Solid => {
                 "Change geometry with the Geometry menu."

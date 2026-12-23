@@ -14,43 +14,60 @@ the program sets company defaults. A damaged settings file is copied to
 
 ## Appearance
 
-| Setting | Default | Range |
+The styling follows Nuxt UI's design system (`docs/DESIGN.md`); the layout is
+FEMAP's. Changes take effect on *Apply* or *OK*.
+
+| Setting | Default | Range or choices |
 |---|---|---|
-| Theme | Dark | Dark, Light |
-| UI scale | 1.0 | 0.6 to 2.5 |
+| Theme | Dark | Dark, Light, System (follows Windows) |
+| Primary colour | Stressfield blue | Stressfield blue, Green, Blue, Violet, Purple, Indigo, Sky, Cyan, Teal, Emerald, Amber, Orange, Rose |
+| Neutral colour | Slate | Slate, Gray, Zinc, Neutral, Stone |
+| Corner radius (rem) | 0.25 | 0, 0.125, 0.25, 0.375, 0.5 |
+| Density | Compact | Compact, Comfortable |
+| Font | Segoe UI | Segoe UI, Public Sans (used if installed on the PC; not shipped), Built-in |
+| UI scale (percent of the system scale; 100 % follows the system; Ctrl + plus, minus and 0) | 1.0 | 0.6 to 2.5 |
 | Font size | 12.5 | 9 to 22 |
 
 ### Theme colours
 
-Each theme has its own palette with *Restore defaults*. Values are red, green,
-blue.
+Each theme's colours are built from the primary and neutral colours above. Any
+one of them can be changed; only the changed ones are stored, and *Restore
+defaults* clears them. The values below are the defaults (Stressfield blue on
+Slate), as red, green, blue.
 
 | Colour | Dark default | Light default |
 |---|---|---|
-| Menu and status bars | 30,35,46 | 240,241,244 |
-| Toolbars | 38,44,58 | 229,233,240 |
-| Toolbar outlines and grips | 66,76,98 | 182,191,206 |
-| Splitters between panes | 56,65,86 | 188,197,213 |
-| Panes | 18,21,29 | 253,253,254 |
-| Pane caption bars | 44,52,70 | 203,213,231 |
-| Caption text | 190,200,218 | 32,44,68 |
-| Active caption bar | 30,84,162 | 30,108,206 |
-| Active caption text | 255,255,255 | 255,255,255 |
-| Tab strips | 27,32,43 | 221,226,236 |
-| Table headers and pane toolbars | 34,40,54 | 230,234,242 |
-| Property category bands | 40,52,78 | 212,222,241 |
-| Alternate row tint | 24,29,40 | 243,245,250 |
-| Grid lines and tree lines | 48,56,74 | 212,217,227 |
+| Menu and status bars | 15,23,43 | 248,250,252 |
+| Toolbars | 15,23,43 | 248,250,252 |
+| Toolbar outlines and grips | 29,41,61 | 226,232,240 |
+| Splitters between panes | 15,23,43 | 226,232,240 |
+| Panes | 0,0,0 | 255,255,255 |
+| Pane caption bars | 15,23,43 | 248,250,252 |
+| Caption text | 202,213,226 | 69,85,108 |
+| Active caption bar | 30,54,94 | 215,225,251 |
+| Active caption text | 186,214,252 | 26,61,226 |
+| Tab strips | 2,6,24 | 241,245,249 |
+| Table headers and pane toolbars | 15,23,43 | 248,250,252 |
+| Property category bands | 29,41,61 | 241,245,249 |
+| Alternate row tint | 8,12,22 | 252,253,254 |
+| Grid lines and tree lines | 29,41,61 | 226,232,240 |
 | Input fields and table ground | 0,0,0 | 255,255,255 |
-| Borders | 58,67,88 | 178,187,204 |
-| Buttons | 42,49,65 | 232,235,242 |
-| Hover highlight | 56,70,100 | 205,220,244 |
-| Text | 224,229,237 | 22,27,36 |
-| Secondary text | 146,156,176 | 90,99,116 |
-| Accent | 76,154,255 | 16,98,208 |
-| Selected row | 28,70,132 | 188,214,252 |
-| Warnings | 236,178,70 | 150,92,0 |
-| Errors | 255,112,112 | 188,30,42 |
+| Borders | 29,41,61 | 226,232,240 |
+| Control borders | 49,65,88 | 202,213,226 |
+| Buttons | 0,0,0 | 255,255,255 |
+| Hover highlight | 29,41,61 | 241,245,249 |
+| Popups, dialogs and cards | 15,23,43 | 255,255,255 |
+| Slider rails and switches that are off | 49,65,88 | 226,232,240 |
+| Text | 226,232,240 | 49,65,88 |
+| Headings | 255,255,255 | 15,23,43 |
+| Secondary text | 144,161,185 | 69,85,108 |
+| Accent (selection and focus) | 76,154,255 | 26,83,246 |
+| Text on the accent | 15,23,43 | 255,255,255 |
+| Selected row | 18,37,61 | 221,229,254 |
+| Success | 5,223,114 | 1,102,48 |
+| Information | 81,162,255 | 21,93,252 |
+| Warnings | 253,199,0 | 166,95,0 |
+| Errors | 255,100,103 | 193,0,7 |
 | Icon outlines | 222,230,244 | 42,52,74 |
 | Icon faces | 120,138,172 | 214,225,246 |
 | Icon red (X axis) | 255,88,88 | 212,38,38 |
@@ -77,13 +94,16 @@ blue.
 | Recent files kept | 8 | 0 to 30 |
 | When Stressfield starts | Start with an empty model | or Reopen the last file; Open the example model |
 | Ask to save imported models that were not edited | on | |
+| After an analysis, show the new results deformed and contoured | on | |
+| Default contour vector | Total Translation | A vector name; the set's first when it has no such vector |
+| Default deformation vector | Total Translation | A vector triple's name |
 | Check for a newer version at start-up | off | |
 | Include pre-releases | on | used only when the check is on |
 
 ## Solvers
 
-For each of MYSTRAN, CalculiX and NASA NASTRAN-95 (no NASTRAN-95 executable has
-been built; see [limitations](../verification/limitations.md)):
+For each of MYSTRAN, CalculiX and NASA NASTRAN-95 (the last only once built;
+see [limitations](../verification/limitations.md)):
 
 | Setting | Default |
 |---|---|
@@ -298,6 +318,10 @@ and an eight-colour palette for colouring by property or material.
 | Splitter width | 4 | 0 to 12 |
 | Tree icon size | 16 | 12 to 28 |
 | Property name column | 146 | 90 to 320 |
+| Side panes, percent of the window width | 18 | 10 to 40; applied while the pane has not been sized by hand |
+| Bottom panes, percent of the window height | 20 | 10 to 50; the same |
+| Side panes, at least (points) | 330 | 160 to 900; wider when the tree's text needs it |
+| Bottom panes, at least (points) | 180 | 80 to 600 |
 | Smallest pane width | 160 | |
 | Smallest pane height | 80 | |
 | Smallest graphics width | 240 | |
@@ -415,19 +439,19 @@ Kept in the settings file; lengths and stiffnesses are in the model's units.
 
 The names below are the keys of `settings.json`, written with dots for nesting.
 A key missing from your file takes the built-in or company default. There are
-356 keys; a key whose value is a list or map counts once.
+370 keys; a key whose value is a list or map counts once.
 `tools/docs-check` fails if the program gains a key this table lacks.
 
 | Set from | Keys | Names |
 |---|---|---|
-| Preferences > Appearance | 5 | `theme` `dark` `light` `ui_scale` `font_size` |
-| Preferences > General | 6 | `undo_levels` `recent_count` `startup` `ask_save_imported` `update.check` `update.include_prereleases` |
+| Preferences > Appearance | 11 | `theme` `appearance.follow_system` `appearance.primary` `appearance.neutral` `appearance.radius` `appearance.density` `appearance.font` `dark_overrides` `light_overrides` `ui_scale` `font_size` |
+| Preferences > General | 9 | `undo_levels` `recent_count` `startup` `ask_save_imported` `update.check` `update.include_prereleases` `post.show_results_after_analyze` `post.default_contour_vector` `post.default_deform_vector` |
 | Edited in the file only | 2 | `update.url` `analysis.approved` |
 | Kept by the program | 2 | `recent` `analysis.trusted` |
 | Preferences > Solvers | 19 | `solvers` `analysis.scratch_folder` `analysis.keep_jobs` `analysis.parallel_jobs` `analysis.timeout_seconds` `analysis.search_elsewhere` `analysis.keep_solver_files` `analysis.ask_on_warnings` `analysis.log_lines` `analysis.default_solver` `analysis.quadratic_shells` `analysis.formulations` `analysis.ask_before_closing_with_jobs` `analysis.checks.mystran_solid_buckling` `analysis.checks.calculix_few_buckling_modes` `analysis.checks.calculix_min_buckling_modes` `analysis.checks.calculix_request_min_modes` `analysis.checks.equilibrium_tolerance_ppm` `gmsh.executable` |
 | Preferences > Meshing | 25 | `gmsh.engine` `gmsh.options.algorithm_tri` `gmsh.options.algorithm_quad` `gmsh.options.algorithm_3d` `gmsh.options.recombination` `gmsh.options.parabolic` `gmsh.options.serendipity` `gmsh.options.size_min` `gmsh.options.size_max` `gmsh.options.from_curvature` `gmsh.options.growth` `gmsh.options.optimize` `gmsh.options.optimize_netgen` `gmsh.options.smoothing` `gmsh.options.threads` `gmsh.options.extra_lines` `gmsh.heal.fix_degenerated` `gmsh.heal.fix_small_edges` `gmsh.heal.fix_small_faces` `gmsh.heal.sew_faces` `gmsh.heal.make_solids` `gmsh.heal.tolerance` `gmsh.heal.scaling` `gmsh.heal.target_unit` `gmsh.time_limit_seconds` |
-| Preferences > Layout and Toolbars > Customize | 19 | `toolbars.bars` `toolbars.icon_size` `toolbars.disabled_strength` `toolbars.custom` `toolbars.contents` `chrome.caption_height` `chrome.splitter_width` `chrome.tree_icon_size` `chrome.tree_lines` `chrome.row_tint` `chrome.property_label_width` `chrome.group_min_width` `chrome.group_min_height` `chrome.center_min_width` `chrome.center_min_height` `chrome.flyout_delay` `chrome.native_floating` `chrome.drag_threshold` `chrome.default_layout` |
-| Window arrangement (dragging, Window menu) | 7 | `layout.arrangement.panes` `layout.arrangement.closed` `layout.arrangement.views` `layout.arrangement.saved` `layout.arrangement.active_view` `layout.named` `layout.window` |
+| Preferences > Layout and Toolbars > Customize | 23 | `toolbars.bars` `toolbars.icon_size` `toolbars.disabled_strength` `toolbars.custom` `toolbars.contents` `chrome.caption_height` `chrome.splitter_width` `chrome.tree_icon_size` `chrome.tree_lines` `chrome.row_tint` `chrome.property_label_width` `chrome.group_min_width` `chrome.group_min_height` `chrome.center_min_width` `chrome.center_min_height` `chrome.flyout_delay` `chrome.native_floating` `chrome.drag_threshold` `chrome.default_layout` `chrome.dock_width_percent` `chrome.dock_height_percent` `chrome.dock_min_width` `chrome.dock_min_height` |
+| Window arrangement (dragging, Window menu) | 8 | `layout.arrangement.panes` `layout.arrangement.closed` `layout.arrangement.views` `layout.arrangement.saved` `layout.arrangement.active_view` `layout.named` `layout.window` `layout.auto_dock` |
 | Preferences > Safety | 10 | `safety.autosave` `safety.autosave_seconds` `safety.recovery_dir` `safety.crash_dir` `safety.log_dir` `safety.backups` `safety.log_max_kb` `safety.log_files` `safety.crash_log_lines` `safety.allow_outside_includes` |
 | Preferences > Graphics (colours) | 12 | `graphics.dark_top` `graphics.dark_bottom` `graphics.light_top` `graphics.light_bottom` `graphics.node` `graphics.line_element` `graphics.shell_element` `graphics.solid_element` `graphics.connection` `graphics.mass` `graphics.load` `graphics.constraint` |
 | Preferences > Graphics and View Options: mouse | 29 | `graphics.view.mouse.rotate.button` `graphics.view.mouse.rotate.shift` `graphics.view.mouse.rotate.ctrl` `graphics.view.mouse.rotate.alt` `graphics.view.mouse.rotate_alt.button` `graphics.view.mouse.rotate_alt.shift` `graphics.view.mouse.rotate_alt.ctrl` `graphics.view.mouse.rotate_alt.alt` `graphics.view.mouse.pan.button` `graphics.view.mouse.pan.shift` `graphics.view.mouse.pan.ctrl` `graphics.view.mouse.pan.alt` `graphics.view.mouse.pan_alt.button` `graphics.view.mouse.pan_alt.shift` `graphics.view.mouse.pan_alt.ctrl` `graphics.view.mouse.pan_alt.alt` `graphics.view.mouse.zoom.button` `graphics.view.mouse.zoom.shift` `graphics.view.mouse.zoom.ctrl` `graphics.view.mouse.zoom.alt` `graphics.view.mouse.zoom_alt.button` `graphics.view.mouse.zoom_alt.shift` `graphics.view.mouse.zoom_alt.ctrl` `graphics.view.mouse.zoom_alt.alt` `graphics.view.mouse.select.button` `graphics.view.mouse.select.shift` `graphics.view.mouse.select.ctrl` `graphics.view.mouse.select.alt` `graphics.view.mouse.wheel_reverse` |

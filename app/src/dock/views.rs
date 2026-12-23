@@ -12,6 +12,8 @@ use crate::icons::{self, Icon};
 use crate::post::Action as Post;
 use crate::state::{AppState, View};
 use crate::theme::rgb;
+use crate::theme::space;
+use crate::theme::stroke;
 use crate::viewport::Viewport;
 use eframe::egui::{self, pos2, vec2, Rect, Sense, Stroke};
 use glam::Quat;
@@ -430,8 +432,12 @@ fn group(
     let title = title(s);
     let (header, caption) =
         ui.allocate_exact_size(vec2(rect.width(), 25.0), Sense::click_and_drag());
+    caption.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::Role::TitleBar, true, format!("View {front} caption"))
+    });
     let fill = if active { p.caption_active } else { p.caption };
-    ui.painter().rect_filled(header, 0.0, rgb(fill));
+    ui.painter()
+        .rect_filled(header, crate::theme::tokens::SQUARE, rgb(fill));
     let mut strip = ui.new_child(
         egui::UiBuilder::new()
             .max_rect(
@@ -464,7 +470,7 @@ fn group(
         }
         tab_rects.push((n, r.rect));
     }
-    strip.add_space(3.0);
+    strip.add_space(space::XS);
     if icons::small_button(&mut strip, Icon::NewView, "New View")
         .on_hover_text("New View")
         .clicked()
@@ -488,7 +494,8 @@ fn group(
             .layout(egui::Layout::right_to_left(egui::Align::Center)),
     );
     bar.set_clip_rect(tools.intersect(ui.clip_rect()));
-    bar.painter().rect_filled(tools, 2.0, rgb(p.toolbar));
+    let radius = crate::theme::radii(bar.ctx()).sm;
+    bar.painter().rect_filled(tools, radius, rgb(p.toolbar));
     bar.spacing_mut().item_spacing.x = 0.0;
     if s.views.len() > 1
         && icons::small_button(&mut bar, Icon::Close, &format!("Close View {front}"))
@@ -557,7 +564,7 @@ fn group(
         ui.painter().rect_stroke(
             rect,
             0.0,
-            Stroke::new(1.0, rgb(p.accent)),
+            Stroke::new(stroke::THIN, rgb(p.accent)),
             egui::StrokeKind::Inside,
         );
     }
@@ -604,7 +611,8 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState, area: Rect, commands: &mut Vec<
             .group_of(n)
             .map_or_else(|| vec![n], |g| g.tabs.clone())
     };
-    ui.painter().rect_filled(area, 0.0, rgb(p.tab_strip));
+    ui.painter()
+        .rect_filled(area, crate::theme::tokens::SQUARE, rgb(p.tab_strip));
     for (front, rect) in &placed.groups {
         let tabs = tabs_of(s, *front);
         let mut child = ui.new_child(
@@ -633,8 +641,11 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState, area: Rect, commands: &mut Vec<
         let rect = geom::keep_inside(pos, size, area, vec2(220.0, 160.0));
         // Painted in the window's own layer, so the order of the list is the
         // order on the screen and the 3D drawing clips as it should.
-        ui.painter()
-            .rect_filled(rect.expand(1.0), 2.0, rgb(p.splitter));
+        ui.painter().rect_filled(
+            rect.expand(1.0),
+            crate::theme::radii(ui.ctx()).sm,
+            rgb(p.splitter),
+        );
         let mut child = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(rect)

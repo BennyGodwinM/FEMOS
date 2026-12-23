@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
   Builds NASA NASTRAN-95 for Windows x86-64 from NASA's source archive with gfortran.
-  See docs\NASTRAN95-BUILD.md. UNTESTED: no Fortran compiler was available when it was written.
+  See docs\NASTRAN95-BUILD.md. The changes to NASA's source are the patch files of
+  tools\nastran95-patches; nothing else in the source is altered.
 
 .DESCRIPTION
   Installs nothing and downloads nothing. It stops, naming what is missing, unless gfortran
@@ -27,7 +28,7 @@ Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 
 $repo = Split-Path -Parent $PSScriptRoot
-if (-not $SourceZip) { $SourceZip = Join-Path $repo 'target\nastran95-src\NASTRAN-95-master.zip' }
+if (-not $SourceZip) { $SourceZip = Join-Path $repo 'solvers\nastran95-src\NASTRAN-95-master.zip' }
 if (-not $OutDir) { $OutDir = Join-Path $repo 'solvers\nastran95' }
 $OutDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutDir)
 $BuildDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($BuildDir)
@@ -38,6 +39,9 @@ $zipSha256 = '3ac2560e376a147c188862ed1550ddc1cda07e09d68e5b7c87556ea653aee20e'
 $flags = @('-O0', '-w', '-fallow-invalid-boz', '-fallow-argument-mismatch', '-fdec', '-fno-automatic',
     '-fno-strict-aliasing', '-fwrapv', '-fno-aggressive-loop-optimizations', '-ffp-contract=off',
     '-fno-sign-zero', '-fno-backtrace', '-ffpe-summary=none')
+# Static: no run-time DLL of the compiler. NASA's LOCFX keeps a memory address
+# divided by 4 in a default INTEGER, so the image is loaded at a low fixed address.
+$linkFlags = @('-static', '-Wl,--disable-dynamicbase,--disable-high-entropy-va,--image-base=0x400000')
 
 # --- what must already be there ---------------------------------------------
 $missing = @()
@@ -88,43 +92,79 @@ foreach ($need in 'mds\nastrn.f', 'mds\rfopen.f', 'mis', 'bd', 'rf\NASINFO') {
     if (-not (Test-Path -LiteralPath (Join-Path $src $need))) { throw "not a NASTRAN-95 source: $need is missing" }
 }
 
-# --- the changes to NASA's source (also written to CHANGES.txt) --------------
+# --- the changes to NASA's source (tools\nastran95-patches) -----------------
 $latin1 = [Text.Encoding]::GetEncoding(28591)
-function Edit-Source([string]$file, [string]$pattern, [string]$replacement) {
-    $text = [IO.File]::ReadAllText($file, $latin1)
-    $found = [regex]::Matches($text, $pattern, 'Multiline').Count
-    if ($found -ne 1) { throw "$file : expected one match of '$pattern', found $found. The source differs: nothing was built." }
-    $new = [regex]::Replace($text, $pattern, $replacement, 'Multiline')
-    [IO.File]::WriteAllText($file, $new, $latin1)
+
+# A strict unified diff applier: every context and removed line must be exactly
+# where the hunk says, or nothing is built.
+function Invoke-Patch([string]$patchFile, [string]$root) {
+    $lines = [IO.File]::ReadAllLines($patchFile, $latin1)
+    $i = 0
+    $files = @()
+    while ($i -lt $lines.Count) {
+        if (-not $lines[$i].StartsWith('--- a/')) { $i++; continue }
+        $name = $lines[$i].Substring(6).Trim()
+        $files += $name
+        $path = Join-Path $root $name
+        $text = [IO.File]::ReadAllText($path, $latin1)
+        $eol = "`n"
+        if ($text.Contains("`r`n")) { $eol = "`r`n" }
+        $body = New-Object Collections.Generic.List[string]
+        $body.AddRange([string[]]($text -split "`r?`n"))
+        $shift = 0
+        $i += 2
+        while ($i -lt $lines.Count -and $lines[$i] -match '^@@ -(\d+)(?:,(\d+))? \+\d+(?:,(\d+))? @@') {
+            $at = [int]$Matches[1] - 1 + $shift
+            $oldLeft = 1; if ($Matches[2]) { $oldLeft = [int]$Matches[2] }
+            $newLeft = 1; if ($Matches[3]) { $newLeft = [int]$Matches[3] }
+            $i++
+            while ($oldLeft -gt 0 -or $newLeft -gt 0) {
+                $kind = $lines[$i][0]
+                $line = $lines[$i].Substring(1)
+                if ($kind -ne '+') {
+                    if ($at -ge $body.Count -or $body[$at] -cne $line) {
+                        throw "$patchFile does not apply to $name at line $($at + 1): the source differs."
+                    }
+                }
+                if ($kind -eq ' ') { $at++; $oldLeft--; $newLeft-- }
+                elseif ($kind -eq '-') { $body.RemoveAt($at); $oldLeft--; $shift-- }
+                elseif ($kind -eq '+') { $body.Insert($at, $line); $at++; $newLeft--; $shift++ }
+                else { throw "$patchFile : bad line '$($lines[$i])'" }
+                $i++
+            }
+        }
+        [IO.File]::WriteAllText($path, ($body -join $eol), $latin1)
+    }
+    return $files
 }
 
-$main = Join-Path $src 'mds\nastrn.f'
-$insert = "CSTRESSFIELD: the deck may be named by the first argument.`n" +
-          "      VALUE = ' '`n" +
-          "      CALL GETARG ( 1, VALUE )`n" +
-          "      IF ( VALUE .NE. ' ' ) OPEN ( 5, FILE=VALUE, STATUS='OLD' )`n"
-Edit-Source $main '^(?=[ ]+OPEN \([ ]+3, FILE=DSNAMES\(3\))' $insert
-
-$rf = Join-Path $src 'mds\rfopen.f'
-Edit-Source $rf 'CHARACTER\*44([ ]+)RFDIR, DSN' 'CHARACTER RFDIR*72, DSN*80'
-Edit-Source $rf 'DO 55 I = 44, 1, -1' 'DO 55 I = 72, 1, -1'
-Edit-Source $rf 'LENR = 44' 'LENR = 72'
-Edit-Source $rf ',A44\)' ',A80)'
-
+$patches = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'nastran95-patches') -Filter *.patch | Sort-Object Name)
+if ($patches.Count -eq 0) { throw 'no patch files in tools\nastran95-patches' }
 $today = Get-Date -Format 'yyyy-MM-dd'
+$applied = @()
+$n = 0
+foreach ($patch in $patches) {
+    $files = @(Invoke-Patch $patch.FullName $src)
+    $reason = ([IO.File]::ReadAllLines($patch.FullName)[0]) -replace '^Reason:\s*', ''
+    $n++
+    $applied += "$n. $($files -join ', ') ($($patch.Name)): $reason"
+    Write-Host "applied $($patch.Name)"
+}
 $changes = @"
-Modifications to NASTRAN-95 (NASA/nasa/NASTRAN-95, commit $commit),
-as NASA Open Source Agreement 1.3 requires them to be recorded.
+Modifications to NASTRAN-95 (NASA, github.com/nasa/NASTRAN-95, commit $commit).
+
+This program is derived from Original Software provided by the National Aeronautics
+and Space Administration under the NASA Open Source Agreement 1.3. The Stressfield
+project, originator of the alterations below, consents to their characterization as
+a Modification.
 
 Date: $today    Originator: the Stressfield project (tools/build-nastran95.ps1)
 
-1. mds/nastrn.f: if a first command line argument is given, that file is opened as unit 5,
-   so the input deck can be named instead of redirected from standard input.
-2. mds/rfopen.f: the rigid format folder path (RFDIR) may be 72 characters instead of 44.
+$($applied -join "`r`n")
 
-No other source file was changed.
+No other source file was changed. The utility mds/chkfil.f, a separate program, is
+not built.
 "@
-
 # --- compile and link --------------------------------------------------------
 $objects = @()
 $failed = @()
@@ -158,8 +198,20 @@ if ($failed.Count -gt 0) {
 $response = Join-Path $BuildDir 'objects.rsp'
 [IO.File]::WriteAllLines($response, [string[]]$objects)
 $exe = Join-Path $BuildDir 'nastran95.exe'
+# A MinGW gfortran in a folder whose path has a space passes the unquoted path of
+# default-manifest.o to the linker, which then fails. The manifest is not needed:
+# a specs file leaves it out. It changes nothing else.
+if ($Gfortran -match '\s') {
+    $spec = (& $Gfortran -dumpspecs) -join "`n"
+    $endfile = [regex]::Match($spec, '(?m)^\*endfile:\n(.*)$').Groups[1].Value
+    $without = $endfile.Replace('%{!shared:%:if-exists(default-manifest.o%s)}', '')
+    if ($endfile -eq '' -or $without -eq $endfile) { throw 'cannot leave default-manifest.o out of this gfortran''s specs: install it in a folder without spaces' }
+    $specFile = Join-Path $BuildDir 'no-manifest.specs'
+    [IO.File]::WriteAllText($specFile, "*endfile:`n$without`n`n")
+    $linkFlags += "-specs=$specFile"
+}
 Write-Host "linking $($objects.Count) objects"
-& $Gfortran -static -o $exe "@$response"
+& $Gfortran @linkFlags -o $exe "@$response"
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $exe)) { throw 'the link failed (see above)' }
 
 # --- install into -OutDir ----------------------------------------------------
@@ -170,22 +222,38 @@ Copy-Item -LiteralPath (Join-Path $src 'NASA Open Source Agreement-NASTRAN 95.do
 [IO.File]::WriteAllText((Join-Path $OutDir 'CHANGES.txt'), $changes)
 # A binary may be redistributed only with its source available.
 $sourceOut = Join-Path $OutDir 'nastran95-source-modified.zip'
-Compress-Archive -Path (Join-Path $src '*') -DestinationPath $sourceOut -Force
+if (Test-Path -LiteralPath $sourceOut) { Remove-Item -LiteralPath $sourceOut -Force -Confirm:$false }
+Compress-Archive -Path (Join-Path $src '*') -DestinationPath $sourceOut
+$patchOut = Join-Path $OutDir 'patches'
+New-Item -ItemType Directory -Force $patchOut | Out-Null
+$patches | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $patchOut -Force }
+
+# The DLLs the program imports; all must be Windows' own.
+$objdump = Join-Path (Split-Path -Parent $Gfortran) 'objdump.exe'
+$dlls = 'not checked (no objdump beside gfortran)'
+if (Test-Path -LiteralPath $objdump) {
+    $names = @(& $objdump -p $exe | Select-String 'DLL Name:\s*(\S+)' | ForEach-Object { $_.Matches[0].Groups[1].Value })
+    $foreign = @($names | Where-Object { $_ -match '^lib|gfortran|quadmath|winpthread|gcc' })
+    if ($foreign.Count -gt 0) { throw "the program needs compiler DLLs: $($foreign -join ', ')" }
+    $dlls = 'none of the compiler; Windows provides ' + ($names -join ', ')
+}
 
 $installed = Join-Path $OutDir 'nastran95.exe'
 $record = @(
-    "NASTRAN-95 built $today",
-    "source: commit $commit, $SourceZip",
-    "source SHA256: $((Get-FileHash -LiteralPath $SourceZip -Algorithm SHA256).Hash.ToLower())",
-    "compiler: $Gfortran $version ($machine)",
-    "flags: $($flags -join ' ') ; link -static",
+    "NASTRAN-95, built by tools\build-nastran95.ps1 on $today",
+    "source: github.com/nasa/NASTRAN-95 commit $commit",
+    "source archive SHA256: $((Get-FileHash -LiteralPath $SourceZip -Algorithm SHA256).Hash.ToLower())",
+    "compiler: $((& $Gfortran --version | Select-Object -First 1))",
+    "compile flags: $($flags -join ' ')",
+    "link flags: $($linkFlags -join ' ')  (the specs file, used when the compiler path has a space, only leaves out default-manifest.o)",
+    "patches (folder patches, listed in CHANGES.txt): $(($patches | ForEach-Object Name) -join ', ')",
+    "run-time DLLs: $dlls",
     "nastran95.exe: $((Get-Item -LiteralPath $installed).Length) bytes",
     "nastran95.exe SHA256: $((Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash.ToLower())"
 )
-[IO.File]::WriteAllLines((Join-Path $OutDir 'BUILD-RECORD.txt'), [string[]]$record)
+[IO.File]::WriteAllLines((Join-Path $OutDir 'PROVENANCE.txt'), [string[]]$record)
 Write-Host ''
 $record | ForEach-Object { Write-Host $_ }
-Write-Host 'Copy these lines into the NASTRAN-95 section of docs\SOLVERS.md.'
 $rfPath = Join-Path $OutDir 'rf'
 if ($rfPath.Length -gt 72) { Write-Warning "$rfPath is longer than 72 characters: NASTRAN-95 cannot open its rigid formats there." }
 

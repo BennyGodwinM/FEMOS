@@ -17,6 +17,7 @@ use crate::post::Action as PostAction;
 use crate::settings::Pane;
 use crate::state::AppState;
 use crate::theme::{rgb, Palette};
+use crate::theme::{space, stroke};
 use eframe::egui::{self, pos2, vec2, Frame, Id, Margin, Order, Rect, Sense, Stroke};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -593,23 +594,33 @@ pub fn menu_item(
         Sense::hover()
     };
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, height), sense);
-    response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::Role::Button, enabled, check == Some(true), label)
+    response.widget_info(|| match check {
+        // Only a tick entry has a state: a plain entry must stay "invocable".
+        Some(on) => egui::WidgetInfo::selected(egui::Role::MenuItemCheckBox, enabled, on, label),
+        None => egui::WidgetInfo::labeled(egui::Role::Button, enabled, label),
     });
     if enabled && response.hovered() {
-        ui.painter()
-            .rect_filled(rect, 2.0, ui.visuals().widgets.active.weak_bg_fill);
+        ui.painter().rect_filled(
+            rect,
+            crate::theme::radii(ui.ctx()).sm,
+            ui.visuals().widgets.hovered.weak_bg_fill,
+        );
     }
     let mid = rect.center().y;
     let mut x = rect.left() + 4.0;
     if let Some(on) = check {
         let b = egui::Rect::from_center_size(egui::pos2(x + 7.0, mid), egui::Vec2::splat(13.0));
-        let visuals = ui.visuals();
+        let t = crate::theme::current(ui.ctx());
+        let (fill, edge) = if on {
+            (t.p.accent, t.p.accent)
+        } else {
+            (t.p.input, t.p.border_accented)
+        };
         ui.painter().rect(
             b,
-            2.0,
-            visuals.extreme_bg_color,
-            visuals.widgets.inactive.bg_stroke,
+            t.r.sm.min(4.0),
+            rgb(fill),
+            Stroke::new(stroke::THIN, rgb(edge)),
             egui::StrokeKind::Inside,
         );
         if on {
@@ -620,7 +631,7 @@ pub fn menu_item(
             ];
             ui.painter().add(egui::Shape::line(
                 tick,
-                Stroke::new(1.8, visuals.selection.stroke.color),
+                Stroke::new(stroke::MEDIUM, rgb(t.p.on_accent)),
             ));
         }
         x += 20.0;
@@ -739,8 +750,11 @@ fn arrow(
     let label = format!("More: {}", head.cmd.label());
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
     if r.hovered() {
-        ui.painter()
-            .rect_filled(rect, 2.0, ui.visuals().widgets.hovered.weak_bg_fill);
+        ui.painter().rect_filled(
+            rect,
+            crate::theme::radii(ui.ctx()).sm,
+            ui.visuals().widgets.hovered.weak_bg_fill,
+        );
     }
     let c = rect.center() + vec2(0.0, if upright { 0.0 } else { 2.0 });
     let tri = vec![
@@ -845,13 +859,13 @@ fn tools(ui: &mut egui::Ui, s: &AppState, p: &Palette, bar: &Bar, upright: bool,
                     ui.painter().hline(
                         r.x_range().shrink(2.0),
                         r.center().y,
-                        Stroke::new(1.0, edge),
+                        Stroke::new(stroke::THIN, edge),
                     );
                 } else {
                     ui.painter().vline(
                         r.center().x,
                         r.y_range().shrink(2.0),
-                        Stroke::new(1.0, edge),
+                        Stroke::new(stroke::THIN, edge),
                     );
                 }
             }
@@ -871,8 +885,8 @@ fn strip(ui: &mut egui::Ui, s: &AppState, bar: &Bar, upright: bool, out: &mut Ou
     };
     Frame::new()
         .fill(rgb(p.toolbar))
-        .stroke(Stroke::new(1.0, rgb(p.toolbar_edge)))
-        .corner_radius(3.0)
+        .stroke(Stroke::new(stroke::THIN, rgb(p.toolbar_edge)))
+        .corner_radius(crate::theme::radii(ui.ctx()).md)
         .inner_margin(margin)
         .show(ui, |ui| {
             let body = |ui: &mut egui::Ui| {
@@ -1034,20 +1048,28 @@ fn floating(
             .show(ctx, |ui| {
                 Frame::new()
                     .fill(rgb(p.toolbar))
-                    .stroke(Stroke::new(1.0, rgb(p.accent)))
-                    .corner_radius(3.0)
-                    .inner_margin(Margin::same(2))
+                    .stroke(Stroke::new(stroke::THIN, rgb(p.border_accented)))
+                    .corner_radius(crate::theme::radii(ui.ctx()).md)
+                    .inner_margin(Margin::same(space::XXS as i8))
                     .show(ui, |ui| {
                         ui.set_width(width);
                         ui.spacing_mut().item_spacing = egui::Vec2::splat(GAP);
                         let (title, r) =
                             ui.allocate_exact_size(vec2(width, 19.0), Sense::click_and_drag());
-                        ui.painter().rect_filled(title, 2.0, rgb(p.caption));
+                        r.widget_info(|| {
+                            let name = format!("{} toolbar caption", bar.title);
+                            egui::WidgetInfo::labeled(egui::Role::TitleBar, true, name)
+                        });
+                        ui.painter().rect_filled(
+                            title,
+                            crate::theme::radii(ui.ctx()).sm,
+                            rgb(p.caption),
+                        );
                         ui.painter_at(title.with_max_x(title.right() - 20.0)).text(
                             title.left_center() + vec2(6.0, 0.0),
                             egui::Align2::LEFT_CENTER,
                             &bar.title,
-                            egui::FontId::proportional(12.0),
+                            egui::TextStyle::Small.resolve(ui.style()),
                             rgb(p.caption_text),
                         );
                         let close = Rect::from_center_size(
@@ -1096,8 +1118,8 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState, force_open: bool) -> Vec<Comman
     let shown = |edge: Edge| places.iter().any(|p| p.visible && p.edge == edge);
     let frame = Frame::new()
         .fill(rgb(p.bar))
-        .stroke(Stroke::new(1.0, rgb(p.border)))
-        .inner_margin(Margin::symmetric(3, 3));
+        .stroke(Stroke::new(stroke::THIN, rgb(p.border)))
+        .inner_margin(Margin::same(space::XS as i8));
     let state = &*s;
     egui::Panel::top("toolbars")
         .resizable(false)
@@ -1288,9 +1310,9 @@ fn drag(ctx: &egui::Context, s: &mut AppState) {
             ));
             painter.rect(
                 preview(window, &s.dock.toolbars.hits, &dest),
-                2.0,
+                crate::theme::radii(ctx).sm,
                 rgb(p.accent).gamma_multiply(0.3),
-                Stroke::new(2.0, rgb(p.accent)),
+                Stroke::new(stroke::THICK, rgb(p.accent)),
                 egui::StrokeKind::Inside,
             );
             ctx.set_cursor_icon(egui::CursorIcon::Grabbing);
@@ -1310,7 +1332,7 @@ pub fn preferences(ui: &mut egui::Ui, t: &mut ToolbarSettings) {
     t.bars = t.places();
     egui::Grid::new("toolbar-sizes")
         .num_columns(2)
-        .spacing([12.0, 4.0])
+        .spacing([space::L, 4.0])
         .show(ui, |ui| {
             ui.label("Toolbar icon size");
             ui.add(egui::Slider::new(&mut t.icon_size, 12.0..=32.0).step_by(1.0));
@@ -1319,13 +1341,13 @@ pub fn preferences(ui: &mut egui::Ui, t: &mut ToolbarSettings) {
             ui.add(egui::Slider::new(&mut t.disabled_strength, 0.1..=1.0).step_by(0.05));
             ui.end_row();
         });
-    ui.add_space(6.0);
+    ui.add_space(space::S);
     let all = t.all_bars();
     let mut swap = None;
     egui::Grid::new("toolbar-places")
         .num_columns(5)
         .striped(true)
-        .spacing([14.0, 3.0])
+        .spacing([space::XL, 3.0])
         .show(ui, |ui| {
             for h in ["Toolbar", "Shown", "Edge", "Row", "Order"] {
                 ui.strong(h);
@@ -1338,7 +1360,7 @@ pub fn preferences(ui: &mut egui::Ui, t: &mut ToolbarSettings) {
                         .find(|b| b.id == p.id)
                         .map_or(p.id.as_str(), |b| b.title.as_str()),
                 );
-                ui.checkbox(&mut p.visible, "");
+                crate::theme::switch(ui, &mut p.visible, "");
                 egui::ComboBox::from_id_salt(("toolbar-edge", i))
                     .width(70.0)
                     .selected_text(format!("{:?}", p.edge))
@@ -1373,7 +1395,7 @@ pub fn preferences(ui: &mut egui::Ui, t: &mut ToolbarSettings) {
     if let Some((a, b)) = swap {
         t.bars.swap(a, b);
     }
-    ui.add_space(4.0);
+    ui.add_space(space::XS);
     ui.horizontal(|ui| {
         if ui.button("Restore toolbar defaults").clicked() {
             *t = ToolbarSettings::default();

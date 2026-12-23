@@ -1,0 +1,30 @@
+Reason: Does not compile: NASTRAN's own LINK and RENAME collide with gfortran intrinsics unless declared EXTERNAL.
+--- a/mis/endsys.f
++++ b/mis/endsys.f
+@@ -8,6 +8,7 @@
+ C          SPERLK IS THE 95TH WORD OF /SYSTEM/
+ C
+       EXTERNAL        LSHIFT,RSHIFT,ANDF,ORF
++      EXTERNAL        LINK
+       LOGICAL         BITPAS
+       INTEGER         ANDF,FIST,SAVE,SCRN1,SCRN2,THCRMK,POOL,SPERLK,
+      1                NOPREF(2),RSHIFT,BUF,MSGBUF(8),BCDNUM(10),UNITS,
+--- a/mis/pexit.f
++++ b/mis/pexit.f
+@@ -1,5 +1,6 @@
+       SUBROUTINE PEXIT
+ C
++      EXTERNAL        LINK
+       INTEGER         HH,SS,DATE(3)
+       COMMON /OUTPUT/ LE(17)
+       COMMON /MACHIN/ MACH
+--- a/mis/sofut.f
++++ b/mis/sofut.f
+@@ -7,6 +7,7 @@
+ C     SOFUT     //V,N,DRY/C,N,NAME1/C,N,OPER/C,N,OPT/C,N,NAME2/
+ C                 C,N,PREFX/C,N,IA/C,N,IB/C,N,IC/C,N,ID/C,N,IE $
+ C
++      EXTERNAL        RENAME
+       LOGICAL         DITUP
+       INTEGER         DRY,OPER,OPT,PREFX,SYSBUF,DELE,RENAM,NAME(2)
+       CHARACTER       UFM*23,UWM*25

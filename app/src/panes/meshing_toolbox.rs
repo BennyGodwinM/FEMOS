@@ -8,6 +8,7 @@ use crate::meshing::{form, Action, Preset, Tool};
 use crate::panes::entity_editor::{category, fields};
 use crate::state::AppState;
 use crate::theme::rgb;
+use crate::theme::stroke;
 use crate::tools::Dialog;
 use eframe::egui;
 
@@ -40,7 +41,8 @@ fn header(ui: &mut egui::Ui, icon: Icon, name: &str, open: Option<bool>) -> egui
         egui::WidgetInfo::selected(egui::Role::Button, enabled, open == Some(true), name)
     });
     if open == Some(true) || (enabled && r.hovered()) {
-        ui.painter().rect_filled(rect, 0.0, rgb(p.row_alt));
+        ui.painter()
+            .rect_filled(rect, crate::theme::tokens::SQUARE, rgb(p.row_alt));
     }
     let at = |x: f32, size: f32| {
         egui::Rect::from_center_size(
@@ -69,7 +71,7 @@ fn header(ui: &mut egui::Ui, icon: Icon, name: &str, open: Option<bool>) -> egui
     ui.painter().hline(
         rect.x_range(),
         rect.bottom() - 0.5,
-        egui::Stroke::new(1.0, rgb(p.gridline)),
+        egui::Stroke::new(stroke::THIN, rgb(p.gridline)),
     );
     r
 }

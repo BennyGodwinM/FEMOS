@@ -4,6 +4,7 @@ use super::{locate, Engine, GmshSettings};
 use crate::settings::Settings;
 use crate::solve::setup;
 use crate::state::AppState;
+use crate::theme::space;
 use eframe::egui;
 use sf_gmsh::{Options, ALGORITHMS_2D, ALGORITHMS_3D, RECOMBINATIONS};
 
@@ -18,7 +19,7 @@ pub fn solver_block(
     let found = locate(d, &s.solve.solver_dirs);
     egui::Grid::new("gmsh-program")
         .num_columns(2)
-        .spacing([10.0, 3.0])
+        .spacing([space::L, 3.0])
         .show(ui, |ui| {
             ui.label("Executable");
             ui.horizontal(|ui| {
@@ -27,7 +28,7 @@ pub fn solver_block(
                     .hint_text("empty: search for it");
                 ui.add_sized(size, edit);
                 if ui.button("Browse...").clicked() {
-                    if let Some(p) = rfd::FileDialog::new()
+                    if let Some(p) = crate::filedialog::FileDialog::new()
                         .add_filter("Programs", &["exe"])
                         .pick_file()
                     {
@@ -85,7 +86,7 @@ pub fn solver_block(
                 }
             }
         });
-    ui.add_space(6.0);
+    ui.add_space(space::S);
 }
 
 /// A choice whose first entry leaves it to Gmsh.
@@ -115,7 +116,7 @@ fn number(ui: &mut egui::Ui, label: &str, value: &mut Option<f64>, start: f64) {
     ui.label(label);
     ui.horizontal(|ui| {
         let mut set = value.is_some();
-        if ui.checkbox(&mut set, "set").changed() {
+        if crate::theme::checkbox(ui, &mut set, "set").changed() {
             *value = set.then_some(start);
         }
         match value {
@@ -141,7 +142,7 @@ fn mesh_options(ui: &mut egui::Ui, o: &mut Options) {
     let yes_no = [(true, "Yes"), (false, "No")];
     egui::Grid::new("gmsh-options")
         .num_columns(2)
-        .spacing([10.0, 4.0])
+        .spacing([space::L, 4.0])
         .show(ui, |ui| {
             choose(
                 ui,
@@ -158,7 +159,7 @@ fn mesh_options(ui: &mut egui::Ui, o: &mut Options) {
             choose(ui, "3D algorithm", &mut o.algorithm_3d, &ALGORITHMS_3D);
             choose(ui, "Recombination", &mut o.recombination, &RECOMBINATIONS);
             ui.label("Element order");
-            ui.checkbox(&mut o.parabolic, "Parabolic (native surfaces)");
+            crate::theme::checkbox(ui, &mut o.parabolic, "Parabolic (native surfaces)");
             ui.end_row();
             choose(
                 ui,
@@ -196,15 +197,15 @@ fn healing(ui: &mut egui::Ui, g: &mut GmshSettings) {
     let h = &mut g.heal;
     ui.strong("CAD import healing (OpenCASCADE)");
     ui.horizontal_wrapped(|ui| {
-        ui.checkbox(&mut h.fix_degenerated, "Fix degenerated");
-        ui.checkbox(&mut h.fix_small_edges, "Fix small edges");
-        ui.checkbox(&mut h.fix_small_faces, "Fix small faces");
-        ui.checkbox(&mut h.sew_faces, "Sew faces");
-        ui.checkbox(&mut h.make_solids, "Make solids");
+        crate::theme::checkbox(ui, &mut h.fix_degenerated, "Fix degenerated");
+        crate::theme::checkbox(ui, &mut h.fix_small_edges, "Fix small edges");
+        crate::theme::checkbox(ui, &mut h.fix_small_faces, "Fix small faces");
+        crate::theme::checkbox(ui, &mut h.sew_faces, "Sew faces");
+        crate::theme::checkbox(ui, &mut h.make_solids, "Make solids");
     });
     egui::Grid::new("gmsh-heal")
         .num_columns(2)
-        .spacing([10.0, 4.0])
+        .spacing([space::L, 4.0])
         .show(ui, |ui| {
             number(ui, "Tolerance", &mut h.tolerance, 1e-6);
             ui.label("Scale");
@@ -245,13 +246,13 @@ pub fn meshing(ui: &mut egui::Ui, d: &mut Settings, s: &AppState) {
         if ui
             .add_enabled(
                 found.is_ok(),
-                egui::RadioButton::new(shown == Engine::Gmsh, "Gmsh"),
+                crate::theme::Radio::new(shown == Engine::Gmsh, "Gmsh"),
             )
             .clicked()
         {
             g.engine = Engine::Gmsh;
         }
-        if ui.radio(shown == Engine::BuiltIn, "Built-in").clicked() {
+        if crate::theme::radio(ui, shown == Engine::BuiltIn, "Built-in").clicked() {
             g.engine = Engine::BuiltIn;
         }
         if ui.button("Restore defaults").clicked() {
@@ -278,8 +279,8 @@ pub fn meshing(ui: &mut egui::Ui, d: &mut Settings, s: &AppState) {
     ui.separator();
     ui.strong("Gmsh meshing options");
     mesh_options(ui, &mut g.options);
-    ui.add_space(8.0);
+    ui.add_space(space::M);
     healing(ui, g);
-    ui.add_space(8.0);
+    ui.add_space(space::M);
     ui.weak("The built-in mesher's choices are on the meshing forms and in Geometry Options.");
 }

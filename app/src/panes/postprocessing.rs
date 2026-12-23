@@ -12,6 +12,7 @@ use crate::post::settings::{PostSettings, Separator};
 use crate::post::{averaging, summary, vectors, Action};
 use crate::settings::Pane;
 use crate::state::AppState;
+use crate::theme::space;
 use crate::viewport::{DeformScale, Range, Viewport};
 use eframe::egui;
 use sf_model::ResultSet;
@@ -53,6 +54,84 @@ fn show_set(s: &mut AppState, id: u32) {
     }
 }
 
+/// Gives the active view a contour vector when it has none that the shown set
+/// holds, and says which is drawn.
+fn choose_contour(s: &mut AppState) {
+    let preferred = s.settings.post.default_contour_vector.clone();
+    let chosen = view(s).and_then(|v| v.display.vector.clone());
+    let kept =
+        chosen.filter(|name| current_set(s).is_some_and(|(_, set)| set.vector(name).is_some()));
+    let by_default = kept.is_none();
+    let name = kept.or_else(|| {
+        let (_, set) = current_set(s)?;
+        set.vector(&preferred)
+            .or_else(|| set.vectors.first())
+            .map(|v| v.name.clone())
+    });
+    let Some((id, _)) = current_set(s) else {
+        return;
+    };
+    match name {
+        Some(name) => {
+            let how = if by_default { " (default)" } else { "" };
+            s.log
+                .info(format!("Contour of {name}{how}, output set {id}."));
+            if let Some(v) = view(s) {
+                v.display.vector = Some(name);
+            }
+        }
+        None => s
+            .log
+            .warn(format!("Output set {id} holds no vector to contour.")),
+    }
+}
+
+/// The same for the displacement the model deforms by.
+fn choose_deform(s: &mut AppState) {
+    let preferred = s.settings.post.default_deform_vector.clone();
+    let chosen = view(s).and_then(|v| v.display.deform_vector.clone());
+    let Some((id, set)) = current_set(s) else {
+        return;
+    };
+    let translation = vectors::translation_names();
+    let names = chosen.clone().or_else(|| {
+        vectors::triples(set)
+            .into_iter()
+            .find(|t| t.label == preferred && t.names != translation)
+            .map(|t| t.names)
+    });
+    let used = names.clone().unwrap_or(translation);
+    let found = used.iter().any(|n| set.vector(n).is_some());
+    let label = vectors::triples(set)
+        .into_iter()
+        .find(|t| t.names == used)
+        .map_or_else(|| used.join(", "), |t| t.label);
+    if found {
+        let how = if chosen.is_none() { " (default)" } else { "" };
+        s.log
+            .info(format!("Deformed by {label}{how}, output set {id}."));
+        if let Some(v) = view(s) {
+            v.display.deform_vector = names;
+        }
+    } else {
+        s.log.warn(format!(
+            "Output set {id} has no displacements: the model is drawn undeformed."
+        ));
+    }
+}
+
+/// Shows the active output set deformed and contoured, as after a solve.
+pub fn show_results(s: &mut AppState) {
+    if let Some(v) = view(s) {
+        v.stop_animation();
+        v.display.deform = true;
+        v.display.contour = true;
+        v.display.range = Range::Auto;
+    }
+    choose_deform(s);
+    choose_contour(s);
+}
+
 /// Whether a command can run now.
 pub fn enabled(s: &AppState, action: &Action) -> bool {
     match action {
@@ -79,10 +158,16 @@ pub fn run(s: &mut AppState, action: Action) {
                 }
                 v.display.deform = !v.display.deform;
             }
+            if view(s).is_some_and(|v| v.display.deform) {
+                choose_deform(s);
+            }
         }
         Action::ToggleContour => {
             if let Some(v) = view(s) {
                 v.display.contour = !v.display.contour;
+            }
+            if view(s).is_some_and(|v| v.display.contour) {
+                choose_contour(s);
             }
         }
         Action::ToggleMarkers => {
@@ -95,6 +180,12 @@ pub fn run(s: &mut AppState, action: Action) {
                     v.stop_animation();
                 } else {
                     v.animate(Mode::Single);
+                }
+            }
+            if view(s).is_some_and(|v| v.player.active()) {
+                choose_deform(s);
+                if view(s).is_some_and(|v| v.display.contour) {
+                    choose_contour(s);
                 }
             }
         }
@@ -139,7 +230,7 @@ pub fn run(s: &mut AppState, action: Action) {
             }
         }
         Action::SaveResultsCsv => {
-            let dialog = rfd::FileDialog::new()
+            let dialog = crate::filedialog::FileDialog::new()
                 .add_filter("CSV", &["csv"])
                 .set_file_name("results.csv");
             if let Some(path) = dialog.save_file() {
@@ -194,7 +285,7 @@ fn choose<T: Copy + PartialEq>(
 
 fn tick(ui: &mut egui::Ui, label: &str, value: &mut bool) {
     row(ui, label, |ui| {
-        let r = ui.checkbox(value, "");
+        let r = crate::theme::checkbox(ui, value, "");
         let on = *value;
         r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, label));
     });
@@ -223,8 +314,11 @@ fn icon_button(ui: &mut egui::Ui, icon: Icon, hint: &str) -> bool {
     let (rect, r) = ui.allocate_exact_size(egui::Vec2::splat(22.0), egui::Sense::click());
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), hint));
     if r.hovered() {
-        ui.painter()
-            .rect_filled(rect, 3.0, ui.visuals().widgets.hovered.weak_bg_fill);
+        ui.painter().rect_filled(
+            rect,
+            crate::theme::radii(ui.ctx()).md,
+            ui.visuals().widgets.hovered.weak_bg_fill,
+        );
     }
     crate::icons::paint(ui.painter(), rect.shrink(3.0), icon, ui.is_enabled());
     r.on_hover_text(hint).clicked()
@@ -559,7 +653,7 @@ pub fn restore_defaults(s: &mut AppState) {
 
 pub fn show(ui: &mut egui::Ui, s: &mut AppState) {
     if s.doc.results.sets.is_empty() {
-        ui.add_space(8.0);
+        ui.add_space(space::M);
         ui.vertical_centered(|ui| {
             ui.weak("No results loaded.");
             ui.weak("Use File > Import > Analysis Results.");
@@ -666,7 +760,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) {
                     Separator::label,
                 );
             });
-            ui.add_space(6.0);
+            ui.add_space(space::S);
             if ui.button("Restore defaults").clicked() {
                 restore_defaults(s);
             }

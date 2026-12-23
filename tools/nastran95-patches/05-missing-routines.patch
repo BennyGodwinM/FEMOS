@@ -1,0 +1,19 @@
+Reason: Does not link: Q8SHPD, T6SHPD and JACOBD are not in NASA's release (only the unused SHTRMD calls them); they stop with a message.
+--- a/mds/dummy.f
++++ b/mds/dummy.f
+@@ -1337,3 +1337,15 @@
+ C.    STOP 
+ C
+       END        
++      SUBROUTINE Q8SHPD
++CSTRESSFIELD: not in NASA's release; only the unused SHTRMD calls it.
++      STOP 'Q8SHPD IS NOT PART OF NASA NASTRAN-95'
++      END
++      SUBROUTINE T6SHPD
++CSTRESSFIELD: not in NASA's release; only the unused SHTRMD calls it.
++      STOP 'T6SHPD IS NOT PART OF NASA NASTRAN-95'
++      END
++      SUBROUTINE JACOBD
++CSTRESSFIELD: not in NASA's release; only the unused SHTRMD calls it.
++      STOP 'JACOBD IS NOT PART OF NASA NASTRAN-95'
++      END

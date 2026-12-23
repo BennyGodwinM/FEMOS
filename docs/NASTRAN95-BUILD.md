@@ -1,89 +1,68 @@
 # Building NASTRAN-95 for Windows
 
-**Status: not built. Nothing here has been compiled or run.** This PC had no Fortran or C compiler when this was written
-(2026-12-23). The recipe is `tools\build-nastran95.ps1`; only its refusal path and the text matches of its two source
-changes have been exercised.
+**Status: built on 2026-12-23 and in use** (`solvers\nastran95\`, git-ignored). What was checked against what is in
+the NASTRAN-95 section of `docs\SOLVERS.md`.
 
-## Urgent: keep the source
+## What is needed
 
-[Issue #25](https://github.com/nasa/NASTRAN-95/issues) of NASA's repository (opened 2026-12-18) says it will be archived
-on 2027-01-11. A copy is at `target\nastran95-src\NASTRAN-95-master.zip` (90,624,507 bytes, SHA256
-`3ac2560e376a147c188862ed1550ddc1cda07e09d68e5b7c87556ea653aee20e`, commit `65e29e9db7b21a02bb42e723afa74fa7635ed765`).
-`target\` is scratch space that `cargo clean` deletes: **copy the zip somewhere durable.**
+| | |
+|---|---|
+| Source | NASA's `NASTRAN-95-master.zip`, commit `65e29e9db7b21a02bb42e723afa74fa7635ed765`, 90,624,507 bytes, SHA256 `3ac2560e376a147c188862ed1550ddc1cda07e09d68e5b7c87556ea653aee20e`, kept in `solvers\nastran95-src\`. NASA's repository is to be archived on 2027-01-11: keep the zip. |
+| Compiler | x86_64 MinGW-w64 gfortran, GCC 10 or later. Built with WinLibs GCC 16.2.0 (`solvers\gcc\PROVENANCE.txt`). |
 
-## What the owner must approve
-
-One compiler, downloaded by the owner. Neither choice is redistributed with Stressfield.
-
-| | A. WinLibs, portable (recommended) | B. MSYS2 |
-|---|---|---|
-| Compiler | GCC 16.2.0 (MinGW-w64 14.0.0, UCRT), x86_64 posix-seh | `mingw-w64-ucrt-x86_64-gcc-fortran` 16.2.0-8 |
-| Download | [winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip), from <https://winlibs.com/> | MSYS2 installer from <https://www.msys2.org/>, then `pacman -S mingw-w64-ucrt-x86_64-gcc-fortran` |
-| Size | 276,414,382 bytes zipped; unpacked size not checked | gfortran package 17.24 MB (40.18 MB installed), plus MSYS2 itself, `gcc` and libraries (not totalled) |
-| Checksum | the `.zip.sha256` file beside the download | SHA256 `21ad488416cada1020e8b71dab227217a3a5f02d8e89b5503238c9ac50ab735f` ([package page](https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-gcc-fortran)) |
-| Licence | GPL-3.0-or-later with the GCC Runtime Library Exception (GCC); other parts have their own | the same for GCC |
-| Installs to | any folder it is unzipped to; no installer, no registry, no admin | `C:\msys64` (installer default) |
-
-For A, the release notes do not name Fortran: check that `mingw64\bin\gfortran.exe` exists after unzipping (the script
-stops if it does not). The exception is what allows the statically linked `nastran95.exe` to be redistributed.
-
-The owner must also choose the source:
-
-1. **NASA's source with two small changes** (what the script does). Cleanest licence story; may need more fixes before it
-   gives right answers (see Risks).
-2. **The source of a community fork** that already carries fixes ([Foadsf/NASTRAN-95](https://github.com/Foadsf/NASTRAN-95),
-   NASA Open Source Agreement). Source only: its prebuilt Windows zips are third-party binaries and are not to be used.
-   The script would need to be pointed at it and its patch checks revisited.
-
-Recommendation: A, and source 1 first. The demonstration problems will show whether it is good enough; if not, decide on 2
-with the differences in hand.
+Only NASA's source is used: no community fork and no third-party binary.
 
 ## Steps
 
 ```powershell
 cd "C:\Users\benny\Claude Code\Stressfield"
-powershell -ExecutionPolicy Bypass -File tools\build-nastran95.ps1 -Gfortran <folder>\bin\gfortran.exe -RunDemos
-$env:N95_LISTINGS = "$env:TEMP\stressfield-n95-build\listings"
-cargo test -p sf-n95 --test acceptance -- --ignored --nocapture
+powershell -ExecutionPolicy Bypass -File tools\build-nastran95.ps1 -Gfortran <folder>\bin\gfortran.exe -BuildDir <folder without spaces> -RunDemos
 ```
 
-The script installs and downloads nothing. It checks the compiler (10 or later, x86_64 MinGW) and the archive's SHA256,
-unpacks into `%TEMP%\stressfield-n95-build` (no spaces allowed), changes two files, compiles `bd`, `mds` (without the
-utility `chkfil.f`) and `mis` (about 1,800 files; minutes), and links statically.
+The script installs and downloads nothing and changes `PATH` only in its own process. It checks the compiler and the
+archive's hash, unpacks into `-BuildDir` (default `%TEMP%\stressfield-n95-build`; no spaces allowed there, the
+compiler and the repository may have them), applies the patches, compiles `bd`, `mds` (without the utility `chkfil.f`)
+and `mis` (1,843 files, about 10 minutes), links and installs. Do not run it while NASTRAN-95 is running: the last
+step replaces the program.
 
-The two changes, also written to `CHANGES.txt`:
+## Changes to NASA's source
 
-* `mds\nastrn.f`: the deck may be named by the first argument. NASA's program reads it from standard input, and the
-  Stressfield runner gives solvers none. A standard-input option in `sf-solve`'s runner would make this change unnecessary.
-* `mds\rfopen.f`: the rigid format folder path may be 72 characters instead of 44.
+Each is a unified diff in `tools\nastran95-patches\`, applied strictly (a line that differs stops the build) and
+listed with its reason in the installed `CHANGES.txt`.
 
-Compiler flags are those of the Foadsf CMake build:
-`-O0 -w -fallow-invalid-boz -fallow-argument-mismatch -fdec -fno-automatic -fno-strict-aliasing -fwrapv
--fno-aggressive-loop-optimizations -ffp-contract=off -fno-sign-zero -fno-backtrace -ffpe-summary=none`, link `-static`.
-Do not add `-std=legacy` (that project reports it breaks reading of the rigid formats: USER FATAL MESSAGE 8020).
+| Patch | Files | Why |
+|---|---|---|
+| 01 deck argument | `mds/nastrn.f` | NASA's program reads the deck from standard input only; it may now be named by the first argument. |
+| 02 rigid format path | `mds/rfopen.f`, `mds/nasopn.f` | 72 characters instead of 44, and `NASINFO` is found when the folder name has a space. |
+| 03 `ETIME` | `mds/cputim.f`, `mds/nastim.f` | Does not compile: gfortran's subroutine needs the second argument. |
+| 04 `LINK`, `RENAME` | `mis/endsys.f`, `mis/pexit.f`, `mis/sofut.f` | Does not compile: NASTRAN's own routines collide with gfortran intrinsics without `EXTERNAL`. |
+| 05 missing routines | `mds/dummy.f` | Does not link: `Q8SHPD`, `T6SHPD`, `JACOBD` are not in NASA's release. Only `SHTRMD` calls them, which NASA's comment says is not used; they stop with a message. |
+| 06 symmetric decomposition | `mis/smc2rs.f`, `smc2rd.f`, `smc2cs.f`, `smc2cd.f` | **Wrong answers**: about 1% in the static displacements of `d01011a`. See below. |
 
-## Expected output
+### Patch 06
 
-`solvers\nastran95\`: `nastran95.exe`, `rf\` (rigid formats), the NASA licence, `CHANGES.txt`,
-`nastran95-source-modified.zip` (the agreement requires source with a binary) and `BUILD-RECORD.txt`
-(date, commit, compiler, flags, size, SHA256). Copy the record into the NASTRAN-95 section of `docs\SOLVERS.md`,
-as for the other solvers.
+The decomposition NASA added after the 1995 listings (`SMCOMP`) keeps the rows of earlier columns in a circular buffer
+and reuses them for the next column. That reuse gives wrong values: with it, `d01011a` differs from NASA's listing by
+about 1%; with the old method (`DIAG 44`) or with the buffer reloaded for every column the numbers are NASA's to the
+last printed digit. The patch always reloads (NASA's own path for a column with no overlap) and clears the row marker
+by buffer slot instead of column number. The exact faulty branch of the reuse logic was not isolated. The cost is more
+copying in the decomposition; it was not timed against the unpatched program.
 
-Accept the build only if the five demonstration decks reach "END OF JOB" without a fatal message and the acceptance test
-reports no difference (0.1% of each vector's largest value) from NASA's 1995 listings. Then run the Stressfield fixture
-decks and compare with MYSTRAN and CalculiX before anyone relies on it.
+## Compiler and linker settings
 
-## Risks
+* `-O0 -w -fallow-invalid-boz -fallow-argument-mismatch -fdec -fno-automatic -fno-strict-aliasing -fwrapv
+  -fno-aggressive-loop-optimizations -ffp-contract=off -fno-sign-zero -fno-backtrace -ffpe-summary=none`. Do not add
+  `-std=legacy`. Unoptimised on purpose: nothing higher was tried.
+* `-static`: the program imports only Windows' own DLLs (`KERNEL32` and the Universal CRT); no `libgfortran`,
+  `libquadmath`, `libgcc` or `winpthread`.
+* `-Wl,--disable-dynamicbase,--disable-high-entropy-va,--image-base=0x400000`: `mds\mapfns.f` keeps a memory address
+  divided by 4 in a default `INTEGER`, so the program is kept at a low fixed address.
+* A gfortran in a folder with a space cannot link (`cannot find C:/.../default-manifest.o`): the script then passes a
+  specs file that leaves the default manifest out, and changes nothing else.
 
-| Risk | Source |
-|---|---|
-| Fortran 66/77 dialect (Hollerith, BOZ, mismatched arguments): needs the permissive flags; some files may still not compile. | flags of [Foadsf](https://github.com/Foadsf/NASTRAN-95) and [AeroDME](https://github.com/AeroDME/NASTRAN-95) |
-| Correct only unoptimised (`-O0`), so slow. | Foadsf CMakeLists |
-| Word addressing assumes 32 bits: `mds\mapfns.f` puts an address divided by 4 into a default INTEGER. A 64-bit build may crash or misbehave. | NASA source; [Foadsf PR #6](https://github.com/Foadsf/NASTRAN-95/pull/6) notes a demonstration deck still crashing on 64-bit, while its README claims 122 of 132 demonstrations match |
-| **Wrong answers without a crash:** about 1% error in static displacements from the symmetric decomposition (`SMC2RD`) until patched; other fixes cover XY plots, restarts after 1999, long file names. | Foadsf release notes |
-| Open core is a fixed 14,000,000-word array; `OCMEM` may not exceed it. | `mds\nastrn.f` |
-| Short internal file name buffers (about 45 characters): keep the program and job folders short. | [cae-studio backend notes](https://github.com/Avinyatech/cae-studio) |
-| `SOL 1,0` ends in USER FATAL 8020 in at least one build. Stressfield writes `SOL 1`. | same |
-| Another published recipe builds with MSYS2 after shrinking open core. | [hillyuan, 2016](http://hillyuan.blogspot.com/2016/04/build-nasa-nstrain-95-in-windows-by.html) |
+## Installed
 
-A 32-bit (i686) MinGW build would avoid the word-size risk, if 64-bit fails; the script refuses one today.
+`solvers\nastran95\`: `nastran95.exe`, `rf\` (rigid formats), the NASA Open Source Agreement, `CHANGES.txt`,
+`patches\`, `nastran95-source-modified.zip` and `PROVENANCE.txt` (date, commit, source hash, compiler, flags, patches,
+run-time DLLs, size and SHA256 of the program). The program differs in hash from build to build (the build folder is
+compiled into it).

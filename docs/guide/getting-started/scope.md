@@ -39,8 +39,8 @@ and of the post-processing (averaging, extremes, totals).
 * No direct frequency response, response spectrum, complex modes or contact
   analysis.
 * It does not convert units.
-* NASA NASTRAN-95 does not run: the translator is written but no executable has
-  been built.
+* NASA NASTRAN-95 runs static, modes and buckling only, and you build it
+  yourself from NASA's source (NASA publishes no Windows program).
 
 The few commands marked *not yet available* are listed in
 [Menus and commands](../reference/menus.md).

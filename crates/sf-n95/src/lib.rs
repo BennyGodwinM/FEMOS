@@ -1,9 +1,9 @@
 //! NASA NASTRAN-95 (the 1995 COSMIC release) as a translator: a neutral model to
 //! a fixed-column deck, and the printed listing back to results.
 //!
-//! Written from the NASTRAN-95 user's manual and demonstration files (see
-//! `docs/SOLVERS.md`); no NASTRAN code is used. No executable was available when
-//! this was written, so no deck from this crate has been run.
+//! Written from the NASTRAN-95 user's manual and demonstration files and checked
+//! against the program built from NASA's source (see `docs/SOLVERS.md`); no
+//! NASTRAN code is in this crate.
 
 mod card;
 mod listing;

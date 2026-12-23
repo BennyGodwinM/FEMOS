@@ -4,6 +4,7 @@
 
 use super::anim::Swing;
 use super::format::NumberFormat;
+use crate::theme::tokens::data;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
@@ -44,6 +45,13 @@ pub struct PostSettings {
     pub marker_label: String,
     /// Clicking with a contour shown reports the value.
     pub query_on_click: bool,
+    /// After a solve, make the new output set active and show it deformed and
+    /// contoured.
+    pub show_results_after_analyze: bool,
+    /// The vector contoured when none has been chosen.
+    pub default_contour_vector: String,
+    /// The displacement the model deforms by when none has been chosen.
+    pub default_deform_vector: String,
     pub animation_frames: u32,
     pub animation_fps: f32,
     pub static_swing: Swing,
@@ -66,6 +74,9 @@ impl Default for PostSettings {
             show_markers: true,
             marker_label: "{extreme} {value}  ({entity} {id})".into(),
             query_on_click: true,
+            show_results_after_analyze: true,
+            default_contour_vector: sf_model::names::T_TOTAL.into(),
+            default_deform_vector: sf_model::names::T_TOTAL.into(),
             animation_frames: 16,
             animation_fps: 12.0,
             static_swing: Swing::Half,
@@ -74,8 +85,8 @@ impl Default for PostSettings {
             common_range: true,
             animation_sets: 60,
             csv_separator: Separator::Comma,
-            max_color: [255, 72, 72],
-            min_color: [70, 140, 255],
+            max_color: data::MAXIMUM,
+            min_color: data::MINIMUM,
         }
     }
 }

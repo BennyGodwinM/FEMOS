@@ -267,3 +267,29 @@ fn solids_and_rods() {
         ],
     );
 }
+
+/// Modes past the count of warning 2399 failed FEER's accuracy test.
+#[test]
+fn modes_that_failed_feers_accuracy_test_are_left_out() {
+    let mode = |k: u32| {
+        format!(
+            "0  SUBCASE 1\n      EIGENVALUE =  {k}.0E+00\n\
+             R E A L   E I G E N V E C T O R   N O .  {k}\n\
+             \x20     1  G  0.0  0.0  1.0  0.0  0.0  0.0\n1\n"
+        )
+    };
+    let text = format!(
+        "NASTRAN\n0*** USER WARNING MESSAGE 2399\n     ONLY THE FIRST    1 EIGENSOLUTIONS CLOSEST\n1\n\
+         R E A L   E I G E N V A L U E S\n\
+         \x20   1 1 1.0E+00 1.0E+00 1.591549E-01 1.0E+00 1.0E+00\n\
+         \x20   2 2 2.0E+00 1.414214E+00 2.250791E-01 1.0E+00 2.0E+00\n1\n{}{}",
+        mode(1),
+        mode(2)
+    );
+    let (results, warnings) = read_listing(&text, None).unwrap();
+    assert_eq!(results.sets.len(), 1, "{warnings:?}");
+    assert!(
+        warnings.iter().any(|w| w.contains("1 further mode")),
+        "{warnings:?}"
+    );
+}

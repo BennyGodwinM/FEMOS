@@ -6,7 +6,7 @@ use crate::panes::chrome;
 use crate::settings::Pane;
 use crate::shot::Shot;
 use crate::state::AppState;
-use crate::theme::{self, rgb, Palette, ThemeChoice};
+use crate::theme::{self, rgb, space, stroke};
 use crate::{dialogs, icons, menus, panes, toolbars};
 use eframe::egui::{self, Frame, Key, KeyboardShortcut, Margin, Modifiers, Panel, Stroke};
 
@@ -15,12 +15,16 @@ pub struct App {
     pub shot: Option<Shot>,
     /// Menu held open for `--show menu:<name>`.
     pub force_menu: Option<String>,
-    applied: Option<(ThemeChoice, Palette, f32, f32, f32)>,
+    applied: Option<(theme::Wanted, f32)>,
+    /// The font loaded at start-up.
+    font: theme::FontChoice,
     title: String,
     closing: bool,
     /// `--crash-test`, for the tests only.
     pub crash_test: Option<crate::crash::Test>,
     frames: u32,
+    /// A field had the keyboard at the end of the last frame.
+    typing: bool,
     /// Time of the last key press, so autosave waits for a pause in typing.
     typed_at: f64,
     had_focus: bool,
@@ -59,11 +63,23 @@ fn shortcuts() -> [(KeyboardShortcut, Command); 15] {
 impl App {
     pub fn new(
         cc: &eframe::CreationContext<'_>,
+        state: AppState,
+        shot: Option<Shot>,
+        force_menu: Option<String>,
+    ) -> Self {
+        Self::with_context(&cc.egui_ctx, state, shot, force_menu)
+    }
+
+    /// The same without a window, for the test harness.
+    pub fn with_context(
+        egui_ctx: &egui::Context,
         mut state: AppState,
         shot: Option<Shot>,
         force_menu: Option<String>,
     ) -> Self {
-        state.icons = theme::load_fonts(&cc.egui_ctx);
+        crate::input::install(egui_ctx);
+        let font = state.settings.appearance.font;
+        state.icons = theme::load_fonts(egui_ctx, font);
         if !state.icons {
             state
                 .log
@@ -71,23 +87,47 @@ impl App {
         }
         // Picture runs read at once, so the picture cannot catch a half-loaded model.
         state.background = shot.is_none();
-        let wake = cc.egui_ctx.clone();
+        let wake = egui_ctx.clone();
         crate::crash::set_waker(move || wake.request_repaint());
         App {
             state,
             shot,
             force_menu,
             applied: None,
+            font,
             title: String::new(),
             closing: false,
             crash_test: None,
             frames: 0,
+            typing: false,
             typed_at: f64::NEG_INFINITY,
             had_focus: true,
         }
     }
 
+    /// Ctrl+plus, minus and 0 change the UI scale, over dialogs too.
+    fn zoom_keys(&mut self, ctx: &egui::Context) {
+        let pressed = |key| ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, key));
+        let now = self.state.settings.ui_scale;
+        let next = if pressed(Key::Plus) || pressed(Key::Equals) {
+            now + 0.1
+        } else if pressed(Key::Minus) {
+            now - 0.1
+        } else if pressed(Key::Num0) {
+            1.0
+        } else {
+            return;
+        };
+        let next = ((next * 100.0).round() / 100.0).clamp(0.6, 2.5);
+        self.state.settings.ui_scale = next;
+        self.state
+            .log
+            .info(format!("UI scale {:.0} %.", next * 100.0));
+        self.state.save_settings();
+    }
+
     fn keyboard(&mut self, ctx: &egui::Context) -> Option<Command> {
+        self.zoom_keys(ctx);
         // Esc ends a drag, and nothing else is done with that press.
         if self.state.dock.drag.is_some()
             && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
@@ -117,7 +157,10 @@ impl App {
         {
             return None;
         }
-        if ctx.egui_wants_keyboard_input() {
+        // Esc has already taken the keyboard from a field by now; that press
+        // was the field's, and must not also clear the selection.
+        let left_a_field = self.typing && ctx.input(|i| i.key_pressed(Key::Escape));
+        if ctx.egui_wants_keyboard_input() || left_a_field {
             return None;
         }
         shortcuts()
@@ -133,7 +176,7 @@ impl App {
         crate::panes::strength::poll(s, ctx);
         crate::script::poll(s, ctx);
         if let Some(job) = &s.job {
-            egui::Modal::new(egui::Id::unique("job")).show(ctx, |ui| {
+            theme::modal(ctx, egui::Id::unique("job")).show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     ui.spinner();
                     ui.label(&job.label);
@@ -176,17 +219,29 @@ impl App {
     }
 
     fn apply_theme(&mut self, ctx: &egui::Context) {
+        if let Some(system) = ctx.input(|i| i.raw.system_theme) {
+            self.state.system_dark = system == egui::Theme::Dark;
+        }
         let s = &self.state;
         let wanted = (
-            s.theme(),
-            s.palette(),
-            s.settings.font_size,
-            s.settings.ui_scale,
+            theme::Wanted {
+                choice: s.theme(),
+                palette: s.palette(),
+                look: s.settings.appearance,
+                font_size: s.settings.font_size,
+                scale: s.settings.ui_scale,
+                striped: s.settings.chrome.row_tint,
+            },
             s.settings.toolbars.disabled_strength,
         );
         if self.applied != Some(wanted) {
-            theme::apply(ctx, wanted.0, &wanted.1, wanted.2, wanted.3);
-            icons::set_look(ctx, &wanted.1, wanted.4);
+            // The fonts were loaded at start-up; only another choice reloads them.
+            let font = wanted.0.look.font;
+            if self.applied.map_or(self.font, |a| a.0.look.font) != font {
+                theme::load_fonts(ctx, font);
+            }
+            theme::apply(ctx, &wanted.0);
+            icons::set_look(ctx, &wanted.0.palette, wanted.1);
             self.applied = Some(wanted);
         }
     }
@@ -243,7 +298,7 @@ impl App {
         Frame::new()
             .fill(rgb(fill))
             .inner_margin(margin)
-            .stroke(Stroke::new(1.0, rgb(self.state.palette().border)))
+            .stroke(Stroke::new(stroke::THIN, rgb(self.state.palette().border)))
     }
 
     fn layout(&mut self, ui: &mut egui::Ui) -> Vec<Command> {
@@ -254,13 +309,13 @@ impl App {
         let force = self.force_menu.clone();
         Panel::top("menu")
             .resizable(false)
-            .frame(self.frame(p.bar, Margin::symmetric(4, 2)))
+            .frame(self.frame(p.bar, Margin::symmetric(space::XS as i8, space::XXS as i8)))
             .show(ui, |ui| {
                 commands.extend(menus::bar(ui, &self.state, force.as_deref()));
             });
         Panel::bottom("status")
             .resizable(false)
-            .frame(self.frame(p.bar, Margin::symmetric(6, 3)))
+            .frame(self.frame(p.bar, Margin::symmetric(space::S as i8, space::XS as i8)))
             .show(ui, |ui| {
                 commands.extend(chrome::status_bar(ui, &self.state));
             });
@@ -329,7 +384,7 @@ impl App {
     }
 
     /// Autosave, background failures and the hidden crash test.
-    fn safety(&mut self, ctx: &egui::Context) {
+    pub(crate) fn safety(&mut self, ctx: &egui::Context) {
         crate::solve::poll(&mut self.state);
         if self.state.solve.active() > 0 {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
@@ -370,12 +425,15 @@ impl App {
         }
     }
 
-    fn draw(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn draw(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         self.apply_theme(&ctx);
         let key = self.keyboard(&ctx);
 
-        let mut queued = if self.force_menu.as_deref() == Some("icons") {
+        let mut queued = if self.force_menu.as_deref() == Some("components") {
+            theme::gallery::show(ui);
+            Vec::new()
+        } else if self.force_menu.as_deref() == Some("icons") {
             icons::sheet(ui);
             Vec::new()
         } else {
@@ -399,6 +457,7 @@ impl App {
         dialogs::export::show(&ctx, &mut self.state);
         dialogs::recovery::show(&ctx, &mut self.state);
         self.files(&ctx);
+        theme::focus_ring(&ctx);
 
         if let Some(url) = self.state.open_url.take() {
             ctx.open_url(egui::OpenUrl::new_tab(url));
@@ -411,6 +470,7 @@ impl App {
             self.state.doc.end_group();
             crate::script::record::flush(&mut self.state);
         }
+        self.typing = ctx.egui_wants_keyboard_input();
         self.window_events(&ctx);
         if let Some(shot) = &mut self.shot {
             if shot.step(&ctx) {

@@ -2,6 +2,7 @@
 //! configuration ([`Look`]); what the mesher does is in [`GeometrySettings`].
 
 use super::import::ImportSettings;
+use crate::theme::tokens::data;
 use serde::{Deserialize, Serialize};
 use sf_automesh::{Options, TetOptions};
 
@@ -31,10 +32,10 @@ pub struct Colors {
 impl Default for Colors {
     fn default() -> Self {
         Colors {
-            point: [255, 214, 90],
-            curve: [240, 170, 60],
-            surface: [70, 160, 190],
-            solid: [120, 165, 200],
+            point: data::dark::POINT,
+            curve: data::dark::CURVE,
+            surface: data::dark::SURFACE,
+            solid: data::dark::SOLID,
         }
     }
 }
@@ -44,10 +45,10 @@ impl Default for Look {
         Look {
             dark: Colors::default(),
             light: Colors {
-                point: [150, 80, 0],
-                curve: [186, 94, 0],
-                surface: [60, 140, 180],
-                solid: [125, 170, 210],
+                point: data::light::POINT,
+                curve: data::light::CURVE,
+                surface: data::light::SURFACE,
+                solid: data::light::SOLID,
             },
             point_size: 6.0,
             curve_width: 2.0,

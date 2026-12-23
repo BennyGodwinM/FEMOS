@@ -321,6 +321,9 @@ pub struct Layout {
     pub arrangement: Arrangement,
     pub named: BTreeMap<String, Stored>,
     pub window: [f32; 2],
+    /// The width of the left panes and height of the bottom panes last set
+    /// from the window. Sizes that differ were chosen by hand and are kept.
+    pub auto_dock: [f32; 2],
 }
 
 impl Default for Layout {
@@ -329,6 +332,7 @@ impl Default for Layout {
             arrangement: Arrangement::femap(),
             named: BTreeMap::new(),
             window: [1440.0, 880.0],
+            auto_dock: DOCK_SIZE,
         }
     }
 }

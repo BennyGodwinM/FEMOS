@@ -2,6 +2,7 @@
 
 use super::canvas::{Canvas, P};
 use super::Icon;
+use crate::theme::tokens::art::{LABEL_PAPER, PAPER, SHADE};
 use crate::theme::{rgb, Palette};
 use eframe::egui::Color32;
 
@@ -51,9 +52,9 @@ impl Inks {
 
 fn shade(c: Color32, k: f32) -> Color32 {
     if k >= 0.0 {
-        c.lerp_to_gamma(Color32::WHITE, k)
+        c.lerp_to_gamma(PAPER, k)
     } else {
-        c.lerp_to_gamma(Color32::BLACK, -k)
+        c.lerp_to_gamma(SHADE, -k)
     }
 }
 
@@ -143,7 +144,7 @@ fn eye(c: &Canvas, k: &Inks) {
     ];
     c.poly(&top, k.face, k.ink);
     c.disc((8.0, 8.0), 2.8, k.z);
-    c.disc((8.0, 8.0), 1.2, Color32::BLACK);
+    c.disc((8.0, 8.0), 1.2, SHADE);
 }
 
 fn window(c: &Canvas, k: &Inks) {
@@ -264,14 +265,8 @@ pub fn draw(c: &Canvas, p: &Palette, icon: Icon) {
         }
         I::Mass => {
             c.disc((8.0, 8.0), 6.0, k.group);
-            c.fill(
-                &[(8.0, 8.0), (8.0, 2.0), (12.2, 3.8), (14.0, 8.0)],
-                Color32::BLACK,
-            );
-            c.fill(
-                &[(8.0, 8.0), (8.0, 14.0), (3.8, 12.2), (2.0, 8.0)],
-                Color32::BLACK,
-            );
+            c.fill(&[(8.0, 8.0), (8.0, 2.0), (12.2, 3.8), (14.0, 8.0)], SHADE);
+            c.fill(&[(8.0, 8.0), (8.0, 14.0), (3.8, 12.2), (2.0, 8.0)], SHADE);
             c.ring((8.0, 8.0), 6.0, k.ink, 1.0);
         }
         I::Rigid => {
@@ -466,8 +461,8 @@ pub fn draw(c: &Canvas, p: &Palette, icon: Icon) {
         I::New => {
             page(c, k, 2.0, 2.5);
             c.disc((11.5, 4.5), 3.6, k.file);
-            c.line(&[(11.5, 2.5), (11.5, 6.5)], Color32::BLACK, 1.2);
-            c.line(&[(9.5, 4.5), (13.5, 4.5)], Color32::BLACK, 1.2);
+            c.line(&[(11.5, 2.5), (11.5, 6.5)], SHADE, 1.2);
+            c.line(&[(9.5, 4.5), (13.5, 4.5)], SHADE, 1.2);
         }
         I::Open => {
             c.poly(
@@ -502,7 +497,7 @@ pub fn draw(c: &Canvas, p: &Palette, icon: Icon) {
             );
             c.rect(4.5, 2.5, 10.5, 6.0, shade(k.face, 0.5));
             c.rect(8.0, 3.0, 9.5, 5.5, k.z);
-            c.rect(4.0, 8.5, 12.0, 13.5, Color32::from_gray(235));
+            c.rect(4.0, 8.5, 12.0, 13.5, LABEL_PAPER);
             c.line(&[(5.0, 10.5), (11.0, 10.5)], k.z, 1.0);
             if icon == I::SaveAs {
                 c.line(&[(8.0, 13.5), (14.0, 7.5)], k.file, 2.6);
@@ -537,7 +532,7 @@ pub fn draw(c: &Canvas, p: &Palette, icon: Icon) {
         I::Help | I::About => {
             c.disc((8.0, 8.0), 6.8, k.z);
             c.ring((8.0, 8.0), 6.8, shade(k.z, 0.5), 1.0);
-            let w = Color32::WHITE;
+            let w = PAPER;
             if icon == I::Help {
                 c.line(
                     &[
@@ -602,7 +597,7 @@ pub fn draw(c: &Canvas, p: &Palette, icon: Icon) {
         I::ViewSelect => {
             cube(c, k, None, k.geo);
             c.disc((11.5, 11.5), 3.8, k.file);
-            c.fill(&[(10.0, 10.0), (13.8, 11.5), (10.0, 13.0)], Color32::BLACK);
+            c.fill(&[(10.0, 10.0), (13.8, 11.5), (10.0, 13.0)], SHADE);
         }
         I::ViewOptions => {
             for (y, x, col) in [(3.5, 10.0, k.x), (8.0, 5.0, k.y), (12.5, 9.0, k.z)] {
@@ -740,9 +735,9 @@ pub fn draw(c: &Canvas, p: &Palette, icon: Icon) {
                 k.file,
                 shade(k.file, 0.45),
             );
-            c.line(&[(4.0, 6.5), (6.5, 9.5)], Color32::BLACK, 1.2);
-            c.line(&[(6.5, 6.5), (4.0, 9.5)], Color32::BLACK, 1.2);
-            c.disc((10.0, 8.0), 1.2, Color32::BLACK);
+            c.line(&[(4.0, 6.5), (6.5, 9.5)], SHADE, 1.2);
+            c.line(&[(6.5, 6.5), (4.0, 9.5)], SHADE, 1.2);
+            c.disc((10.0, 8.0), 1.2, SHADE);
         }
         I::Select | I::SelectAll | I::ClearSelection => {
             if icon != I::Select {
@@ -759,12 +754,12 @@ pub fn draw(c: &Canvas, p: &Palette, icon: Icon) {
                     }
                 }
             }
-            c.fill(&[(5.0, 2.5), (5.0, 12.0), (7.5, 9.8)], Color32::WHITE);
-            c.fill(&[(5.0, 2.5), (7.5, 9.8), (11.5, 9.3)], Color32::WHITE);
-            c.line(&[(8.0, 9.5), (9.8, 13.5)], Color32::WHITE, 2.0);
+            c.fill(&[(5.0, 2.5), (5.0, 12.0), (7.5, 9.8)], PAPER);
+            c.fill(&[(5.0, 2.5), (7.5, 9.8), (11.5, 9.3)], PAPER);
+            c.line(&[(8.0, 9.5), (9.8, 13.5)], PAPER, 2.0);
             c.closed(
                 &[(5.0, 2.5), (11.5, 9.3), (7.5, 9.8), (5.0, 12.0)],
-                Color32::BLACK,
+                SHADE,
                 1.0,
             );
             if icon == I::ClearSelection {
@@ -782,12 +777,12 @@ pub fn draw(c: &Canvas, p: &Palette, icon: Icon) {
                     shade(k.elem, 0.5),
                 );
             }
-            c.fill(&[(2.0, 4.0), (2.0, 13.5), (4.5, 11.3)], Color32::WHITE);
-            c.fill(&[(2.0, 4.0), (4.5, 11.3), (8.5, 10.8)], Color32::WHITE);
-            c.line(&[(5.0, 11.0), (6.8, 15.0)], Color32::WHITE, 2.0);
+            c.fill(&[(2.0, 4.0), (2.0, 13.5), (4.5, 11.3)], PAPER);
+            c.fill(&[(2.0, 4.0), (4.5, 11.3), (8.5, 10.8)], PAPER);
+            c.line(&[(5.0, 11.0), (6.8, 15.0)], PAPER, 2.0);
             c.closed(
                 &[(2.0, 4.0), (8.5, 10.8), (4.5, 11.3), (2.0, 13.5)],
-                Color32::BLACK,
+                SHADE,
                 1.0,
             );
         }
@@ -811,11 +806,7 @@ pub fn draw(c: &Canvas, p: &Palette, icon: Icon) {
             );
             for i in 1..5 {
                 let t = i as f32 * 2.0;
-                c.line(
-                    &[(1.0 + t, 11.0 - t), (3.0 + t, 13.0 - t)],
-                    Color32::BLACK,
-                    1.0,
-                );
+                c.line(&[(1.0 + t, 11.0 - t), (3.0 + t, 13.0 - t)], SHADE, 1.0);
             }
         }
         I::Activate => {
@@ -931,7 +922,7 @@ pub fn draw(c: &Canvas, p: &Palette, icon: Icon) {
                 c.rect(x - 0.6, 3.5, x + 0.6, 4.8, k.ink);
                 c.rect(x - 0.6, 11.2, x + 0.6, 12.5, k.ink);
             }
-            c.fill(&[(6.0, 5.8), (11.0, 8.0), (6.0, 10.2)], Color32::WHITE);
+            c.fill(&[(6.0, 5.8), (11.0, 8.0), (6.0, 10.2)], PAPER);
         }
         I::Analyze => {
             c.fill(&[(3.0, 1.5), (14.0, 8.0), (3.0, 14.5)], k.run);
@@ -1026,8 +1017,8 @@ pub fn draw(c: &Canvas, p: &Palette, icon: Icon) {
         }
         I::Equation => {
             c.boxed(1.5, 2.0, 14.5, 14.0, shade(k.con, -0.45), k.ink);
-            c.line(&[(4.5, 6.5), (11.5, 6.5)], Color32::WHITE, 1.4);
-            c.line(&[(4.5, 9.5), (11.5, 9.5)], Color32::WHITE, 1.4);
+            c.line(&[(4.5, 6.5), (11.5, 6.5)], PAPER, 1.4);
+            c.line(&[(4.5, 9.5), (11.5, 9.5)], PAPER, 1.4);
         }
         I::TreePane => {
             window(c, k);
@@ -1093,8 +1084,8 @@ pub fn draw(c: &Canvas, p: &Palette, icon: Icon) {
         I::NewView => {
             window(c, k);
             c.disc((11.5, 11.0), 3.8, k.run);
-            c.line(&[(11.5, 9.0), (11.5, 13.0)], Color32::BLACK, 1.2);
-            c.line(&[(9.5, 11.0), (13.5, 11.0)], Color32::BLACK, 1.2);
+            c.line(&[(11.5, 9.0), (11.5, 13.0)], SHADE, 1.2);
+            c.line(&[(9.5, 11.0), (13.5, 11.0)], SHADE, 1.2);
         }
         I::View => {
             window(c, k);

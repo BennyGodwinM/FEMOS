@@ -729,7 +729,10 @@ impl Buckling {
         }
         let mean = sum.map(|v| v / area);
         trail.head("Panel");
-        trail.text("Output set", format!("{set} {}", r.title));
+        trail.text(
+            "Output set",
+            format!("{set} {}", crate::entity::set_name(r)),
+        );
         trail.num("Elements", self.elements.len() as f64);
         trail.num("a (along panel x)", self.a);
         trail.num("b (along panel y)", self.b);

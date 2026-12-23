@@ -60,11 +60,14 @@ nav_order: 2
 * Frequency response, transient, heat and nonlinear runs need CalculiX. There is
   no direct frequency response, response spectrum, complex modes or contact.
   The CalculiX reader keeps dynamic and plasticity keywords as text.
-* **NASA NASTRAN-95 does not run.** The deck writer and listing reader were
-  written from the manual; no executable has been built, so no deck has been run.
-  Selecting it gives a pre-flight message. See
-  [`docs/NASTRAN95-BUILD.md`](https://github.com/BennyGodwinM/stressfield/blob/main/docs/NASTRAN95-BUILD.md);
-  whether to go on with a build is the owner's open decision.
+* **NASA NASTRAN-95** must be built from NASA's source
+  ([`docs/NASTRAN95-BUILD.md`](https://github.com/BennyGodwinM/stressfield/blob/main/docs/NASTRAN95-BUILD.md)).
+  It runs static, modes and buckling. It has no CBEAM, CBUSH, 6-node triangle,
+  8-node shell or 10-node tetrahedron, so Stressfield refuses those. Its 8-node
+  hexahedron locks in bending on coarse meshes. Modes that fail its own accuracy
+  test are not shown (ask for more than you need). The stress axes of skewed
+  shells were not checked. Six patches to NASA's source were needed, one of them
+  correcting wrong static results.
 * A CAD shape opened through Gmsh is not saved with the model.
 * Gmsh 5.0.0 can hang on some curvature settings; Stressfield works around the
   known case. Set a time limit under *Preferences > Meshing* for unattended work.

@@ -471,7 +471,14 @@ fn queue(s: &mut AppState, id: Id, scripted: bool) -> bool {
     };
     let entry = JobEntry {
         id: s.solve.next,
-        title: format!("{id}..{}", spec.analysis.title),
+        title: format!(
+            "{id}..{}",
+            if spec.analysis.title.trim().is_empty() {
+                crate::entity::analysis_kind_name(&spec.analysis.kind)
+            } else {
+                &spec.analysis.title
+            }
+        ),
         solver: def.name.to_string(),
         state: if !warnings.is_empty()
             && s.settings.analysis.ask_on_warnings
@@ -918,6 +925,9 @@ fn attach(
         .for_each(|v| v.viewport.display.output_set = None);
     s.log
         .info(format!("{count} output set(s) added from {title}."));
+    if s.settings.post.show_results_after_analyze {
+        crate::panes::postprocessing::show_results(s);
+    }
 }
 
 /// The one number to look at first in an output set.

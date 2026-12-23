@@ -318,104 +318,105 @@ copy of that archive with each release, so the offer does not depend on the site
 
 ## NASTRAN-95
 
-**No executable exists yet and nothing here has been run** (2026-12-23). The deck writer, listing reader and solver
-module (`crates/sf-n95`, `crates/sf-solve/src/nastran95.rs`) are tested against NASA's manual and NASA's own listings
-only. To build the program: `docs/NASTRAN95-BUILD.md`.
+**Built from NASA's source and run** (2026-12-23): `tools/build-nastran95.ps1` puts `nastran95.exe` in
+`solvers\nastran95\` (static: only Windows' own DLLs). Build, patches and compiler settings:
+`docs/NASTRAN95-BUILD.md`. The translator is `crates/sf-n95`, the runner `crates/sf-solve/src/nastran95.rs`.
 
 ### Source and licence
 
 * https://github.com/nasa/NASTRAN-95 (the 1995 release of COSMIC NASTRAN), commit
   `65e29e9db7b21a02bb42e723afa74fa7635ed765`; downloaded as `master.zip`, 90,624,507 bytes, SHA256
-  `3ac2560e376a147c188862ed1550ddc1cda07e09d68e5b7c87556ea653aee20e`. No GitHub releases. NASA's repository is to be
-  archived on 2027-01-11 (its issue #25).
+  `3ac2560e376a147c188862ed1550ddc1cda07e09d68e5b7c87556ea653aee20e`. No GitHub releases, and NASA publishes no
+  Windows binary. NASA's repository is to be archived on 2027-01-11 (its issue #25). Third-party builds are not used.
 * Licence: **NASA Open Source Agreement, version 1.3** (`NASA Open Source Agreement-NASTRAN 95.doc`; Original Software
-  LAR-16804-GS). A copy is in `fixtures\nastran95\`. A redistributor must: distribute it under the same agreement and
-  include a copy with each copy; if not distributing source, make the source freely available and say how to get it;
-  show the copyright/use notice prominently; record modifications as such, with a change log (description, date,
-  originator); claim no endorsement; accept the warranty disclaimer, waiver and indemnity clauses; observe US export
-  law. Registration by e-mail is requested. Combining it in a larger work is allowed, so Stressfield's MIT code may run
-  it as a separate program; the NASTRAN part stays under the agreement.
-* Required notice: "This software may be used, reproduced, and provided to others only as permitted under the terms of
-  the agreement under which it was acquired from the U.S. Government. Neither title to, nor ownership of, the software
-  is hereby transferred. This notice shall remain on all copies of the software."
+  LAR-16804-GS). A copy is in `fixtures\nastran95\` and beside the program. A redistributor of a **modified** build,
+  which ours is, must (summary; the agreement itself governs):
+  * distribute it under the same agreement, with a copy of the agreement in every copy;
+  * if handing out more than source (a program), make the source freely available as well and tell every recipient
+    how to get it (here: `nastran95-source-modified.zip` and `patches\` beside the program);
+  * keep NASA's use-and-copy notice and show it prominently;
+  * mark the changes as modifications, name who made them, keep a file describing each change and its date, and state
+    that they consent to their use (`CHANGES.txt`);
+  * not claim or imply NASA's endorsement; offer warranty or support only in its own name;
+  * pass on the warranty disclaimer, the waiver of claims against the US Government and the indemnity;
+  * observe US export law.
+  Registration with NASA by e-mail is requested, and a modifier is asked to tell NASA how to get the modification
+  (**the project owner's step; not done**). A larger work may contain it, the NASTRAN part staying under the
+  agreement. Rights end if a breach is not cured within 30 days.
 
-### What the repository holds
-
-* Fortran 77 source: `mis\` (about 1,700 files), `mds\` (machine dependent), `bd\` (BLOCK DATA), `utility\`.
-* `rf\`: the rigid formats and `NASINFO`, needed at run time. `alt\`: DMAP alters.
-* `um\`: the user's manual as text; also `NASTRAN Users Manual 2.pdf` and the programmer's manual.
-* `inp\`: demonstration decks (215 files); `demoout\`: 132 printed listings (Sun Solaris, May 1995).
-* Build scripts for Sun Solaris only (`bin\linknas`, `bin\nastran` csh). **No Windows or gfortran build.**
-* Prebuilt binaries: NASA's `bin\` holds 32-bit SPARC Solaris executables only. **NASA publishes no Windows binary.**
-  Windows builds are published by third parties (for example the Foadsf fork); those are not used.
-
-Building on Windows x86-64 needs gfortran (GCC 10 or later). Community recipes: https://github.com/Foadsf/NASTRAN-95
-(CMake, NOSA 1.3), https://github.com/AeroDME/NASTRAN-95 (makefile MIT, code NOSA 1.3).
-
-### Invocation *(not tested)*
+### Invocation
 
 ```
 # working directory = the job folder; the console output is the listing (<job>.log)
 nastran95.exe <job>.nas
 ```
 
-* NASA's program reads the deck from standard input; the file argument is added by the build script.
-* Environment (from NASA's `bin\nastran` and `mds\nastrn.f`): `RFDIR` (the `rf` folder; set to `rf` beside the program
-  unless configured; at most 72 characters), `DIRCTY=.`, `LOGNM=nastran.f03`, `DBMEM=12000000`, `OCMEM=2000000`
-  (words), and `none` for `NPTPNM PLTNM DICTNM PUNCHNM OPTPNM FTN11`-`FTN21 SOF1`-`SOF10`.
-* Files: scratch `scr1`-`scr90` (removed after a good run), log `nastran.f03`.
-* Success: the listing has `* * * END OF JOB * * *` and no `USER FATAL MESSAGE` or `SYSTEM FATAL MESSAGE`. The exit
-  code is not used. The banner carries no version number, so results record none.
+* NASA's program reads the deck from standard input; the file argument is one of the patches.
+* Environment (from NASA's `bin\nastran` and `mds\nastrn.f`): `RFDIR` (the `rf` folder; `rf` beside the program
+  unless configured; at most 72 characters, so a deeply nested `solvers` folder is refused), `DIRCTY=.`,
+  `LOGNM=nastran.f03`, `DBMEM=12000000`, `OCMEM=2000000` (words), and `none` for `NPTPNM PLTNM DICTNM PUNCHNM OPTPNM
+  FTN11`-`FTN21 SOF1`-`SOF10` (the program opens a file of that name; it is removed with the scratch files).
+* Files: scratch `scr1`-`scr90`, log `nastran.f03`. Cancel ends the whole process tree.
+* Success: the listing has `* * * END OF JOB * * *` and no `USER FATAL MESSAGE`, `SYSTEM FATAL MESSAGE` or
+  `I/O SUBSYSTEM ERROR` (a crash of its file system still "ends" the job). The exit code is not used. The banner
+  carries no version number, so results record none. Dates show `**` for the year.
 * Without an executable, preflight says `NASA NASTRAN-95: executable not installed: see docs/NASTRAN95-BUILD.md`.
-  The Analysis Manager does not yet grey the entry out: that needs a change in `app\`.
 
-### Deck *(not run)*
+### Deck
 
 `ID`, `APP DISPLACEMENT`, `SOL 1` (statics), `3` (normal modes) or `5` (buckling), `TIME`, `CEND` (manual
-`um\EXEC.TXT` §2.2); case control `um\CASE.TXT` §2.3; fixed 8-column bulk data `um\BULK.TXT` §2.4, where each card
-below has a page under its own name in §2.4.2.
+`um\EXEC.TXT` §2.2); case control `um\CASE.TXT` §2.3; fixed 8-column bulk data `um\BULK.TXT` §2.4.
 
 * `PARAM,AUTOSPC,1` is written unless the analysis sets it: NASTRAN-95 leaves it off.
+* `MAXLINES = 99999999` is written: by default the program stops after 20,000 printed lines (message 3019).
 * Modes: `EIGR` FEER (default), INV, DET, GIV, MGIV with `NORM` `MASS`; FEER takes F1 as a centre frequency and has no
-  upper limit. Buckling: `EIGB` FEER only, one static subcase. Lanczos does not exist.
-* Modes take one subcase.
+  upper limit. Buckling: `EIGB` FEER only, one static subcase. Lanczos does not exist. Modes take one subcase.
+* FEER checks its eigenvectors and vouches only for the first n (message 2399): the rest are dropped, with a warning
+  that says how many. Ask for more modes than needed. On a model with a single dynamic degree of freedom FEER crashed
+  (I/O subsystem error): choose INV or GIV for such toy models *(those were not tried)*.
 
-| Stressfield | NASTRAN-95 card (manual page) |
-|---|---|
-| Rod | `CROD` + `PROD` |
-| Bar | `CBAR` + `PBAR` |
-| Spring | `CELAS1` + `PELAS`, or `CELAS2` when the element carries its stiffness |
-| Mass | `CONM2` |
-| Tria3, Quad4 | `CTRIA3`, `CQUAD4` + `PSHELL` or `PCOMP` |
-| Shear | `CSHEAR` + `PSHEAR` |
-| Tetra4 | `CTETRA` (names the material) |
-| Penta6 | `CWEDGE` (names the material) |
-| Hexa8 | `CIHEX1` + `PIHEX` |
-| Hexa20 | `CIHEX2` + `PIHEX` (nodes reordered to its layered order) |
-| Rigid | `CRBE2` |
-| Interp | `CRBE3` |
-| Beam | refused: no `CBEAM` |
-| Bush | refused: no `CBUSH` |
-| Tria6 | refused: only the membrane `CTRIM6` and `CTRSHL`, which are not the same element |
-| Quad8 | refused: none |
-| Tetra10 | refused: none |
-| Penta15 | refused: none |
+### Capability matrix
 
-| Stressfield | NASTRAN-95 |
-|---|---|
-| Coordinate systems, nodes | `CORD2R/C/S`, `GRID` |
-| Isotropic material | `MAT1` |
-| 2-D orthotropic, 2-D anisotropic | `MAT8`, `MAT2`, on shells only |
-| 3-D orthotropic; solid material axes | refused |
-| Force, moment | `FORCE`, `MOMENT` |
-| Pressure: shells / shear panels | `PLOAD4` / `PLOAD2` |
-| Pressure: hexahedron face | `PLOAD3`, value negated (the manual has it positive outward; **verify on the first run**) |
-| Pressure: tetrahedron or wedge face | refused: no such card |
-| Gravity | `GRAV`, joined to other loads of its set by `LOAD` |
-| Rotation, temperatures | `RFORCE`, `TEMP`, `TEMPD` |
-| Enforced displacement | `SPCD` (not together with gravity or in a combination) |
-| Constraints | `SPC1`, `SPC`, `MPC` |
-| Nonlinear, heat, frequency response, transient analyses; heat loads | not written |
+"Run" means a solve on the built program, checked against a closed form (`crates/sf-solve/tests/nastran95.rs`) or
+against the benchmark table (`docs/BENCHMARKS.md`, "NASTRAN-95").
+
+| Stressfield | NASTRAN-95 card | State |
+|---|---|---|
+| Rod | `CROD` + `PROD` | run: displacement, axial stress and force |
+| Bar | `CBAR` + `PBAR` | run: cantilever statics and modes, end moment |
+| Spring | `CELAS1` + `PELAS`, or `CELAS2` | run: statics, modes |
+| Mass | `CONM2` | run: modes, spin load |
+| Tria3 | `CTRIA3` + `PSHELL` | run: membrane statics, mixed fixture |
+| Quad4 | `CQUAD4` + `PSHELL` or `PCOMP` | run: plate statics, pressure, modes, buckling; composite displacements |
+| Shear | `CSHEAR` + `PSHEAR` | run: statics |
+| Tetra4 | `CTETRA` (names the material) | run: statics |
+| Penta6 | `CWEDGE` (names the material) | run: statics |
+| Hexa8 | `CIHEX1` + `PIHEX` | run: statics, pressure, modes, buckling; fully integrated, locks in bending |
+| Hexa20 | `CIHEX2` + `PIHEX` (nodes reordered to its layered order) | run: end pressure |
+| Rigid | `CRBE2` | run |
+| Interp | `CRBE3` | run; the independent points and components must by themselves fix all six rigid motions, or the program stops with message 2038 (other Nastrans accept less) |
+| Beam | refused: no `CBEAM` | use Bar (no taper, shear offsets or warping) |
+| Bush | refused: no `CBUSH` | use one spring per direction |
+| Tria6 | refused: only the membrane `CTRIM6` and the shell `CTRSHL`, different formulations not mapped | mesh with Tria3 |
+| Quad8 | refused: none | mesh with Quad4 |
+| Tetra10 | refused: none | mesh with Tetra4 (stiff) or hexahedra, or use MYSTRAN or CalculiX |
+| Penta15 | refused: none | mesh with Penta6 |
+
+| Stressfield | NASTRAN-95 | State |
+|---|---|---|
+| Coordinate systems, nodes | `CORD2R/C/S`, `GRID` | written; not run |
+| Isotropic material | `MAT1` | run |
+| 2-D orthotropic, anisotropic | `MAT8`, `MAT2`, on shells only | run through `PCOMP` (composite fixture) |
+| 3-D orthotropic; solid material axes | refused | |
+| Force, moment | `FORCE`, `MOMENT` | run |
+| Pressure: shells | `PLOAD4` | run |
+| Pressure: shear panels | `PLOAD2` | written; not run |
+| Pressure: hexahedron face | `PLOAD3`, value negated | run: sign confirmed |
+| Pressure: tetrahedron or wedge face | refused: no such card | apply nodal forces |
+| Gravity, rotation, temperature (`TEMPD`) | `GRAV`, `RFORCE`, `TEMP`, `TEMPD` | run (`TEMP` per node not run) |
+| Enforced displacement | `SPC` / `SPCD` (not together with gravity or in a combination) | run (static) |
+| Constraints | `SPC1`, `SPC`, `MPC` | run |
+| Nonlinear, heat, frequency response, transient analyses; heat loads | not written | |
 
 Not written: strain and strain energy output; `TREF`/`GE` of `PCOMP`; `alpha` of rigid elements. Cards kept from an
 imported deck are written only if they are fixed-format NASTRAN-95 cards; others are named in a warning.
@@ -425,10 +426,48 @@ imported deck are written only if they are fixed-format NASTRAN-95 cards; others
 The printed listing is read: displacements, eigenvectors, applied loads, SPC forces, the real eigenvalue table; bar,
 rod and spring forces and stresses; plate forces and fibre stresses (von Mises computed; first fibre line is Z1, taken
 as Bot); membrane and shear panel stresses; `CHEXA`, `CTETRA`, `CWEDGE` and `CIHEX` (centre point) stresses. Not read,
-with a warning: laminate ply stresses, shear panel forces and other tables. Shell stresses are in NASTRAN-95's element or
-stress coordinate system, which for `CQUAD4` may not be Stressfield's: **verify on the first run**. Solid and `CQUAD4`
-table layouts for elements NASA's samples do not cover (`CTETRA`, `CWEDGE`, `CTRIA3` non-layered) are unverified.
-No punch or OUTPUT2 file is used.
+with a warning: laminate ply stresses, shear panel forces and other tables. No punch or OUTPUT2 file is used. Mode
+shapes exist only where the analysis asks for displacements.
+
+Checked in the tests: `CQUAD4` and `CTRIA3` stresses of a square element are in element axes with x along the first
+side; the `CTETRA` and `CWEDGE` stress rows. Not checked: the element axes of a skewed quadrilateral against
+Stressfield's.
+### NASA's demonstration problems
+
+All 132 decks of `inp\` for which `demoout\` holds NASA's listing (Sun Solaris, May 1995) were run; `alt\` files were
+copied beside each. 111 reach END OF JOB without a fatal message. The other 21 need files from an earlier run that
+were not made: restarts (9), substructuring databases (10), an input tape (1); one has no bulk data (1). Numeric
+tables of 107 decks were compared, 215,140 values; a difference is taken relative to the largest value of its column.
+100 decks agree everywhere within 0.1%.
+
+| Deck | Solution, elements | Compared | NASA | Ours | Worst of all values |
+|---|---|---|---|---|---|
+| d01011a | statics; rod, shear, membrane | largest displacement | -0.423794 | -0.423794 | 0.0% |
+| d01021a | statics; `CTRIA2` | largest displacement | -4.090099e-4 | -4.090099e-4 | 0.0% |
+| d01031a | statics; `CQDMEM` | largest displacement | 2.816095e-2 | 2.816095e-2 | 0.0% |
+| d01081a | statics; `CHEXA1` | largest displacement | 1.059195e-4 | 1.059195e-4 | 0.0% |
+| d01131a | statics; `CIHEX1` | largest displacement | 4.348077e-3 | 4.348077e-3 | 0.0% |
+| d01161a | statics; rod, membrane | largest displacement | 1.548968e-2 | 1.548968e-2 | 0.0% |
+| d03011a | modes; `CQUAD1` | frequency 1 (Hz) | 0.9055634 | 0.9055634 | 0.0% |
+| d03081a | modes; bar, spring, mass, rigid | frequency 7 (Hz), first elastic | 2.987344 | 2.987344 | 0.0% |
+| d05011a | buckling; `CTRIA1` | factor 1 | 0.9942567 | 0.9942567 | 0.0% |
+| d05021a | buckling; `CTRSHL` | factor 1 | 17144.25 | 17144.24 | 0.003% |
+| t01181a | statics; bar, spring, elbow | largest displacement | 5.612461 | 5.612461 | 0.0% |
+| t01301a | statics; `CQUAD4` | largest displacement | 1.128044e-2 | 1.128044e-2 | 0.0% |
+| t01321a | statics; `CTRIA3` | largest rotation | -3.372213e-3 | -3.372213e-3 | 0.0% |
+
+The seven with a difference above 0.1%:
+
+* `d14011a` (cyclic symmetry statics): the displacements of the right and left half-segments appear **swapped** against
+  NASA's listing (same values, other block). **Cause not found.** Cyclic symmetry is not something Stressfield writes.
+* `d12011a`: rows misaligned in the comparison (our listing has two more lines); lines compared by hand differ only in
+  the last digits.
+* `d02011a`: 29% on a constraint force of 0.003 where the reactions are 100 (round-off).
+* `t09051a` 0.53% (complex eigenvectors), `d03031a` 0.29% (mode 7, a close pair), `d01071a` 0.18% (ring element
+  forces), `t08031a` 0.11% (complex stresses).
+
+`d03021a` crashed once (access violation) in the first of these runs and completed, with NASA's numbers, in every
+repeat: not explained.
 
 ### NASA's decks through the Nastran importer
 

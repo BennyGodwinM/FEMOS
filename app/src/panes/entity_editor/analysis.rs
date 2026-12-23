@@ -34,17 +34,28 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Cx<'_>, id: Id) {
     let loads: Vec<(u32, String)> = m
         .load_sets
         .values()
-        .map(|s| (s.id, s.title.clone()))
-        .chain(
-            m.load_combinations
-                .values()
-                .map(|c| (c.id, c.title.clone())),
-        )
+        .map(|s| {
+            (
+                s.id,
+                crate::entity::shown_title(m, crate::entity::Kind::LoadSet, s.id),
+            )
+        })
+        .chain(m.load_combinations.values().map(|c| {
+            (
+                c.id,
+                crate::entity::shown_title(m, crate::entity::Kind::LoadCombination, c.id),
+            )
+        }))
         .collect();
     let constraints: Vec<(u32, String)> = m
         .constraint_sets
         .values()
-        .map(|s| (s.id, s.title.clone()))
+        .map(|s| {
+            (
+                s.id,
+                crate::entity::shown_title(m, crate::entity::Kind::ConstraintSet, s.id),
+            )
+        })
         .collect();
     grid(ui, "analysis", |ui| {
         category(ui, "General");
@@ -128,9 +139,9 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Cx<'_>, id: Id) {
             ("Strain energy", &mut o.strain_energy),
         ] {
             row(ui, name, |ui| {
-                ui.checkbox(v, "").widget_info(|| {
-                    egui::WidgetInfo::selected(egui::Role::CheckBox, true, false, name)
-                });
+                let r = crate::theme::checkbox(ui, v, "");
+                let on = *v;
+                r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, name));
             });
         }
     });

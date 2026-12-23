@@ -309,7 +309,13 @@ impl Command {
             Command::CloseView => "This is the only view.".into(),
             Command::Export(_) => "The model is empty.".into(),
             Command::NewDraft(_) => "The model has no nodes.".into(),
-            Command::Post(_) => "There are no results, or too few output sets.".into(),
+            Command::Post(crate::post::Action::NextSet | crate::post::Action::PreviousSet) => {
+                "Needs at least two output sets.".into()
+            }
+            Command::Post(crate::post::Action::StepFrame(_)) => "Start an animation first.".into(),
+            Command::Post(_) => {
+                "There are no results yet: run an analysis or import a results file.".into()
+            }
             Command::Script(crate::script::Action::Stop) => "No script is running.".into(),
             Command::Script(_) => "A script is running.".into(),
             _ => "Nothing suitable is selected.".into(),
@@ -377,7 +383,7 @@ fn execute(s: &mut AppState, cmd: Command) {
             s.set_document(Document::default());
         }
         Open => {
-            if let Some(p) = rfd::FileDialog::new()
+            if let Some(p) = crate::filedialog::FileDialog::new()
                 .add_filter("Stressfield model", &["sfm"])
                 .pick_file()
             {
@@ -388,7 +394,7 @@ fn execute(s: &mut AppState, cmd: Command) {
         Import => pick_deck(s, &[Format::Nastran, Format::CalculiX]),
         ImportDeck(f) => pick_deck(s, &[f]),
         ImportResults => {
-            let dialog = rfd::FileDialog::new()
+            let dialog = crate::filedialog::FileDialog::new()
                 .add_filter("Results (.f06, .frd, .dat)", &["f06", "frd", "dat"])
                 .add_filter("All files", &["*"]);
             if let Some(p) = dialog.pick_file() {
@@ -417,7 +423,7 @@ fn execute(s: &mut AppState, cmd: Command) {
                 .and_then(|p| p.file_stem())
                 .map(|n| n.to_string_lossy().into_owned());
             let name = format!("{}.sfm", stem.as_deref().unwrap_or("model"));
-            let dialog = rfd::FileDialog::new()
+            let dialog = crate::filedialog::FileDialog::new()
                 .add_filter("Stressfield model", &["sfm"])
                 .set_file_name(name);
             if let Some(p) = dialog.save_file() {
@@ -442,7 +448,7 @@ fn execute(s: &mut AppState, cmd: Command) {
                 "stressfield-diagnostics-{}.zip",
                 crate::log::now().compact()
             );
-            if let Some(p) = rfd::FileDialog::new()
+            if let Some(p) = crate::filedialog::FileDialog::new()
                 .add_filter("Zip archive", &["zip"])
                 .set_file_name(name)
                 .save_file()
@@ -475,10 +481,12 @@ fn execute(s: &mut AppState, cmd: Command) {
             crate::dock::reset(s, &name);
         }
         SwitchTheme => {
-            s.settings.theme = match s.theme() {
+            let shown = s.theme();
+            s.settings.theme = match shown {
                 ThemeChoice::Dark => ThemeChoice::Light,
                 ThemeChoice::Light => ThemeChoice::Dark,
             };
+            s.settings.appearance.follow_system = false;
             s.theme_override = None;
             s.save_settings();
         }
@@ -580,7 +588,7 @@ fn execute(s: &mut AppState, cmd: Command) {
         }
         CopyMessages => s.clipboard = Some(crate::panes::messages::text(&s.log, &s.filter)),
         SaveMessages => {
-            let dialog = rfd::FileDialog::new()
+            let dialog = crate::filedialog::FileDialog::new()
                 .add_filter("Text", &["txt", "log"])
                 .set_file_name("messages.txt");
             if let Some(p) = dialog.save_file() {
@@ -639,7 +647,7 @@ pub fn command_for(path: PathBuf) -> Command {
 }
 
 fn pick_deck(s: &mut AppState, formats: &[Format]) {
-    let mut dialog = rfd::FileDialog::new();
+    let mut dialog = crate::filedialog::FileDialog::new();
     if formats.len() > 1 {
         let all: Vec<&str> = formats
             .iter()
@@ -754,11 +762,7 @@ fn open_log_folder(s: &mut AppState) {
         .ok_or_else(|| "no log folder is set".to_string())
         .and_then(|dir| {
             std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-            std::process::Command::new("explorer.exe")
-                .arg(&dir)
-                .spawn()
-                .map(|_| ())
-                .map_err(|e| e.to_string())
+            crate::filedialog::show_folder(&dir).map_err(|e| e.to_string())
         });
     if let Err(e) = opened {
         s.log.error(format!("Cannot open the log folder: {e}"));

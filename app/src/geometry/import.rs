@@ -128,7 +128,7 @@ fn name(path: &Path) -> String {
 
 /// Asks for a file and opens the dialog for it.
 pub fn pick(s: &mut AppState) {
-    let found = rfd::FileDialog::new()
+    let found = crate::filedialog::FileDialog::new()
         .add_filter("STEP (.step, .stp)", &["step", "stp"])
         .add_filter("All files", &["*"])
         .pick_file();
@@ -351,10 +351,10 @@ pub fn window(ctx: &egui::Context, s: &mut AppState) {
                 }
                 fields::number(ui, "Heal tolerance", &mut o.heal_tolerance);
                 fields::row(ui, "Import solids", |ui| {
-                    ui.checkbox(&mut o.solids, "");
+                    crate::theme::checkbox(ui, &mut o.solids, "");
                 });
                 fields::row(ui, "Import surfaces", |ui| {
-                    ui.checkbox(&mut o.surfaces, "");
+                    crate::theme::checkbox(ui, &mut o.surfaces, "");
                 });
                 if let Some(why) = &message {
                     let error = crate::theme::rgb(crate::icons::palette(ui.ctx()).error);
@@ -362,7 +362,8 @@ pub fn window(ctx: &egui::Context, s: &mut AppState) {
                 }
                 match &running {
                     Some((done, what)) => {
-                        ui.add(egui::ProgressBar::new(*done).text(what.as_str()));
+                        let fill = ui.visuals().selection.stroke.color;
+                        ui.add(egui::ProgressBar::new(*done).fill(fill).text(what.as_str()));
                         if fields::button(ui, "", "Cancel") {
                             queued.push(Command::Geometry(Action::ImportCancel));
                         }

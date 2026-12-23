@@ -104,7 +104,7 @@ fn charts(s: &AppState, axis: Axis) -> Vec<(String, Vec<plot::Series>)> {
 
 fn save_csv(s: &mut AppState, axis: Axis) {
     let series: Vec<plot::Series> = charts(s, axis).into_iter().flat_map(|c| c.1).collect();
-    let Some(path) = rfd::FileDialog::new()
+    let Some(path) = crate::filedialog::FileDialog::new()
         .add_filter("CSV", &["csv"])
         .set_file_name("history.csv")
         .save_file()

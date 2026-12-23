@@ -1,0 +1,14 @@
+Reason: The deck may be named by the first argument (NASA reads standard input only; the runner gives solvers none).
+--- a/mds/nastrn.f
++++ b/mds/nastrn.f
+@@ -112,6 +112,10 @@
+       SDSN(9) = VALUE
+       CALL GETENV ( 'SOF10', VALUE )
+       SDSN(10) = VALUE
++CSTRESSFIELD: the deck may be named by the first argument.
++      VALUE = ' '
++      CALL GETARG ( 1, VALUE )
++      IF ( VALUE .NE. ' ' ) OPEN ( 5, FILE=VALUE, STATUS='OLD' )
+       OPEN (  3, FILE=DSNAMES(3) ,STATUS='UNKNOWN')
+       IF ( DSNAMES(11) .NE. 'none' )
+      & OPEN ( 11, FILE=DSNAMES(11),STATUS='UNKNOWN')

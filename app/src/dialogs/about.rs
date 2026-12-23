@@ -2,6 +2,7 @@
 
 use crate::icons;
 use crate::state::AppState;
+use crate::theme::space;
 use eframe::egui;
 
 /// The logo tile, uploaded once.
@@ -35,22 +36,22 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
             ctx.data_mut(|d| d.insert_temp(store, lines.clone()));
             lines
         });
-    let modal = egui::Modal::new(egui::Id::unique("about")).show(ctx, |ui| {
+    let modal = crate::theme::modal(ctx, egui::Id::unique("about")).show(ctx, |ui| {
         ui.set_width(460.0);
         ui.vertical_centered(|ui| {
-            ui.add_space(8.0);
+            ui.add_space(space::M);
             if let Some(t) = &picture {
                 ui.add(egui::Image::new(t).fit_to_exact_size(egui::Vec2::splat(96.0)));
-                ui.add_space(6.0);
+                ui.add_space(space::S);
             }
             ui.heading("Stressfield");
             ui.weak(format!("Version {}", env!("CARGO_PKG_VERSION")));
-            ui.add_space(8.0);
+            ui.add_space(space::M);
             ui.label("Finite element pre- and post-processor for open-source solvers.");
-            ui.add_space(8.0);
+            ui.add_space(space::M);
             ui.weak("MIT licence. Written in Rust with egui.");
             ui.hyperlink(env!("CARGO_PKG_REPOSITORY"));
-            ui.add_space(8.0);
+            ui.add_space(space::M);
             egui::CollapsingHeader::new("Solvers")
                 .default_open(true)
                 .show(ui, |ui| {
@@ -61,7 +62,7 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
             ui.collapsing("Third-party notices", |ui| {
                 ui.label(crate::tools::help::NOTICES);
             });
-            ui.add_space(10.0);
+            ui.add_space(space::L);
             ui.button("Close").clicked()
         })
         .inner

@@ -292,7 +292,7 @@ pub fn set_title(set: &sf_model::ResultSet, format: NumberFormat) -> String {
             without(", ", " Hz"),
             format!("{} Hz", format.value(frequency_hz)),
         ),
-        ResultKind::Static | ResultKind::Step { .. } => return set.title.clone(),
+        ResultKind::Static | ResultKind::Step { .. } => return set_name(set).to_string(),
     };
     let base = base.unwrap_or(title);
     if base.is_empty() {
@@ -302,29 +302,84 @@ pub fn set_title(set: &sf_model::ResultSet, format: NumberFormat) -> String {
     }
 }
 
-/// The entity's own title, or "" when it has none or does not exist.
+/// The title to show for an entity: its own, or when that is empty one made
+/// from its type. For display only: nothing writes this back into the model or
+/// into a deck. "" for an entity that does not exist.
+pub fn shown_title(m: &sf_model::Model, kind: Kind, id: u32) -> String {
+    let own = |t: &str, fallback: &str| {
+        if t.trim().is_empty() {
+            fallback.to_string()
+        } else {
+            t.to_string()
+        }
+    };
+    let t = match kind {
+        Kind::CoordSys => m
+            .coord_systems
+            .get(&id)
+            .map(|e| own(&e.title, "Coordinate system")),
+        Kind::Material => m
+            .materials
+            .get(&id)
+            .map(|e| own(&e.title, material_type_name(&e.data))),
+        Kind::Property => m.properties.get(&id).map(|e| {
+            let name = property_type_name(&e.data);
+            match &e.data {
+                PropertyData::Shell { thickness, .. } => {
+                    own(&e.title, &format!("{name} t={}", num(*thickness)))
+                }
+                _ => own(&e.title, name),
+            }
+        }),
+        Kind::LoadSet => m.load_sets.get(&id).map(|e| own(&e.title, "Load set")),
+        Kind::LoadCombination => m
+            .load_combinations
+            .get(&id)
+            .map(|e| own(&e.title, "Load combination")),
+        Kind::ConstraintSet => m
+            .constraint_sets
+            .get(&id)
+            .map(|e| own(&e.title, "Constraint set")),
+        Kind::Group => m.groups.get(&id).map(|e| own(&e.title, "Group")),
+        Kind::Connection => m.connections.get(&id).map(|e| own(&e.title, "Connection")),
+        Kind::Analysis => m
+            .analyses
+            .get(&id)
+            .map(|e| own(&e.title, analysis_kind_name(&e.kind))),
+        Kind::Solid => m.geometry.solids.get(&id).map(|e| own(&e.title, "Solid")),
+        _ => None,
+    };
+    t.unwrap_or_default()
+}
+
+/// "id..title", as FEMAP lists an entity.
+pub fn id_title(m: &sf_model::Model, kind: Kind, id: u32) -> String {
+    format!("{id}..{}", shown_title(m, kind, id))
+}
+
+/// An output set's title as shown, never empty.
+pub fn set_name(set: &sf_model::ResultSet) -> &str {
+    if set.title.trim().is_empty() {
+        "Output set"
+    } else {
+        &set.title
+    }
+}
+
+/// The entity's title as shown, or "" when it does not exist.
 pub fn title(doc: &Document, r: EntityRef) -> String {
     let m = &doc.model;
     let t = match r.kind {
-        Kind::CoordSys => m.coord_systems.get(&r.id).map(|e| e.title.clone()),
         Kind::Node => None,
         Kind::Element => m
             .elements
             .get(&r.id)
             .map(|e| element_kind_name(e.kind).to_string()),
-        Kind::Material => m.materials.get(&r.id).map(|e| e.title.clone()),
-        Kind::Property => m.properties.get(&r.id).map(|e| e.title.clone()),
-        Kind::LoadSet => m.load_sets.get(&r.id).map(|e| e.title.clone()),
-        Kind::LoadCombination => m.load_combinations.get(&r.id).map(|e| e.title.clone()),
         Kind::Load => m
             .load_sets
             .get(&r.id)
             .and_then(|s| s.loads.get(r.sub as usize))
             .map(load_description),
-        Kind::ConstraintSet => m.constraint_sets.get(&r.id).map(|e| e.title.clone()),
-        Kind::Group => m.groups.get(&r.id).map(|e| e.title.clone()),
-        Kind::Connection => m.connections.get(&r.id).map(|e| e.title.clone()),
-        Kind::Analysis => m.analyses.get(&r.id).map(|e| e.title.clone()),
         Kind::Point => m
             .geometry
             .point(r.id)
@@ -335,20 +390,19 @@ pub fn title(doc: &Document, r: EntityRef) -> String {
             .curve(r.id)
             .ok()
             .map(|c| c.type_name().to_string()),
-        Kind::Solid => m.geometry.solids.get(&r.id).map(|s| s.title.clone()),
         Kind::Surface => m
             .geometry
             .surface(r.id)
             .ok()
             .map(|s| s.type_name().to_string()),
-        Kind::OutputSet => result_set(doc, r.id).map(|s| s.title.clone()),
+        Kind::OutputSet => result_set(doc, r.id).map(|s| set_name(s).to_string()),
         Kind::OutputVector => result_set(doc, r.id)
             .and_then(|s| s.vectors.get(r.sub as usize))
             .map(|v| v.name.clone()),
+        kind => Some(shown_title(m, kind, r.id)),
     };
     t.unwrap_or_default()
 }
-
 pub fn result_set(doc: &Document, id: u32) -> Option<&sf_model::ResultSet> {
     doc.results.sets.get((id as usize).checked_sub(1)?)
 }
@@ -421,6 +475,36 @@ pub fn exists(doc: &Document, r: EntityRef) -> bool {
         Kind::OutputVector => {
             result_set(doc, r.id).is_some_and(|s| (r.sub as usize) < s.vectors.len())
         }
+    }
+}
+
+#[cfg(test)]
+mod shown_title_tests {
+    use super::*;
+
+    /// The cantilever deck names none of its material, property or sets.
+    #[test]
+    fn an_empty_title_reads_as_the_type_and_is_never_stored() {
+        let deck = crate::testing::fixture("plate_cantilever/plate_cantilever_static.bdf");
+        let h = crate::testing::Harness::new(&[&deck]);
+        let m = &h.state().doc.model;
+        assert_eq!(id_title(m, Kind::Material, 1), "1..Isotropic");
+        assert!(id_title(m, Kind::Property, 1).starts_with("1..Shell t="));
+        assert_eq!(id_title(m, Kind::LoadSet, 2), "2..Load set");
+        assert_eq!(id_title(m, Kind::ConstraintSet, 1), "1..Constraint set");
+        assert!(m.materials.values().all(|x| x.title.is_empty()));
+        assert!(m.load_sets.values().all(|x| x.title.is_empty()));
+        let names = h.button_names();
+        assert!(
+            names
+                .iter()
+                .all(|n| !n.ends_with("..") || n.ends_with("...")),
+            "{names:?}"
+        );
+        assert!(
+            names.iter().any(|n| n.starts_with("Prop: 1..Shell")),
+            "{names:?}"
+        );
     }
 }
 

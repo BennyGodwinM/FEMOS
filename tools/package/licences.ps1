@@ -90,6 +90,7 @@ foreach ($p in $m['program']) {
     if ($p['group'] -ne 'bundled' -or $p['status'] -ne 'available') { continue }
     $texts = @($p['file'] | Where-Object { $_['role'] -eq 'licence' } | ForEach-Object { "solvers\$($p['dir'])\$($_['path'].Replace('/', '\'))" })
     [void]$programs.Add("$($p['name']) $($p['version'])`n  licence: $($p['licence'])`n  from:    $($p['url'])`n  texts:   $($texts -join "`n           ")")
+    if ($p['licence'] -notlike 'GPL*') { continue }
     foreach ($s in @(Get-Field $p 'source' @())) {
         $hash = $s['sha256']
         if (-not $hash) { $hash = 'not recorded yet' }
@@ -98,6 +99,13 @@ foreach ($p in $m['program']) {
 }
 
 $rule = '-' * 76
+
+# A modified program says so, shows its notice and says where its source is.
+$modified = ''
+foreach ($p in $m['program']) {
+    if ($p['group'] -ne 'bundled' -or $p['status'] -ne 'available' -or -not (Get-Field $p 'modified')) { continue }
+    $modified += "`n$rule`n$($p['name']): a modified version`n$rule`n$($p['modified'])`n`n$($p['notice'])`n"
+}
 $notice = @"
 Stressfield: third-party notices
 Target: $target
@@ -107,11 +115,11 @@ Stressfield itself is MIT licensed: licences\Stressfield-LICENSE.txt.
 $rule
 External programs
 $rule
-These are separate, unmodified programs that Stressfield runs. They are not
-linked into it.
+These are separate programs that Stressfield runs; they are not linked into it.
+They are unmodified except where a section below says otherwise.
 
 $($programs -join "`n`n")
-
+$modified
 $rule
 Source code of the GPL programs
 $rule

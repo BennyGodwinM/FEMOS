@@ -2,6 +2,8 @@
 
 use super::config::*;
 use crate::settings::Graphics;
+use crate::theme::space;
+use crate::theme::tokens::data;
 use eframe::egui;
 
 fn swatch(ui: &mut egui::Ui, label: &str, c: &mut [u8; 3]) {
@@ -54,7 +56,7 @@ fn choose<T: Copy + PartialEq>(
 fn grid(ui: &mut egui::Ui, id: &str, body: impl FnOnce(&mut egui::Ui)) {
     egui::Grid::new(id)
         .num_columns(2)
-        .spacing([10.0, 4.0])
+        .spacing([space::L, 4.0])
         .show(ui, body);
 }
 
@@ -100,7 +102,7 @@ fn display(ui: &mut egui::Ui, v: &mut ViewConfig) {
         (&mut v.scale_arrows, "Scale load arrows by size"),
         (&mut v.labels_visible_only, "Label only what is visible"),
     ] {
-        ui.checkbox(on, label);
+        crate::theme::checkbox(ui, on, label);
     }
     grid(ui, "display-numbers", |ui| {
         number(ui, "Element shrink", &mut v.shrink, 0.0..=0.9, 0.01);
@@ -168,7 +170,7 @@ fn sizes(ui: &mut egui::Ui, v: &mut ViewConfig) {
             0.01,
         );
     });
-    ui.add_space(6.0);
+    ui.add_space(space::S);
     ui.strong("Lighting");
     grid(ui, "light", |ui| {
         number(ui, "Ambient", &mut v.ambient, 0.0..=1.0, 0.01);
@@ -181,7 +183,7 @@ fn sizes(ui: &mut egui::Ui, v: &mut ViewConfig) {
             0.01,
         );
     });
-    ui.add_space(6.0);
+    ui.add_space(space::S);
     ui.strong("Contour and deformation");
     grid(ui, "contour", |ui| {
         choose(
@@ -204,10 +206,14 @@ fn sizes(ui: &mut egui::Ui, v: &mut ViewConfig) {
             0.002,
         );
     });
-    ui.checkbox(&mut v.contour_reversed, "Reverse the colour map");
-    ui.checkbox(&mut v.contour_average, "Average element values at nodes");
-    ui.checkbox(&mut v.show_legend, "Show the legend");
-    ui.checkbox(&mut v.show_undeformed, "Outline the undeformed shape");
+    crate::theme::checkbox(ui, &mut v.contour_reversed, "Reverse the colour map");
+    crate::theme::checkbox(
+        ui,
+        &mut v.contour_average,
+        "Average element values at nodes",
+    );
+    crate::theme::checkbox(ui, &mut v.show_legend, "Show the legend");
+    crate::theme::checkbox(ui, &mut v.show_undeformed, "Outline the undeformed shape");
 }
 
 fn camera_and_selection(ui: &mut egui::Ui, v: &mut ViewConfig) {
@@ -245,9 +251,13 @@ fn camera_and_selection(ui: &mut egui::Ui, v: &mut ViewConfig) {
             1.0,
         );
     });
-    ui.checkbox(&mut v.perspective, "Perspective projection");
-    ui.checkbox(&mut v.rotate_about_center, "Rotate about the model centre");
-    ui.add_space(6.0);
+    crate::theme::checkbox(ui, &mut v.perspective, "Perspective projection");
+    crate::theme::checkbox(
+        ui,
+        &mut v.rotate_about_center,
+        "Rotate about the model centre",
+    );
+    ui.add_space(space::S);
     ui.strong("Selection");
     grid(ui, "selection", |ui| {
         choose(
@@ -265,29 +275,33 @@ fn camera_and_selection(ui: &mut egui::Ui, v: &mut ViewConfig) {
             0.1,
         );
     });
-    ui.checkbox(&mut v.box_touching, "Box takes what it touches");
-    ui.checkbox(&mut v.box_visible_only, "Box takes only what is visible");
+    crate::theme::checkbox(ui, &mut v.box_touching, "Box takes what it touches");
+    crate::theme::checkbox(
+        ui,
+        &mut v.box_visible_only,
+        "Box takes only what is visible",
+    );
 }
 
 fn mouse(ui: &mut egui::Ui, m: &mut Mouse) {
     ui.strong("Mouse (drag)");
     egui::Grid::new("mouse")
         .num_columns(6)
-        .spacing([8.0, 4.0])
+        .spacing([space::M, 4.0])
         .striped(true)
         .show(ui, |ui| {
             for (label, chord) in m.slots() {
                 ui.label(label);
                 combo(ui, label, &mut chord.button, Button::ALL, Button::label);
-                ui.checkbox(&mut chord.ctrl, "Ctrl");
-                ui.checkbox(&mut chord.shift, "Shift");
-                ui.checkbox(&mut chord.alt, "Alt");
+                crate::theme::checkbox(ui, &mut chord.ctrl, "Ctrl");
+                crate::theme::checkbox(ui, &mut chord.shift, "Shift");
+                crate::theme::checkbox(ui, &mut chord.alt, "Alt");
                 ui.weak(chord.text());
                 ui.end_row();
             }
         });
     ui.weak("The wheel zooms about the pointer. Ctrl with a pick or a box adds or removes.");
-    ui.checkbox(&mut m.wheel_reverse, "Reverse the wheel");
+    crate::theme::checkbox(ui, &mut m.wheel_reverse, "Reverse the wheel");
 }
 
 fn theme_colors(ui: &mut egui::Ui, title: &str, e: &mut Extra) {
@@ -352,7 +366,7 @@ fn all_colors(ui: &mut egui::Ui, g: &mut Graphics) {
                 }
             }
             if ui.button("+").clicked() {
-                v.palette.push([160, 160, 160]);
+                v.palette.push(data::NEW_PALETTE_ENTRY);
             }
             if ui.button("-").clicked() {
                 remove = v.palette.len().checked_sub(1);
@@ -368,13 +382,13 @@ pub fn show(ui: &mut egui::Ui, g: &mut Graphics) {
     if ui.button("Restore graphics defaults").clicked() {
         *g = Graphics::default();
     }
-    ui.add_space(4.0);
+    ui.add_space(space::XS);
     mouse(ui, &mut g.view.mouse);
     ui.separator();
     ui.columns(2, |cols| {
         let [a, b] = cols else { return };
         display(a, &mut g.view);
-        a.add_space(8.0);
+        a.add_space(space::M);
         camera_and_selection(a, &mut g.view);
         sizes(b, &mut g.view);
     });

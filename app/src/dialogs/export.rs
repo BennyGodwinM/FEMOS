@@ -3,6 +3,7 @@
 
 use crate::interop::{self, CalculixExport, ExportSettings, Format, NastranExport};
 use crate::state::AppState;
+use crate::theme::space;
 use eframe::egui;
 use sf_calculix::{BarType, Hexa20Type, Hexa8Type, Quad4Type, Quad8Type, RigidStyle, Tetra10Type};
 use sf_model::Id;
@@ -41,7 +42,7 @@ fn choice<T: PartialEq + Copy>(ui: &mut egui::Ui, label: &str, value: &mut T, al
     ui.label(label);
     ui.horizontal(|ui| {
         for &(v, name) in all {
-            ui.radio_value(value, v, name);
+            crate::theme::radio_value(ui, value, v, name);
         }
     });
     ui.end_row();
@@ -69,7 +70,8 @@ fn nastran(ui: &mut egui::Ui, o: &mut NastranExport, from_analysis: bool) {
         ],
     );
     ui.label("Precision");
-    ui.checkbox(
+    crate::theme::checkbox(
+        ui,
         &mut o.auto_large,
         "Use large field where 8 characters would lose digits",
     );
@@ -82,7 +84,11 @@ fn nastran(ui: &mut egui::Ui, o: &mut NastranExport, from_analysis: bool) {
     );
     ui.end_row();
     ui.label("Comments");
-    ui.checkbox(&mut o.comments, "Write $ comments (titles, units, groups)");
+    crate::theme::checkbox(
+        ui,
+        &mut o.comments,
+        "Write $ comments (titles, units, groups)",
+    );
     ui.end_row();
     ui.label("NASTRAN-95 TIME (minutes)");
     ui.add(egui::DragValue::new(&mut o.nastran95_time).range(1..=100_000));
@@ -94,7 +100,7 @@ fn nastran(ui: &mut egui::Ui, o: &mut NastranExport, from_analysis: bool) {
     ui.label("MYSTRAN solid IN");
     ui.horizontal(|ui| {
         let mut on = o.mystran_solid_in.is_some();
-        if ui.checkbox(&mut on, "Write on PSOLID").changed() {
+        if crate::theme::checkbox(ui, &mut on, "Write on PSOLID").changed() {
             o.mystran_solid_in = on.then(|| NastranExport::default().mystran_solid_in.unwrap_or(2));
         }
         if let Some(n) = &mut o.mystran_solid_in {
@@ -145,7 +151,7 @@ fn calculix(ui: &mut egui::Ui, o: &mut CalculixExport, from_analysis: bool) {
     ui.label("Significant digits");
     ui.horizontal(|ui| {
         let mut exact = o.precision.is_none();
-        if ui.checkbox(&mut exact, "Shortest exact").changed() {
+        if crate::theme::checkbox(ui, &mut exact, "Shortest exact").changed() {
             o.precision = (!exact).then_some(10);
         }
         if let Some(n) = &mut o.precision {
@@ -154,10 +160,10 @@ fn calculix(ui: &mut egui::Ui, o: &mut CalculixExport, from_analysis: bool) {
     });
     ui.end_row();
     ui.label("Groups");
-    ui.checkbox(&mut o.write_groups, "Write groups as *NSET / *ELSET");
+    crate::theme::checkbox(ui, &mut o.write_groups, "Write groups as *NSET / *ELSET");
     ui.end_row();
     ui.label("DAT file");
-    ui.checkbox(&mut o.print_dat, "Request *NODE PRINT / *EL PRINT");
+    crate::theme::checkbox(ui, &mut o.print_dat, "Request *NODE PRINT / *EL PRINT");
     ui.end_row();
 }
 
@@ -201,17 +207,21 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
     };
     let (mut go, mut close) = (false, false);
     let format = dialog.format;
-    let modal = egui::Modal::new(egui::Id::unique("export")).show(ctx, |ui| {
+    let modal = crate::theme::modal(ctx, egui::Id::unique("export")).show(ctx, |ui| {
         ui.set_width(560.0);
         ui.heading(format!("Export {}", format.label()));
         ui.separator();
         egui::Grid::new("export")
             .num_columns(2)
-            .spacing([14.0, 7.0])
+            .spacing([space::XL, 7.0])
             .show(ui, |ui| {
                 ui.label("Analysis to write");
                 let name = |id: Option<Id>| match id.and_then(|i| s.doc.model.analyses.get(&i)) {
-                    Some(a) => format!("{}..{} ({})", a.id, a.title, a.solver),
+                    Some(a) => format!(
+                        "{} ({})",
+                        crate::entity::id_title(&s.doc.model, crate::entity::Kind::Analysis, a.id),
+                        a.solver
+                    ),
                     None => "None: model data only".into(),
                 };
                 egui::ComboBox::from_id_salt("export-analysis")
@@ -241,7 +251,7 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
                     Format::CalculiX => calculix(ui, &mut dialog.draft.calculix, from_analysis),
                 }
             });
-        ui.add_space(6.0);
+        ui.add_space(space::S);
         let (same, other) = interop::passthrough_split(&s.doc.model, format);
         if same > 0 {
             ui.label(format!(
@@ -267,7 +277,7 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
                 if ui.button("Cancel").clicked() {
                     close = true;
                 }
-                if ui.button("Export...").clicked() {
+                if crate::theme::primary(ui, "Export...").clicked() {
                     go = true;
                 }
             },
@@ -286,7 +296,7 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
             .and_then(|p| p.file_stem())
             .map_or_else(|| "model".into(), |n| n.to_string_lossy().into_owned());
         let first = format.extensions().first().copied().unwrap_or("txt");
-        let chosen = rfd::FileDialog::new()
+        let chosen = crate::filedialog::FileDialog::new()
             .add_filter(format.label(), format.extensions())
             .set_file_name(format!("{stem}.{first}"))
             .save_file();

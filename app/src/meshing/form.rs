@@ -5,6 +5,7 @@ use crate::commands::Command;
 use crate::entity::Kind;
 use crate::panes::entity_editor::fields;
 use crate::state::AppState;
+use crate::theme::space;
 use eframe::egui;
 use sf_mesh::copy::Selection;
 use sf_mesh::create::NewElement;
@@ -361,7 +362,7 @@ fn whole(ui: &mut egui::Ui, label: &str, v: &mut u32, lo: u32) {
 
 fn tick(ui: &mut egui::Ui, label: &str, v: &mut bool) {
     fields::row(ui, label, |ui| {
-        let r = ui.checkbox(v, "");
+        let r = crate::theme::checkbox(ui, v, "");
         let on = *v;
         r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, label));
     });
@@ -1201,7 +1202,7 @@ fn options(
 fn note(ui: &mut egui::Ui, text: &str) {
     let p = crate::icons::palette(ui.ctx());
     ui.horizontal_wrapped(|ui| {
-        ui.add_space(8.0);
+        ui.add_space(space::M);
         ui.label(
             egui::RichText::new(text)
                 .small()
@@ -1259,9 +1260,9 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState, tool: Tool) -> Vec<Command> {
             (Ok(op), Some(p)) => p.op == *op && p.revision == s.doc.revision(),
             _ => false,
         };
-        ui.add_space(4.0);
+        ui.add_space(space::XS);
         ui.horizontal(|ui| {
-            ui.add_space(8.0);
+            ui.add_space(space::M);
             let mut ask = |action: fn(Box<Op>) -> Action| match &op {
                 Ok(op) => out.push(Command::Mesh(action(Box::new(op.clone())))),
                 Err(e) => s.meshing.message = Some(e.clone()),
@@ -1273,7 +1274,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState, tool: Tool) -> Vec<Command> {
                 if ui.add_enabled(ready, egui::Button::new("Apply")).clicked() {
                     ask(Action::Run);
                 }
-            } else if ui.button("Apply").clicked() {
+            } else if crate::theme::primary(ui, "Apply").clicked() {
                 ask(Action::Run);
             }
         });
@@ -1281,7 +1282,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState, tool: Tool) -> Vec<Command> {
     if let Some(message) = &s.meshing.message {
         let p = crate::icons::palette(ui.ctx());
         ui.horizontal_wrapped(|ui| {
-            ui.add_space(8.0);
+            ui.add_space(space::M);
             ui.colored_label(crate::theme::rgb(p.accent), message);
         });
     }
@@ -1292,13 +1293,13 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState, tool: Tool) -> Vec<Command> {
     }
     if matches!(tool, Tool::Quality | Tool::Check) {
         if let Some(found) = &s.meshing.findings {
-            ui.add_space(4.0);
+            ui.add_space(space::XS);
             for line in &found.lines {
                 note(ui, line);
             }
             let any = !found.nodes.is_empty() || !found.elements.is_empty();
             ui.horizontal(|ui| {
-                ui.add_space(8.0);
+                ui.add_space(space::M);
                 if ui
                     .add_enabled(any, egui::Button::new("Select Offenders"))
                     .clicked()
@@ -1314,6 +1315,6 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState, tool: Tool) -> Vec<Command> {
             });
         }
     }
-    ui.add_space(6.0);
+    ui.add_space(space::S);
     out
 }

@@ -6,6 +6,8 @@ use crate::entity::{self, num, EntityRef, Kind};
 use crate::post::{table as results, Action};
 use crate::state::AppState;
 use crate::theme::rgb;
+use crate::theme::space;
+use crate::theme::stroke;
 use eframe::egui;
 use egui_extras::{Column, TableBuilder};
 use std::cmp::Ordering;
@@ -279,7 +281,7 @@ pub fn table(
                 let [x, y, z] = c.origin;
                 vec![
                     id,
-                    text(c.title.clone()),
+                    text(entity::shown_title(m, Kind::CoordSys, r.id)),
                     text(format!("{:?}", c.kind)),
                     Cell::Int(c.ref_cs),
                     Cell::Num(x),
@@ -326,7 +328,7 @@ pub fn table(
                 };
                 vec![
                     id,
-                    text(x.title.clone()),
+                    text(entity::shown_title(m, Kind::Material, r.id)),
                     text(entity::material_type_name(&x.data)),
                     e,
                     nu,
@@ -358,14 +360,18 @@ pub fn table(
                 };
                 vec![
                     id,
-                    text(p.title.clone()),
+                    text(entity::shown_title(m, Kind::Property, r.id)),
                     text(entity::property_type_name(&p.data)),
                     text(summary),
                 ]
             }
             Kind::LoadSet => {
                 let l = m.load_sets.get(&r.id)?;
-                vec![id, text(l.title.clone()), Cell::Int(l.loads.len() as u32)]
+                vec![
+                    id,
+                    text(entity::shown_title(m, Kind::LoadSet, r.id)),
+                    Cell::Int(l.loads.len() as u32),
+                ]
             }
             Kind::LoadCombination => {
                 let c = m.load_combinations.get(&r.id)?;
@@ -376,7 +382,7 @@ pub fn table(
                     .collect();
                 vec![
                     id,
-                    text(c.title.clone()),
+                    text(entity::shown_title(m, Kind::LoadCombination, r.id)),
                     text(num(c.scale)),
                     text(terms.join(", ")),
                 ]
@@ -394,7 +400,7 @@ pub fn table(
                 let c = m.constraint_sets.get(&r.id)?;
                 vec![
                     id,
-                    text(c.title.clone()),
+                    text(entity::shown_title(m, Kind::ConstraintSet, r.id)),
                     Cell::Int(c.spcs.len() as u32),
                     Cell::Int(c.equations.len() as u32),
                 ]
@@ -403,7 +409,7 @@ pub fn table(
                 let g = m.groups.get(&r.id)?;
                 vec![
                     id,
-                    text(g.title.clone()),
+                    text(entity::shown_title(m, Kind::Group, r.id)),
                     Cell::Int(g.nodes.len() as u32),
                     Cell::Int(g.elements.len() as u32),
                 ]
@@ -412,7 +418,7 @@ pub fn table(
                 let c = m.connections.get(&r.id)?;
                 vec![
                     id,
-                    text(c.title.clone()),
+                    text(entity::shown_title(m, Kind::Connection, r.id)),
                     text(c.kind.label().to_string()),
                     Cell::Int(c.elements.len() as u32),
                     Cell::Int(c.slaves.len() as u32),
@@ -422,7 +428,7 @@ pub fn table(
                 let a = m.analyses.get(&r.id)?;
                 vec![
                     id,
-                    text(a.title.clone()),
+                    text(entity::shown_title(m, Kind::Analysis, r.id)),
                     text(entity::analysis_kind_name(&a.kind)),
                     text(a.solver.clone()),
                     Cell::Int(a.subcases.len() as u32),
@@ -432,7 +438,7 @@ pub fn table(
                 let s = entity::result_set(doc, r.id)?;
                 vec![
                     id,
-                    text(s.title.clone()),
+                    text(entity::set_name(s).to_string()),
                     Cell::Int(s.subcase),
                     Cell::Int(s.vectors.len() as u32),
                 ]
@@ -513,9 +519,9 @@ fn band(ui: &egui::Ui, fill: Option<egui::Color32>, line: egui::Color32) {
     let rect = ui.max_rect().expand2(ui.spacing().item_spacing / 2.0);
     let painter = ui.painter();
     if let Some(fill) = fill {
-        painter.rect_filled(rect, 0.0, fill);
+        painter.rect_filled(rect, crate::theme::tokens::SQUARE, fill);
     }
-    let stroke = egui::Stroke::new(1.0, line);
+    let stroke = egui::Stroke::new(stroke::THIN, line);
     painter.vline(rect.right() - 0.5, rect.y_range(), stroke);
     painter.hline(rect.x_range(), rect.bottom() - 0.5, stroke);
 }
@@ -546,7 +552,7 @@ fn cached(s: &mut AppState, kind: Kind) -> Option<std::sync::Arc<Rows>> {
 
 /// Model data or result values.
 fn mode_switch(ui: &mut egui::Ui, s: &mut AppState) {
-    ui.add_space(4.0);
+    ui.add_space(space::XS);
     if ui.selectable_label(!s.table.results.on, "Model").clicked() {
         s.table.results.on = false;
     }
@@ -571,7 +577,7 @@ fn show_results(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
             }
         }
         ui.separator();
-        ui.checkbox(&mut r.all, "All");
+        crate::theme::checkbox(ui, &mut r.all, "All");
         let set = set_id.and_then(|i| s.doc.results.sets.get((i as usize).checked_sub(1)?));
         if let Some(set) = set {
             let at = location(r.elements);
@@ -600,7 +606,7 @@ fn show_results(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
                                 ui.weak(group);
                                 for name in here {
                                     let mut on = now.iter().any(|n| n == name);
-                                    if ui.checkbox(&mut on, name).changed() {
+                                    if crate::theme::checkbox(ui, &mut on, name).changed() {
                                         r.chosen.clone_from(&now);
                                         r.chosen.retain(|n| n != name);
                                         if on {
@@ -623,7 +629,7 @@ fn show_results(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
             ui.weak(title);
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.add_space(4.0);
+            ui.add_space(space::XS);
             if ui.button("Save as CSV").clicked() {
                 command = Some(Command::Post(Action::SaveResultsCsv));
             }
@@ -676,6 +682,7 @@ fn show_results(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
             TableBuilder::new(ui)
                 .id_salt(("results", b.data.headers.len()))
                 .striped(true)
+                .sense(egui::Sense::hover())
                 .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
                 .column(Column::initial(80.0).at_least(60.0))
                 .columns(
@@ -697,7 +704,11 @@ fn show_results(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
                                 Some((c, false)) if c == i => " ▼",
                                 _ => "",
                             };
-                            let title = egui::RichText::new(format!("{h}{mark}")).strong();
+                            let title = egui::RichText::new(format!("{h}{mark}"))
+                                .font(crate::theme::semibold(
+                                    egui::TextStyle::Body.resolve(ui.style()).size,
+                                ))
+                                .color(rgb(palette.highlighted));
                             if ui.add(egui::Button::new(title).frame(false)).clicked() {
                                 clicked = Some(i);
                             }
@@ -710,10 +721,13 @@ fn show_results(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
                         let id = b.data.ids.get(r).copied().unwrap_or(0);
                         row.col(|ui| {
                             band(ui, None, rgb(palette.gridline));
-                            if ui
-                                .add(egui::Label::new(id.to_string()).sense(egui::Sense::click()))
-                                .clicked()
-                            {
+                            let cell = ui
+                                .add(egui::Label::new(id.to_string()).sense(egui::Sense::click()));
+                            cell.widget_info(|| {
+                                let name = format!("Select {id}");
+                                egui::WidgetInfo::labeled(egui::Role::Button, true, name)
+                            });
+                            if cell.clicked() {
                                 picked = Some(id);
                             }
                         });
@@ -763,7 +777,7 @@ fn show_results(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
             ui.painter().hline(
                 area.x_range(),
                 area.top(),
-                egui::Stroke::new(1.0, rgb(palette.gridline)),
+                egui::Stroke::new(stroke::THIN, rgb(palette.gridline)),
             );
         });
     if let Some(i) = clicked {
@@ -788,7 +802,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
     }
     let Some(kind) = current_kind(&s.doc, &s.table) else {
         ui.horizontal(|ui| mode_switch(ui, s));
-        ui.add_space(8.0);
+        ui.add_space(space::M);
         ui.vertical_centered(|ui| {
             ui.weak("Nothing selected. Pick entities in Model Info to list them here.")
         });
@@ -808,7 +822,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
         }
         ui.weak(format!("{} row(s)", rows.len()));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.add_space(4.0);
+            ui.add_space(space::XS);
             if ui.button("Copy table").clicked() {
                 command = Some(Command::CopyTable);
             }
@@ -827,6 +841,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
             TableBuilder::new(ui)
                 .id_salt(("data", kind.key()))
                 .striped(true)
+                .sense(egui::Sense::hover())
                 .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
                 .columns(
                     Column::auto().at_least(50.0).resizable(true),
@@ -844,7 +859,11 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
                                 Some((c, false)) if c == i => " ▼",
                                 _ => "",
                             };
-                            let title = egui::RichText::new(format!("{h}{mark}")).strong();
+                            let title = egui::RichText::new(format!("{h}{mark}"))
+                                .font(crate::theme::semibold(
+                                    egui::TextStyle::Body.resolve(ui.style()).size,
+                                ))
+                                .color(rgb(palette.highlighted));
                             if ui.add(egui::Button::new(title).frame(false)).clicked() {
                                 clicked = Some(i);
                             }

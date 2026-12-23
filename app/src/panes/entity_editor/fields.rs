@@ -2,6 +2,8 @@
 
 use crate::entity::num;
 use crate::theme::rgb;
+use crate::theme::space;
+use crate::theme::stroke;
 use eframe::egui;
 use sf_model::Dofs;
 
@@ -76,16 +78,19 @@ pub fn category(ui: &mut egui::Ui, title: &str) {
         egui::vec2(ui.available_width(), height),
         egui::Sense::click(),
     );
-    r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, open, title));
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, title));
+    ui.ctx()
+        .accesskit_node_builder(r.id, |node| node.set_expanded(open));
     if r.clicked() {
         open = !open;
         ui.data_mut(|d| d.insert_temp(id, open));
     }
-    ui.painter().rect_filled(rect, 0.0, rgb(p.category));
+    ui.painter()
+        .rect_filled(rect, crate::theme::tokens::SQUARE, rgb(p.category));
     ui.painter().hline(
         rect.x_range(),
         rect.bottom() - 0.5,
-        egui::Stroke::new(1.0, rgb(p.gridline)),
+        egui::Stroke::new(stroke::THIN, rgb(p.gridline)),
     );
     let chevron = if open {
         crate::icons::Icon::ChevronDown
@@ -132,19 +137,21 @@ pub fn row(ui: &mut egui::Ui, label: &str, add: impl FnOnce(&mut egui::Ui)) {
         let layout = egui::Layout::left_to_right(egui::Align::Center);
         ui.allocate_ui_with_layout(egui::vec2(lw, height), layout, |ui| {
             ui.set_min_width(lw);
-            ui.add_space(8.0);
+            ui.add_space(space::M);
             ui.add(egui::Label::new(label).truncate());
         });
-        ui.add_space(2.0);
+        ui.add_space(space::XXS);
         ui.horizontal(add);
     });
     let rect = done.response.rect;
     let rect = egui::Rect::from_x_y_ranges(left..=left + full, rect.y_range());
     if g.tint && g.row % 2 == 1 {
-        ui.painter()
-            .set(ground, egui::Shape::rect_filled(rect, 0.0, rgb(p.row_alt)));
+        ui.painter().set(
+            ground,
+            egui::Shape::rect_filled(rect, crate::theme::tokens::SQUARE, rgb(p.row_alt)),
+        );
     }
-    let line = egui::Stroke::new(1.0, rgb(p.gridline));
+    let line = egui::Stroke::new(stroke::THIN, rgb(p.gridline));
     ui.painter()
         .hline(rect.x_range(), rect.bottom() - 0.5, line);
     ui.painter().vline(left + lw + 1.5, rect.y_range(), line);
@@ -192,7 +199,7 @@ pub fn number(ui: &mut egui::Ui, label: &str, v: &mut f64) {
 pub fn optional(ui: &mut egui::Ui, label: &str, v: &mut Option<f64>, start: f64, absent: &str) {
     row(ui, label, |ui| {
         let mut given = v.is_some();
-        let box_response = ui.checkbox(&mut given, "");
+        let box_response = crate::theme::checkbox(ui, &mut given, "");
         box_response.widget_info(|| {
             egui::WidgetInfo::selected(egui::Role::CheckBox, true, given, format!("{label} given"))
         });
@@ -278,7 +285,7 @@ pub fn dofs(ui: &mut egui::Ui, d: &mut Dofs) {
     ui.spacing_mut().item_spacing.x = 3.0;
     for n in 1..=6u8 {
         let mut on = d.has(n);
-        if ui.checkbox(&mut on, n.to_string()).changed() {
+        if crate::theme::checkbox(ui, &mut on, n.to_string()).changed() {
             d.0 ^= 1 << (n - 1);
         }
     }

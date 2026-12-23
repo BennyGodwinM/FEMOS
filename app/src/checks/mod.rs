@@ -78,7 +78,10 @@ impl Selection {
         match self {
             Selection::All => "Whole model".into(),
             Selection::Group(g) => match model.groups.get(g) {
-                Some(group) => format!("Group {g} {}", group.title),
+                Some(_) => format!(
+                    "Group {g} {}",
+                    crate::entity::shown_title(model, crate::entity::Kind::Group, *g)
+                ),
                 None => format!("Group {g} (not in the model)"),
             },
             Selection::Elements(v) => format!("{} element(s): {}", v.len(), list(v)),

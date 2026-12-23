@@ -4,6 +4,7 @@ use crate::commands::Command;
 use crate::log::{Level, MessageLog};
 use crate::state::AppState;
 use crate::theme::rgb;
+use crate::theme::space;
 use eframe::egui;
 
 pub struct Filter {
@@ -43,7 +44,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
     let palette = s.palette();
     // Wraps onto a second line when the pane is narrow.
     ui.horizontal_wrapped(|ui| {
-        ui.add_space(4.0);
+        ui.add_space(space::XS);
         for level in Level::ALL {
             let on = &mut s.filter.show[level as usize];
             ui.toggle_value(on, format!("{} {}", level.symbol(), level.label()));
@@ -53,7 +54,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
                 .hint_text("Filter")
                 .desired_width(150.0),
         );
-        ui.add_space(12.0);
+        ui.add_space(space::L);
         for (label, cmd) in [
             ("Copy", Command::CopyMessages),
             ("Save...", Command::SaveMessages),
@@ -98,7 +99,23 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
                 job.append(&e.time, 4.0, part(rgb(palette.weak)));
                 job.append(e.level.symbol(), 8.0, part(color));
                 job.append(&e.text, 8.0, part(color));
-                ui.add(egui::Label::new(job).extend());
+                let back = ui.painter().add(egui::Shape::Noop);
+                let row = ui.add(egui::Label::new(job).extend()).rect;
+                if matches!(e.level, Level::Warning | Level::Error) {
+                    let c = if e.level == Level::Error {
+                        palette.error
+                    } else {
+                        palette.warning
+                    };
+                    let soft =
+                        crate::theme::tokens::mix(palette.panel, c, crate::theme::tokens::SOFT);
+                    let wide = row.with_max_x(row.left().max(ui.clip_rect().right() - space::XS));
+                    let radius = crate::theme::radii(ui.ctx()).sm;
+                    ui.painter().set(
+                        back,
+                        egui::Shape::rect_filled(wide.union(row), radius, rgb(soft)),
+                    );
+                }
             }
         });
     command

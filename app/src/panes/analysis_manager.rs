@@ -6,6 +6,7 @@
 use crate::entity::{analysis_kind_name, EntityRef, Kind};
 use crate::solve::{self, forms, setup, State};
 use crate::state::AppState;
+use crate::theme::space;
 use crate::theme::{rgb, Palette};
 use eframe::egui::{self, RichText};
 use sf_model::validate::EntityKind;
@@ -166,17 +167,18 @@ fn set_name(m: &Model, id: Option<Id>, loads: bool) -> String {
     let Some(id) = id else {
         return "0..None".into();
     };
-    let title = if loads {
-        m.load_sets
-            .get(&id)
-            .map(|s| s.title.clone())
-            .or_else(|| m.load_combinations.get(&id).map(|c| c.title.clone()))
+    use crate::entity::shown_title;
+    let title = if !loads {
+        shown_title(m, Kind::ConstraintSet, id)
+    } else if m.load_sets.contains_key(&id) {
+        shown_title(m, Kind::LoadSet, id)
     } else {
-        m.constraint_sets.get(&id).map(|s| s.title.clone())
+        shown_title(m, Kind::LoadCombination, id)
     };
-    match title {
-        Some(t) => format!("{id}..{t}"),
-        None => format!("{id}..(does not exist)"),
+    if title.is_empty() {
+        format!("{id}..(does not exist)")
+    } else {
+        format!("{id}..{title}")
     }
 }
 
@@ -209,11 +211,12 @@ fn set_combo(
 }
 
 fn heading(ui: &mut egui::Ui, p: &Palette, text: &str) {
-    ui.add_space(4.0);
+    ui.add_space(space::XS);
     let width = ui.available_width();
     let height = ui.text_style_height(&egui::TextStyle::Body) + 6.0;
     let (rect, _) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::hover());
-    ui.painter().rect_filled(rect, 2.0, rgb(p.caption));
+    let radius = crate::theme::radii(ui.ctx()).sm;
+    ui.painter().rect_filled(rect, radius, rgb(p.caption));
     ui.painter().text(
         egui::pos2(rect.left() + 6.0, rect.center().y),
         egui::Align2::LEFT_CENTER,
@@ -277,7 +280,7 @@ fn tree(ui: &mut egui::Ui, s: &mut AppState) {
             .show_header(ui, |ui| {
                 let mut ticked = pane.checked.contains(&a.id);
                 if ui
-                    .checkbox(&mut ticked, "")
+                    .add(crate::theme::Check::new(&mut ticked, ""))
                     .on_hover_text("Include in Analyze multiple")
                     .changed()
                 {
@@ -288,7 +291,18 @@ fn tree(ui: &mut egui::Ui, s: &mut AppState) {
                     }
                 }
                 if ui
-                    .selectable_label(open, format!("{}..{}", a.id, a.title))
+                    .selectable_label(
+                        open,
+                        format!(
+                            "{}..{}",
+                            a.id,
+                            if a.title.trim().is_empty() {
+                                crate::entity::analysis_kind_name(&a.kind)
+                            } else {
+                                &a.title
+                            }
+                        ),
+                    )
                     .clicked()
                 {
                     pane.selected = Some(a.id);
@@ -339,7 +353,7 @@ fn general(ui: &mut egui::Ui, p: &Palette, s: &mut AppState, a: &mut Analysis) {
     heading(ui, p, "General");
     egui::Grid::new("am-general")
         .num_columns(2)
-        .spacing([8.0, 4.0])
+        .spacing([space::M, 4.0])
         .show(ui, |ui| {
             ui.label("Title");
             ui.add(egui::TextEdit::singleline(&mut a.title).desired_width(230.0));
@@ -369,7 +383,7 @@ fn general(ui: &mut egui::Ui, p: &Palette, s: &mut AppState, a: &mut Analysis) {
             ui.end_row();
         });
     let def = s.solve.registry.get(&a.solver).map(|x| x.def());
-    ui.checkbox(&mut show_types, "Show what this solver runs");
+    crate::theme::checkbox(ui, &mut show_types, "Show what this solver runs");
     if show_types {
         forms::type_list(ui, def, a, true);
     }
@@ -387,7 +401,7 @@ fn subcases(ui: &mut egui::Ui, p: &Palette, s: &AppState, a: &mut Analysis) {
     for (i, c) in a.subcases.iter_mut().enumerate() {
         egui::Grid::new(("am-subcase", i))
             .num_columns(2)
-            .spacing([8.0, 3.0])
+            .spacing([space::M, 3.0])
             .show(ui, |ui| {
                 ui.strong(format!("Subcase {}", c.id));
                 ui.horizontal(|ui| {
@@ -438,18 +452,22 @@ fn subcases(ui: &mut egui::Ui, p: &Palette, s: &AppState, a: &mut Analysis) {
     let o = &mut a.outputs;
     egui::Grid::new("am-outputs")
         .num_columns(2)
-        .spacing([16.0, 2.0])
+        .spacing([space::XL, 2.0])
         .show(ui, |ui| {
-            ui.checkbox(&mut o.displacement, "Displacements");
-            ui.checkbox(&mut o.constraint_forces, "Reactions (constraint forces)");
+            crate::theme::checkbox(ui, &mut o.displacement, "Displacements");
+            crate::theme::checkbox(
+                ui,
+                &mut o.constraint_forces,
+                "Reactions (constraint forces)",
+            );
             ui.end_row();
-            ui.checkbox(&mut o.stress, "Stresses");
-            ui.checkbox(&mut o.strain, "Strains");
+            crate::theme::checkbox(ui, &mut o.stress, "Stresses");
+            crate::theme::checkbox(ui, &mut o.strain, "Strains");
             ui.end_row();
-            ui.checkbox(&mut o.element_forces, "Element forces");
-            ui.checkbox(&mut o.applied_loads, "Applied loads");
+            crate::theme::checkbox(ui, &mut o.element_forces, "Element forces");
+            crate::theme::checkbox(ui, &mut o.applied_loads, "Applied loads");
             ui.end_row();
-            ui.checkbox(&mut o.strain_energy, "Strain energy");
+            crate::theme::checkbox(ui, &mut o.strain_energy, "Strain energy");
             ui.end_row();
         });
 }
@@ -461,13 +479,13 @@ fn choices(ui: &mut egui::Ui, title: &str, options: &[&MethodOption], value: &mu
         return;
     }
     ui.strong(title);
-    if ui.radio(value.is_none(), "Solver default").clicked() {
+    if crate::theme::radio(ui, value.is_none(), "Solver default").clicked() {
         *value = None;
     }
     for o in options {
         let why = unavailable(o.availability);
         let on = value.as_deref() == Some(o.value);
-        let r = ui.add_enabled(why.is_none() || on, egui::RadioButton::new(on, o.label));
+        let r = ui.add_enabled(why.is_none() || on, crate::theme::Radio::new(on, o.label));
         if r.clicked() {
             *value = Some(o.value.to_string());
         }
@@ -497,8 +515,9 @@ fn shell_choice(ui: &mut egui::Ui, solution: &mut sf_model::SolutionOptions, pre
     ui.strong("Shell elements for CalculiX");
     let mut quadratic = solution.quadratic_shells.unwrap_or(preferred);
     let before = quadratic;
-    ui.radio_value(&mut quadratic, false, "As modelled");
-    ui.radio_value(
+    crate::theme::radio_value(ui, &mut quadratic, false, "As modelled");
+    crate::theme::radio_value(
+        ui,
         &mut quadratic,
         true,
         "Promote linear shells to quadratic (S8R, S6) for the solve",
@@ -510,7 +529,7 @@ fn shell_choice(ui: &mut egui::Ui, solution: &mut sf_model::SolutionOptions, pre
         ui,
         "Linear S4 and S3 shells are far too stiff in CalculiX. Promotion solves a copy with midside nodes and brings the results back to your nodes; the model is not changed.",
     );
-    ui.add_space(3.0);
+    ui.add_space(space::XS);
 }
 
 /// Name and value pairs, edited in place and passed through as written.
@@ -523,7 +542,7 @@ fn pairs(
     let mut remove = None;
     egui::Grid::new(salt)
         .num_columns(3)
-        .spacing([6.0, 3.0])
+        .spacing([space::S, 3.0])
         .show(ui, |ui| {
             for (name, value) in map.iter_mut() {
                 ui.label(name);
@@ -581,7 +600,7 @@ fn solution(ui: &mut egui::Ui, p: &Palette, s: &mut AppState, a: &mut Analysis) 
             ui.visuals().warn_fg_color
         };
         ui.add(egui::Label::new(RichText::new(text).color(colour).strong()).wrap());
-        ui.add_space(3.0);
+        ui.add_space(space::XS);
     }
     if def.key == "calculix" {
         shell_choice(ui, &mut a.solution, s.settings.analysis.quadratic_shells);
@@ -598,7 +617,7 @@ fn solution(ui: &mut egui::Ui, p: &Palette, s: &mut AppState, a: &mut Analysis) 
     if !shown {
         note(ui, "The elements of this model have one formulation each.");
     }
-    ui.add_space(3.0);
+    ui.add_space(space::XS);
     choices(
         ui,
         "Equation solver",
@@ -618,7 +637,7 @@ fn solution(ui: &mut egui::Ui, p: &Palette, s: &mut AppState, a: &mut Analysis) 
         ui.add_enabled_ui(why.is_none() || a.solution.threads.is_some(), |ui| {
             ui.horizontal(|ui| {
                 let mut default = a.solution.threads.is_none();
-                if ui.checkbox(&mut default, "Solver default").changed() {
+                if crate::theme::checkbox(ui, &mut default, "Solver default").changed() {
                     a.solution.threads = (!default).then_some(4);
                 }
                 if let Some(n) = &mut a.solution.threads {
@@ -635,7 +654,7 @@ fn solution(ui: &mut egui::Ui, p: &Palette, s: &mut AppState, a: &mut Analysis) 
     let mass = methods_for(def, &kind, MethodField::Mass);
     if !mass.is_empty() {
         ui.strong("Mass formulation");
-        ui.radio_value(&mut a.solution.mass, None, "Solver default");
+        crate::theme::radio_value(ui, &mut a.solution.mass, None, "Solver default");
         for o in mass {
             let value = if o.value == "coupled" {
                 MassFormulation::Coupled
@@ -645,7 +664,7 @@ fn solution(ui: &mut egui::Ui, p: &Palette, s: &mut AppState, a: &mut Analysis) 
             let why = unavailable(o.availability);
             let on = a.solution.mass == Some(value);
             if ui
-                .add_enabled(why.is_none() || on, egui::RadioButton::new(on, o.label))
+                .add_enabled(why.is_none() || on, crate::theme::Radio::new(on, o.label))
                 .clicked()
             {
                 a.solution.mass = Some(value);
@@ -669,7 +688,10 @@ fn solution(ui: &mut egui::Ui, p: &Palette, s: &mut AppState, a: &mut Analysis) 
             let why = unavailable(o.availability);
             let mut on = a.solution.extra.get(name).is_some_and(|v| v == value);
             if ui
-                .add_enabled(why.is_none() || on, egui::Checkbox::new(&mut on, o.label))
+                .add_enabled(
+                    why.is_none() || on,
+                    crate::theme::Check::new(&mut on, o.label),
+                )
                 .changed()
             {
                 if on {
@@ -688,13 +710,14 @@ fn solution(ui: &mut egui::Ui, p: &Palette, s: &mut AppState, a: &mut Analysis) 
     }
 
     if def.key == "calculix" {
-        ui.checkbox(
+        crate::theme::checkbox(
+            ui,
             &mut a.solution.allow_multithreaded_spooles,
             sf_solve::ALLOW_SPOOLES_LABEL,
         );
     }
 
-    ui.add_space(4.0);
+    ui.add_space(space::XS);
     let calculix = def.dialect == sf_model::Dialect::CalculiX;
     ui.strong(if calculix {
         "Environment variables for the run"
@@ -850,6 +873,7 @@ fn state_colour(ui: &egui::Ui, state: State) -> egui::Color32 {
     match state {
         State::Failed => ui.visuals().error_fg_color,
         State::Cancelled | State::AskProgram | State::AskWarnings => ui.visuals().warn_fg_color,
+        State::Done => crate::theme::rgb(crate::theme::current(ui.ctx()).p.success),
         _ => ui.visuals().text_color(),
     }
 }
@@ -901,10 +925,7 @@ fn job_view(ui: &mut egui::Ui, s: &mut AppState) {
             .clicked();
         if let Some(folder) = &j.folder {
             if ui.button("Open job folder").clicked() {
-                if let Err(e) = std::process::Command::new("explorer.exe")
-                    .arg(folder)
-                    .spawn()
-                {
+                if let Err(e) = crate::filedialog::show_folder(folder) {
                     folder_error = Some(format!("Cannot open the job folder: {e}"));
                 }
             }
@@ -948,7 +969,9 @@ fn job_view(ui: &mut egui::Ui, s: &mut AppState) {
                 crate::entity::num(t),
                 crate::entity::num(end)
             );
-            ui.add(egui::ProgressBar::new((t / end).clamp(0.0, 1.0) as f32).text(text));
+            let fill = ui.visuals().selection.stroke.color;
+            let done = (t / end).clamp(0.0, 1.0) as f32;
+            ui.add(egui::ProgressBar::new(done).fill(fill).text(text));
         }
     } else if let Some(n) = j.increment.filter(|_| j.state == State::Running) {
         ui.label(format!("increment {n}"));
@@ -1047,7 +1070,7 @@ fn export_deck(s: &mut AppState, id: Id) {
     match made {
         Ok(deck) => {
             let name = format!("{}.{extension}", sf_solve::job_name(&a.title));
-            let dialog = rfd::FileDialog::new()
+            let dialog = crate::filedialog::FileDialog::new()
                 .add_filter("Deck", &[extension])
                 .set_file_name(name);
             let Some(path) = dialog.save_file() else {
@@ -1114,9 +1137,7 @@ fn buttons(ui: &mut egui::Ui, s: &mut AppState) {
             }
         }
         ui.separator();
-        if ui
-            .add_enabled(has, egui::Button::new(RichText::new("Analyze").strong()))
-            .clicked()
+        if crate::theme::button_enabled(ui, has, crate::theme::Variant::Solid, "Analyze").clicked()
         {
             if let Some(id) = id {
                 if solve::analyze(s, id) {
@@ -1159,19 +1180,18 @@ fn body(ui: &mut egui::Ui, s: &mut AppState) {
             } else {
                 format!("Jobs / Monitor ({running})")
             };
-            for (tab, label) in [
-                (Tab::Setup, "Setup"),
-                (Tab::Functions, "Functions"),
-                (Tab::Text, "Extra deck text"),
-                (Tab::Preview, "Deck preview"),
-            ] {
-                ui.selectable_value(&mut s.solve.pane.tab, tab, label);
-            }
-            ui.selectable_value(&mut s.solve.pane.tab, Tab::Jobs, jobs);
+            let tabs = [
+                (Tab::Setup, "Setup".to_string()),
+                (Tab::Functions, "Functions".to_string()),
+                (Tab::Text, "Extra deck text".to_string()),
+                (Tab::Preview, "Deck preview".to_string()),
+                (Tab::Jobs, jobs),
+            ];
+            crate::theme::tabs(ui, &mut s.solve.pane.tab, tabs);
         });
     });
     egui::Panel::bottom("am-buttons").show(ui, |ui| {
-        ui.add_space(3.0);
+        ui.add_space(space::XS);
         issues(ui, s);
         buttons(ui, s);
     });
@@ -1288,14 +1308,14 @@ fn questions(ctx: &egui::Context, s: &mut AppState) {
     };
     let (id, title, state) = (j.id, j.title.clone(), j.state);
     let (mut yes, mut no) = (false, false);
-    egui::Modal::new(egui::Id::unique("solve-question")).show(ctx, |ui| {
+    crate::theme::modal(ctx, egui::Id::unique("solve-question")).show(ctx, |ui| {
         ui.set_width(560.0);
         if state == State::AskProgram {
             ui.heading("Run this program?");
             ui.label(format!(
                 "Stressfield has not run this solver executable before. Analysis {title} needs it."
             ));
-            ui.add_space(4.0);
+            ui.add_space(space::XS);
             if let Some(p) = &j.program {
                 ui.add(
                     egui::Label::new(RichText::new(p.path.display().to_string()).monospace())
@@ -1308,7 +1328,7 @@ fn questions(ctx: &egui::Context, s: &mut AppState) {
                     date(p.modified)
                 ));
             }
-            ui.add_space(4.0);
+            ui.add_space(space::XS);
             ui.label(
                 "Only allow a program you know. The answer is remembered until the file changes.",
             );
@@ -1323,7 +1343,7 @@ fn questions(ctx: &egui::Context, s: &mut AppState) {
                     }
                 });
         }
-        ui.add_space(6.0);
+        ui.add_space(space::S);
         ui.horizontal(|ui| {
             yes = ui
                 .button(if state == State::AskProgram {
@@ -1363,15 +1383,15 @@ fn closing_question(ctx: &egui::Context, s: &mut AppState) {
         .map(|j| format!("{}: {}", j.title, j.state.label()))
         .collect();
     let mut answer = None;
-    let modal = egui::Modal::new(egui::Id::unique("closing-with-jobs")).show(ctx, |ui| {
+    let modal = crate::theme::modal(ctx, egui::Id::unique("closing-with-jobs")).show(ctx, |ui| {
         ui.set_width(440.0);
         ui.heading("Jobs are still running");
         for line in running.iter().take(8) {
             ui.label(line);
         }
-        ui.add_space(6.0);
+        ui.add_space(space::S);
         ui.label("Closing now cancels them. Their job folders are kept.");
-        ui.add_space(8.0);
+        ui.add_space(space::M);
         ui.horizontal(|ui| {
             if ui.button("Cancel jobs and close").clicked() {
                 answer = Some(true);
@@ -1415,10 +1435,14 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
             .open(&mut open)
             .default_size(size)
             .default_pos(screen.center() - size / 2.0)
+            // Below the menu bar and toolbars, which stay in reach.
+            .constrain_to(s.dock.area.unwrap_or(screen))
             .min_size([640.0, 420.0])
             .collapsible(false)
             .show(ctx, |ui| {
                 ui.set_min_size(ui.available_size());
+                let surface = ui.visuals().window_fill;
+                ui.visuals_mut().panel_fill = surface;
                 body(ui, s);
             });
         s.solve.pane.open = open;

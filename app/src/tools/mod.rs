@@ -359,7 +359,7 @@ fn count(ui: &mut egui::Ui, label: &str, v: &mut u32) {
 
 fn tick(ui: &mut egui::Ui, label: &str, v: &mut bool) {
     fields::row(ui, label, |ui| {
-        ui.checkbox(v, "");
+        crate::theme::checkbox(ui, v, "");
     });
 }
 
@@ -622,9 +622,10 @@ fn body(ui: &mut egui::Ui, s: &AppState, dialog: Dialog, f: &mut Form) -> Option
         Dialog::OutputSet | Dialog::OutputVector => {
             let sets = &s.doc.results.sets;
             let title = |i: usize| {
-                i.checked_sub(1)
-                    .and_then(|i| sets.get(i))
-                    .map_or_else(|| "None".into(), |x| format!("{i}..{}", x.title))
+                i.checked_sub(1).and_then(|i| sets.get(i)).map_or_else(
+                    || "None".into(),
+                    |x| format!("{i}..{}", crate::entity::set_name(x)),
+                )
             };
             let numbers: Vec<usize> = (1..=sets.len()).collect();
             choose(ui, "Output set", &mut f.set, &numbers, title);

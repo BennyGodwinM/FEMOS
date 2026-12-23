@@ -12,6 +12,7 @@ use crate::post::format::NumberFormat;
 use crate::post::query;
 use crate::post::settings::PostSettings;
 use crate::settings::Graphics;
+use crate::theme::stroke;
 use crate::theme::{rgb, Palette, ThemeChoice};
 use eframe::egui::{self, Align2, FontId, Mesh, PointerButton, Pos2, Rect, Sense, Shape, Vec2};
 use glam::{Quat, Vec3};
@@ -333,6 +334,8 @@ impl Viewport {
         log: &mut MessageLog,
     ) -> Option<EntityRef> {
         let (rect, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
+        response
+            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Canvas, true, "Graphics view"));
         if rect.width() < 2.0 || rect.height() < 2.0 {
             return None;
         }
@@ -436,11 +439,15 @@ impl Viewport {
         if let Some((Action::Select, from)) = self.drag {
             if let Some(to) = response.interact_pointer_pos() {
                 let r = Rect::from_two_pos(from, to);
-                painter.rect_filled(r, 0.0, rgb(palette.accent).gamma_multiply(0.12));
+                painter.rect_filled(
+                    r,
+                    crate::theme::tokens::SQUARE,
+                    rgb(palette.accent).gamma_multiply(0.12),
+                );
                 painter.rect_stroke(
                     r,
                     0.0,
-                    egui::Stroke::new(1.0, rgb(palette.accent)),
+                    egui::Stroke::new(stroke::THIN, rgb(palette.accent)),
                     egui::StrokeKind::Inside,
                 );
             }
@@ -1123,12 +1130,20 @@ impl Viewport {
                 .min(rect.bottom() - extent.y - 2.0)
                 .max(rect.top() + 2.0);
             let tip = Rect::from_min_size(corner, extent);
-            painter.circle_stroke(at, 4.0, egui::Stroke::new(1.5, rgb(palette.accent)));
-            painter.rect_filled(tip, 3.0, rgb(palette.panel));
+            painter.circle_stroke(
+                at,
+                4.0,
+                egui::Stroke::new(stroke::MEDIUM, rgb(palette.accent)),
+            );
+            painter.rect_filled(
+                tip,
+                crate::theme::radii(painter.ctx()).sm,
+                rgb(palette.elevated),
+            );
             painter.rect_stroke(
                 tip,
                 3.0,
-                egui::Stroke::new(1.0, rgb(palette.accent)),
+                egui::Stroke::new(stroke::THIN, rgb(palette.accent)),
                 egui::StrokeKind::Inside,
             );
             painter.galley(tip.min + egui::vec2(6.0, 3.0), galley, rgb(palette.text));

@@ -15,6 +15,8 @@ pub struct AppState {
     pub settings_path: Option<PathBuf>,
     /// `--theme`, for this run only.
     pub theme_override: Option<ThemeChoice>,
+    /// Whether Windows is set to dark, for "follow the system".
+    pub system_dark: bool,
     pub log: MessageLog,
     pub views: Vec<View>,
     pub active_view: usize,
@@ -73,6 +75,7 @@ impl AppState {
             settings,
             settings_path,
             theme_override: None,
+            system_dark: true,
             log: MessageLog::default(),
             views: Vec::new(),
             active_view: 0,
@@ -105,14 +108,27 @@ impl AppState {
     }
 
     pub fn theme(&self) -> ThemeChoice {
-        self.theme_override.unwrap_or(self.settings.theme)
+        let system = if self.system_dark {
+            ThemeChoice::Dark
+        } else {
+            ThemeChoice::Light
+        };
+        let set = if self.settings.appearance.follow_system {
+            system
+        } else {
+            self.settings.theme
+        };
+        self.theme_override.unwrap_or(set)
     }
 
     pub fn palette(&self) -> crate::theme::Palette {
-        match self.theme() {
-            ThemeChoice::Dark => self.settings.dark,
-            ThemeChoice::Light => self.settings.light,
-        }
+        let dark = self.theme() == ThemeChoice::Dark;
+        let changed = if dark {
+            &self.settings.dark_overrides
+        } else {
+            &self.settings.light_overrides
+        };
+        crate::theme::Palette::make(dark, &self.settings.appearance).with(changed)
     }
 
     /// Whether replacing or closing the document must ask first.

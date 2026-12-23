@@ -1,12 +1,12 @@
 //! `--show icons`: every icon with its name at 16 and 20 points, for checking.
 
 use super::{paint, Icon};
-use eframe::egui::{self, Align2, FontId, Rect};
+use eframe::egui::{self, Align2, Rect};
 
 pub fn sheet(ui: &mut egui::Ui) {
     let area = ui.max_rect();
     let painter = ui.painter();
-    painter.rect_filled(area, 0.0, ui.visuals().panel_fill);
+    painter.rect_filled(area, crate::theme::tokens::SQUARE, ui.visuals().panel_fill);
     let text = ui.visuals().text_color();
     let columns = 6;
     let rows = Icon::ALL.len().div_ceil(columns);
@@ -34,7 +34,7 @@ pub fn sheet(ui: &mut egui::Ui) {
             egui::pos2(min.x + 76.0, mid),
             Align2::LEFT_CENTER,
             format!("{icon:?}"),
-            FontId::proportional(12.5),
+            egui::TextStyle::Body.resolve(ui.style()),
             text,
         );
     }

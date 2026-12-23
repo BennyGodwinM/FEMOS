@@ -6,6 +6,8 @@ use crate::icons::{self, Icon};
 use crate::panes::entity_editor::fields::{category, row};
 use crate::script::{self, assist, Action, ScriptSettings};
 use crate::state::AppState;
+use crate::theme::rgb;
+use crate::theme::space;
 use eframe::egui::{self, Color32, RichText};
 use sf_script::{FnDoc, Level};
 
@@ -28,7 +30,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
             s.script.error_line = None;
         }
         if button(ui, Icon::Open, "Open script file", !running, false) {
-            let mut dialog = rfd::FileDialog::new()
+            let mut dialog = crate::filedialog::FileDialog::new()
                 .add_filter("Script", &[script::EXTENSION])
                 .add_filter("All files", &["*"]);
             if let Some(dir) = s.settings.script.scripts_dir() {
@@ -200,7 +202,8 @@ fn work(ui: &mut egui::Ui, s: &mut AppState, share: f32) {
 }
 
 fn save_as(s: &mut AppState) {
-    let mut dialog = rfd::FileDialog::new().add_filter("Script", &[script::EXTENSION]);
+    let mut dialog =
+        crate::filedialog::FileDialog::new().add_filter("Script", &[script::EXTENSION]);
     if let Some(dir) = s.settings.script.scripts_dir() {
         // So that a first script has somewhere to go.
         if std::fs::create_dir_all(&dir).is_ok() {
@@ -497,11 +500,8 @@ fn editor(ui: &mut egui::Ui, s: &mut AppState, height: f32, read_only: bool) {
                             line_numbers(ui, s, &font, error);
                         }
                         // No wrapping, so that the numbers stay beside their lines.
-                        let mark = if ui.visuals().dark_mode {
-                            Color32::from_rgb(110, 40, 40)
-                        } else {
-                            Color32::from_rgb(255, 205, 205)
-                        };
+                        let t = crate::theme::current(ui.ctx());
+                        let mark = rgb(crate::theme::tokens::mix(t.p.input, t.p.error, 0.3));
                         let mut unwrapped = |ui: &egui::Ui, text: &dyn egui::TextBuffer, _: f32| {
                             let color = ui.visuals().text_color();
                             let job = highlighted(text.as_str(), &font, color, error, mark);
@@ -557,9 +557,10 @@ fn line_numbers(ui: &mut egui::Ui, s: &AppState, font: &egui::FontId, error: Opt
         background,
         ..Default::default()
     };
+    let t = crate::theme::current(ui.ctx());
     for n in 1..=lines {
         let (color, background) = if error == Some(n) {
-            (Color32::WHITE, Color32::from_rgb(190, 50, 50))
+            (rgb(t.p.on_accent), rgb(t.p.error))
         } else {
             (weak, Color32::TRANSPARENT)
         };
@@ -570,17 +571,17 @@ fn line_numbers(ui: &mut egui::Ui, s: &AppState, font: &egui::FontId, error: Opt
     }
     ui.vertical(|ui| {
         // The text box's inner margin.
-        ui.add_space(2.0);
+        ui.add_space(space::XXS);
         ui.add(egui::Label::new(job).extend().selectable(false));
     });
 }
 
 fn console(ui: &mut egui::Ui, s: &AppState) {
-    let dark = ui.visuals().dark_mode;
     egui::Frame::new()
         .fill(ui.visuals().extreme_bg_color)
         .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
-        .inner_margin(3.0)
+        .inner_margin(space::XS)
+        .corner_radius(crate::theme::radii(ui.ctx()).md)
         .show(ui, |ui| {
             let area = egui::ScrollArea::both()
                 .id_salt("script-output")
@@ -591,8 +592,7 @@ fn console(ui: &mut egui::Ui, s: &AppState) {
                     let color = match level {
                         Level::Output => ui.visuals().text_color(),
                         Level::Info => ui.visuals().weak_text_color(),
-                        Level::Warning if dark => Color32::from_rgb(230, 180, 80),
-                        Level::Warning => Color32::from_rgb(150, 100, 0),
+                        Level::Warning => ui.visuals().warn_fg_color,
                         Level::Error => ui.visuals().error_fg_color,
                     };
                     let text = RichText::new(text).monospace().color(color);
@@ -616,7 +616,7 @@ fn folders_row(ui: &mut egui::Ui, label: &str, value: &mut String, hint: &str) -
             .desired_width(ui.available_width() - 28.0);
         changed = ui.add(edit).changed();
         if icons::small_button(ui, Icon::Open, &format!("Choose {label}")).clicked() {
-            if let Some(dir) = rfd::FileDialog::new().pick_folder() {
+            if let Some(dir) = crate::filedialog::FileDialog::new().pick_folder() {
                 *value = dir.display().to_string();
                 changed = true;
             }
@@ -628,7 +628,7 @@ fn folders_row(ui: &mut egui::Ui, label: &str, value: &mut String, hint: &str) -
 fn tick(ui: &mut egui::Ui, label: &str, value: &mut bool) -> bool {
     let mut changed = false;
     row(ui, label, |ui| {
-        let r = ui.checkbox(value, "");
+        let r = crate::theme::checkbox(ui, value, "");
         let on = *value;
         r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, label));
         changed = r.changed();
@@ -678,7 +678,7 @@ fn settings(ui: &mut egui::Ui, s: &mut AppState) {
         }
         row(ui, "", |ui| {
             if ui.button("Add folder").clicked() {
-                if let Some(dir) = rfd::FileDialog::new().pick_folder() {
+                if let Some(dir) = crate::filedialog::FileDialog::new().pick_folder() {
                     c.folders.push(dir.display().to_string());
                     changed = true;
                 }
@@ -745,7 +745,7 @@ fn settings(ui: &mut egui::Ui, s: &mut AppState) {
             changed = true;
         }
 
-        ui.add_space(6.0);
+        ui.add_space(space::S);
         if ui.button("Restore defaults").clicked() {
             *c = crate::settings::Settings::company().script;
             changed = true;

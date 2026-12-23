@@ -31,7 +31,8 @@ and you check every result.
 
 Limits worth knowing before you start are listed in
 [Known limitations and solver defects](docs/guide/verification/limitations.md).
-NASA NASTRAN-95 has a translator but no built executable: it does not run.
+NASA NASTRAN-95 runs statics, modes and buckling once built from NASA's source (`tools/build-nastran95.ps1`,
+[how](docs/NASTRAN95-BUILD.md)); NASA publishes no Windows program.
 
 | | |
 |---|---|

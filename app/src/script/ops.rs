@@ -637,6 +637,7 @@ pub fn set_theme(s: &mut AppState, dark: bool) {
     } else {
         ThemeChoice::Light
     };
+    s.settings.appearance.follow_system = false;
     s.theme_override = None;
     s.save_settings();
 }

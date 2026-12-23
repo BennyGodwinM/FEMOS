@@ -120,6 +120,8 @@ pub struct Workspace {
     pub hover: Option<(Pane, f64)>,
     pub hits: Vec<Hit<Pane>>,
     pub view_hits: Vec<Hit<u32>>,
+    /// The window size and file the pane sizes were last worked out for.
+    pub sized_for: Option<([f32; 2], String)>,
     /// The area the panes and views share, and the graphics part of it.
     pub area: Option<Rect>,
     pub view_area: Option<Rect>,
@@ -158,7 +160,7 @@ pub fn run(s: &mut AppState, action: Action) {
             }
         }
         Action::ExportLayout => {
-            let dialog = rfd::FileDialog::new()
+            let dialog = crate::filedialog::FileDialog::new()
                 .add_filter("Stressfield layout", &["json"])
                 .set_file_name("layout.json");
             if let Some(path) = dialog.save_file() {
@@ -177,7 +179,8 @@ pub fn run(s: &mut AppState, action: Action) {
             }
         }
         Action::ImportLayout => {
-            let dialog = rfd::FileDialog::new().add_filter("Stressfield layout", &["json"]);
+            let dialog =
+                crate::filedialog::FileDialog::new().add_filter("Stressfield layout", &["json"]);
             if let Some(path) = dialog.pick_file() {
                 run(s, Action::ImportLayoutFrom(path));
             }

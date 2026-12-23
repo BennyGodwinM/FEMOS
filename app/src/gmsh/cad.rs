@@ -321,11 +321,15 @@ fn flat(bbox: [[f64; 3]; 2]) -> String {
 fn property_row(ui: &mut egui::Ui, s: &mut AppState) {
     let chosen = &mut s.settings.gmsh.cad_property;
     let title = |id: Id| {
-        s.doc
-            .model
-            .properties
-            .get(&id)
-            .map_or_else(|| "none".to_string(), |p| format!("{id} {}", p.title))
+        s.doc.model.properties.get(&id).map_or_else(
+            || "none".to_string(),
+            |_| {
+                format!(
+                    "{id} {}",
+                    crate::entity::shown_title(&s.doc.model, crate::entity::Kind::Property, id)
+                )
+            },
+        )
     };
     ui.horizontal(|ui| {
         ui.label("Property");
@@ -379,7 +383,7 @@ pub fn window(ctx: &egui::Context, s: &mut AppState, queued: &mut Vec<Action>) {
                         }
                     });
                 });
-            ui.checkbox(&mut c.show, "Show CAD faces");
+            crate::theme::checkbox(ui, &mut c.show, "Show CAD faces");
             ui.separator();
             ui.horizontal(|ui| {
                 ui.label("Size on picked");
@@ -443,17 +447,17 @@ pub fn window(ctx: &egui::Context, s: &mut AppState, queued: &mut Vec<Action>) {
                             }
                         }),
                 );
-                ui.checkbox(&mut g.cad_parabolic, "Parabolic");
+                crate::theme::checkbox(ui, &mut g.cad_parabolic, "Parabolic");
             });
             ui.horizontal(|ui| {
                 ui.add_enabled(
                     !c.shape.volumes.is_empty(),
-                    egui::Checkbox::new(&mut g.cad_solid, "Solid elements"),
+                    crate::theme::Check::new(&mut g.cad_solid, "Solid elements"),
                 );
                 let shells = !g.cad_solid || c.shape.volumes.is_empty();
                 ui.add_enabled(
                     shells,
-                    egui::Checkbox::new(&mut g.cad_quads, "Quadrilaterals"),
+                    crate::theme::Check::new(&mut g.cad_quads, "Quadrilaterals"),
                 );
             });
             property_row(ui, s);
