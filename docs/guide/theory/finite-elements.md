@@ -1,0 +1,105 @@
+---
+title: Finite elements and solvers
+parent: Theory manual
+nav_order: 1
+---
+
+# Finite elements as used here
+
+A static analysis solves \( K u = f \): stiffness matrix, nodal displacements,
+nodal loads. Stresses are recovered from the displacements element by element.
+Which element formulation is used is decided by the **solver**, from the card or
+type Stressfield writes.
+
+## What each element becomes
+
+| Stressfield element | MYSTRAN (Nastran card) | CalculiX type |
+|---|---|---|
+| Rod | CROD | T3D2 |
+| Bar | CBAR | B31 (default) |
+| Beam | CBEAM: **MYSTRAN 19 cannot run it** | B31 (default) |
+| Spring | CELAS1 / CELAS2 (a grounded spring is rejected) | SPRINGA, SPRING2 or SPRING1 |
+| Bush | CBUSH | **not available** |
+| Mass | CONM2 | MASS |
+| Tria3 | CTRIA3 | S3, solved as S6 by default |
+| Quad4 | CQUAD4 | S4, solved as S8R by default |
+| Tria6 | CTRIA6: **MYSTRAN 19 cannot run it** | S6 |
+| Quad8 | CQUAD8 | S8R (default) |
+| Shear panel | CSHEAR | **not available** |
+| Tetra4 / Tetra10 | CTETRA | C3D4 / C3D10 |
+| Penta6 / Penta15 | CPENTA | C3D6 / C3D15 |
+| Hexa8 | CHEXA (`IN` = 2) | **C3D8** by default; C3D8I or C3D8R selectable |
+| Hexa20 | CHEXA | C3D20R (default) |
+| Rigid | RBE2 | *RIGID BODY or *KINEMATIC |
+| Interpolation | RBE3 | DCOUP3D |
+
+CalculiX accepts composite layups only on 8-node quadrilaterals and 6-node
+triangles, and not a 2D anisotropic (MAT2) material.
+
+## Analysis types
+
+| Type | MYSTRAN | CalculiX |
+|---|---|---|
+| Static | SOL 101 | *STATIC |
+| Normal modes | SOL 103 | *FREQUENCY |
+| Linear buckling | SOL 105 | *BUCKLE |
+| Nonlinear static, steady heat | no | yes |
+| Frequency response, transient | no deck is written | no deck is written |
+
+## Shells in CalculiX
+
+CalculiX turns every shell into a solid element through the thickness. Its linear
+shells S4 and S3 become very stiff in bending in some meshes:
+
+| Case | Reference | S4/S3 as modelled | S8R/S6 |
+|---|---|---|---|
+| Plate under pressure, centre deflection, mm | 0.4225 | 0.1506 (−64 %) | 0.4224 |
+| Same plate, first frequency, Hz | 245.9 | 401.35 (+63 %) | 246.01 |
+| Cantilever plate, tip deflection, mm | 4.762 | 4.5352 (−4.8 %) | 4.6021 (−3.4 %) |
+
+Stressfield therefore **promotes linear shells to quadratic for the solve** (a
+setting, on by default). It adds midside nodes to a temporary copy, keeps
+pressures on their element and nodal loads on the corner nodes, holds a midside
+node where both ends of its edge are held, solves, and brings the results back to
+your nodes. Your model is not changed. More data:
+[Benchmarks](../verification/benchmarks.md).
+
+## Mass
+
+A modes analysis solves \( (K - \omega^2 M) \phi = 0 \), with frequency
+\( f = \omega / 2\pi \). A **lumped** mass matrix puts mass at the nodes (diagonal);
+a **consistent** one uses the element shape functions. MYSTRAN 19.0.0 offers only
+lumped mass, CalculiX only consistent mass. There is no choice to make, but the
+two differ on coarse meshes, most for rotation and torsion modes.
+
+## Eigenvalue extraction
+
+MYSTRAN: Lanczos (EIGRL, default), Givens (needs mass on every free degree of
+freedom, so it fails for shell and bar models), modified Givens (small models)
+and inverse power (lowest root only). CalculiX: Lanczos (ARPACK) only.
+
+## Linear buckling
+
+A static load case gives a stress state \( \sigma_0 \) and from it the geometric
+stiffness \( K_g \). The buckling factors \( \lambda \) solve
+
+$$ (K + \lambda K_g)\,\phi = 0 $$
+
+and the critical load is \( \lambda \) times the applied load. A negative factor
+means buckling under the reversed load. It is a **linear** estimate: no
+imperfections, no pre-buckling deflection, no plasticity.
+
+Two solver pitfalls, both of which return a number with no error:
+
+1. **CalculiX can miss the lowest factor** when few modes are requested. On one
+   block: 1 mode requested gave a factor of 12223, 2 gave 10321, 3 gave 8744, 6
+   gave 8569. Stressfield asks for at least 6 and reports the lowest.
+2. **MYSTRAN's geometric stiffness for solid elements is incomplete**, about 17 %
+   low under a transverse (shear) preload on a compact block and about +3 % under
+   axial load. Stressfield warns. See [limitations](../verification/limitations.md).
+
+## Equation solvers
+
+MYSTRAN: sparse direct (SuperLU, default) or banded direct (LAPACK). CalculiX:
+SPOOLES direct (default), or iterative with diagonal or Cholesky scaling (solid
+models). PARDISO and PaStiX are not in the bundled build.
