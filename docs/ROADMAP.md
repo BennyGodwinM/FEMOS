@@ -163,6 +163,19 @@ in `docs/theory/` for the user guide.
   Only Huth covers double shear. No prying or contact. Thermal mismatch is in
   Volkersen only.
 
+- `sf-metallic`: two approximations are UNCONSERVATIVE by up to about 5% and
+  must be flagged as such in the app and guide: the plasticity reduction for a
+  clamped flange (+5.1%) and the bending+shear plate interaction (+4.9%). The
+  three-way plate interaction is the worker's own combination. Curved-panel
+  shear has no independent check. No constant was compared with a printed
+  source (Gerard, Needham, SP-8007 knock-down, eta factors).
+- `sf-panels`: non-simply-supported edges use polynomials, not beam functions;
+  sandwich faces are isotropic-equivalent; sandwich shear buckling is an
+  approximate series reduction; no honeycomb design knock-down preset.
+- Owner feedback on the shell (2026-12-22): "looks very monotone, you need
+  more FEMAP feel and layout"; open-hole logo (concept A) chosen. Judge UI
+  pictures against FEMAP: coloured pictorial icons, caption bars, toolbars.
+
 ## Owner requirement: all forms of materials analysis (2026-12-22)
 
 "All forms of composite, metallic, aerospace materials analysis."
@@ -174,9 +187,9 @@ solver results (each with margins, intermediate values and a theory page):
 |---|---|---|---|
 | S1 | `sf-laminate` | lamination theory, ply failure, ILS, ILT | done, tests re-run (42 pass) |
 | S2 | `sf-joints` | fasteners, bolt groups, bearing/bypass, bonded joints | done |
-| M1 | `sf-metallic` | Ramberg-Osgood curves, static margins, plastic bending, columns, plate and curved-panel buckling, crippling, inter-rivet buckling, effective width, beam-columns | wave 1c |
+| M1 | `sf-metallic` | Ramberg-Osgood curves, static margins, plastic bending, columns, plate and curved-panel buckling, crippling, inter-rivet buckling, effective width, beam-columns | done, tests re-run by session 2 (37 pass); Gerard, Needham, SP-8007 and rivet-fixity constants read by the lead from memory, not against a printed source |
 | M2 | `sf-fatigue` | rainflow counting, S-N with mean-stress corrections, Miner, notch factors, strain-life, stress intensity solutions, crack growth laws, residual strength | wave 1c |
-| M3 | `sf-panels` | orthotropic and laminate panel buckling, sandwich wrinkling/dimpling/crimping/core shear, notched laminates (point and average stress), | wave 1c |
+| M3 | `sf-panels` | orthotropic and laminate panel buckling, sandwich wrinkling/dimpling/crimping/core shear, notched laminates (point and average stress) | done, tests re-run by session 2 (31 pass); wrinkling/dimpling coefficients and shear k values read by the lead from memory, not against printed sources |
 | later | — | lugs, diagonal tension, Puck and LaRC criteria, progressive failure, thermal stress, creep, margin summary report | open |
 
 Limits to keep honest:
