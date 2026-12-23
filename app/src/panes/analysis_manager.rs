@@ -1319,7 +1319,7 @@ fn questions(ctx: &egui::Context, s: &mut AppState) {
         if state == State::AskProgram {
             ui.heading("Run this program?");
             ui.label(format!(
-                "Stressfield has not run this solver executable before. Analysis {title} needs it."
+                "FEMOS has not run this solver executable before. Analysis {title} needs it."
             ));
             ui.add_space(space::XS);
             if let Some(p) = &j.program {

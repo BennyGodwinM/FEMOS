@@ -196,7 +196,7 @@ fn recording_replays_to_the_same_model() {
     commands::dispatch(&mut s, Command::Script(Action::ToggleRecord));
     let end = s.doc.model.clone();
     let text = s.script.editor.clone();
-    assert!(!s.script.recording() && text.starts_with("// stressfield-api:"));
+    assert!(!s.script.recording() && text.starts_with("// femos-api:"));
     assert!(text.contains("app.view(\"top\");"), "{text}");
     assert_ne!(end, start);
 
@@ -342,7 +342,8 @@ mod examples {
     /// As `example`, with the solvers and Gmsh; `None`, saying so, without them.
     fn solved(name: &str) -> Option<(TestDir, Vec<String>)> {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        let solvers = std::env::var_os(sf_solve::SOLVERS_ENV)
+        let solvers = sf_solve::solvers_env()
+            .0
             .map_or_else(|| root.join("solvers"), PathBuf::from);
         let solvers = std::path::absolute(solvers).unwrap_or_else(|e| panic!("{e}"));
         if ["mystran", "calculix", "gmsh"]

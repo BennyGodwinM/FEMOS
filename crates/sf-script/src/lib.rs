@@ -1,4 +1,4 @@
-//! The Stressfield scripting API: a versioned object model over `sf_model`,
+//! The FEMOS scripting API: a versioned object model over `sf_model`,
 //! run by the Rhai interpreter in a sandbox. No egui: the application adds its
 //! own functions through [`Host::app`].
 
@@ -155,19 +155,19 @@ pub(crate) fn supports(wanted: (u32, u32)) -> Result<(), String> {
         return Ok(());
     }
     let what = if wanted > have {
-        "Update Stressfield to run it."
+        "Update FEMOS to run it."
     } else {
         "Update the script for the newer API."
     };
     Err(format!(
-        "the script needs scripting API {}.{}, but this Stressfield provides API {}. {what}",
+        "the script needs scripting API {}.{}, but this FEMOS provides API {}. {what}",
         wanted.0,
         wanted.1,
         api_version_text()
     ))
 }
 
-/// The `// stressfield-api: 1.0` line of the leading comment block, checked
+/// The `// femos-api: 1.0` line of the leading comment block, checked
 /// before anything runs so that a too-new script has no effect at all.
 fn check_header(source: &str) -> Result<(), ScriptError> {
     for (i, line) in source.trim_start_matches('\u{feff}').lines().enumerate() {
@@ -180,7 +180,13 @@ fn check_header(source: &str) -> Result<(), ScriptError> {
         };
         if let Some(v) = comment
             .trim_start_matches(['/', '!', ' '])
-            .strip_prefix("stressfield-api:")
+            .strip_prefix("femos-api:")
+            // Written before the product was renamed.
+            .or_else(|| {
+                comment
+                    .trim_start_matches(['/', '!', ' '])
+                    .strip_prefix("stressfield-api:")
+            })
         {
             let mut error = match parse_version(v) {
                 Some(wanted) => match supports(wanted) {

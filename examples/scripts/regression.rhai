@@ -1,7 +1,7 @@
-// stressfield-api: 1.1
+// femos-api: 1.1
 // Regression for your own CI: solves the benchmark decks named in a limits file
 // and fails (exit code 1) when any number has moved beyond its limit.
-//     stressfield --run regression.rhai --solvers <dir> --json
+//     femos --run regression.rhai --solvers <dir> --json
 // The limits file has one line per number:
 //     deck,solver,result vector,expected largest value,allowed difference %
 // Arguments (optional): limits="decks/limits.csv"

@@ -1,4 +1,4 @@
-//! Stressfield's Elmer translator: the mesh folder and the solver input file
+//! FEMOS's Elmer translator: the mesh folder and the solver input file
 //! (`.sif`) on the way out, VTU results and the console log on the way back.
 //!
 //! **Written from the documentation, never run**: no ElmerSolver executable was

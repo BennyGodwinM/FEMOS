@@ -84,7 +84,7 @@ pub fn session_id() -> &'static str {
     })
 }
 
-/// `stressfield.log`, with `stressfield.1.log`, `.2.log` ... behind it.
+/// `femos.log`, with `femos.1.log`, `.2.log` ... behind it.
 pub struct LogFile {
     dir: PathBuf,
     max_bytes: u64,
@@ -102,9 +102,9 @@ impl LogFile {
 
     pub fn path(dir: &Path, n: u32) -> PathBuf {
         dir.join(if n == 0 {
-            "stressfield.log".into()
+            "femos.log".into()
         } else {
-            format!("stressfield.{n}.log")
+            format!("femos.{n}.log")
         })
     }
 
@@ -294,10 +294,7 @@ mod tests {
         for i in 0..40 {
             log.info(format!("line {i}"));
         }
-        assert_eq!(
-            d.names(),
-            ["stressfield.1.log", "stressfield.2.log", "stressfield.log"]
-        );
+        assert_eq!(d.names(), ["femos.1.log", "femos.2.log", "femos.log"]);
         let newest = std::fs::read_to_string(LogFile::path(&d.0, 0)).unwrap_or_default();
         assert!(
             newest.contains("line 39") && newest.contains(session_id()) && newest.len() <= 400,

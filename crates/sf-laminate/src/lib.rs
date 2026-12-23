@@ -1,4 +1,4 @@
-//! Composite laminate strength calculations for Stressfield.
+//! Composite laminate strength calculations for FEMOS.
 //!
 //! * [`Laminate`]: classical lamination theory (ABD, inverse, engineering
 //!   constants, thermal resultants).

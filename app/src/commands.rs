@@ -200,7 +200,7 @@ impl Command {
             CopyMessages => "Copy Messages".into(),
             SaveMessages => "Save Messages...".into(),
             ClearMessages => "Clear Messages".into(),
-            About => "About Stressfield".into(),
+            About => "About FEMOS".into(),
             Redraw => "Redraw".into(),
             Autoscale => "Autoscale".into(),
             RotateView => "Rotate...".into(),
@@ -384,7 +384,7 @@ fn execute(s: &mut AppState, cmd: Command) {
         }
         Open => {
             if let Some(p) = crate::filedialog::FileDialog::new()
-                .add_filter("Stressfield model", &["sfm"])
+                .add_filter("FEMOS model", &["sfm"])
                 .pick_file()
             {
                 run(s, OpenPath(p));
@@ -424,7 +424,7 @@ fn execute(s: &mut AppState, cmd: Command) {
                 .map(|n| n.to_string_lossy().into_owned());
             let name = format!("{}.sfm", stem.as_deref().unwrap_or("model"));
             let dialog = crate::filedialog::FileDialog::new()
-                .add_filter("Stressfield model", &["sfm"])
+                .add_filter("FEMOS model", &["sfm"])
                 .set_file_name(name);
             if let Some(p) = dialog.save_file() {
                 run(s, SaveAsPath(p));
@@ -444,10 +444,7 @@ fn execute(s: &mut AppState, cmd: Command) {
         OpenRecovery(id) => open_recovery(s, &id),
         OpenLogFolder => open_log_folder(s),
         CollectDiagnostics => {
-            let name = format!(
-                "stressfield-diagnostics-{}.zip",
-                crate::log::now().compact()
-            );
+            let name = format!("femos-diagnostics-{}.zip", crate::log::now().compact());
             if let Some(p) = crate::filedialog::FileDialog::new()
                 .add_filter("Zip archive", &["zip"])
                 .set_file_name(name)
@@ -965,7 +962,7 @@ mod tests {
 
     #[test]
     fn new_save_and_open_work_on_a_temporary_file() {
-        let path = std::env::temp_dir().join(format!("stressfield-cmd-{}.sfm", std::process::id()));
+        let path = std::env::temp_dir().join(format!("femos-cmd-{}.sfm", std::process::id()));
         let mut s = state();
         dispatch(&mut s, Command::OpenExample);
         let model = s.doc.model.clone();

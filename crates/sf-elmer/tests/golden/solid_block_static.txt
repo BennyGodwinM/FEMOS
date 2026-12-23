@@ -1,5 +1,5 @@
 === case.sif
-! Written by Stressfield for ElmerSolver.
+! Written by FEMOS for ElmerSolver.
 ! SOLID BLOCK HEX8 static
 Header
   Mesh DB "." "mesh"

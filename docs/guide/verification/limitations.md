@@ -8,7 +8,7 @@ nav_order: 2
 
 ## Solvers can return wrong numbers without an error
 
-| Solver | What happens | What Stressfield does |
+| Solver | What happens | What FEMOS does |
 |---|---|---|
 | CalculiX 2.24 (bundled build) | **Multithreaded SPOOLES** factorisation gave wrong displacements in several of 251 runs on a 208-node block | Forces one factorisation thread. You can override this in the Analysis Manager; do not |
 | CalculiX 2.24<!-- bench: tip 20x4x4; 14350 + =Model; =10 --> | ***BUCKLE misses the lowest factor** when few modes are asked for (14350 with 1 mode against 8758 with 3, on a tip-loaded block) | Asks for at least 6 and reports the lowest |
@@ -63,13 +63,13 @@ nav_order: 2
 * **NASA NASTRAN-95** must be built from NASA's source
   ([`docs/NASTRAN95-BUILD.md`](https://github.com/BennyGodwinM/stressfield/blob/main/docs/NASTRAN95-BUILD.md)).
   It runs static, modes and buckling. It has no CBEAM, CBUSH, 6-node triangle,
-  8-node shell or 10-node tetrahedron, so Stressfield refuses those. Its 8-node
+  8-node shell or 10-node tetrahedron, so FEMOS refuses those. Its 8-node
   hexahedron locks in bending on coarse meshes. Modes that fail its own accuracy
   test are not shown (ask for more than you need). The stress axes of skewed
   shells were not checked. Six patches to NASA's source were needed, one of them
   correcting wrong static results.
 * A CAD shape opened through Gmsh is not saved with the model.
-* Gmsh 5.0.0 can hang on some curvature settings; Stressfield works around the
+* Gmsh 5.0.0 can hang on some curvature settings; FEMOS works around the
   known case. Set a time limit under *Preferences > Meshing* for unattended work.
 * A rare stall has been seen with an iterative solver and several threads.
 * No release has been published; Windows only.

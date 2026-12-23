@@ -22,7 +22,7 @@ agreement with a solver.
 |---|---|
 | `crates/sf-solve/tests/*.rs`, `crates/sf-calculix/tests/solver.rs`, `crates/sf-mesh/tests/solve.rs`, `app/src/solve/tests.rs` | pass, print `SKIPPED: ...` to the test log |
 
-`STRESSFIELD_SOLVERS` names another `solvers` folder for all of them. The
+`FEMOS_SOLVERS` names another `solvers` folder for all of them. The
 workflow also prints a `skipped: solver not installed` notice for each missing
 solver.
 

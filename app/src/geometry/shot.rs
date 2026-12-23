@@ -713,7 +713,7 @@ pub fn scenario(s: &mut AppState, name: &str) {
         }
         "solid-solved" => {
             if s.settings.analysis.scratch_folder.is_empty() {
-                let folder = std::env::temp_dir().join("stressfield-pictures");
+                let folder = std::env::temp_dir().join("femos-pictures");
                 s.settings.analysis.scratch_folder = folder.to_string_lossy().into_owned();
             }
             if !bracket(s, 4.0) {
@@ -745,7 +745,7 @@ pub fn scenario(s: &mut AppState, name: &str) {
         "solved-hole" => {
             // Run files of a picture do not belong in the user's job folder.
             if s.settings.analysis.scratch_folder.is_empty() {
-                let folder = std::env::temp_dir().join("stressfield-pictures");
+                let folder = std::env::temp_dir().join("femos-pictures");
                 s.settings.analysis.scratch_folder = folder.to_string_lossy().into_owned();
             }
             if tension(s, 10000.0, 5.0, 96).is_none() {

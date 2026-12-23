@@ -1,4 +1,4 @@
-// stressfield-api: 1.1
+// femos-api: 1.1
 // Batch: every .bdf deck in a folder solved with both solvers, and the largest
 // displacements side by side. Writes output/comparison.csv and stops with an
 // error when the solvers differ by more than `limit` percent.

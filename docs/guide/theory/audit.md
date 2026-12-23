@@ -6,7 +6,7 @@ nav_order: 10
 
 # Audit list: formulas and constants still to check
 
-Every formula or constant used by Stressfield, or quoted by its documents as a
+Every formula or constant used by FEMOS, or quoted by its documents as a
 reference value, whose status is **unverified** (no source giving it was read) or
 **recalled** (written from memory of a source). Work through it with the printed
 references and record the outcome in `docs/theory/SOURCES.md`.
@@ -29,14 +29,14 @@ Boeing and Grumman flexibility are in that group.
 
 ## Fastened joints
 
-| No | Item | In Stressfield | Status | Check against (recalled) |
+| No | Item | In FEMOS | Status | Check against (recalled) |
 |---|---|---|---|---|
 | F1 | Fastener interaction default | m = n = 2; also listed (3,2), (1,1), (2.5,1.5), (1.2,2) | unverified | NASA-STD-5020, *Requirements for Threaded Fastening Systems in Spaceflight Hardware* (NASA); E. F. Bruhn, *Analysis and Design of Flight Vehicle Structures* (1973), ch. D1; MIL-HDBK-5 / MMPDS |
 | F2 | Shear-out angle | θ = 40° | unverified | Bruhn (1973), ch. D1 |
 
 ## Bonded joints
 
-| No | Item | In Stressfield | Status | Check against (recalled) |
+| No | Item | In FEMOS | Status | Check against (recalled) |
 |---|---|---|---|---|
 | B1 | Volkersen | closed-form shear lag | unverified | O. Volkersen, *Luftfahrtforschung* 15 (1938); L. J. Hart-Smith, NASA CR-112235 (1973), appendix eqs A.1 to A.15 |
 | B2 | Hart-Smith long overlap | P = 2√(2τp ta(γe/2+γp)·2C_soft(1+C_soft/C_stiff)) | unverified | Hart-Smith, NASA CR-112235 (1973), eqs 18 to 22 and 55 |
@@ -44,7 +44,7 @@ Boeing and Grumman flexibility are in that group.
 
 ## Composite laminates
 
-| No | Item | In Stressfield | Status | Check against (recalled) |
+| No | Item | In FEMOS | Status | Check against (recalled) |
 |---|---|---|---|---|
 | L1 | S23 default | Yc/2 | unverified | Z. Hashin, "Failure criteria for unidirectional fiber composites", *J. Applied Mechanics* 47 (1980) |
 | L2 | Tsai-Wu F12* default | -0.5 | unverified | S. W. Tsai and E. M. Wu, *J. Composite Materials* 5 (1971); Tsai and Hahn, *Introduction to Composite Materials* (1980) |
@@ -56,7 +56,7 @@ Boeing and Grumman flexibility are in that group.
 
 ## Metallic strength and stability
 
-| No | Item | In Stressfield | Status | Check against (recalled) |
+| No | Item | In FEMOS | Status | Check against (recalled) |
 |---|---|---|---|---|
 | M1 | Batdorf Z | b²√(1−ν²)/(R t) | unverified | S. B. Batdorf, NACA TR 874 (1947) |
 | M2 | Gerard straight unloaded edges | 0.67, 0.40, ½ | unverified | G. Gerard, NACA TN 3784 (1957); Bruhn (1973), ch. C7 |
@@ -81,7 +81,7 @@ Boeing and Grumman flexibility are in that group.
 
 ## Composite and sandwich panels
 
-| No | Item | In Stressfield | Status | Check against (recalled) |
+| No | Item | In FEMOS | Status | Check against (recalled) |
 |---|---|---|---|---|
 | P1 | Wrinkling, Allen | 0.78 | unverified | H. G. Allen, *Analysis and Design of Structural Sandwich Panels* (1969) |
 | P2 | Core shear exponent | 2 | unverified | Hexcel, *HexWeb Honeycomb Sandwich Design Technology* |
@@ -96,7 +96,7 @@ Boeing and Grumman flexibility are in that group.
 
 ## Fatigue and damage tolerance
 
-| No | Item | In Stressfield | Status | Check against (recalled) |
+| No | Item | In FEMOS | Status | Check against (recalled) |
 |---|---|---|---|---|
 | T1 | Surface finite width | sec(πc/2b·√(a/t))^½ | unverified | J. C. Newman and I. S. Raju, NASA TM-85793 (1984), eq 11 |
 | T2 | Forman | CΔK^n/((1−R)Kc − ΔK) | unverified | R. G. Forman et al., *J. Basic Engineering* 89 (1967) |
@@ -116,7 +116,7 @@ Boeing and Grumman flexibility are in that group.
 
 ## Mesh quality metrics
 
-| No | Item | In Stressfield | Status | Check against (recalled) |
+| No | Item | In FEMOS | Status | Check against (recalled) |
 |---|---|---|---|---|
 | Q1 | Quadrilateral aspect ratio | longer / shorter midline | recalled | J. Robinson, quadrilateral shape parameters (CRE papers, 1980s) |
 | Q2 | Quadrilateral skew | 90° minus the acute angle between midlines | recalled | Robinson, as above |

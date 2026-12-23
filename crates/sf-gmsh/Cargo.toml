@@ -1,6 +1,6 @@
 [package]
 name = "sf-gmsh"
-description = "Stressfield's Gmsh engine: writes .geo scripts, runs the Gmsh program, reads its meshes"
+description = "FEMOS's Gmsh engine: writes .geo scripts, runs the Gmsh program, reads its meshes"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

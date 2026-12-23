@@ -1,12 +1,23 @@
 //! Where the Gmsh program is. The rule is the solvers' one (`docs/SOLVERS.md`):
-//! a configured path, else folders the user named, `STRESSFIELD_SOLVERS` and
+//! a configured path, else folders the user named, `FEMOS_SOLVERS` and
 //! `solvers` beside the running program. Parent folders and `PATH` only when
 //! asked for.
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 /// Environment variable naming a `solvers` folder to look in.
-pub const SOLVERS_ENV: &str = "STRESSFIELD_SOLVERS";
+pub const SOLVERS_ENV: &str = "FEMOS_SOLVERS";
+/// Its name before the product was renamed; used when the new one is not set.
+pub const OLD_SOLVERS_ENV: &str = "STRESSFIELD_SOLVERS";
+
+/// The new variable wins; an empty one counts as not set.
+fn solvers_variable(read: impl Fn(&str) -> Option<OsString>) -> Option<OsString> {
+    [SOLVERS_ENV, OLD_SOLVERS_ENV]
+        .into_iter()
+        .filter_map(read)
+        .find(|v| !v.is_empty())
+}
 
 const NAMES: [&str; 2] = ["gmsh.exe", "gmsh"];
 
@@ -49,8 +60,8 @@ impl How {
         match self {
             How::Configured => "path set in Preferences",
             How::Named => "folder given on the command line",
-            How::Environment => "STRESSFIELD_SOLVERS",
-            How::BesideProgram => "solvers folder beside Stressfield",
+            How::Environment => "FEMOS_SOLVERS",
+            How::BesideProgram => "solvers folder beside FEMOS",
             How::Parent => "a parent folder",
             How::Path => "PATH",
         }
@@ -79,7 +90,7 @@ pub fn find(config: &FindConfig) -> Result<Found, String> {
     let program = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(Path::to_path_buf));
-    let environment = std::env::var_os(SOLVERS_ENV).filter(|v| !v.is_empty());
+    let environment = solvers_variable(|name| std::env::var_os(name));
     find_from(
         config,
         program.as_deref(),
@@ -151,7 +162,7 @@ pub(crate) fn find_from(
         .collect();
     Err(format!(
         "Gmsh was not found. Put gmsh.exe in a folder named gmsh inside the solvers folder beside \
-         Stressfield, or set its path in Preferences > Solvers. Looked in: {}",
+         FEMOS, or set its path in Preferences > Solvers. Looked in: {}",
         if places.is_empty() {
             "no folder".to_string()
         } else {
@@ -173,6 +184,18 @@ mod tests {
     fn put(dir: &Path) {
         std::fs::create_dir_all(dir).ok();
         std::fs::write(dir.join("gmsh.exe"), b"x").ok();
+    }
+
+    #[test]
+    fn the_old_solvers_variable_is_honoured_and_the_new_one_wins() {
+        let env = |new: &str, old: &str| {
+            solvers_variable(|name| {
+                Some(OsString::from(if name == SOLVERS_ENV { new } else { old }))
+            })
+        };
+        assert_eq!(env("a", "b"), Some(OsString::from("a")));
+        assert_eq!(env("", "b"), Some(OsString::from("b")));
+        assert_eq!(env("", ""), None);
     }
 
     #[test]

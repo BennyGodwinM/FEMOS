@@ -1,4 +1,4 @@
-//! `stressfield --run <script>`: no window. Output is lines on standard output,
+//! `femos --run <script>`: no window. Output is lines on standard output,
 //! or with `--json` one document.
 
 use crate::state::AppState;
@@ -132,7 +132,7 @@ pub fn run(s: &mut AppState, script: &Path, args: &[(String, String)], how: How)
         .as_ref()
         .map_or_else(|e| code_of(e.kind), |()| EXIT_OK);
     if let Err(e) = &outcome {
-        let _ = writeln!(std::io::stderr(), "stressfield: {}: {e}", script.display());
+        let _ = writeln!(std::io::stderr(), "femos: {}: {e}", script.display());
     }
     if how.json {
         let result = std::mem::take(&mut s.script.returned);

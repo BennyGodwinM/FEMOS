@@ -77,7 +77,7 @@ fn cut(down: &mut Option<(PointerButton, Pos2)>, events: &[Event]) -> usize {
 
 impl egui::Plugin for Fixes {
     fn debug_name(&self) -> &'static str {
-        "stressfield input and accessibility"
+        "femos input and accessibility"
     }
 
     fn input_hook(&mut self, ctx: &egui::Context, input: &mut RawInput) {

@@ -1,4 +1,4 @@
-//! Stressfield geometry: points, curves and surfaces with stable ids, their
+//! FEMOS geometry: points, curves and surfaces with stable ids, their
 //! evaluation, constructions, transforms and planar meshing. The representation
 //! and why it was chosen: `docs/GEOMETRY.md`.
 //!

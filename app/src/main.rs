@@ -1,4 +1,4 @@
-//! Stressfield: finite element pre- and post-processor. See app\README.md.
+//! FEMOS: finite element pre- and post-processor. See app\README.md.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -25,6 +25,7 @@ mod interop;
 mod log;
 mod menus;
 mod meshing;
+mod migrate;
 mod model_ops;
 mod panes;
 mod post;
@@ -50,7 +51,7 @@ use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 use theme::ThemeChoice;
 
-const USAGE: &str = "stressfield [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo] [--theme dark|light] [--settings <file>] [--data <dir>] \
+const USAGE: &str = "femos [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo] [--theme dark|light] [--settings <file>] [--data <dir>] \
 [--show <spec>[,<spec>...]] [--shot <file.png>] [--solvers <dir>]... [--analyze <id|all>]... \
 [--run <script> [--arg <name>=<value>]... [--allow <folder>]... [--json]] [--trust <program>=<sha256>]...";
 
@@ -160,7 +161,7 @@ fn data_folder(args: &Args) -> Option<PathBuf> {
     let absolute = |p: &PathBuf| std::path::absolute(p).unwrap_or_else(|_| p.clone());
     let beside = |f: &PathBuf| absolute(f).parent().map(PathBuf::from);
     let picture = || {
-        let name = format!("stressfield-picture-{}", std::process::id());
+        let name = format!("femos-picture-{}", std::process::id());
         args.shot.is_some().then(|| std::env::temp_dir().join(name))
     };
     args.data
@@ -168,6 +169,26 @@ fn data_folder(args: &Args) -> Option<PathBuf> {
         .map(absolute)
         .or_else(|| args.settings.as_ref().and_then(beside))
         .or_else(picture)
+}
+
+/// On the first start under the new product name, copies what the old name
+/// kept. Only for the user's own folders: never for a picture, and not where
+/// `--settings` or `--data` names another place.
+fn carry_over(args: &Args) -> Vec<migrate::Note> {
+    if args.shot.is_some() || args.settings.is_some() {
+        return Vec::new();
+    }
+    let folder = |name| {
+        std::env::var_os(name)
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+    };
+    let local = args
+        .data
+        .is_none()
+        .then(|| folder("LOCALAPPDATA"))
+        .flatten();
+    migrate::first_start(folder("APPDATA").as_deref(), local.as_deref())
 }
 
 /// Settings come from `--settings`, else `%APPDATA%`. A picture run never
@@ -185,9 +206,19 @@ fn startup_state(args: &Args) -> state::AppState {
     // A company's defaults file beside the program lies under the user's own.
     let defaults = std::env::current_exe()
         .ok()
-        .map(|p| p.with_file_name(settings::DEFAULTS_FILE));
+        .map(|p| settings::defaults_file_beside(&p));
     let defaults = defaults.filter(|_| !picture || read_from.is_some());
     let (settings, warning) = Settings::load_layered(defaults.as_deref(), read_from.as_deref());
+    let old_defaults = defaults
+        .as_deref()
+        .filter(|p| p.ends_with(settings::OLD_DEFAULTS_FILE) && p.is_file())
+        .map(|p| {
+            format!(
+                "Company defaults read from {}; the file's new name is {}.",
+                p.display(),
+                settings::DEFAULTS_FILE
+            )
+        });
     // A scripted run changes nothing of the user's.
     let scripted = !args.analyze.is_empty() || args.run.is_some();
     let write_to = if picture || scripted { None } else { read_from };
@@ -208,7 +239,10 @@ fn startup_state(args: &Args) -> state::AppState {
         .map(|d| std::path::absolute(d).unwrap_or_else(|_| d.clone()))
         .collect();
     s.log
-        .info(format!("Stressfield {} ready.", env!("CARGO_PKG_VERSION")));
+        .info(format!("FEMOS {} ready.", env!("CARGO_PKG_VERSION")));
+    for note in sf_solve::solvers_env().1.into_iter().chain(old_defaults) {
+        s.log.info(note);
+    }
     if let Some(w) = warning {
         s.log.warn(w);
     }
@@ -284,7 +318,7 @@ fn main() -> ExitCode {
     let args = match parse_args(std::env::args_os().skip(1)) {
         Ok(a) => a,
         Err(e) => {
-            eprintln!("stressfield: {e}\n{USAGE}");
+            eprintln!("femos: {e}\n{USAGE}");
             return ExitCode::from(2);
         }
     };
@@ -295,6 +329,8 @@ fn main() -> ExitCode {
 
     let picture = args.shot.is_some();
     safeio::set_data_folder(data_folder(&args));
+    // Before anything that reads or makes the folders of this product.
+    let carried = carry_over(&args);
     if !picture {
         // Before anything that reads a file; the folder follows from the settings below.
         crash::install(safeio::SafetySettings::default().crash_folder(), 200);
@@ -306,6 +342,12 @@ fn main() -> ExitCode {
     }) else {
         crash::die(None)
     };
+    for note in carried {
+        match note {
+            migrate::Note::Done(text) => state.log.info(text),
+            migrate::Note::Failed(text) => state.log.warn(text),
+        }
+    }
     let mut analyzed = true;
     if !args.analyze.is_empty() {
         // On this thread, so the results are there for what follows.
@@ -361,8 +403,8 @@ fn main() -> ExitCode {
         state.settings.layout.window
     };
     let viewport = eframe::egui::ViewportBuilder::default()
-        .with_title("Stressfield")
-        .with_app_id("stressfield")
+        .with_title("FEMOS")
+        .with_app_id("femos")
         .with_icon(window_icon())
         .with_inner_size(size)
         .with_min_inner_size([800.0, 500.0])
@@ -376,7 +418,7 @@ fn main() -> ExitCode {
         ..Default::default()
     };
     let run = eframe::run_native(
-        "Stressfield",
+        "FEMOS",
         options,
         Box::new(move |cc| {
             let mut app = app::App::new(cc, state, shot, force_menu);
@@ -385,12 +427,12 @@ fn main() -> ExitCode {
         }),
     );
     if let Err(e) = run {
-        eprintln!("stressfield: cannot open the window: {e}");
+        eprintln!("femos: cannot open the window: {e}");
         return ExitCode::FAILURE;
     }
     match failed.lock().ok().and_then(|f| f.clone()) {
         Some(e) => {
-            eprintln!("stressfield: {e}");
+            eprintln!("femos: {e}");
             ExitCode::FAILURE
         }
         None if analyzed && scripted => ExitCode::SUCCESS,
@@ -430,8 +472,7 @@ mod tests {
 
     #[test]
     fn a_picture_run_never_writes_settings() {
-        let path =
-            std::env::temp_dir().join(format!("stressfield-pic-{}.json", std::process::id()));
+        let path = std::env::temp_dir().join(format!("femos-pic-{}.json", std::process::id()));
         for a in [
             args(&["--shot", "x.png", "--demo"]),
             args(&["--shot", "x.png", "--settings", &path.to_string_lossy()]),
@@ -516,8 +557,7 @@ mod tests {
 
     #[test]
     fn an_empty_start_is_empty() {
-        let path =
-            std::env::temp_dir().join(format!("stressfield-empty-{}.json", std::process::id()));
+        let path = std::env::temp_dir().join(format!("femos-empty-{}.json", std::process::id()));
         let s = startup_state(&args(&["--settings", &path.to_string_lossy()]).unwrap_or_default());
         assert!(s.doc.model.nodes.is_empty() && !s.doc.dirty());
     }

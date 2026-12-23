@@ -1,8 +1,8 @@
 ISO-10303-21;
 /* L bracket, legs 60 x 10 and 10 x 50, 6 mm inner fillet, 20 mm wide.
-   Written for the Stressfield tests; see README.md. */
+   Written for the FEMOS tests; see README.md. */
 HEADER;
-FILE_DESCRIPTION(('Stressfield test file'),'2;1');
+FILE_DESCRIPTION(('FEMOS test file'),'2;1');
 FILE_NAME('bracket-fillet.stp','2026-12-23T00:00:00',(''),(''),'','','');
 FILE_SCHEMA(('AUTOMOTIVE_DESIGN'));
 ENDSEC;

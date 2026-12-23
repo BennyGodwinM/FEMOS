@@ -1,4 +1,4 @@
-//! CAD files through Gmsh and its OpenCASCADE kernel. Stressfield does not own
+//! CAD files through Gmsh and its OpenCASCADE kernel. FEMOS does not own
 //! the B-rep: it keeps what Gmsh reports (entities, tags, boxes and a surface
 //! triangulation for display), and meshing runs again on the file itself.
 //! Faces, edges and solids are known by their Gmsh tags.
@@ -127,7 +127,7 @@ fn place(source: &Path, folder: &Path) -> Result<String, Error> {
 }
 
 fn load_lines(input: &str, heal: &HealOptions) -> String {
-    let mut s = String::from("// Written by Stressfield for Gmsh.\nSetFactory(\"OpenCASCADE\");\n");
+    let mut s = String::from("// Written by FEMOS for Gmsh.\nSetFactory(\"OpenCASCADE\");\n");
     heal.script(&mut s);
     s.push_str(&format!("Merge \"{input}\";\n"));
     s

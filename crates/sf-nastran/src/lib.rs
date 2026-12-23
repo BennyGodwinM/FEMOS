@@ -1,4 +1,4 @@
-//! Nastran bulk data (BDF / DAT) reader and writer for Stressfield.
+//! Nastran bulk data (BDF / DAT) reader and writer for FEMOS.
 //!
 //! ```
 //! let deck = "BEGIN BULK\nGRID,1,,0.,0.,0.\nENDDATA\n";

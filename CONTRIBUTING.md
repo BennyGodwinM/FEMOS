@@ -12,7 +12,7 @@ MinGW is needed. After cloning, create the Windows import libraries once:
 ```powershell
 powershell -File tools\make-importlibs.ps1
 cargo build --workspace
-cargo run --release -p stressfield
+cargo run --release -p femos
 ```
 
 ## Test
@@ -33,7 +33,7 @@ The program can open in a given state, save a picture of its window and exit,
 which is how interface changes are checked:
 
 ```powershell
-cargo run -p stressfield -- --demo --show prefs:solvers --shot shot.png
+cargo run -p femos -- --demo --show prefs:solvers --shot shot.png
 ```
 
 The options and `--show` specs are listed in `app/README.md`.

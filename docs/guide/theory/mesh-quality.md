@@ -13,7 +13,7 @@ node positions alone. None depends on units. Line, spring, mass and constraint
 elements are not measured.
 
 "Source" says where a definition comes from. Where it says **own**, the
-definition was written for Stressfield; where it says **after Robinson**, it
+definition was written for FEMOS; where it says **after Robinson**, it
 follows the quadrilateral shape parameters published by J. Robinson (CRE,
 1980s) as recalled from memory and **not yet compared with a printed copy**.
 No definition is claimed to match any particular commercial checker.
@@ -77,7 +77,7 @@ Source: elementary geometry.
 ## Thresholds
 
 An element fails a metric when it is beyond the limit. The defaults are
-Stressfield's own starting values, not a standard; they are editable in the
+FEMOS's own starting values, not a standard; they are editable in the
 Meshing Toolbox (Mesh Quality) and saved in the settings.
 
 | Metric | Default limit |

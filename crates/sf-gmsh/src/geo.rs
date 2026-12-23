@@ -1,11 +1,11 @@
-//! Stressfield geometry as a `.geo` script for Gmsh's built-in kernel.
+//! FEMOS geometry as a `.geo` script for Gmsh's built-in kernel.
 //!
 //! * Points, lines, arcs and planar surfaces are written as they are (arcs in
 //!   pieces of at most 120 degrees). B-spline curves are written as splines
 //!   through samples of the curve; nodes are put back on the curve afterwards.
 //! * Ruled, extruded and revolved surfaces are written as a grid of four-sided
 //!   patches cut where their arcs are cut, so that full circles and seams work.
-//! * Every Stressfield point, curve, surface and solid gets a Physical group
+//! * Every FEMOS point, curve, surface and solid gets a Physical group
 //!   with its own id.
 //! * A curve with its own divisions, size or bias keeps exactly the node
 //!   spacing the built-in mesher would give it; a curve that already carries a
@@ -772,7 +772,7 @@ pub fn write_geo(model: &Model, job: &GeoJob, options: &Options) -> Result<Geo, 
     let mut w = Writer {
         model,
         job,
-        text: String::from("// Written by Stressfield for Gmsh.\n"),
+        text: String::from("// Written by FEMOS for Gmsh.\n"),
         curves: BTreeMap::new(),
         sizes,
         next_point: top(g.points.keys().next_back()),

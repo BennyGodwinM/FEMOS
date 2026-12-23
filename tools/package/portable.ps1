@@ -1,5 +1,5 @@
 # Assembles the portable package and zips it:
-#   dist\package\Stressfield-<version>-win64\  and  ...-win64.zip
+#   dist\package\FEMOS-<version>-win64\  and  ...-win64.zip
 #
 #   powershell -File tools\package\portable.ps1            # builds first
 #   powershell -File tools\package\portable.ps1 -SkipBuild # uses the last build
@@ -83,11 +83,11 @@ foreach ($item in $package['include']) {
 
 $listed = ($programs | ForEach-Object { "  solvers\$($_['dir'])\  $($_['name']) $($_['version']) ($($_['licence']))" }) -join "`n"
 Write-Text (Join-Path $folder 'README.txt') @"
-Stressfield $($info.version) (portable)
+FEMOS $($info.version) (portable)
 $($package['url'])
 
-Run stressfield.exe. Nothing needs installing and no administrator rights are
-needed. The first time an analysis or a Gmsh mesh is run, Stressfield asks
+Run femos.exe. Nothing needs installing and no administrator rights are
+needed. The first time an analysis or a Gmsh mesh is run, FEMOS asks
 whether that program may be run.
 
 $listed
@@ -95,12 +95,12 @@ $listed
   fixtures\   the models the tutorials use
   licences\   licence texts; see THIRD-PARTY-NOTICES.txt
 
-Settings, logs and recovery files go to %APPDATA%\Stressfield and
-%LOCALAPPDATA%\Stressfield. "stressfield.exe --settings <file> --data <folder>"
+Settings, logs and recovery files go to %APPDATA%\FEMOS and
+%LOCALAPPDATA%\FEMOS. "femos.exe --settings <file> --data <folder>"
 keeps them elsewhere. A company can put default settings beside the program in
-stressfield.defaults.json.
+femos.defaults.json.
 
-Stressfield is in early development and is not ready for engineering use.
+FEMOS is in early development and is not ready for engineering use.
 It comes without warranty.
 "@
 

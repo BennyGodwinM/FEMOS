@@ -13,7 +13,7 @@ use std::sync::mpsc;
 use std::sync::Mutex;
 
 /// The only thing sent besides the address: the API refuses requests without it.
-const AGENT: &str = "Stressfield";
+const AGENT: &str = "FEMOS";
 /// A release list larger than this is not read.
 const LIMIT: usize = 4 * 1024 * 1024;
 
@@ -239,10 +239,7 @@ pub fn show(
         run.pending = None;
         match answer {
             Ok(Some(n)) => {
-                log.info(format!(
-                    "Stressfield {} is available: {}",
-                    n.version, n.page
-                ));
+                log.info(format!("FEMOS {} is available: {}", n.version, n.page));
                 run.notice = Some(n);
             }
             Ok(None) => log.info("Update check: no newer release."),
@@ -258,7 +255,7 @@ pub fn show(
         .anchor(egui::Align2::RIGHT_BOTTOM, [-12.0, -36.0])
         .show(ctx, |ui| {
             ui.label(format!(
-                "Stressfield {} has been released. You have {}.",
+                "FEMOS {} has been released. You have {}.",
                 notice.version,
                 env!("CARGO_PKG_VERSION")
             ));
@@ -553,7 +550,7 @@ mod tests {
     }
 
     /// Makes a real request; run by hand only:
-    /// `cargo test -p stressfield live_release_list -- --ignored`.
+    /// `cargo test -p femos live_release_list -- --ignored`.
     #[test]
     #[ignore = "uses the network"]
     fn live_release_list() {

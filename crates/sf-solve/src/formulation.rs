@@ -1,4 +1,4 @@
-//! The element formulation each solver is given for each Stressfield element
+//! The element formulation each solver is given for each FEMOS element
 //! kind. This table is the one source of the defaults: Analyze, Preview, Export
 //! and the benchmark suite all go through [`element_type`]. The evidence for
 //! the defaults of the solids is in `docs/BENCHMARKS.md`, "Solid element

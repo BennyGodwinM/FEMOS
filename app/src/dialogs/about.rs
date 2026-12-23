@@ -45,7 +45,8 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
                 ui.add_space(space::S);
             }
             let size = egui::TextStyle::Heading.resolve(ui.style()).size;
-            ui.label(egui::RichText::new("Stressfield").font(crate::theme::bold(size)));
+            ui.label(egui::RichText::new("FEMOS").font(crate::theme::bold(size)));
+            ui.label("Finite Element Modelling for Open Solvers");
             ui.weak(format!("Version {}", env!("CARGO_PKG_VERSION")));
             ui.add_space(space::M);
             ui.label("Finite element pre- and post-processor for open-source solvers.");

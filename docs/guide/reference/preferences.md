@@ -8,8 +8,9 @@ nav_order: 3
 
 *File > Preferences...* has seven tabs, with *Cancel*, *Apply* and *OK*. The
 dialog shows where the settings file is, normally
-`%APPDATA%\Stressfield\settings.json`. A file `stressfield.defaults.json` beside
-the program sets company defaults. A damaged settings file is copied to
+`%APPDATA%\FEMOS\settings.json`. A file `femos.defaults.json` beside
+the program sets company defaults (`stressfield.defaults.json`, the earlier
+name, is read when the new one is absent). A damaged settings file is copied to
 `.json.bad` and defaults are used.
 
 ## Appearance
@@ -20,7 +21,7 @@ FEMAP's. Changes take effect on *Apply* or *OK*.
 | Setting | Default | Range or choices |
 |---|---|---|
 | Theme | Dark | Dark, Light, System (follows Windows) |
-| Primary colour | Stressfield blue | Stressfield blue, Green, Blue, Violet, Purple, Indigo, Sky, Cyan, Teal, Emerald, Amber, Orange, Rose |
+| Primary colour | FEMOS blue | FEMOS blue, Green, Blue, Violet, Purple, Indigo, Sky, Cyan, Teal, Emerald, Amber, Orange, Rose |
 | Neutral colour | Slate | Slate, Gray, Zinc, Neutral, Stone |
 | Corner radius (rem) | 0.25 | 0, 0.125, 0.25, 0.375, 0.5 |
 | Density | Compact | Compact, Comfortable |
@@ -32,7 +33,7 @@ FEMAP's. Changes take effect on *Apply* or *OK*.
 
 Each theme's colours are built from the primary and neutral colours above. Any
 one of them can be changed; only the changed ones are stored, and *Restore
-defaults* clears them. The values below are the defaults (Stressfield blue on
+defaults* clears them. The values below are the defaults (FEMOS blue on
 Slate), as red, green, blue.
 
 | Colour | Dark default | Light default |
@@ -92,7 +93,7 @@ Slate), as red, green, blue.
 |---|---|---|
 | Undo levels | 50 | 0 to 1000 |
 | Recent files kept | 8 | 0 to 30 |
-| When Stressfield starts | Start with an empty model | or Reopen the last file; Open the example model |
+| When FEMOS starts | Start with an empty model | or Reopen the last file; Open the example model |
 | Ask to save imported models that were not edited | on | |
 | After an analysis, show the new results deformed and contoured | on | |
 | Default contour vector | Total Translation | A vector name; the set's first when it has no such vector |
@@ -380,9 +381,9 @@ and an eight-colour palette for colouring by property or material.
 | Autosave | on | |
 | Autosave interval, seconds | 120 | 1 to 86400 |
 | Previous versions kept on save | 1 | 0 to 20 |
-| Recovery folder | empty: `%LOCALAPPDATA%\Stressfield\recovery` | |
-| Log folder | empty: `%LOCALAPPDATA%\Stressfield\logs` | |
-| Crash report folder | empty: `%LOCALAPPDATA%\Stressfield\crashes` | |
+| Recovery folder | empty: `%LOCALAPPDATA%\FEMOS\recovery` | |
+| Log folder | empty: `%LOCALAPPDATA%\FEMOS\logs` | |
+| Crash report folder | empty: `%LOCALAPPDATA%\FEMOS\crashes` | |
 | Log file size limit, KB | 2048 | |
 | Log files kept | 5 | |
 | Log lines in a crash report | 200 | |
@@ -396,7 +397,7 @@ These are stored in the same file but edited outside this dialog.
 
 | Setting | Default |
 |---|---|
-| Scripts folder | empty: `%APPDATA%\Stressfield\scripts` |
+| Scripts folder | empty: `%APPDATA%\FEMOS\scripts` |
 | Allow the model folder | on |
 | Allow the scripts folder | on |
 | Allow the script file's folder | on |

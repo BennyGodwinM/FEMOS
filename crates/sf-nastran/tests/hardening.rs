@@ -198,7 +198,7 @@ fn generated_entries_are_capped() {
         );
     }
     // A group comment over the limit is skipped, not fatal.
-    let r = read_bdf("$ Stressfield GroupNodes 1 : 1 THRU 4000000000\nGRID,1,,0.,0.,0.\n").unwrap();
+    let r = read_bdf("$ FEMOS GroupNodes 1 : 1 THRU 4000000000\nGRID,1,,0.,0.,0.\n").unwrap();
     assert!(
         r.warnings.iter().any(|w| w.contains("max_generated")),
         "{:?}",

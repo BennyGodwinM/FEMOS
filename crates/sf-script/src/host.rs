@@ -65,7 +65,7 @@ pub trait Host: 'static {
 
     /// A function of the application (`app.*`). Arguments and result are plain data.
     fn app(&mut self, name: &str, _args: &[Value]) -> Result<Value, String> {
-        Err(format!("app.{name} needs the Stressfield application"))
+        Err(format!("app.{name} needs the FEMOS application"))
     }
 }
 

@@ -1,6 +1,6 @@
 [package]
 name = "sf-script"
-description = "Stressfield scripting API: a sandboxed, versioned object model for embedded scripts"
+description = "FEMOS scripting API: a sandboxed, versioned object model for embedded scripts"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -1,6 +1,6 @@
 [package]
 name = "sf-geom"
-description = "Stressfield geometry: points, curves, surfaces, constructions and planar meshing"
+description = "FEMOS geometry: points, curves, surfaces, constructions and planar meshing"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -73,7 +73,7 @@ pub fn fixture(name: &str) -> String {
 }
 
 impl Harness {
-    /// Starts the application as `stressfield <args>` would, at 1440 x 880.
+    /// Starts the application as `femos <args>` would, at 1440 x 880.
     pub fn new(args: &[&str]) -> Harness {
         Harness::sized(args, [1440.0, 880.0], 1.0)
     }

@@ -1,4 +1,4 @@
-// stressfield-api: 1.0
+// femos-api: 1.0
 // Builds a cantilever plate from nothing and saves it.
 // Arguments (all optional): nx, ny, length, width, thickness, load, out
 

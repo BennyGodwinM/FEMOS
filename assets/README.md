@@ -1,4 +1,4 @@
-# Stressfield logo assets
+# FEMOS logo assets
 
 The mark is a loaded plate with a hole: stress rises from blue, through pale blue, to a warm
 peak at the two sides of the hole.
@@ -12,11 +12,12 @@ peak at the two sides of the hole.
 | `wordmark-dark.svg`, `.png` | Mark and name for **dark** backgrounds (light lettering). PNG is 128 px high. |
 | `wordmark-light.svg`, `.png` | Mark and name for **light** backgrounds (dark lettering). PNG is 128 px high. |
 | `icon-{16,24,32,48,64,128,256,512}.png` | App tile renders, transparent outside the tile. |
-| `stressfield.ico` | Windows icon: 16, 24, 32, 48, 64 (BMP) and 256 (PNG). |
+| `femos.ico` | Windows icon: 16, 24, 32, 48, 64 (BMP) and 256 (PNG). |
 | `src/logo-{16,24,32}.svg` | Drawings on the pixel grid for the small sizes. Edit these too if the mark changes. |
 | `concepts/` | The three concepts (A recommended and used; B deformed mesh; C "S" trajectories) and `sheet.png`. |
 
-The lettering is drawn as SVG strokes, so no font is needed.
+The wordmark reads FEMOS ("Finite Element Modelling for Open Solvers"). The
+lettering is drawn as SVG strokes, so no font is needed.
 
 ## Palette
 
@@ -48,6 +49,6 @@ $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
 cargo run --release --manifest-path tools\logo\Cargo.toml
 ```
 
-This rewrites every PNG (icons, wordmarks, concept renders, contact sheet) and `stressfield.ico`
+This rewrites every PNG (icons, wordmarks, concept renders, contact sheet) and `femos.ico`
 from the SVG files, then reads the `.ico` back and fails if a size is missing. Add
 `-- --preview <folder>` to get enlarged pixel views for checking.

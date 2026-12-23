@@ -131,7 +131,7 @@ fn errors_carry_line_numbers() {
 
 #[test]
 fn a_script_for_a_newer_api_does_not_run_at_all() {
-    for header in ["// stressfield-api: 1.9\n", "// stressfield-api: 2\n"] {
+    for header in ["// femos-api: 1.9\n", "// femos-api: 2\n"] {
         let dir = Dir::new("version");
         let (host, result) = go(&format!("{header}model.add_node(0,0,0);"), &options(&dir.0));
         let e = result.unwrap_err();
@@ -145,7 +145,16 @@ fn a_script_for_a_newer_api_does_not_run_at_all() {
     assert!(fails("require_api(\"3.1\");")
         .message
         .contains("needs scripting API 3.1"));
-    ok("// My script\n// stressfield-api: 1.0\nrequire_api(\"1\");");
+    ok("// My script\n// femos-api: 1.0\nrequire_api(\"1\");");
+    // The header written before the product was renamed is still read and checked.
+    ok("// femos-api: 1.1\nrequire_api(\"1\");");
+    ok("// stressfield-api: 1.0\nrequire_api(\"1\");");
+    let e = fails("// stressfield-api: 2\n");
+    assert!(
+        e.message.contains("needs scripting API 2.0"),
+        "{}",
+        e.message
+    );
 }
 
 #[test]
@@ -300,7 +309,7 @@ fn results_and_calculators() {
 fn app_functions_say_they_need_the_application_and_args_arrive() {
     assert!(fails("app.fit();")
         .message
-        .contains("needs the Stressfield application"));
+        .contains("needs the FEMOS application"));
     let dir = Dir::new("args");
     let mut o = options(&dir.0);
     o.args.insert("k".into(), "v".into());

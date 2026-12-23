@@ -1,4 +1,4 @@
-// stressfield-api: 1.0
+// femos-api: 1.0
 // A margin report over every F06 file in a folder, all from the same model:
 // the highest von Mises stress of each output set against an allowable.
 // Arguments (optional): deck, folder, allowable, factor, out

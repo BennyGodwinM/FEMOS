@@ -145,7 +145,8 @@ Every card in the `mixed` case had an equivalent that ran.
 ## Finding the executables
 
 `sf-solve` looks at `SolverConfig::executable`, then `search_dirs`, then (`search_standard`, on)
-`STRESSFIELD_SOLVERS` and `solvers` beside the running executable. `solvers` folders in parent folders
+`FEMOS_SOLVERS` (or, when that is not set, its earlier name `STRESSFIELD_SOLVERS`) and
+`solvers` beside the running executable. `solvers` folders in parent folders
 (`search_parents`) and `PATH` (`search_path`) are off unless asked for.
 
 ## Quadratic shells (CalculiX)
@@ -264,7 +265,7 @@ solved and the result was checked; "refused" quotes the program.
 | Transient response, modal | refused (SOL 112) | ran (`*MODAL DYNAMIC`) | CalculiX |
 | Transient response, direct | refused (SOL 109, 129) | ran (`*DYNAMIC`) | CalculiX |
 | Response spectrum | not attempted: only SOL 101, 103, 105 and 1, 3, 31 are accepted | refused: `Card image cannot be interpreted: *RESPONSESPECTRUM` | neither |
-| Complex modes | refused (SOL 107, 110) | ran (`*COMPLEX FREQUENCY, CORIOLIS`) | not written or read by Stressfield |
+| Complex modes | refused (SOL 107, 110) | ran (`*COMPLEX FREQUENCY, CORIOLIS`) | not written or read by FEMOS |
 
 Things that matter for the decks:
 
@@ -291,9 +292,9 @@ Obtained on 2026-12-23 from the Gmsh project's own site (no other source).
 with HXT, MMG, Netgen and Blossom. `CREDITS.txt`, `README.txt`, `CHANGELOG.txt` and `licenses\` are kept beside the exe.
 
 **Licence.** GNU GPL version 2 or later, with an exception allowing it to be combined with Netgen, METIS,
-OpenCASCADE and others (`LICENSE.txt`). Stressfield runs `gmsh.exe` as a separate program: it writes `.geo` scripts,
+OpenCASCADE and others (`LICENSE.txt`). FEMOS runs `gmsh.exe` as a separate program: it writes `.geo` scripts,
 passes command-line options and reads MSH files. It never links Gmsh, loads it as a library or contains its code, so
-Stressfield's own licence is unaffected. **For the installer:** ship the official binary unmodified, with `LICENSE.txt`,
+FEMOS's own licence is unaffected. **For the installer:** ship the official binary unmodified, with `LICENSE.txt`,
 `CREDITS.txt` and `licenses\`, and offer the corresponding source: https://gmsh.info/src/gmsh-5.0.0-source.tgz. Keep a
 copy of that archive with each release, so the offer does not depend on the site (not downloaded yet).
 
@@ -307,10 +308,10 @@ copy of that archive with each release, so the offer does not depend on the site
 * **Never pass an option it does not know, and always pass `-nopopup` with `-2` or `-3`:** otherwise it may open its
   window and wait (`-help_fields` did).
 * Observed hang: `Mesh.MeshSizeFromCurvature` beside a *flat* face written as a filled `Surface` never finishes.
-  Stressfield writes flat patches as `Plane Surface`.
+  FEMOS writes flat patches as `Plane Surface`.
 * CAD files are copied into the job folder as `input.<ext>`, so user paths never appear inside a script.
-* Cancel, the time limit and closing Stressfield end the whole process tree (a Windows job object).
-* Found as the solvers are: configured path, `--solvers` folders, `STRESSFIELD_SOLVERS`, `solvers` beside the program
+* Cancel, the time limit and closing FEMOS end the whole process tree (a Windows job object).
+* Found as the solvers are: configured path, `--solvers` folders, `FEMOS_SOLVERS`, `solvers` beside the program
   (each also its `gmsh` subfolder); parent folders and `PATH` only when "also search" is on. A program not named by
   folder for the run is confirmed by the user before its first run.
 
@@ -380,7 +381,7 @@ nastran95.exe <job>.nas
 "Run" means a solve on the built program, checked against a closed form (`crates/sf-solve/tests/nastran95.rs`) or
 against the benchmark table (`docs/BENCHMARKS.md`, "NASTRAN-95").
 
-| Stressfield | NASTRAN-95 card | State |
+| FEMOS | NASTRAN-95 card | State |
 |---|---|---|
 | Rod | `CROD` + `PROD` | run: displacement, axial stress and force |
 | Bar | `CBAR` + `PBAR` | run: cantilever statics and modes, end moment |
@@ -402,7 +403,7 @@ against the benchmark table (`docs/BENCHMARKS.md`, "NASTRAN-95").
 | Tetra10 | refused: none | mesh with Tetra4 (stiff) or hexahedra, or use MYSTRAN or CalculiX |
 | Penta15 | refused: none | mesh with Penta6 |
 
-| Stressfield | NASTRAN-95 | State |
+| FEMOS | NASTRAN-95 | State |
 |---|---|---|
 | Coordinate systems, nodes | `CORD2R/C/S`, `GRID` | written; not run |
 | Isotropic material | `MAT1` | run |
@@ -431,7 +432,7 @@ shapes exist only where the analysis asks for displacements.
 
 Checked in the tests: `CQUAD4` and `CTRIA3` stresses of a square element are in element axes with x along the first
 side; the `CTETRA` and `CWEDGE` stress rows. Not checked: the element axes of a skewed quadrilateral against
-Stressfield's.
+FEMOS's.
 ### NASA's demonstration problems
 
 All 132 decks of `inp\` for which `demoout\` holds NASA's listing (Sun Solaris, May 1995) were run; `alt\` files were
@@ -459,7 +460,7 @@ tables of 107 decks were compared, 215,140 values; a difference is taken relativ
 The seven with a difference above 0.1%:
 
 * `d14011a` (cyclic symmetry statics): the displacements of the right and left half-segments appear **swapped** against
-  NASA's listing (same values, other block). **Cause not found.** Cyclic symmetry is not something Stressfield writes.
+  NASA's listing (same values, other block). **Cause not found.** Cyclic symmetry is not something FEMOS writes.
 * `d12011a`: rows misaligned in the comparison (our listing has two more lines); lines compared by hand differ only in
   the last digits.
 * `d02011a`: 29% on a constraint force of 0.003 where the reactions are 100 (round-off).
@@ -548,8 +549,8 @@ branch `devel`, read on 2026-12-23.
   the Dirichlet conditions" are; SM 8.1 sets conditions on single nodes with `Target Nodes`. The translator combines
   the two: `Displacement 3 Load = Real F` in a boundary condition with `Target Nodes`. SM shows the `Load` form in a
   `Body Force` section, so its use with `Target Nodes` is **unverified without the executable**.
-* `Target Nodes` refers to Elmer's node numbering; nodes are written as 1..N in the order of their Stressfield ids.
-* **Pressure** is written as traction components `Force 1..3` along the inward face normal computed by Stressfield, so
+* `Target Nodes` refers to Elmer's node numbering; nodes are written as 1..N in the order of their FEMOS ids.
+* **Pressure** is written as traction components `Force 1..3` along the inward face normal computed by FEMOS, so
   it does not depend on Elmer's sign of `Normal Force`.
 * **Gravity** is a body force per volume, `density x acceleration`, per body.
 * Prescribed temperatures (constraint dof 1 or nodal temperature loads) are `Temperature = Real T` on `Target Nodes`.
@@ -577,6 +578,6 @@ writer was read to produce raw appended data.
   `GRID POINT FORCE BALANCE` of the F06 is read: per grid, the applied, SPC and MPC force and what each element puts on
   the grid. Verified on the fixture outputs (`crates/sf-f06/tests/fixtures.rs`).
 * **CalculiX 2.24**: nothing is read. It writes reaction forces (`RF`) and, on request, total forces over a surface
-  (`*SECTION PRINT`, which Stressfield neither writes nor reads; it can be added as extra deck lines and read in the
+  (`*SECTION PRINT`, which FEMOS neither writes nor reads; it can be added as extra deck lines and read in the
   `.dat` file), but no per-element grid balance.
 * **NASTRAN-95** and **Elmer**: not requested and not read.

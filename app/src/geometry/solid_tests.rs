@@ -118,10 +118,10 @@ fn solids_made_by_the_commands_close() {
 
 /// A 100 x 10 x 20 bar imported from STEP, meshed with ten-node tetrahedra,
 /// pulled and solved: the end moves F L / (E A). Needs the solvers
-/// (`STRESSFIELD_SOLVERS`, else `solvers/`).
+/// (`FEMOS_SOLVERS`, else `solvers/`).
 #[test]
 fn an_imported_bar_stretches_as_the_closed_form_says() {
-    let solvers = std::env::var_os(sf_solve::SOLVERS_ENV).map_or_else(
+    let solvers = sf_solve::solvers_env().0.map_or_else(
         || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../solvers"),
         std::path::PathBuf::from,
     );

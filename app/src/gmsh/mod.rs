@@ -1,6 +1,6 @@
 //! Gmsh in the application: finding it, asking before its first run, running
 //! it on a thread, and putting what it made into the model. Gmsh is a separate
-//! program (GPL); Stressfield only writes its input and reads its output.
+//! program (GPL); FEMOS only writes its input and reads its output.
 
 pub mod cad;
 pub mod prefs;
@@ -122,7 +122,7 @@ enum Message {
 }
 
 /// The run going on. Dropping it cancels it; the process is also in a job
-/// object that the system ends with Stressfield.
+/// object that the system ends with FEMOS.
 pub struct Running {
     pub title: String,
     pub folder: PathBuf,
@@ -172,9 +172,7 @@ pub fn locate(
     command_line: &[PathBuf],
 ) -> Result<setup::Found, String> {
     let path = settings.gmsh.executable.trim().trim_matches('"');
-    let environment = std::env::var_os(sf_gmsh::SOLVERS_ENV)
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from);
+    let environment = sf_solve::solvers_env().0;
     let beside = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|d| d.join("solvers")));
@@ -193,7 +191,7 @@ pub fn locate(
         if config.executable.is_some() {
             e
         } else {
-            "Gmsh is not installed: put gmsh.exe in solvers\\gmsh beside Stressfield, or set its \
+            "Gmsh is not installed: put gmsh.exe in solvers\\gmsh beside FEMOS, or set its \
              path in Preferences > Solvers"
                 .to_string()
         }
@@ -234,7 +232,7 @@ pub fn version_of(s: &mut AppState, found: &setup::Found) -> Option<String> {
     if !trusted(s, found) {
         return None;
     }
-    let folder = std::env::temp_dir().join(format!("stressfield-gmsh-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("femos-gmsh-{}", std::process::id()));
     let version = sf_gmsh::version(&found.path, &folder).unwrap_or_default();
     let _ = std::fs::remove_dir_all(folder);
     s.gmsh.versions.insert(at, version.clone());
@@ -696,7 +694,7 @@ pub fn windows(ctx: &egui::Context, s: &mut AppState) {
         crate::theme::modal(ctx, egui::Id::unique("gmsh-question")).show(ctx, |ui| {
             ui.set_width(520.0);
             ui.heading("Run this program?");
-            ui.label("Stressfield has not run this Gmsh before, or it has changed since.");
+            ui.label("FEMOS has not run this Gmsh before, or it has changed since.");
             ui.monospace(found.path.display().to_string());
             ui.label(format!("Found by: {}", found.how.text()));
             ui.horizontal(|ui| {

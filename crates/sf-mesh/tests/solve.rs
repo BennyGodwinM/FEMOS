@@ -9,12 +9,14 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
-/// MYSTRAN under `STRESSFIELD_SOLVERS` or the workspace `solvers` folder.
+/// MYSTRAN under `FEMOS_SOLVERS` or the workspace `solvers` folder.
 fn mystran() -> Option<PathBuf> {
-    let dir = std::env::var_os("STRESSFIELD_SOLVERS").map_or_else(
-        || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../solvers"),
-        PathBuf::from,
-    );
+    let dir = std::env::var_os("FEMOS_SOLVERS")
+        .or_else(|| std::env::var_os("STRESSFIELD_SOLVERS"))
+        .map_or_else(
+            || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../solvers"),
+            PathBuf::from,
+        );
     let found = std::fs::read_dir(dir.join("mystran"))
         .ok()
         .and_then(|entries| {

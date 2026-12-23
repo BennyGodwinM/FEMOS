@@ -8,7 +8,7 @@ nav_order: 4
 
 | Format | Read | Written |
 |---|---|---|
-| `.sfm` native model (versioned JSON), with `.sfm.results`, `.checks` and `.bak` beside it | yes | yes |
+| FEMOS model (`.sfm`), versioned JSON, with `.sfm.results`, `.checks` and `.bak` beside it | yes | yes |
 | Nastran bulk data `.bdf .dat .nas` | yes | yes (MYSTRAN, NASTRAN-95, MSC flavours) |
 | CalculiX / Abaqus `.inp` | yes | yes |
 | MYSTRAN `.f06` | yes | |
@@ -18,7 +18,10 @@ nav_order: 4
 | IGES, BREP | yes, through Gmsh only | |
 | HTML and CSV strength report; CSV tables; PNG pictures from scripts | | yes |
 
-Text of a deck that Stressfield does not understand is **kept and written back**
+`.sfm` is the one extension of FEMOS's own model files; it did not change with
+the product's name.
+
+Text of a deck that FEMOS does not understand is **kept and written back**
 to a deck of the same kind, and listed in the Messages pane on import. It is not
 displayed, checked or converted to the other dialect. Always preview the deck
 before running it.
@@ -53,7 +56,7 @@ example the `UM`/`ALPHA` fields of RBE3 and the location fields of CBUSH.
 
 Not supported (kept as text or warned): face-based coupling surfaces, *MPC,
 *AMPLITUDE, dynamic and heat flux keywords, line loads, anisotropic elasticity.
-Stressfield writes dynamic, plasticity and heat decks but does not yet read those
+FEMOS writes dynamic, plasticity and heat decks but does not yet read those
 keywords back. A beam
 element reads back as a bar.
 

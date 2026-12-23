@@ -1,9 +1,11 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/wordmark-dark.png">
-  <img src="assets/wordmark-light.png" alt="Stressfield" width="360">
+  <img src="assets/wordmark-light.png" alt="FEMOS" width="320">
 </picture>
 
-# Stressfield
+# FEMOS
+
+**Finite Element Modelling for Open Solvers**
 
 A finite element pre- and post-processor for Windows, in the FEMAP style of
 working, that drives open-source solvers and adds hand-calculation strength
@@ -48,7 +50,7 @@ own linker, so no Visual Studio or MinGW is required.
 git clone https://github.com/BennyGodwinM/stressfield
 cd stressfield
 powershell -File tools\make-importlibs.ps1    # once after cloning
-cargo run --release -p stressfield -- --solvers solvers
+cargo run --release -p femos -- --solvers solvers
 ```
 
 The program opens without any solver: you can import, mesh, edit and run the
@@ -75,7 +77,7 @@ solve it on MYSTRAN and check the tip deflection against beam theory.
 ## Building and testing
 
 ```powershell
-cargo build --release -p stressfield      # target\release\stressfield.exe
+cargo build --release -p femos      # target\release\femos.exe
 cargo test --workspace
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
@@ -89,7 +91,7 @@ Tests that need a solver are skipped when it is not installed. See
 
 | Path | What it is |
 |---|---|
-| `app/` | The `stressfield` program ([notes](app/README.md)) |
+| `app/` | The `femos` program ([notes](app/README.md)) |
 | `crates/` | Model, deck readers and writers, result readers, meshing, solver runner, scripting and strength calculations |
 | `docs/` | [Guide](docs/guide/index.md), [roadmap](docs/ROADMAP.md), [architecture](docs/ARCHITECTURE.md), [benchmarks](docs/BENCHMARKS.md), [solvers](docs/SOLVERS.md), [scripting](docs/SCRIPTING.md), [theory](docs/theory/SOURCES.md) |
 | `examples/`, `fixtures/` | Example scripts; test decks and solver outputs |
@@ -100,7 +102,7 @@ Tests that need a solver are skipped when it is not installed. See
 
 ## Licence
 
-[MIT](LICENSE). The solvers and Gmsh that Stressfield runs are separate programs
+[MIT](LICENSE). The solvers and Gmsh that FEMOS runs are separate programs
 under their own licences (MYSTRAN MIT, CalculiX and Gmsh GPL); see
 [Licences](docs/guide/licences.md). FEMAP, Nastran and Abaqus are trademarks of
-their owners; Stressfield is not affiliated with them.
+their owners; FEMOS is not affiliated with them.

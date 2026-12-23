@@ -24,7 +24,7 @@ pub struct OptionalSolver {
     /// user's setting.
     pub probe_args: &'static str,
     pub executable_names: &'static [&'static str],
-    /// Whether Stressfield can write its input and read its results.
+    /// Whether FEMOS can write its input and read its results.
     pub translator: bool,
 }
 
@@ -35,7 +35,7 @@ pub const OPTIONAL_SOLVERS: &[OptionalSolver] = &[
     OptionalSolver {
         key: "elmer",
         name: "Elmer FEM",
-        how_to_get: "Get the Elmer 26.1 Windows build: the Stressfield installer fetches it once \
+        how_to_get: "Get the Elmer 26.1 Windows build: the FEMOS installer fetches it once \
                      its hash is recorded, or download it from https://www.elmerfem.org/. Then set \
                      ElmerSolver.exe here.",
         manifest_id: "elmer",

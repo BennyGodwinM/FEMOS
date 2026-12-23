@@ -1,4 +1,4 @@
-// stressfield-api: 1.1
+// femos-api: 1.1
 // The full strength report of a solved model, as HTML: import a deck, solve it,
 // define a strength check and write every margin with its calculation.
 // Arguments (all optional): deck, solver, yield, ultimate, out

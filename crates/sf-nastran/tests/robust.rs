@@ -66,7 +66,7 @@ const INSERTS: [&str; 34] = [
     "SOL",
     "SUBCASE 4294967296",
     "SET 1 = 1 THRU 4000000000",
-    "$ Stressfield GroupNodes 1 : 1 THRU 4000000000",
+    "$ FEMOS GroupNodes 1 : 1 THRU 4000000000",
     "CHEXA,1,1",
     "GRID*",
     "\t\t\t",

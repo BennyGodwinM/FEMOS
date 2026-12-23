@@ -6,7 +6,7 @@ nav_order: 4
 
 # Units
 
-Stressfield, like Nastran and CalculiX, **carries no units**. A number is a
+FEMOS, like Nastran and CalculiX, **carries no units**. A number is a
 number. You choose a **consistent set** (one in which force = mass × acceleration
 holds with no conversion factor) and enter every quantity in it. The model has a
 units *label*, set from a script with `model.set_units`; it is never used in a

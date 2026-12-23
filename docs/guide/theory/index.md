@@ -7,7 +7,7 @@ has_children: true
 # Theory manual
 
 The first two pages describe the finite element background as it applies to
-Stressfield and its solvers. The method pages are copied from the theory notes
+FEMOS and its solvers. The method pages are copied from the theory notes
 kept beside the code, unchanged in every formula, assumption, validity range and
 source status.
 

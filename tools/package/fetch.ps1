@@ -44,7 +44,7 @@ function Get-Verified($Item, [string]$Folder) {
     Write-Host "fetching $($Item['url'])"
     try {
         $client = New-Object System.Net.WebClient
-        $client.Headers['User-Agent'] = 'Stressfield-packaging'
+        $client.Headers['User-Agent'] = 'FEMOS-packaging'
         try { $client.DownloadFile($url, $part) } finally { $client.Dispose() }
         Assert-File $part $Item['sha256'] $Item['size'] $Item['file']
         Move-Item -LiteralPath $part -Destination $target
@@ -100,7 +100,7 @@ foreach ($one in $Id) {
     $have = @{}
     foreach ($d in $p['download']) { $have[$d['file']] = Get-Verified $d $Cache }
 
-    $stage = New-TempFolder 'stressfield-fetch-'
+    $stage = New-TempFolder 'femos-fetch-'
     try {
         foreach ($f in $p['file']) {
             $from = $have[$f['from']]

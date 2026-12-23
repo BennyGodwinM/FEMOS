@@ -1,4 +1,4 @@
-//! VTU files and the log into Stressfield's results.
+//! VTU files and the log into FEMOS's results.
 //!
 //! The array names (`displacement`, `temperature`, `vonmises`, `stress`, with
 //! `EigenMode<n>` appended for modes) follow the variable names of
@@ -252,7 +252,7 @@ pub fn read_results(
         }
     }
     if sets.is_empty() {
-        return Err("the VTU files hold no result Stressfield knows".to_string());
+        return Err("the VTU files hold no result FEMOS knows".to_string());
     }
     Ok((Results { sets }, warnings))
 }

@@ -1,4 +1,4 @@
-//! Meshing Stressfield geometry with Gmsh: script, run, and the result put
+//! Meshing FEMOS geometry with Gmsh: script, run, and the result put
 //! into the model with its geometry links.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -442,7 +442,7 @@ pub fn apply(prepared: &Prepared, msh: &Msh, mesher: &str) -> Result<(Model, Rep
         return invalid("Gmsh made no elements the model can hold; see the job log");
     }
 
-    // Put curve and surface nodes exactly on the Stressfield geometry.
+    // Put curve and surface nodes exactly on the FEMOS geometry.
     let new: BTreeSet<Id> = report.nodes.iter().copied().collect();
     let mut placed: BTreeSet<Id> = BTreeSet::new();
     for (&curve, tags) in &on_curve {
@@ -603,7 +603,7 @@ pub fn apply(prepared: &Prepared, msh: &Msh, mesher: &str) -> Result<(Model, Rep
         for (&surface, elements) in &made {
             if !model.geometry.surfaces.contains_key(&surface) {
                 report.warnings.push(format!(
-                    "{} element(s) belong to no Stressfield surface (from extra .geo lines).",
+                    "{} element(s) belong to no FEMOS surface (from extra .geo lines).",
                     elements.len()
                 ));
                 continue;

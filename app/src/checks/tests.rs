@@ -762,7 +762,7 @@ fn ids_and_csv_are_guarded() {
 #[test]
 fn checks_are_saved_with_the_model_and_undone() {
     use crate::commands::{dispatch, Command};
-    let dir = std::env::temp_dir().join(format!("stressfield-strength-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("femos-strength-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("plate.sfm");
     let mut s = crate::state::AppState::new(Default::default(), None);
@@ -812,11 +812,15 @@ fn checks_are_saved_with_the_model_and_undone() {
     dispatch(&mut s, Command::OpenPath(file.clone()));
     assert_eq!(s.doc.checks, wanted);
     assert!(
-        store::parse("{\"format\":\"stressfield-checks\",\"version\":99,\"checks\":[]}")
+        store::parse("{\"format\":\"femos-checks\",\"version\":99,\"checks\":[]}")
             .unwrap_err()
             .contains("newer")
     );
     assert!(store::parse("junk").is_err());
+    // Written before the product was renamed.
+    let old = "{\"format\":\"stressfield-checks\",\"version\":1,\"checks\":[]}";
+    assert_eq!(store::parse(old), Ok(Vec::new()));
+    assert!(store::text(&[]).is_ok_and(|t| t.contains("femos-checks")));
     let _ = std::fs::remove_dir_all(dir);
 }
 

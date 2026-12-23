@@ -1,6 +1,6 @@
 [package]
 name = "sf-scene"
-description = "Drawable buffers, camera and picking for a Stressfield model (no GPU code)"
+description = "Drawable buffers, camera and picking for a FEMOS model (no GPU code)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -11,7 +11,7 @@ fn oklch_conversion_matches_tailwind() {
 
 #[test]
 fn the_default_accent_is_the_owners_blue() {
-    let scale = Primary::Stressfield.scale();
+    let scale = Primary::Femos.scale();
     let got = srgb(scale[S400]);
     for (a, b) in got.iter().zip(BRAND) {
         assert!(a.abs_diff(b) <= 1, "{got:?}");

@@ -1,4 +1,4 @@
-//! The analysis types Stressfield knows, what each solver runs of them, checks
+//! The analysis types FEMOS knows, what each solver runs of them, checks
 //! on their data, and the progress of a running job.
 //!
 //! The evidence for every entry is the table "Analysis types: what each
@@ -115,7 +115,7 @@ impl AnalysisType {
     }
 
     /// Makes `analysis` of this type, keeping what carries over. `false` for a
-    /// type Stressfield does not write.
+    /// type FEMOS does not write.
     pub fn apply(self, analysis: &mut Analysis) -> bool {
         use AnalysisType as T;
         if self == AnalysisType::of(analysis) {
@@ -203,7 +203,7 @@ impl AnalysisType {
                 no("*RESPONSE SPECTRUM is not a keyword of the bundled CalculiX 2.24")
             }
             ("calculix", T::ComplexModes) => no(
-                "CalculiX runs *COMPLEX FREQUENCY, but Stressfield does not write or read it yet",
+                "CalculiX runs *COMPLEX FREQUENCY, but FEMOS does not write or read it yet",
             ),
             _ => match self.family() {
                 // Prestress, direct and modal variants are only known for the

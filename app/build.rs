@@ -5,7 +5,7 @@
 //!
 //! It also gives the executable its icon. There is no resource compiler on the
 //! build PC, so the script writes the compiled resource file (`.res`) itself
-//! from `assets\stressfield.ico`; the LLD linker reads that format directly.
+//! from `assets\femos.ico`; the LLD linker reads that format directly.
 
 use std::path::{Path, PathBuf};
 
@@ -24,8 +24,7 @@ fn main() {
     }
     let msvc = std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc");
     if gnullvm || msvc {
-        if let Err(why) = icon_resource(&manifest.join("..").join("assets").join("stressfield.ico"))
-        {
+        if let Err(why) = icon_resource(&manifest.join("..").join("assets").join("femos.ico")) {
             println!("cargo:warning=the executable has no icon: {why}");
         }
     }
@@ -34,7 +33,7 @@ fn main() {
 fn icon_resource(ico: &Path) -> Result<(), String> {
     println!("cargo:rerun-if-changed={}", ico.display());
     let bytes = std::fs::read(ico).map_err(|e| e.to_string())?;
-    let res = resource(&bytes).ok_or("assets\\stressfield.ico is not an icon file")?;
+    let res = resource(&bytes).ok_or("assets\\femos.ico is not an icon file")?;
     let out =
         PathBuf::from(std::env::var_os("OUT_DIR").ok_or("OUT_DIR is not set")?).join("icon.res");
     std::fs::write(&out, res).map_err(|e| e.to_string())?;
@@ -162,15 +161,15 @@ fn version_info() -> Vec<u8> {
     };
     let strings = [
         string("CompanyName", "BennyGodwinM"),
-        string("FileDescription", "Stressfield"),
+        string("FileDescription", "FEMOS"),
         string("FileVersion", &version),
-        string("InternalName", "stressfield"),
+        string("InternalName", "femos"),
         string(
             "LegalCopyright",
             "Copyright (c) 2026 BennyGodwinM. MIT licence.",
         ),
-        string("OriginalFilename", "stressfield.exe"),
-        string("ProductName", "Stressfield"),
+        string("OriginalFilename", "femos.exe"),
+        string("ProductName", "FEMOS"),
         string("ProductVersion", &version),
     ];
     let table = node("040904B0", true, 0, &[], &strings);

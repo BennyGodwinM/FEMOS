@@ -1,4 +1,4 @@
-// stressfield-api: 1.1
+// femos-api: 1.1
 // Composite plate: sweeps the off-axis angle of a [0/+a/-a/90]s layup under
 // in-plane loads and checks first-ply failure with the laminate library.
 // Writes output/layup_sweep.csv.

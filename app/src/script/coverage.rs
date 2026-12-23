@@ -2,7 +2,7 @@
 //! functions that do the same or the reason there are none. The tests read the
 //! command enums from the source, so a new command fails them until it has a
 //! row here, and `docs/SCRIPTING.md` holds the table as generated from the rows.
-//! `SF_SCRIPT_BLESS=1 cargo test -p stressfield coverage` rewrites it.
+//! `SF_SCRIPT_BLESS=1 cargo test -p femos coverage` rewrites it.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -602,7 +602,7 @@ fn coverage_table_in_the_documentation() {
     } else {
         assert!(
             kept == now,
-            "the coverage table of docs/SCRIPTING.md is out of date: run `cargo test -p stressfield coverage` with SF_SCRIPT_BLESS=1"
+            "the coverage table of docs/SCRIPTING.md is out of date: run `cargo test -p femos coverage` with SF_SCRIPT_BLESS=1"
         );
     }
 }

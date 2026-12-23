@@ -19,15 +19,18 @@ full list of functions is the [API reference](api.md), generated from the code.
 * Without the window:
 
 ```
-stressfield [model file] --run script.rhai [--arg name=value]... [--allow <folder>]... [--json]
+femos [model file] --run script.rhai [--arg name=value]... [--allow <folder>]... [--json]
 ```
 
 A worked run is in [tutorial 8](../tutorials/08-scripting.md).
 
 ## First script
 
+The first line, `// femos-api: 1.1`, names the API version the script needs.
+Scripts that start with the older `// stressfield-api:` still run.
+
 ```rust
-// stressfield-api: 1.1
+// femos-api: 1.1
 let al = model.add_isotropic("Aluminium", 72000.0, 0.33, 2.8e-9);
 let skin = model.add_shell_property("Skin", al, 2.0);
 let n = [];

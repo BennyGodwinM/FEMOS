@@ -224,7 +224,7 @@ function Get-ThirdPartyCrates($Metadata) {
     $list = foreach ($p in $Metadata.packages) {
         if (-not $wanted[$p.id]) { continue }
         # Path crates of this repository (the workspace and its stand-ins) are
-        # covered by Stressfield's own licence.
+        # covered by FEMOS's own licence.
         if (-not $p.source -and $p.manifest_path.StartsWith($inside, [StringComparison]::OrdinalIgnoreCase)) { continue }
         [pscustomobject]@{
             Name       = $p.name

@@ -35,8 +35,8 @@ Checked on **2026-12-23**. Pages were read; no installer, archive or solver bina
 
 * GPL-3.0 [V2]. The SALOME_MECA bundle carries "lgpl" in its Linux file name [V4a]; the licence of the bundle as a whole
   was not checked.
-* [A] Stressfield would run it as a separate program and exchange files with it. Under the FSF's reading that is normally
-  two separate programs, not one combined work [V40], so Stressfield stays MIT.
+* [A] FEMOS would run it as a separate program and exchange files with it. Under the FSF's reading that is normally
+  two separate programs, not one combined work [V40], so FEMOS stays MIT.
 * [A][R] Sending the user to the publisher's own download adds no source obligation for us. Putting the binaries in our
   installer, or hosting a copy, does: we would have to pass on the licence and provide or offer the corresponding source
   for that exact build.
@@ -55,7 +55,7 @@ Checked on **2026-12-23**. Pages were read; no installer, archive or solver bina
   download [V4]. I did not work out how, or whether an account is needed (the terms say "certain features" may need one
   [V5]). An installer should not depend on this.
 * The installer puts code_aster in `%LOCALAPPDATA%\code_aster` by default; the launcher is `bin\run_aster.bat` [V7a].
-  So a Windows user needs **neither WSL nor containers**: download the `.msi`, install it, point Stressfield at the folder.
+  So a Windows user needs **neither WSL nor containers**: download the `.msi`, install it, point FEMOS at the folder.
 * A merge request adding a native MSYS2 build to the main source tree was closed without merging on 2025-11-12, and it was
   sequential (no MPI) [V5a]. [A] The `.msi` therefore appears to be built outside EDF's main branch; how, and with what
   limits compared with Linux, is not documented in anything I read.
@@ -123,7 +123,7 @@ and a private repository, so **deleted or made private is undetermined**; press 
   [A] Whether that permission covers use with OpenCourant, or a third party pointing an installer at them, is a legal
   question I cannot answer. The fork is writing an open replacement reader [V21].
 * The Windows package also ships Intel runtime files under the Intel Simplified Software License [V22a].
-* [A] Running a user's installation as a separate program leaves Stressfield MIT [V40]. Redistributing the binaries would
+* [A] Running a user's installation as a separate program leaves FEMOS MIT [V40]. Redistributing the binaries would
   bring AGPL source obligations **and** the reader notice. AGPL's network clause matters only for a modified version
   offered over a network [R].
 
@@ -151,7 +151,7 @@ and a private repository, so **deleted or made private is undetermined**; press 
 
 * [A][R] Explicit dynamics for crash, impact, drop and bird strike, with element failure and large contact. Neither
   MYSTRAN nor CalculiX (as used here) does this in a practical way; it is the largest new capability of the three.
-* Effort: **large** [A]. Writing `.rad` or LS-DYNA keywords is routine; the hard part is what Stressfield does not yet
+* Effort: **large** [A]. Writing `.rad` or LS-DYNA keywords is routine; the hard part is what FEMOS does not yet
   model: contact interfaces, rate-dependent materials and failure, initial velocities, time-step control, and a results
   view for hundreds of time states with deleted elements.
 
@@ -167,7 +167,7 @@ and a private repository, so **deleted or made private is undetermined**; press 
 ### Licence
 
 * `libelmersolver` LGPL-2.0; physics modules mostly GPL-2.1, some LGPL; ElmerGUI and ElmerGrid GPL-2.1 [V32].
-* [A] Same position as above: separate program, Stressfield stays MIT [V40]. A download from CSC at install time adds no
+* [A] Same position as above: separate program, FEMOS stays MIT [V40]. A download from CSC at install time adds no
   source obligation for us [R]; bundling would (ship licences and provide the source of that tag).
 
 ### Windows
@@ -190,7 +190,7 @@ and a private repository, so **deleted or made private is undetermined**; press 
 ### Formats
 
 * Input: `case.sif` (text) plus a mesh folder with `mesh.header`, `mesh.nodes`, `mesh.elements`, `mesh.boundary` [S] (S4).
-  [A] Stressfield can write these itself; ElmerGrid is not required.
+  [A] FEMOS can write these itself; ElmerGrid is not required.
 * Output: VTU through `ResultOutputSolve` or `Post File = case.vtu`. **The default is binary**; set
   `Ascii Output = True` to get ASCII [V37]. No HDF5 needed.
 
@@ -213,7 +213,7 @@ that should stop it [A].
    no checksum, so "verifiable" means our own pin. If you require a publisher checksum, make it "bring your own" too.
    Priority is low: it adds the least to an aerospace structures tool.
 2. **Code_Aster: bring your own installation** [A]. A native Windows `.msi` exists, but there is no stable download URL or
-   checksum for an installer to use. Stressfield should find `%LOCALAPPDATA%\code_aster` (or a folder the user names) and
+   checksum for an installer to use. FEMOS should find `%LOCALAPPDATA%\code_aster` (or a folder the user names) and
    link to https://code-aster.org for the download. No WSL needed.
 3. **OpenRadioss: replace the name with OpenCourant and use bring your own installation** [A]. Accept an existing
    OpenRadioss install as well. Do not fetch at install time yet: the upstream is gone, the fork is new, and the

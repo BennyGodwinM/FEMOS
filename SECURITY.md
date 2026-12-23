@@ -1,6 +1,6 @@
 # Security
 
-Stressfield is pre-release software. There are no supported releases; fixes go to
+FEMOS is pre-release software. There are no supported releases; fixes go to
 the `main` branch. It has had no independent security review.
 
 ## Reporting a vulnerability
@@ -23,8 +23,8 @@ response time.
 and their include files, result files, CAD files, model and check files, layout
 files and scripts.
 
-**Assumed trusted:** you, your Windows account, the Stressfield program, the
-settings file (yours and the machine-wide `stressfield.defaults.json`), and any
+**Assumed trusted:** you, your Windows account, the FEMOS program, the
+settings file (yours and the machine-wide `femos.defaults.json`), and any
 solver or mesher you have chosen to run.
 
 ### Deck import
@@ -46,15 +46,16 @@ solver or mesher you have chosen to run.
 Readers return errors instead of panicking and are tested with truncated and
 corrupted input. That testing does not prove there is no input that crashes or
 stalls them. CAD files opened through Gmsh are parsed by Gmsh (and OpenCASCADE
-inside it), not by Stressfield, and are as safe as that program.
+inside it), not by FEMOS, and are as safe as that program.
 
 ### Running solvers and Gmsh
 
 Solvers and Gmsh are separate programs with their own behaviour, including any
-network use. Stressfield does not sandbox them; they run with your rights.
+network use. FEMOS does not sandbox them; they run with your rights.
 
 * They are looked for at the path set in Preferences, in folders named by
-  `--solvers` or `STRESSFIELD_SOLVERS`, and in `solvers` beside the program.
+  `--solvers` or `FEMOS_SOLVERS` (or its earlier name `STRESSFIELD_SOLVERS`), and
+  in `solvers` beside the program.
   Parent folders, the current folder and `PATH` are searched only if you switch
   that on (off by default).
 * A program not seen before (path, size and modification time) is run only after
@@ -62,7 +63,7 @@ network use. Stressfield does not sandbox them; they run with your rights.
   those in a folder named by `--solvers` or the environment variable.
 * The program is checked again just before it starts.
 * Extra deck lines you add are passed to the solver unchanged.
-* Cancelling a job or closing Stressfield ends the program's process tree.
+* Cancelling a job or closing FEMOS ends the program's process tree.
 
 ### Scripts
 
@@ -84,8 +85,8 @@ independently.
 
 ### Data written
 
-Settings in `%APPDATA%\Stressfield`; logs, recovery copies and crash reports in
-`%LOCALAPPDATA%\Stressfield`. Crash reports never contain model contents, but do
+Settings in `%APPDATA%\FEMOS`; logs, recovery copies and crash reports in
+`%LOCALAPPDATA%\FEMOS`. Crash reports never contain model contents, but do
 contain the path of the open file and recent log lines. Help > Collect
 Diagnostics makes a zip that you send yourself; look inside it first.
 
@@ -99,7 +100,7 @@ Diagnostics makes a zip that you send yourself; look inside it first.
   and the program name). Nothing is downloaded or installed; a newer version is
   announced with a link. The settings key `update.url` can point it elsewhere
   (`https` only), so a settings file controls where it goes.
-* Otherwise Stressfield's own code opens no network connections. There is no
+* Otherwise FEMOS's own code opens no network connections. There is no
   telemetry.
 * The About box has a link to the repository; clicking it opens your web browser.
 * A network path that you open, or that you allow a deck or script to use,

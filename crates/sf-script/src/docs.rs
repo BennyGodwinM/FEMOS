@@ -10,7 +10,7 @@ const OBJECTS: [(&str, &str, &str); 27] = [
     ("file", "file", "Text files, inside the sandbox."),
     ("log", "log", "Messages. `print(x)` writes plain output."),
     ("strength", "strength", "Hand-calculation functions. Nothing is factored and no allowable is assumed."),
-    ("app", "app", "The running application. These need Stressfield; `capture` also needs its window."),
+    ("app", "app", "The running application. These need FEMOS; `capture` also needs its window."),
     ("mesh", "mesh", "The mesh tools. `options` is a map with the keys named; keys left out take the value from the meshing settings, unknown keys are refused."),
     ("geometry", "geometry", "Points, curves, surfaces and solids, their sizing and meshing, and loads and constraints on them."),
     ("cad", "cad", "STEP, IGES and BREP files through Gmsh. Gmsh starts only if the user has named or allowed it."),
@@ -43,7 +43,7 @@ menus with its functions, or the reason it has none.
 pub fn markdown() -> String {
     let docs = documented();
     let mut out = format!(
-        "<!-- Generated from crates/sf-script. Do not edit: run `cargo test -p sf-script` with SF_SCRIPT_BLESS=1. -->\n\n# Stressfield scripting API {}\n\nOverview, sandbox and command line: [SCRIPTING.md](SCRIPTING.md). Examples: `examples/scripts/`.\n",
+        "<!-- Generated from crates/sf-script. Do not edit: run `cargo test -p sf-script` with SF_SCRIPT_BLESS=1. -->\n\n# FEMOS scripting API {}\n\nOverview, sandbox and command line: [SCRIPTING.md](SCRIPTING.md). Examples: `examples/scripts/`.\n",
         api_version_text()
     );
     for (object, title, about) in OBJECTS {

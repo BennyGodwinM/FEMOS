@@ -1,6 +1,6 @@
 [package]
 name = "sf-mesh"
-description = "Stressfield mesh operations: create, copy, sweep, merge, refine, renumber, check"
+description = "FEMOS mesh operations: create, copy, sweep, merge, refine, renumber, check"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

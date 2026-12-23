@@ -1,6 +1,7 @@
 //! Where a solver is and how it is started.
 
 use std::collections::BTreeMap;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -8,7 +9,41 @@ use serde::{Deserialize, Serialize};
 use crate::SolverDef;
 
 /// Environment variable naming a `solvers` folder to look in.
-pub const SOLVERS_ENV: &str = "STRESSFIELD_SOLVERS";
+pub const SOLVERS_ENV: &str = "FEMOS_SOLVERS";
+/// Its name before the product was renamed; used when the new one is not set.
+pub const OLD_SOLVERS_ENV: &str = "STRESSFIELD_SOLVERS";
+
+/// The folder to use given both variables (the new one wins) and what to tell
+/// the user when the old one is set.
+pub fn choose_solvers_env(
+    new: Option<OsString>,
+    old: Option<OsString>,
+) -> (Option<PathBuf>, Option<String>) {
+    let set = |v: Option<OsString>| v.filter(|v| !v.is_empty()).map(PathBuf::from);
+    match (set(new), set(old)) {
+        (Some(new), Some(_)) => (
+            Some(new),
+            Some(format!(
+                "{SOLVERS_ENV} and {OLD_SOLVERS_ENV} are both set: {SOLVERS_ENV} is used."
+            )),
+        ),
+        (None, Some(old)) => (
+            Some(old),
+            Some(format!(
+                "Solvers folder taken from {OLD_SOLVERS_ENV}, which is still honoured; its new name is {SOLVERS_ENV}."
+            )),
+        ),
+        (new, None) => (new, None),
+    }
+}
+
+/// [`choose_solvers_env`] for this process.
+pub fn solvers_env() -> (Option<PathBuf>, Option<String>) {
+    choose_solvers_env(
+        std::env::var_os(SOLVERS_ENV),
+        std::env::var_os(OLD_SOLVERS_ENV),
+    )
+}
 
 /// The user's settings for one solver. The default finds a bundled executable.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -22,7 +57,7 @@ pub struct SolverConfig {
     pub executable_names: Vec<String>,
     /// Folders looked in first (the folder itself and its `<key>` subfolder).
     pub search_dirs: Vec<PathBuf>,
-    /// Also look in `STRESSFIELD_SOLVERS` and in the `solvers` folder beside
+    /// Also look in `FEMOS_SOLVERS` and in the `solvers` folder beside
     /// the running executable.
     pub search_standard: bool,
     /// Also look in `solvers` folders in every parent of the running
@@ -71,9 +106,7 @@ fn program_dir() -> Option<PathBuf> {
 
 fn standard_dirs() -> Vec<PathBuf> {
     let mut out = Vec::new();
-    if let Some(dir) = std::env::var_os(SOLVERS_ENV).filter(|v| !v.is_empty()) {
-        out.push(PathBuf::from(dir));
-    }
+    out.extend(solvers_env().0);
     out.extend(program_dir().map(|d| d.join("solvers")));
     out
 }

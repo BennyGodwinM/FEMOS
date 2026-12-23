@@ -1,5 +1,5 @@
 //! Tests of the analysis queue and of real solver runs through it. They need
-//! the solver executables (`STRESSFIELD_SOLVERS`, else the repository's
+//! the solver executables (`FEMOS_SOLVERS`, else the repository's
 //! `solvers` folder) and are skipped with a message without them.
 
 use super::*;
@@ -18,8 +18,9 @@ fn repository() -> PathBuf {
 }
 
 fn solvers() -> PathBuf {
-    std::env::var_os(sf_solve::SOLVERS_ENV)
-        .map_or_else(|| repository().join("solvers"), PathBuf::from)
+    sf_solve::solvers_env()
+        .0
+        .unwrap_or_else(|| repository().join("solvers"))
 }
 
 /// Whether these solvers are installed; says which is not.
@@ -464,14 +465,14 @@ fn by_default_parent_folders_and_path_are_not_searched() {
     let here = std::env::current_dir().unwrap_or_default();
     let program = std::env::current_exe().unwrap_or_default();
     for dir in &config.search_dirs {
-        let named = std::env::var_os(sf_solve::SOLVERS_ENV).is_some_and(|v| Path::new(&v) == dir);
+        let named = sf_solve::solvers_env().0.is_some_and(|v| v == *dir);
         assert!(
             named || *dir == program.parent().unwrap_or(&here).join("solvers"),
             "{dir:?}"
         );
     }
     // The repository's solvers lie above this test's program and are not found.
-    if std::env::var_os(sf_solve::SOLVERS_ENV).is_none() {
+    if sf_solve::solvers_env().0.is_none() {
         let def = Registry::builtin()
             .get("calculix")
             .map(|s| s.def())
@@ -609,9 +610,8 @@ fn old_job_folders_go_and_nothing_else() {
     let job = |name: &str, order: &str| {
         let d = dir.path(name);
         std::fs::create_dir_all(&d).unwrap_or_else(|e| panic!("{e}"));
-        let text = format!(
-            "{{\"stressfield_job\":1,\"status\":\"succeeded\",\"started_order\":\"{order}\"}}"
-        );
+        let text =
+            format!("{{\"femos_job\":1,\"status\":\"succeeded\",\"started_order\":\"{order}\"}}");
         std::fs::write(d.join(run::RECORD), text).unwrap_or_else(|e| panic!("{e}"));
         d
     };
@@ -622,6 +622,20 @@ fn old_job_folders_go_and_nothing_else() {
     assert!(run::retain(&dir.0, 0, &current).is_empty());
     assert_eq!(run::retain(&dir.0, 2, &current).len(), 1);
     assert_eq!(dir.names(), ["mid", "mine", "new"]);
+}
+
+#[test]
+fn job_folders_made_under_the_old_name_are_still_removed() {
+    let dir = TestDir::new("solve-retain-old");
+    for (name, mark, order) in [("old", "stressfield_job", "1"), ("new", "femos_job", "2")] {
+        let d = dir.path(name);
+        std::fs::create_dir_all(&d).unwrap_or_else(|e| panic!("{e}"));
+        let text =
+            format!("{{\"{mark}\":1,\"status\":\"succeeded\",\"started_order\":\"{order}\"}}");
+        std::fs::write(d.join(run::RECORD), text).unwrap_or_else(|e| panic!("{e}"));
+    }
+    assert_eq!(run::retain(&dir.0, 1, &dir.path("new")).len(), 1);
+    assert_eq!(dir.names(), ["new"]);
 }
 
 #[test]

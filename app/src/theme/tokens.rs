@@ -115,12 +115,12 @@ fn brand_scale() -> Scale {
 }
 
 macro_rules! choices {
-    ($(#[$doc:meta])* $name:ident { $($variant:ident = $label:literal => $scale:expr,)* }) => {
+    ($(#[$doc:meta])* $name:ident { $($(#[$attr:meta])* $variant:ident = $label:literal => $scale:expr,)* }) => {
         $(#[$doc])*
         #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
         pub enum $name {
             #[default]
-            $($variant,)*
+            $($(#[$attr])* $variant,)*
         }
 
         impl $name {
@@ -138,7 +138,9 @@ macro_rules! choices {
 choices! {
     /// The accent: the owner's blue, then Nuxt UI's palette choices.
     Primary {
-        Stressfield = "Stressfield blue" => brand_scale(),
+        // The name in settings written before the product was renamed.
+        #[serde(alias = "Stressfield")]
+        Femos = "FEMOS blue" => brand_scale(),
         Green = "Green" => tw::GREEN,
         Blue = "Blue" => tw::BLUE,
         Violet = "Violet" => tw::VIOLET,

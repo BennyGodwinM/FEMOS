@@ -158,7 +158,7 @@ pub fn html(
     let _ = write!(
         o,
         "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Strength report - {t}</title><style>{STYLE}</style></head><body>\
-<h1>Strength report: {t}</h1><p>Made by Stressfield {ver}. Model file: {src}. Units are those of the model; nothing is converted.</p>",
+<h1>Strength report: {t}</h1><p>Made by FEMOS {ver}. Model file: {src}. Units are those of the model; nothing is converted.</p>",
         t = escape(title),
         ver = env!("CARGO_PKG_VERSION"),
         src = escape(source),

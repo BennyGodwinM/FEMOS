@@ -3,7 +3,7 @@
 
 use crate::settings::Settings;
 use sf_model::{Analysis, Model};
-use sf_solve::{DeckText, Issue, JobSettings, Registry, SolverConfig, SolverDef, SOLVERS_ENV};
+use sf_solve::{DeckText, Issue, JobSettings, Registry, SolverConfig, SolverDef};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
@@ -35,8 +35,8 @@ impl How {
         match self {
             How::Configured => "path set in Preferences",
             How::CommandLine => "--solvers folder",
-            How::Environment => "STRESSFIELD_SOLVERS folder",
-            How::BesideProgram => "solvers folder beside Stressfield",
+            How::Environment => "FEMOS_SOLVERS folder",
+            How::BesideProgram => "solvers folder beside FEMOS",
             How::Elsewhere => "parent folder or PATH search",
         }
     }
@@ -74,9 +74,7 @@ pub fn split_arguments(text: &str) -> Vec<String> {
 }
 
 fn environment_folder() -> Option<PathBuf> {
-    std::env::var_os(SOLVERS_ENV)
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
+    sf_solve::solvers_env().0
 }
 
 fn beside_program() -> Option<PathBuf> {
@@ -136,7 +134,7 @@ pub fn locate(
         if config.executable.is_some() {
             e
         } else {
-            let mut places = String::from("the solvers folder beside Stressfield");
+            let mut places = String::from("the solvers folder beside FEMOS");
             if !command_line.is_empty() || environment_folder().is_some() {
                 places.push_str(", the named solver folders");
             }

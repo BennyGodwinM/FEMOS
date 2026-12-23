@@ -16,11 +16,11 @@ pub struct SafetySettings {
     /// Write recovery copies on a timer.
     pub autosave: bool,
     pub autosave_seconds: u32,
-    /// Empty means `%LOCALAPPDATA%\Stressfield\recovery`.
+    /// Empty means `%LOCALAPPDATA%\FEMOS\recovery`.
     pub recovery_dir: String,
-    /// Empty means `%LOCALAPPDATA%\Stressfield\crashes`.
+    /// Empty means `%LOCALAPPDATA%\FEMOS\crashes`.
     pub crash_dir: String,
-    /// Empty means `%LOCALAPPDATA%\Stressfield\logs`.
+    /// Empty means `%LOCALAPPDATA%\FEMOS\logs`.
     pub log_dir: String,
     /// Previous versions of a model kept when saving; 0 keeps none.
     pub backups: u32,
@@ -77,7 +77,7 @@ impl SafetySettings {
 }
 
 thread_local! {
-    /// What stands in for `%LOCALAPPDATA%\Stressfield` in this run. Per thread:
+    /// What stands in for `%LOCALAPPDATA%\FEMOS` in this run. Per thread:
     /// everything that asks runs on the window's thread, and tests stay apart.
     static DATA_FOLDER: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
 }
@@ -93,7 +93,7 @@ pub fn data_folder() -> Option<PathBuf> {
     DATA_FOLDER.with(|d| d.borrow().clone())
 }
 
-/// The data folder of this run, else `%LOCALAPPDATA%\Stressfield` if the
+/// The data folder of this run, else `%LOCALAPPDATA%\FEMOS` if the
 /// variable is set.
 pub fn local_folder() -> Option<PathBuf> {
     if let Some(dir) = data_folder() {
@@ -101,7 +101,7 @@ pub fn local_folder() -> Option<PathBuf> {
     }
     std::env::var_os("LOCALAPPDATA")
         .filter(|v| !v.is_empty())
-        .map(|d| PathBuf::from(d).join("Stressfield"))
+        .map(|d| PathBuf::from(d).join("FEMOS"))
 }
 
 /// `path` with `suffix` added to the file name.
@@ -239,10 +239,8 @@ pub mod test_dir {
             // Two tests of one name may run side by side.
             static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
             let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            let p = std::env::temp_dir().join(format!(
-                "stressfield-test-{name}-{}-{n}",
-                std::process::id()
-            ));
+            let p =
+                std::env::temp_dir().join(format!("femos-test-{name}-{}-{n}", std::process::id()));
             let _ = std::fs::remove_dir_all(&p);
             std::fs::create_dir_all(&p).unwrap_or_else(|e| panic!("{e}"));
             TestDir(p)

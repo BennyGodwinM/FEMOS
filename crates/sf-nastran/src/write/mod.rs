@@ -96,19 +96,19 @@ impl Writer<'_> {
         let model = self.model;
         let method = self.free_method_id();
         if !model.units.is_empty() {
-            self.comment(&format!("Stressfield Units : {}", model.units));
+            self.comment(&format!("FEMOS Units : {}", model.units));
         }
         match analysis {
             Some(a) => {
                 if a.title != model.title {
-                    self.comment(&format!("Stressfield Analysis : {}", a.title));
+                    self.comment(&format!("FEMOS Analysis : {}", a.title));
                 }
                 self.executive(a)?;
                 self.case_control(a, method)?;
             }
             None => {
                 if !model.title.is_empty() {
-                    self.comment(&format!("Stressfield Title : {}", model.title));
+                    self.comment(&format!("FEMOS Title : {}", model.title));
                 }
             }
         }
@@ -397,7 +397,7 @@ impl Writer<'_> {
         }
         let model = self.model;
         for (id, group) in &model.groups {
-            self.comment(&format!("Stressfield Group {id} : {}", group.title));
+            self.comment(&format!("FEMOS Group {id} : {}", group.title));
             for (kind, ids) in [
                 ("GroupNodes", &group.nodes),
                 ("GroupElements", &group.elements),
@@ -417,7 +417,7 @@ impl Writer<'_> {
                         ids[i].to_string()
                     };
                     if !text.is_empty() && text.len() + piece.len() > 48 {
-                        self.comment(&format!("Stressfield {kind} {id} : {text}"));
+                        self.comment(&format!("FEMOS {kind} {id} : {text}"));
                         text.clear();
                     }
                     if !text.is_empty() {
@@ -427,7 +427,7 @@ impl Writer<'_> {
                     i = j + 1;
                 }
                 if !text.is_empty() {
-                    self.comment(&format!("Stressfield {kind} {id} : {text}"));
+                    self.comment(&format!("FEMOS {kind} {id} : {text}"));
                 }
             }
         }

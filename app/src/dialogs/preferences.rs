@@ -219,7 +219,7 @@ fn general(ui: &mut egui::Ui, d: &mut Settings) {
             ui.label("Recent files kept");
             ui.add(egui::DragValue::new(&mut d.recent_count).range(0..=30));
             ui.end_row();
-            ui.label("When Stressfield starts");
+            ui.label("When FEMOS starts");
             ui.vertical(|ui| {
                 for s in Startup::ALL {
                     crate::theme::radio_value(ui, &mut d.startup, s, s.label());
@@ -423,6 +423,8 @@ fn solvers(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, forget: &mut V
     crate::gmsh::prefs::solver_block(ui, d, s, forget);
     ui.separator();
     ui.strong("Running analyses");
+    // What the solver list is judged by, apart from what is being edited.
+    let draft = d.clone();
     let a = &mut d.analysis;
     egui::Grid::new("analysis-settings")
         .num_columns(2)
@@ -472,9 +474,7 @@ fn solvers(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, forget: &mut V
             egui::ComboBox::from_id_salt("default-solver")
                 .selected_text(a.default_solver.clone())
                 .show_ui(ui, |ui| {
-                    for def in s.solve.registry.iter() {
-                        ui.selectable_value(&mut a.default_solver, def.key.to_string(), def.name);
-                    }
+                    crate::solve::optional::choices(ui, &draft, s, &mut a.default_solver);
                 });
             ui.end_row();
             ui.label("Solver log lines shown");
@@ -568,7 +568,7 @@ fn solvers(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, forget: &mut V
             );
             ui.end_row();
         });
-    ui.weak("Off: only the paths above and the solvers folder beside Stressfield. On: a program planted in another folder could be found.");
+    ui.weak("Off: only the paths above and the solvers folder beside FEMOS. On: a program planted in another folder could be found.");
     ui.add_space(space::XS);
     if ui.button("Restore defaults").clicked() {
         let company = Settings::company();

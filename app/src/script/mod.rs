@@ -30,7 +30,7 @@ pub const EXTENSION: &str = "rhai";
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ScriptSettings {
-    /// Folder of the user's scripts; empty means `%APPDATA%\Stressfield\scripts`.
+    /// Folder of the user's scripts; empty means `%APPDATA%\FEMOS\scripts`.
     pub scripts_folder: String,
     /// Further folders scripts may read and write.
     pub folders: Vec<String>,
@@ -85,7 +85,7 @@ impl ScriptSettings {
         if !self.scripts_folder.trim().is_empty() {
             return Some(PathBuf::from(self.scripts_folder.trim()));
         }
-        std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join("Stressfield").join("scripts"))
+        std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join("FEMOS").join("scripts"))
     }
 }
 
@@ -118,7 +118,7 @@ impl Action {
 /// The text of a new script.
 pub fn template() -> String {
     format!(
-        "// stressfield-api: {}\n\nprint(`The model has ${{model.count(\"node\")}} nodes.`);\n",
+        "// femos-api: {}\n\nprint(`The model has ${{model.count(\"node\")}} nodes.`);\n",
         sf_script::api_version_text()
     )
 }
@@ -216,7 +216,7 @@ pub fn grants(s: &AppState, script: Option<&Path>) -> sf_script::Grants {
     protected.extend(
         std::env::current_exe()
             .ok()
-            .map(|p| p.with_file_name(crate::settings::DEFAULTS_FILE)),
+            .map(|p| crate::settings::defaults_file_beside(&p)),
     );
     sf_script::Grants {
         base: model.or(own).or(scripts),

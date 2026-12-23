@@ -248,7 +248,7 @@ impl App {
 
     fn window_events(&mut self, ctx: &egui::Context) {
         let mark = if self.state.needs_saving() { " *" } else { "" };
-        let title = format!("{}{mark} - Stressfield", self.state.doc.file_name());
+        let title = format!("{}{mark} - FEMOS", self.state.doc.file_name());
         if title != self.title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.title = title;
@@ -348,7 +348,7 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        self.state.log.info("Stressfield closed.");
+        self.state.log.info("FEMOS closed.");
         // Anything but a close the user was asked about keeps the recovery copy.
         // No solver outlives the window.
         crate::solve::shutdown(&mut self.state);

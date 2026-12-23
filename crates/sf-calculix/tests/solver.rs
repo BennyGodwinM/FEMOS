@@ -9,12 +9,14 @@ use sf_model::*;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-/// `ccx` under `STRESSFIELD_SOLVERS` or the workspace `solvers` folder.
+/// `ccx` under `FEMOS_SOLVERS` or the workspace `solvers` folder.
 fn ccx() -> Option<PathBuf> {
-    let dir = std::env::var_os("STRESSFIELD_SOLVERS").map_or_else(
-        || Path::new(env!("CARGO_MANIFEST_DIR")).join("../../solvers"),
-        PathBuf::from,
-    );
+    let dir = std::env::var_os("FEMOS_SOLVERS")
+        .or_else(|| std::env::var_os("STRESSFIELD_SOLVERS"))
+        .map_or_else(
+            || Path::new(env!("CARGO_MANIFEST_DIR")).join("../../solvers"),
+            PathBuf::from,
+        );
     let p = dir.join("calculix/ccx_i4_static.exe");
     if p.exists() {
         return Some(p);

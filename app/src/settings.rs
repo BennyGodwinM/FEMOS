@@ -166,7 +166,20 @@ impl Pane {
 pub use crate::dock::arrange::Layout;
 
 /// The machine-wide defaults file, looked for beside the program.
-pub const DEFAULTS_FILE: &str = "stressfield.defaults.json";
+pub const DEFAULTS_FILE: &str = "femos.defaults.json";
+/// Its name before the product was renamed; read when the new one is absent.
+pub const OLD_DEFAULTS_FILE: &str = "stressfield.defaults.json";
+
+/// The company defaults file beside `program`.
+pub fn defaults_file_beside(program: &Path) -> PathBuf {
+    let new = program.with_file_name(DEFAULTS_FILE);
+    let old = program.with_file_name(OLD_DEFAULTS_FILE);
+    if !new.exists() && old.exists() {
+        old
+    } else {
+        new
+    }
+}
 
 static COMPANY: std::sync::OnceLock<Settings> = std::sync::OnceLock::new();
 
@@ -340,10 +353,9 @@ impl Default for Settings {
 }
 
 impl Settings {
-    /// `%APPDATA%\Stressfield\settings.json`, if the variable is set.
+    /// `%APPDATA%\FEMOS\settings.json`, if the variable is set.
     pub fn default_path() -> Option<PathBuf> {
-        std::env::var_os("APPDATA")
-            .map(|d| PathBuf::from(d).join("Stressfield").join("settings.json"))
+        std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join("FEMOS").join("settings.json"))
     }
 
     /// The built-in defaults with the company's file laid over them, as read at
@@ -469,8 +481,7 @@ mod tests {
 
     #[test]
     fn settings_round_trip_through_a_file() {
-        let path =
-            std::env::temp_dir().join(format!("stressfield-settings-{}.json", std::process::id()));
+        let path = std::env::temp_dir().join(format!("femos-settings-{}.json", std::process::id()));
         let mut s = Settings {
             theme: ThemeChoice::Light,
             font_size: 14.0,
@@ -489,8 +500,7 @@ mod tests {
 
     #[test]
     fn a_damaged_file_is_kept_and_reported() {
-        let path =
-            std::env::temp_dir().join(format!("stressfield-bad-{}.json", std::process::id()));
+        let path = std::env::temp_dir().join(format!("femos-bad-{}.json", std::process::id()));
         std::fs::write(&path, "{ not json").ok();
         let (s, warning) = Settings::load(&path);
         assert_eq!(s, Settings::default());
@@ -541,6 +551,32 @@ mod tests {
 
         write(&path, "\u{feff}{\"new_in_a_later_version\":true}");
         assert_eq!(Settings::load(&path), (Settings::default(), None));
+    }
+
+    #[test]
+    fn names_from_before_the_product_was_renamed_are_still_read() {
+        let d = crate::safeio::test_dir::TestDir::new("settings-old-names");
+        let program = d.path("femos.exe");
+        let write = |p: &Path, t: &str| std::fs::write(p, t).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(defaults_file_beside(&program), d.path(DEFAULTS_FILE));
+        write(&d.path(OLD_DEFAULTS_FILE), r#"{"undo_levels":7}"#);
+        assert_eq!(defaults_file_beside(&program), d.path(OLD_DEFAULTS_FILE));
+        write(&d.path(DEFAULTS_FILE), "{}");
+        assert_eq!(defaults_file_beside(&program), d.path(DEFAULTS_FILE));
+
+        // The owner's accent as older settings files name it.
+        let user = d.path("settings.json");
+        write(
+            &user,
+            r#"{"appearance":{"primary":"Stressfield"},"undo_levels":9}"#,
+        );
+        let (s, warning) = Settings::load(&user);
+        assert_eq!(warning, None);
+        assert_eq!(
+            (s.appearance.primary, s.undo_levels),
+            (crate::theme::tokens::Primary::Femos, 9)
+        );
+        assert!(Settings::default_path().is_none_or(|p| p.ends_with("FEMOS/settings.json")));
     }
 
     #[test]

@@ -14,7 +14,7 @@ use crate::{
 
 /// Why Elmer cannot run when no executable is set or found.
 pub const ELMER_NOT_INSTALLED: &str =
-    "not installed: get the Elmer 26.1 Windows build (fetched by the Stressfield installer once \
+    "not installed: get the Elmer 26.1 Windows build (fetched by the FEMOS installer once \
      its hash is recorded, or from https://www.elmerfem.org/) and set ElmerSolver.exe in \
      Preferences > Solvers";
 

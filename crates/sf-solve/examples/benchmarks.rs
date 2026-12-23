@@ -1,6 +1,6 @@
 //! Runs the benchmark cases on both solvers and writes `docs/BENCHMARKS.md`:
 //! `cargo run -p sf-solve --example benchmarks [-- <output file>]`.
-//! `STRESSFIELD_SOLVERS` names another `solvers` folder.
+//! `FEMOS_SOLVERS` names another `solvers` folder.
 
 #[path = "../tests/common/mod.rs"]
 mod common;

@@ -1,4 +1,4 @@
-// stressfield-api: 1.1
+// femos-api: 1.1
 // Parametric study: a plate with a central hole in tension. Each diameter is
 // built, meshed with Gmsh, solved and compared with the closed-form
 // stress-concentration factor of a finite-width plate (Peterson/Heywood,

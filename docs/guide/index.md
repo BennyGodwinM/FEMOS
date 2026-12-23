@@ -3,9 +3,9 @@ title: Home
 nav_order: 1
 ---
 
-# Stressfield user guide
+# FEMOS user guide
 
-Stressfield is a finite element **pre- and post-processor** for Windows, written
+**F**inite **E**lement **M**odelling for **O**pen **S**olvers. FEMOS is a finite element **pre- and post-processor** for Windows, written
 in Rust, in the FEMAP style of working: a model tree, a graphics window, property
 editors, a meshing toolbox. It drives open-source **solvers** (MYSTRAN and
 CalculiX) and an open-source mesher (Gmsh), and has a toolbox of hand-calculation
@@ -24,7 +24,7 @@ describes the program as it is, including what it cannot do.
 | [Theory manual](theory/index.md) | Elements, results, strength methods, sources |
 | [Verification](verification/index.md) | Benchmarks, known limitations, known solver defects |
 | [Scripting](scripting/index.md) | The script pane, the command line, the API |
-| [Licences](licences.md) | Stressfield and third-party software |
+| [Licences](licences.md) | FEMOS and third-party software |
 
 ## Read this before using a result
 
@@ -37,5 +37,5 @@ describes the program as it is, including what it cannot do.
 * Many strength formulas have **not been compared with the printed source**.
   Each theory page says which; see [Sources](theory/sources.md).
 
-FEMAP, Nastran and Abaqus are trademarks of their owners. Stressfield is not
+FEMAP, Nastran and Abaqus are trademarks of their owners. FEMOS is not
 affiliated with them; the names are used only to describe compatibility and style.

@@ -59,5 +59,5 @@ converge, refine the hole (more divisions) until the peak stops changing; the
 To reproduce this exact model and picture:
 
 ```
-stressfield --solvers solvers --show geom:solved-hole --shot hole.png
+femos --solvers solvers --show geom:solved-hole --shot hole.png
 ```

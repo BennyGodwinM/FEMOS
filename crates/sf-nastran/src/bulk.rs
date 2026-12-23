@@ -2035,7 +2035,7 @@ impl Comments {
             let Some((source, rest)) = words.split_first() else {
                 continue;
             };
-            if source != "femap" && source != "stressfield" {
+            if !matches!(source.as_str(), "femap" | "femos" | "stressfield") {
                 continue;
             }
             let id = rest.last().and_then(|w| w.parse::<Id>().ok());

@@ -8,7 +8,7 @@ use sf_mesh::place::{self, Onto};
 use sf_mesh::{create, measure, IdRules};
 use sf_model::assembly::ConnectionKind;
 use sf_model::*;
-use sf_solve::{find_executable, Job, JobSettings, Registry, SolverConfig, SOLVERS_ENV};
+use sf_solve::{find_executable, Job, JobSettings, Registry, SolverConfig};
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 
@@ -204,7 +204,7 @@ fn deleting_a_connection_restores_the_parts() {
 }
 
 fn config(key: &str) -> Option<SolverConfig> {
-    let dir = std::env::var_os(SOLVERS_ENV).map_or_else(
+    let dir = sf_solve::solvers_env().0.map_or_else(
         || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../solvers"),
         PathBuf::from,
     );

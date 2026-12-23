@@ -1,4 +1,4 @@
-// stressfield-api: 1.0
+// femos-api: 1.0
 // Buckling of a simply supported aluminium skin panel in compression, over
 // thickness and stiffener pitch, written as CSV.
 // Arguments (optional): length, applied, out

@@ -1,6 +1,6 @@
 [package]
 name = "sf-automesh"
-description = "Stressfield automatic meshing of geometry into the finite element model"
+description = "FEMOS automatic meshing of geometry into the finite element model"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -118,7 +118,7 @@ fn mutated_files_never_panic() {
     }
     files.sort();
     assert!(!files.is_empty());
-    let cases = std::env::var("STRESSFIELD_STEP_MUTATIONS")
+    let cases = std::env::var("FEMOS_STEP_MUTATIONS")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(300);

@@ -8,7 +8,7 @@ nav_order: 2
 
 ## Where stresses come from
 
-Stressfield does not recover stresses itself. It displays what the solver wrote.
+FEMOS does not recover stresses itself. It displays what the solver wrote.
 
 * **MYSTRAN**: one value per element, at the element centre. Shells have a
   bottom (`Plate Bot`) and top (`Plate Top`) surface.

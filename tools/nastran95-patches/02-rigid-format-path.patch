@@ -41,7 +41,7 @@ Reason: The rigid format folder path may be 72 characters instead of 44, and NAS
        INCLUDE 'NASNAMES.COM'
        LOGICAL IEXIST
 -      KLEN = INDEX( RFDIR, ' ' )
-+CSTRESSFIELD: a folder name may contain spaces.
++CFEMOS: a folder name may contain spaces.
 +      KLEN = LEN_TRIM( RFDIR ) + 1
        IFILE = RFDIR(1:KLEN-1) // '/NASINFO'
        DSN = IFILE

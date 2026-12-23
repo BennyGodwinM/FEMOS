@@ -25,7 +25,7 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-/// A program the user has allowed Stressfield to run.
+/// A program the user has allowed FEMOS to run.
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Trusted {
@@ -46,7 +46,7 @@ pub struct AnalysisSettings {
     pub parallel_jobs: u32,
     /// A run is stopped after this long; 0 waits for ever.
     pub timeout_seconds: u32,
-    /// Also search parent folders of Stressfield and the current folder, and PATH.
+    /// Also search parent folders of FEMOS and the current folder, and PATH.
     pub search_elsewhere: bool,
     /// Keep the solver's working files after a good run.
     pub keep_solver_files: bool,

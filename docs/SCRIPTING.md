@@ -1,6 +1,6 @@
 # Scripting
 
-Stressfield runs scripts that do what the menus do: build geometry and meshes,
+FEMOS runs scripts that do what the menus do: build geometry and meshes,
 connect and load them, define analyses, run the solvers, read and calculate
 results, run the strength checks and write reports. The functions are listed in
 [scripting-api.md](scripting-api.md), which is generated from the code. This is
@@ -26,7 +26,7 @@ MPL-2.0) with an empty stand-in, `crates/sf-script/smartstring-shim`.
 ## A first script
 
 ```rhai
-// stressfield-api: 1.1
+// femos-api: 1.1
 let al = model.add_isotropic("Aluminium", 72000.0, 0.33, 2.8e-9);
 let skin = model.add_shell_property("Skin", al, 2.0);
 geometry.rectangle(#{width: 100.0, height: 50.0});
@@ -90,12 +90,12 @@ no other input.
 
 A script has no network access. The only programs it can cause to run are the
 solvers and Gmsh, under the same rules as the menus: a program the user has not
-named (by the settings, `--solvers` or `STRESSFIELD_SOLVERS`) must have been
+named (by the settings, `--solvers` or `FEMOS_SOLVERS`) must have been
 allowed before. A run without a window cannot ask, so an unallowed program is an
 error that names how to allow it, by path **and** contents:
 
 ```
-stressfield --run job.rhai --trust "C:\solvers\ccx.exe=<sha256 of that file>"
+femos --run job.rhai --trust "C:\solvers\ccx.exe=<sha256 of that file>"
 ```
 
 or the setting `analysis.approved`. A changed file no longer matches.
@@ -121,7 +121,7 @@ files.
 Limits, all settings: operations (default 500 million), script time (600 s), time
 spent waiting for solvers (`max_solver_seconds`, 3600 s, counted separately),
 lines of output kept (5000). A company can set them, and the folders, in
-`stressfield.defaults.json` beside the program. Solver jobs still running when a
+`femos.defaults.json` beside the program. Solver jobs still running when a
 script ends are cancelled.
 
 A script can change or delete anything in the open model and overwrite files in
@@ -132,9 +132,12 @@ the granted folders. Read a script from someone else before running it.
 The first line states the version of the script functions the file needs:
 
 ```rhai
-// stressfield-api: 1.1
+// femos-api: 1.1
 ```
 
+- The header written before the product was renamed, `// stressfield-api: x.y`,
+  is still accepted and means the same. The recorder writes `// femos-api:`.
+  Function and object names did not change.
 - A script that declares `1.x` runs in every later `1.y`. Scripts written for
   1.0 run unchanged in 1.1, which only adds.
 - A program that offers an older version than a script needs refuses to run it
@@ -168,7 +171,7 @@ dialog; preferences.
 ## Without a window
 
 ```
-stressfield [model file] --run <script.rhai> [--arg name=value]... [--json]
+femos [model file] --run <script.rhai> [--arg name=value]... [--json]
             [--allow <folder>]... [--solvers <dir>]... [--trust <program>=<sha256>]...
 ```
 

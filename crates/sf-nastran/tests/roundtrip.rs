@@ -115,7 +115,7 @@ fn nastran95_flavour() {
     let written = write_bdf_with_warnings(&model, model.analyses.get(&1), &opts).unwrap();
     let text = &written.text;
     for want in [
-        "ID STRESSFIELD,DECK\nAPP DISPLACEMENT\nDIAG 8\nSOL 1,0\nTIME 60\nCEND",
+        "ID FEMOS,DECK\nAPP DISPLACEMENT\nDIAG 8\nSOL 1,0\nTIME 60\nCEND",
         "PBAR ",
         "PLOAD2 ",
     ] {

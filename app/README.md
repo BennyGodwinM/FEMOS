@@ -1,4 +1,4 @@
-# Stressfield application (`app`, binary `stressfield`)
+# FEMOS application (`app`, binary `femos`)
 
 The window, panes, commands, document, settings, and file import and export.
 Analyses run through the `sf-solve` crate (see "Running analyses").
@@ -11,8 +11,8 @@ the workspace root:
 
 ```powershell
 powershell -File tools\make-importlibs.ps1
-cargo build -p stressfield
-cargo test -p stressfield
+cargo build -p femos
+cargo test -p femos
 ```
 
 The script reads the export tables of the DLLs in `System32` and builds
@@ -24,7 +24,7 @@ to run scripts, allow it for that one command as your policy permits.
 ## Command line
 
 ```
-stressfield [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo]
+femos [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo]
             [--theme dark|light] [--settings <file>] [--data <dir>]
             [--show <spec>[,<spec>...]] [--shot <file.png>]
             [--solvers <dir>]... [--analyze <id|all>]...
@@ -39,11 +39,11 @@ stressfield [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo]
 | `--results <file>` | MYSTRAN `.f06` or CalculiX `.frd` / `.dat` to load onto the model; may be repeated |
 | `--demo` | Open the built-in stiffened panel |
 | `--theme` | Theme for this run only |
-| `--settings <file>` | Use this settings file instead of `%APPDATA%\Stressfield\settings.json` |
+| `--settings <file>` | Use this settings file instead of `%APPDATA%\FEMOS\settings.json` |
 | `--show <specs>` | Put the window into a state (below) |
-| `--data <dir>` | Folder for job scratch, logs, recovery and crash files in place of `%LOCALAPPDATA%\Stressfield` |
+| `--data <dir>` | Folder for job scratch, logs, recovery and crash files in place of `%LOCALAPPDATA%\FEMOS` |
 | `--shot <png>` | Open without taking the keyboard, save a picture of the window contents, exit |
-| `--solvers <dir>` | Also look for solver executables in this folder (and its `mystran` / `calculix` subfolders); may be repeated. The environment variable `STRESSFIELD_SOLVERS` does the same |
+| `--solvers <dir>` | Also look for solver executables in this folder (and its `mystran` / `calculix` subfolders); may be repeated. The environment variable `FEMOS_SOLVERS` does the same (`STRESSFIELD_SOLVERS`, its earlier name, is still honoured) |
 | `--analyze <id|all>` | Run the analysis (may be repeated) before the picture is taken, or, without `--shot`, run without a window, print the messages and exit. Exit code non-zero if a job fails |
 | `--run <script>` | Run a script without a window, print its output and exit (0 success, 1 failed, 2 bad command line, 3 refused, 4 solver failure, 5 limit); with `--shot`, run it and then take the picture. See `docs/SCRIPTING.md` |
 | `--arg <name>=<value>`, `--allow <folder>` | For `--run`: a value the script reads from `args`; a further folder it may use |
@@ -125,7 +125,7 @@ window's client area (without the Windows title bar) in physical pixels.
 
 ## Testing the window with real input
 
-`cargo test -p stressfield testing::` drives the whole application without a
+`cargo test -p femos testing::` drives the whole application without a
 window or a GPU (`src/testing/`). `Harness` feeds egui raw pointer, key, text,
 wheel and accessibility events frame by frame and reads back the accessibility
 tree, hit-tested by the code Windows uses. File choosers are answered by the
@@ -140,7 +140,7 @@ Model > Analysis, File > Analyze or the toolbar. Sources: `solve/` (queue,
 executables, job record) and `panes/analysis_manager.rs`.
 
 * Solvers are looked for at the path set in Preferences > Solvers, then in
-  `--solvers` / `STRESSFIELD_SOLVERS` folders, then in `solvers` beside the
+  `--solvers` / `FEMOS_SOLVERS` folders, then in `solvers` beside the
   program. Parent folders and PATH only with "Also search parent folders and
   PATH". A development build does not see the repository's `solvers` folder
   without `--solvers solvers`.
@@ -149,7 +149,7 @@ executables, job record) and `panes/analysis_manager.rs`.
   those in a folder named by `--solvers` or the environment variable.
 * Job folders: `<model>.jobs/<analysis>-<time>`, or under the scratch folder.
   Each holds the deck, the solver's files and `job.json`.
-* Cancelling a job, or closing Stressfield, ends the solver's process tree.
+* Cancelling a job, or closing FEMOS, ends the solver's process tree.
   Closing the window or replacing the model with jobs running asks first
   ("Cancel jobs and close" / "Keep waiting"; Preferences > Solvers).
 * "Shell elements for CalculiX" (per analysis; the default for new ones is in
@@ -163,7 +163,7 @@ executables, job record) and `panes/analysis_manager.rs`.
   own solver) write the text a job would run.
 
 ```powershell
-stressfield wing.bdf --solvers solvers --analyze 1 --show "contour:1:T3 Translation,deform:auto" --shot out.png
+femos wing.bdf --solvers solvers --analyze 1 --show "contour:1:T3 Translation,deform:auto" --shot out.png
 ```
 
 ## Files
@@ -266,7 +266,7 @@ sandwich, notched laminate, S-N fatigue with rainflow, crack growth.
   `name.sfm.bak.results`; strength checks: `name.sfm.bak.checks`), then `.bak2`
   ... as set by the backup count.
 * **Autosave.** Unsaved work is copied to the recovery folder
-  (`%LOCALAPPDATA%\Stressfield\recovery`) after the set interval, when the
+  (`%LOCALAPPDATA%\FEMOS\recovery`) after the set interval, when the
   window loses the focus, and before a file is imported or results are read.
   The copy is written on its own thread. Saving, discarding or closing removes it.
 * **Recovery.** After a crash, power cut or forced end, the next start lists the
@@ -279,11 +279,11 @@ sandwich, notched laminate, S-N fatigue with rainflow, crack growth.
   interval old, or newer if the window lost the focus since).
 * **Crashes.** An internal error writes a report (versions, system, message,
   backtrace, last log lines, path of the open file, never model contents) to
-  `%LOCALAPPDATA%\Stressfield\crashes`, saves a recovery copy and names both in
+  `%LOCALAPPDATA%\FEMOS\crashes`, saves a recovery copy and names both in
   a message box. An error on a background task only stops that task and is shown
-  in Messages. Set `STRESSFIELD_NO_CRASH_DIALOG` to leave out the box in
+  in Messages. Set `FEMOS_NO_CRASH_DIALOG` to leave out the box in
   unattended runs.
-* **Log.** Messages are appended to `%LOCALAPPDATA%\Stressfield\logs\stressfield.log`
+* **Log.** Messages are appended to `%LOCALAPPDATA%\FEMOS\logs\femos.log`
   with date, level and session id, rotating by size. Lines that quote the model
   (List, kept deck lines) are left out. Help > Open Log Folder shows it; Help >
   Collect Diagnostics writes a zip of system information, settings (without
@@ -296,8 +296,8 @@ sandwich, notched laminate, S-N fatigue with rainflow, crack growth.
 ## Settings
 
 Settings are read in three layers: built-in defaults, then
-`stressfield.defaults.json` beside `stressfield.exe` (a company's defaults), then
-the user's file (`%APPDATA%\Stressfield\settings.json` or `--settings`). Each
+`femos.defaults.json` beside `femos.exe` (a company's defaults), then
+the user's file (`%APPDATA%\FEMOS\settings.json` or `--settings`). Each
 file holds only the entries it wants to set, in the same shape as the saved
 settings, for example:
 
@@ -314,7 +314,7 @@ that, or a file that is not JSON, is reported and the file is copied to
 
 `update` entries: `check` (off), `include_prereleases`, `url` (empty = the
 project's release list; `https` only). The check is the only network connection
-Stressfield makes itself. All keys are listed in the guide's Preferences page.
+FEMOS makes itself. All keys are listed in the guide's Preferences page.
 
 ## Windows, views and toolbars
 

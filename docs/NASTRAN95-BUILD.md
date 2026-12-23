@@ -15,12 +15,12 @@ Only NASA's source is used: no community fork and no third-party binary.
 ## Steps
 
 ```powershell
-cd <the Stressfield folder>
+cd <the FEMOS folder>
 powershell -ExecutionPolicy Bypass -File tools\build-nastran95.ps1 -Gfortran <folder>\bin\gfortran.exe -BuildDir <folder without spaces> -RunDemos
 ```
 
 The script installs and downloads nothing and changes `PATH` only in its own process. It checks the compiler and the
-archive's hash, unpacks into `-BuildDir` (default `%TEMP%\stressfield-n95-build`; no spaces allowed there, the
+archive's hash, unpacks into `-BuildDir` (default `%TEMP%\femos-n95-build`; no spaces allowed there, the
 compiler and the repository may have them), applies the patches, compiles `bd`, `mds` (without the utility `chkfil.f`)
 and `mis` (1,843 files, about 10 minutes), links and installs. Do not run it while NASTRAN-95 is running: the last
 step replaces the program.

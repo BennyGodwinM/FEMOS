@@ -1,4 +1,4 @@
-# Releasing Stressfield
+# Releasing FEMOS
 
 Nothing is released automatically. The **Release** workflow builds everything and,
 if asked, leaves a **draft** that only a person can publish.
@@ -7,9 +7,9 @@ if asked, leaves a **draft** that only a person can publish.
 
 | File | Contents |
 |---|---|
-| `Stressfield-<v>-setup.exe` | installer (Inno Setup) |
-| `Stressfield-<v>-win64.zip` | portable folder: program, solvers, Gmsh, examples, licences |
-| `Stressfield-<v>.cdx.json` | CycloneDX 1.5 bill of materials |
+| `FEMOS-<v>-setup.exe` | installer (Inno Setup) |
+| `FEMOS-<v>-win64.zip` | portable folder: program, solvers, Gmsh, examples, licences |
+| `FEMOS-<v>.cdx.json` | CycloneDX 1.5 bill of materials |
 | `build-info.json` | version, commit, date, compiler, target, features, program hash |
 | `THIRD-PARTY-NOTICES.txt` | licences and source offer |
 | source archives | CalculiX and Gmsh, only when a draft is made |
@@ -66,7 +66,8 @@ not replace files of a published release.
    users and some companies block the installer. Needed: an OV or EV code
    signing certificate (or a cloud signing service) and its time stamp address.
    `tools\package\sign.ps1` signs the program and installer when
-   `STRESSFIELD_SIGN_PFX`, `_PASSWORD` and `_TIMESTAMP` are set; the workflow does
+   `FEMOS_SIGN_PFX`, `_PASSWORD` and `_TIMESTAMP` are set (the earlier
+   `STRESSFIELD_` names still work); the workflow does
    not set them yet. Store a certificate only as an Actions secret, never in the
    repository. The uninstaller would additionally need Inno's `SignTool`.
 4. **Dependency licences**: the empty stand-in for `smartstring` (MPL-2.0), and
@@ -83,9 +84,9 @@ not replace files of a published release.
 ## Deployment in a company
 
 ```
-Stressfield-<v>-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS
-    /DIR="C:\Program Files\Stressfield" /COMPONENTS="core,mystran,calculix,gmsh"
-    /TASKS="assocsfm" /LOG="C:\Temp\stressfield-setup.log"
+FEMOS-<v>-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS
+    /DIR="C:\Program Files\FEMOS" /COMPONENTS="core,mystran,calculix,gmsh"
+    /TASKS="assocsfm" /LOG="C:\Temp\femos-setup.log"
 ```
 
 `/CURRENTUSER` (the default) needs no administrator. Optional parts, when there
@@ -93,10 +94,14 @@ are any, also need `/ACCEPTLICENCES="id,..."`; setup ends with code 100 if one
 could not be fetched or was not accepted. `unins000.exe /VERYSILENT` removes the
 program and keeps user data; add `/DELETEUSERDATA` to remove settings, logs and
 recovery files of the account running it. Defaults for all users go in
-`stressfield.defaults.json` beside the program (for example
+`femos.defaults.json` beside the program (for example
 `{"update":{"check":false}}`); copy it there after setup.
 
-Each user is asked once before Stressfield first runs a solver or Gmsh.
+Each user is asked once before FEMOS first runs a solver or Gmsh.
+
+The installer's `AppId` is `{8487ACD6-50B5-4137-BA5D-E8087AB9AD22}`. It was
+changed when the product was renamed from Stressfield, so setup treats FEMOS as
+a new program and leaves an installed Stressfield in place.
 
 ## Working locally
 

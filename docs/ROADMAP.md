@@ -1,10 +1,18 @@
-# Stressfield roadmap and working state
+# FEMOS roadmap and working state
+
+Formerly Stressfield.
 
 This file is the hand-over note between working sessions. Update it whenever
 a package lands.
 
 ## Decisions (from the owner, 2026-12-22)
 
+- 2026-12-23, product name: **FEMOS**, "Finite Element Modelling for Open
+  Solvers" (the owner: "Yep, FEMOS works"), in place of Stressfield. Chosen
+  knowing that two small unrelated finite element tools already use the name:
+  FeMOS on SourceForge (MOSFET simulation) and FEMOS 2D (University of
+  Ljubljana, an optical simulator). No trademark register was searched. The
+  repository and guide address are unchanged pending the owner's answer.
 - FEMAP-style layout (menu bar, icon toolbars, Model Info tree, Entity Editor,
   Meshing Toolbox, Messages, 3D graphics window), Rust + egui, OLED dark theme
   (true black, blue accent) with a light option.
@@ -283,7 +291,7 @@ strength checks, import/export, run solver, view and picture commands);
 (2) an embedded interpreter with no build tools needed on the user's PC
 (candidates: Rhai or Lua via a pure-Rust crate, or Python through an optional
 external interpreter; choose by licence, sandboxing and familiarity to
-engineers, and say why); (3) a headless mode `stressfield --run script` for
+engineers, and say why); (3) a headless mode `femos --run script` for
 batch use and CI, with exit codes; (4) a script editor/console pane, command
 recording, and user-defined toolbar buttons; (5) scripts are sandboxed: no
 file or network access outside what the user grants in settings; (6) the API

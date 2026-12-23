@@ -1,4 +1,4 @@
-//! Renders every Stressfield PNG and the Windows .ico from the SVG sources in `assets\`.
+//! Renders every FEMOS PNG and the Windows .ico from the SVG sources in `assets\`.
 //!
 //! `cargo run --release --manifest-path tools\logo\Cargo.toml [-- --preview <dir>]`
 //! `--preview` also writes nearest-neighbour enlargements of the icons for pixel checking.
@@ -219,7 +219,7 @@ fn main() -> Res<()> {
         render(&assets.join(format!("{name}.svg")), 128)?
             .save_png(assets.join(format!("{name}.png")))?;
     }
-    write_ico(&assets, &assets.join("stressfield.ico"))?;
+    write_ico(&assets, &assets.join("femos.ico"))?;
 
     let mut args = std::env::args().skip(1);
     if args.next().as_deref() == Some("--preview") {

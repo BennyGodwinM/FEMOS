@@ -1,7 +1,7 @@
 //! Native files: JSON with a format name and version.
 //!
-//! A model file is `{"format": "stressfield-model", "version": 1, "model": {...}}`
-//! and a results file is `{"format": "stressfield-results", "version": 1,
+//! A model file is `{"format": "femos-model", "version": 1, "model": {...}}`
+//! and a results file is `{"format": "femos-results", "version": 1,
 //! "results": {...}}`. JSON cannot hold infinities or NaN, so saving refuses
 //! non-finite numbers instead of writing a file that would not read back.
 
@@ -15,8 +15,11 @@ use std::fs;
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 
-const MODEL_FORMAT: &str = "stressfield-model";
-const RESULTS_FORMAT: &str = "stressfield-results";
+const MODEL_FORMAT: &str = "femos-model";
+const RESULTS_FORMAT: &str = "femos-results";
+/// The names written before the product was renamed; still read.
+const OLD_MODEL_FORMAT: &str = "stressfield-model";
+const OLD_RESULTS_FORMAT: &str = "stressfield-results";
 const VERSION: u64 = 1;
 
 /// Why a native file could not be written or read.
@@ -140,7 +143,7 @@ pub fn save(model: &Model, path: &std::path::Path) -> Result<(), IoError> {
 
 /// Reads a model written by [`save`], of this or an older version.
 pub fn load(path: &std::path::Path) -> Result<Model, IoError> {
-    read::<ModelBody>(path, MODEL_FORMAT).map(|b| b.model)
+    read::<ModelBody>(path, MODEL_FORMAT, OLD_MODEL_FORMAT).map(|b| b.model)
 }
 
 /// Writes `results` to `path`, in the same way as [`save`].
@@ -157,7 +160,7 @@ pub fn save_results(results: &Results, path: &Path) -> Result<(), IoError> {
 
 /// Reads results written by [`save_results`].
 pub fn load_results(path: &Path) -> Result<Results, IoError> {
-    read::<ResultsBody>(path, RESULTS_FORMAT).map(|b| b.results)
+    read::<ResultsBody>(path, RESULTS_FORMAT, OLD_RESULTS_FORMAT).map(|b| b.results)
 }
 
 fn write<T: Serialize>(value: &T, path: &Path) -> Result<(), IoError> {
@@ -191,7 +194,7 @@ fn write<T: Serialize>(value: &T, path: &Path) -> Result<(), IoError> {
     written
 }
 
-fn read<T: DeserializeOwned>(path: &Path, expected: &'static str) -> Result<T, IoError> {
+fn read<T: DeserializeOwned>(path: &Path, expected: &'static str, old: &str) -> Result<T, IoError> {
     let text = fs::read_to_string(path).map_err(|source| IoError::File {
         path: path.to_path_buf(),
         source,
@@ -202,7 +205,7 @@ fn read<T: DeserializeOwned>(path: &Path, expected: &'static str) -> Result<T, I
         source,
     };
     let header: Header = serde_json::from_str(text).map_err(json_error)?;
-    if header.format.as_deref() != Some(expected) {
+    if !matches!(header.format.as_deref(), Some(f) if f == expected || f == old) {
         return Err(IoError::Format {
             path: path.to_path_buf(),
             expected,
@@ -235,7 +238,7 @@ mod tests {
         save(&model, &path).unwrap();
         assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 1);
         let text = fs::read_to_string(&path).unwrap();
-        assert!(text.starts_with(r#"{"format":"stressfield-model","version":1,"model":{"#));
+        assert!(text.starts_with(r#"{"format":"femos-model","version":1,"model":{"#));
     }
 
     #[test]
@@ -285,20 +288,39 @@ mod tests {
             check(r#"{"model":{}}"#),
             Err(IoError::Format { found: None, .. })
         ));
-        let e = check(r#"{"format":"stressfield-model","version":2,"model":{}}"#).unwrap_err();
+        let e = check(r#"{"format":"femos-model","version":2,"model":{}}"#).unwrap_err();
         assert!(e.to_string().contains("newer"), "{e}");
         assert!(matches!(
-            check(r#"{"format":"stressfield-model","model":{}}"#),
+            check(r#"{"format":"femos-model","model":{}}"#),
             Err(IoError::Version { .. })
         ));
         assert!(matches!(
-            check(r#"{"format":"stressfield-model","version":1}"#),
+            check(r#"{"format":"femos-model","version":1}"#),
             Err(IoError::Json { .. })
         ));
         assert_eq!(
-            check(r#"{"format":"stressfield-model","version":0,"model":{}}"#).unwrap(),
+            check(r#"{"format":"femos-model","version":0,"model":{}}"#).unwrap(),
             Model::default()
         );
+    }
+
+    #[test]
+    fn files_written_under_the_old_name_still_read() {
+        let dir = TempDir::new("oldname");
+        let path = dir.path("m.sfm");
+        save(&every_variant_model(), &path).unwrap();
+        let new = fs::read_to_string(&path).unwrap();
+        assert!(new.starts_with(r#"{"format":"femos-model""#));
+        let old = new.replacen("femos-model", "stressfield-model", 1);
+        fs::write(&path, old).unwrap();
+        assert_eq!(load(&path).unwrap(), every_variant_model());
+
+        save_results(&every_variant_results(), &path).unwrap();
+        let new = fs::read_to_string(&path).unwrap();
+        let old = new.replacen("femos-results", "stressfield-results", 1);
+        assert_ne!(old, new);
+        fs::write(&path, old).unwrap();
+        assert_eq!(load_results(&path).unwrap(), every_variant_results());
     }
 
     #[test]

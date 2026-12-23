@@ -10,15 +10,15 @@ The examples are in `examples/scripts/`. Copy that folder somewhere and run them
 from inside it: they write into `output/`.
 
 ```
-stressfield --run build_plate.rhai
-stressfield --run max_displacement.rhai
-stressfield --run batch_margins.rhai
-stressfield --run panel_study.rhai
-stressfield --run composite_layup_sweep.rhai
-stressfield --run plate_hole_study.rhai --solvers <solvers folder>
-stressfield --run solver_comparison.rhai --solvers <solvers folder>
-stressfield --run strength_report.rhai --solvers <solvers folder>
-stressfield --run regression.rhai --solvers <solvers folder> --json
+femos --run build_plate.rhai
+femos --run max_displacement.rhai
+femos --run batch_margins.rhai
+femos --run panel_study.rhai
+femos --run composite_layup_sweep.rhai
+femos --run plate_hole_study.rhai --solvers <solvers folder>
+femos --run solver_comparison.rhai --solvers <solvers folder>
+femos --run strength_report.rhai --solvers <solvers folder>
+femos --run regression.rhai --solvers <solvers folder> --json
 ```
 
 | Script | Output |
@@ -36,7 +36,7 @@ stressfield --run regression.rhai --solvers <solvers folder> --json
 Then solve the plate that the first script built:
 
 ```
-stressfield output/plate.sfm --solvers <solvers folder> --analyze all
+femos output/plate.sfm --solvers <solvers folder> --analyze all
 ```
 
 Largest translation: **65.558 mm**.
@@ -55,7 +55,7 @@ output appears below the editor.
 3. Press *Record* again. The pane holds a script such as:
 
 ```rust
-// stressfield-api: 1.1
+// femos-api: 1.1
 app.view("top");
 app.style("wire");
 model.put("group", #{id: 3, title: "Group 3", elements: [], nodes: []});

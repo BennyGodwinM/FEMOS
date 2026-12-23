@@ -1,4 +1,4 @@
-// stressfield-api: 1.0
+// femos-api: 1.0
 // Report the worst displacement and stress of the open model, and show them.
 
 let set = 1;

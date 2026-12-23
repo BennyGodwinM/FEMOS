@@ -1,8 +1,8 @@
 ISO-10303-21;
 /* A 10 mm cube placed twice: moved 20 along x, and turned (z to x, x to y) then moved 30 along y.
-   Written for the Stressfield tests; see README.md. */
+   Written for the FEMOS tests; see README.md. */
 HEADER;
-FILE_DESCRIPTION(('Stressfield test file'),'2;1');
+FILE_DESCRIPTION(('FEMOS test file'),'2;1');
 FILE_NAME('assembly.stp','2026-12-23T00:00:00',(''),(''),'','','');
 FILE_SCHEMA(('AUTOMOTIVE_DESIGN'));
 ENDSEC;

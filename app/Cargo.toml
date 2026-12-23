@@ -1,6 +1,6 @@
 [package]
-name = "stressfield"
-description = "Stressfield: finite element pre- and post-processor for open-source solvers"
+name = "femos"
+description = "FEMOS: finite element pre- and post-processor for open-source solvers"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

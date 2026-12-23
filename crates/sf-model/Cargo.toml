@@ -1,6 +1,6 @@
 [package]
 name = "sf-model"
-description = "Stressfield neutral finite element model and results data"
+description = "FEMOS neutral finite element model and results data"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

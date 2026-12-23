@@ -57,7 +57,7 @@ fn options_and_user_lines() {
         assert!(text.contains(line), "{line} missing from\n{text}");
     }
     assert!(!text.contains("RecombineAll = 1"));
-    // Passed through untouched, after everything Stressfield wrote.
+    // Passed through untouched, after everything FEMOS wrote.
     assert!(
         text.ends_with("// mine  é \n  Mesh.Smoothing = 9;\n"),
         "{text}"

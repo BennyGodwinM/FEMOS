@@ -14,7 +14,9 @@ use super::setup::{self, Found};
 
 pub const RECORD: &str = "job.json";
 /// Marks a folder as one this program made, so only those are ever removed.
-const MARK: &str = "stressfield_job";
+const MARK: &str = "femos_job";
+/// The mark of folders made before the product was renamed.
+const OLD_MARK: &str = "stressfield_job";
 
 /// Everything a job needs; it shares nothing with the window.
 pub struct Spec {
@@ -76,7 +78,7 @@ fn record(spec: &Spec, deck: &Path, started: log::Stamp) -> Value {
         .collect();
     json!({
         MARK: 1,
-        "stressfield_version": env!("CARGO_PKG_VERSION"),
+        "femos_version": env!("CARGO_PKG_VERSION"),
         "analysis": { "id": a.id, "title": a.title, "kind": format!("{:?}", a.kind) },
         "solver": {
             "key": spec.config.key,
@@ -236,7 +238,7 @@ pub fn retain(root: &Path, keep: u32, current: &Path) -> Vec<String> {
         let Ok(v) = serde_json::from_str::<Value>(&text) else {
             continue;
         };
-        if v.get(MARK).is_none() || v["status"] == "running" {
+        if (v.get(MARK).is_none() && v.get(OLD_MARK).is_none()) || v["status"] == "running" {
             continue;
         }
         let order = v["started_order"].as_str().unwrap_or_default().to_string();

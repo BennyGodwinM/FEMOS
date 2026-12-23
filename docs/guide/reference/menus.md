@@ -309,5 +309,5 @@ A delete that would leave a dangling reference is refused.
 | Open Example | Load the built-in stiffened panel |
 | Open Log Folder | Open the folder of log files |
 | Collect Diagnostics... | Zip of logs and settings information |
-| About Stressfield | Version, licence, solvers found and third-party notices |
+| About FEMOS | Version, licence, solvers found and third-party notices |
 

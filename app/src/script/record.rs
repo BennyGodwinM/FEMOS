@@ -53,8 +53,8 @@ pub fn start(s: &mut AppState) {
         )
     };
     let lines = vec![
-        format!("// stressfield-api: {}", sf_script::api_version_text()),
-        format!("// Recorded in Stressfield. Replays onto {from}."),
+        format!("// femos-api: {}", sf_script::api_version_text()),
+        format!("// Recorded in FEMOS. Replays onto {from}."),
         String::new(),
     ];
     s.script.recorder = Some(Recorder {

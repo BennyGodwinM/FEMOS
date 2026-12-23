@@ -1,4 +1,4 @@
-//! CalculiX (Abaqus style) `.inp` decks to and from Stressfield's neutral model.
+//! CalculiX (Abaqus style) `.inp` decks to and from FEMOS's neutral model.
 //!
 //! - [`read_inp`] / [`read_inp_file`] read a deck. Anything not understood is
 //!   kept in `Model::passthrough` and reported in the warnings.

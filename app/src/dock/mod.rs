@@ -161,7 +161,7 @@ pub fn run(s: &mut AppState, action: Action) {
         }
         Action::ExportLayout => {
             let dialog = crate::filedialog::FileDialog::new()
-                .add_filter("Stressfield layout", &["json"])
+                .add_filter("FEMOS layout", &["json"])
                 .set_file_name("layout.json");
             if let Some(path) = dialog.save_file() {
                 run(s, Action::ExportLayoutTo(path));
@@ -179,8 +179,7 @@ pub fn run(s: &mut AppState, action: Action) {
             }
         }
         Action::ImportLayout => {
-            let dialog =
-                crate::filedialog::FileDialog::new().add_filter("Stressfield layout", &["json"]);
+            let dialog = crate::filedialog::FileDialog::new().add_filter("FEMOS layout", &["json"]);
             if let Some(path) = dialog.pick_file() {
                 run(s, Action::ImportLayoutFrom(path));
             }

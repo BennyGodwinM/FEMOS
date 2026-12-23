@@ -307,7 +307,7 @@ impl Recovery {
             return None;
         }
         Some(self.write_now(doc).or_else(|first| {
-            let dir = std::env::temp_dir().join("stressfield-emergency");
+            let dir = std::env::temp_dir().join("femos-emergency");
             let id = log::session_id();
             write_copy(
                 &dir,

@@ -7,7 +7,7 @@ nav_order: 5
 # Command line
 
 ```
-stressfield [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo]
+femos [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo]
             [--theme dark|light] [--settings <file>] [--data <dir>]
             [--show <spec>[,<spec>...]] [--shot <file.png>]
             [--solvers <dir>]... [--analyze <id|all>]...
@@ -23,7 +23,7 @@ stressfield [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo]
 | `--theme dark\|light` | Theme for this run |
 | `--settings <file>` | Settings file to use instead of the user's |
 | `--data <dir>` | Folder for job scratch, logs, recovery and crash files |
-| `--solvers <dir>` | Also look for solvers here; may be repeated (or `STRESSFIELD_SOLVERS`) |
+| `--solvers <dir>` | Also look for solvers here; may be repeated (or `FEMOS_SOLVERS`) |
 | `--analyze <id\|all>` | Run analyses; without `--shot`, no window; exit code non-zero if a job fails |
 | `--run <script>` | Run a script without a window; exit 0 success, 1 script or input failure, 2 bad command line, 3 refused by the sandbox, 4 solver failure, 5 limit reached |
 | `--json` | With `--run`: one JSON document on standard output (messages, result, error) |
@@ -35,8 +35,10 @@ stressfield [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo]
 | `--help`, `-h` | Usage |
 
 `--analyze` runs before `--run`, so one command can solve and then report.
-The environment variable `STRESSFIELD_NO_CRASH_DIALOG` suppresses the crash
-message box in unattended runs.
+The environment variable `FEMOS_NO_CRASH_DIALOG` suppresses the crash
+message box in unattended runs. The earlier names `STRESSFIELD_SOLVERS` and
+`STRESSFIELD_NO_CRASH_DIALOG` are still honoured; where both solver variables
+are set, `FEMOS_SOLVERS` wins and the message log says so.
 
 With `--settings`, `--shot` or `--data`, job folders and logs do not go into the
 user's own folders. A `--shot` run writes nothing but the picture (and, if it

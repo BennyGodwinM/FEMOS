@@ -1,4 +1,4 @@
-// stressfield-api: 1.0
+// femos-api: 1.0
 // Imports a solver deck and its results and reports the largest displacement.
 // Arguments (optional): deck, results
 

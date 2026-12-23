@@ -1,4 +1,4 @@
-//! Scale-test tooling: generate large decks and time the Stressfield crates on them.
+//! Scale-test tooling: generate large decks and time the FEMOS crates on them.
 
 mod bench;
 mod deck;

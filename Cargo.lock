@@ -1030,6 +1030,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "femos"
+version = "0.1.0"
+dependencies = [
+ "accesskit_consumer",
+ "eframe",
+ "egui_extras",
+ "glam",
+ "png",
+ "rfd",
+ "serde",
+ "serde_json",
+ "sf-automesh",
+ "sf-calculix",
+ "sf-f06",
+ "sf-fatigue",
+ "sf-frd",
+ "sf-gmsh",
+ "sf-joints",
+ "sf-laminate",
+ "sf-mesh",
+ "sf-metallic",
+ "sf-model",
+ "sf-nastran",
+ "sf-panels",
+ "sf-scene",
+ "sf-script",
+ "sf-solve",
+ "sf-step",
+]
+
+[[package]]
 name = "find-msvc-tools"
 version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2952,37 +2983,6 @@ name = "static_assertions"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
-
-[[package]]
-name = "stressfield"
-version = "0.1.0"
-dependencies = [
- "accesskit_consumer",
- "eframe",
- "egui_extras",
- "glam",
- "png",
- "rfd",
- "serde",
- "serde_json",
- "sf-automesh",
- "sf-calculix",
- "sf-f06",
- "sf-fatigue",
- "sf-frd",
- "sf-gmsh",
- "sf-joints",
- "sf-laminate",
- "sf-mesh",
- "sf-metallic",
- "sf-model",
- "sf-nastran",
- "sf-panels",
- "sf-scene",
- "sf-script",
- "sf-solve",
- "sf-step",
-]
 
 [[package]]
 name = "syn"

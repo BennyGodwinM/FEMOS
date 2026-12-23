@@ -1,5 +1,5 @@
-title: Stressfield User Guide
-description: User guide and theory manual for Stressfield, a finite element pre/post-processor for Windows.
+title: FEMOS User Guide
+description: User guide and theory manual for FEMOS (Finite Element Modelling for Open Solvers), a finite element pre/post-processor for Windows.
 url: https://bennygodwinm.github.io
 baseurl: /stressfield
 
@@ -21,7 +21,7 @@ color_scheme: light
 aux_links:
   "Source on GitHub":
     - "https://github.com/BennyGodwinM/stressfield"
-footer_content: "Stressfield is pre-release software with no certification of any kind. Check every result."
+footer_content: "FEMOS is pre-release software with no certification of any kind. Check every result."
 
 markdown: kramdown
 kramdown:

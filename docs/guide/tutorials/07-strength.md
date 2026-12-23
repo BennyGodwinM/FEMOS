@@ -47,14 +47,14 @@ moment resultants"*. You can still do two things.
 the bending moment per unit width is 10 N × 190 mm / 40 mm = 47.5 N·mm/mm.
 
 ```rust
-// stressfield-api: 1.0
+// femos-api: 1.0
 let r = strength.laminate_check(1, [0.0, 0.0, 0.0], [47.5, 0.0, 0.0], "TsaiWu");
 print(r.margin);   // 2.5377  (load factor 3.5377)
 print(strength.laminate_constants(1).ex);   // 52401 MPa
 ```
 
 ```
-stressfield plate_laminate.bdf --run laminate.rhai
+femos plate_laminate.bdf --run laminate.rhai
 ```
 
 The script function applies no safety factor and no knock-down. Check the sign
@@ -66,7 +66,7 @@ interlaminar shear on) on the laminate model loaded with the results of the
 **isotropic** plate:
 
 ```
-stressfield plate_laminate.bdf --results plate_cantilever_static.F06 --run checks.rhai
+femos plate_laminate.bdf --results plate_cantilever_static.F06 --run checks.rhai
 ```
 
 with `app.load_checks("laminate.checks.json"); for c in app.run_checks() { print(c); }`.

@@ -3,9 +3,9 @@
 Unmodified copies from NASA's source release of NASTRAN-95, used to test `crates/sf-n95`.
 
 * Source: https://github.com/nasa/NASTRAN-95 , branch `master`, commit `65e29e9db7b21a02bb42e723afa74fa7635ed765` (downloaded 2026-12-23).
-* `*.n95` are the files of `inp/` renamed from `.inp`, which in this repository means a CalculiX deck; `*.out` are from `demoout/` (printed listings NASA produced with "95 SUN SOLARIS NASTRAN", May 1995). Stressfield did not run them.
+* `*.n95` are the files of `inp/` renamed from `.inp`, which in this repository means a CalculiX deck; `*.out` are from `demoout/` (printed listings NASA produced with "95 SUN SOLARIS NASTRAN", May 1995). FEMOS did not run them.
 * Licence: NASA Open Source Agreement version 1.3; the copy that came with the release is beside these files
-  (`NASA Open Source Agreement-NASTRAN 95.doc`). These files are not covered by Stressfield's MIT licence.
+  (`NASA Open Source Agreement-NASTRAN 95.doc`). These files are not covered by FEMOS's MIT licence.
 
 | Problem | Rigid format | What the tests read |
 |---|---|---|

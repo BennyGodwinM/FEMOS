@@ -6,7 +6,7 @@ Reason: Wrong answers (about 1% in static displacements): the new symmetric deco
  C THEN MUST RELOAD THE INNER AND OUTER LOOP ARRAYS
  C
 -      IF ( KLSCOLP .LT. KFRCOLP ) GO TO 1350
-+CSTRESSFIELD: always reload; the incremental reuse below gave wrong rows.
++CFEMOS: always reload; the incremental reuse below gave wrong rows.
 +      GO TO 1350
  C     
  C NOW MUST FIND THE ROW AND COLUMN NUMBER FOR THIS PIVOT COLUMN
@@ -27,7 +27,7 @@ Reason: Wrong answers (about 1% in static displacements): the new symmetric deco
  C THEN MUST RELOAD THE INNER AND OUTER LOOP ARRAYS
  C
 -      IF ( KLSCOLP .LT. KFRCOLP ) GO TO 1350
-+CSTRESSFIELD: always reload; the incremental reuse below gave wrong rows.
++CFEMOS: always reload; the incremental reuse below gave wrong rows.
 +      GO TO 1350
  C     
  C NOW MUST FIND THE ROW AND COLUMN NUMBER FOR THIS PIVOT COLUMN
@@ -48,7 +48,7 @@ Reason: Wrong answers (about 1% in static displacements): the new symmetric deco
  C THEN MUST RELOAD THE INNER AND OUTER LOOP ARRAYS
  C
 -      IF ( KLSCOLP .LT. KFRCOLP ) GO TO 1350
-+CSTRESSFIELD: always reload; the incremental reuse below gave wrong rows.
++CFEMOS: always reload; the incremental reuse below gave wrong rows.
 +      GO TO 1350
  C     
  C NOW MUST FIND THE ROW AND COLUMN NUMBER FOR THIS PIVOT COLUMN
@@ -69,7 +69,7 @@ Reason: Wrong answers (about 1% in static displacements): the new symmetric deco
  C THEN MUST RELOAD THE INNER AND OUTER LOOP ARRAYS
  C
 -      IF ( KLSCOLP .LT. KFRCOLP ) GO TO 1350
-+CSTRESSFIELD: always reload; the incremental reuse below gave wrong rows.
++CFEMOS: always reload; the incremental reuse below gave wrong rows.
 +      GO TO 1350
  C     
  C NOW MUST FIND THE ROW AND COLUMN NUMBER FOR THIS PIVOT COLUMN

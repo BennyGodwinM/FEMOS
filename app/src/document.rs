@@ -13,7 +13,7 @@ pub fn read_model(path: &Path) -> Result<Model, String> {
     use sf_model::io::IoError;
     sf_model::io::load(path).map_err(|e| match e {
         IoError::Format { found: None, .. } => format!(
-            "{e}. This is not a Stressfield model file that this version can read (files saved by early development builds are not supported)"
+            "{e}. This is not a FEMOS model file that this version can read (files saved by early development builds are not supported)"
         ),
         other => other.to_string(),
     })

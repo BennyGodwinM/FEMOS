@@ -1,6 +1,6 @@
 <!-- Generated from crates/sf-script. Do not edit: run `cargo test -p sf-script` with SF_SCRIPT_BLESS=1. -->
 
-# Stressfield scripting API 1.1
+# FEMOS scripting API 1.1
 
 Overview, sandbox and command line: [SCRIPTING.md](SCRIPTING.md). Examples: `examples/scripts/`.
 
@@ -10,13 +10,13 @@ Built into the script itself. The language's own functions (strings, arrays, map
 
 ### `api_version() -> string`
 
-The scripting API version of this Stressfield.
+The scripting API version of this FEMOS.
 
     print(api_version());
 
 ### `require_api(version)`
 
-Ends the script with a clear message if this Stressfield's API cannot run one written for `version`. The `// stressfield-api:` header does the same before anything runs.
+Ends the script with a clear message if this FEMOS's API cannot run one written for `version`. The `// femos-api:` header does the same before anything runs.
 
     require_api("1.0");
 
@@ -568,7 +568,7 @@ K = beta * stress * sqrt(pi * a).
 
 ## app
 
-The running application. These need Stressfield; `capture` also needs its window.
+The running application. These need FEMOS; `capture` also needs its window.
 
 ### `app.command(name)`
 

@@ -27,7 +27,7 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
     let modal = crate::theme::modal(ctx, egui::Id::unique("recovery")).show(ctx, |ui| {
         ui.set_width(620.0);
         ui.heading("Recover unsaved work");
-        ui.label("Stressfield did not close normally. These copies of unsaved work were kept.");
+        ui.label("FEMOS did not close normally. These copies of unsaved work were kept.");
         ui.separator();
         egui::ScrollArea::vertical()
             .max_height(320.0)

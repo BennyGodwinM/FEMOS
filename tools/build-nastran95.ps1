@@ -17,7 +17,7 @@ param(
     [string]$Gfortran,
     [string]$SourceZip,
     [string]$OutDir,
-    [string]$BuildDir = (Join-Path $env:TEMP 'stressfield-n95-build'),
+    [string]$BuildDir = (Join-Path $env:TEMP 'femos-n95-build'),
     # Accept an archive whose SHA256 is not the recorded one.
     [switch]$AllowOtherSource,
     # Run the demonstration decks of fixtures\nastran95 with the new program.
@@ -72,7 +72,7 @@ if ($missing.Count -gt 0) {
 }
 
 # --- unpack ------------------------------------------------------------------
-$marker = Join-Path $BuildDir '.stressfield-n95'
+$marker = Join-Path $BuildDir '.femos-n95'
 if (Test-Path -LiteralPath $BuildDir) {
     if (-not (Test-Path -LiteralPath $marker)) {
         throw "$BuildDir exists and was not made by this script: choose another -BuildDir."
@@ -154,11 +154,11 @@ $changes = @"
 Modifications to NASTRAN-95 (NASA, github.com/nasa/NASTRAN-95, commit $commit).
 
 This program is derived from Original Software provided by the National Aeronautics
-and Space Administration under the NASA Open Source Agreement 1.3. The Stressfield
+and Space Administration under the NASA Open Source Agreement 1.3. The FEMOS
 project, originator of the alterations below, consents to their characterization as
 a Modification.
 
-Date: $today    Originator: the Stressfield project (tools/build-nastran95.ps1)
+Date: $today    Originator: the FEMOS project (tools/build-nastran95.ps1)
 
 $($applied -join "`r`n")
 

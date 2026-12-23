@@ -82,7 +82,7 @@ if (-not (Test-Path -LiteralPath $copyright)) { throw "the toolchain has no $cop
 Copy-Item -LiteralPath $copyright -Destination $std
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'licence-texts\Apache-2.0.txt') -Destination $std
 
-Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'LICENSE') -Destination (Join-Path $bundle 'Stressfield-LICENSE.txt')
+Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'LICENSE') -Destination (Join-Path $bundle 'FEMOS-LICENSE.txt')
 
 $fontNotes = New-Object System.Collections.ArrayList
 foreach ($font in @(Get-Field $m 'font' @())) {
@@ -125,15 +125,15 @@ foreach ($p in $m['program']) {
     $modified += "`n$rule`n$($p['name']): a modified version`n$rule`n$($p['modified'])`n`n$($p['notice'])`n"
 }
 $notice = @"
-Stressfield: third-party notices
+FEMOS: third-party notices
 Target: $target
 
-Stressfield itself is MIT licensed: licences\Stressfield-LICENSE.txt.
+FEMOS itself is MIT licensed: licences\FEMOS-LICENSE.txt.
 
 $rule
 External programs
 $rule
-These are separate programs that Stressfield runs; they are not linked into it.
+These are separate programs that FEMOS runs; they are not linked into it.
 They are unmodified except where a section below says otherwise.
 
 $($programs -join "`n`n")
@@ -143,22 +143,22 @@ Source code of the GPL programs
 $rule
 The binaries of the programs below are under the GNU General Public License.
 Their corresponding source is published at the addresses below, and the source
-archives are attached to the Stressfield release this package came from
+archives are attached to the FEMOS release this package came from
 ($($m['package']['url'])/releases). If you cannot get them there, ask through
 that address and they will be provided.
 
 $($offer -join "`n`n")
 
 $rule
-Libraries built into stressfield.exe, or used to build it ($($crates.Count) crates)
+Libraries built into femos.exe, or used to build it ($($crates.Count) crates)
 $rule
-Where a crate offers a choice of licences, Stressfield takes it under one whose
+Where a crate offers a choice of licences, FEMOS takes it under one whose
 text is included.
 
 $($sections -join "`n`n")
 
 $rule
-Fonts built into stressfield.exe
+Fonts built into femos.exe
 $rule
 $($fontNotes -join "`n`n")
 

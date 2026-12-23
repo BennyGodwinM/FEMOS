@@ -14,7 +14,7 @@ MYSTRAN results still open.
    constraint set 1.
 3. Look at *Solution method*. **Promote linear shells to quadratic (S8R, S6) for
    the solve** is selected: CalculiX's linear shells are too stiff in some cases
-   (see [Finite elements](../theory/finite-elements.md)). Stressfield solves a
+   (see [Finite elements](../theory/finite-elements.md)). FEMOS solves a
    copy with midside nodes and brings the results back to your nodes. SPOOLES is
    held to one thread because the bundled build can return wrong results with
    more.
@@ -41,7 +41,7 @@ location before concluding that solvers disagree.
 
 ## A second comparison you should know about: solid hexahedra
 
-The element formulation matters as much as the solver. Stressfield writes 8-node
+The element formulation matters as much as the solver. FEMOS writes 8-node
 hexahedra to CalculiX as **C3D8I by default**, as the benchmarks do. On
 `fixtures/solid_block/solid_block.inp` (two elements through the depth) the tip
 deflection is:

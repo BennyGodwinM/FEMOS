@@ -1,5 +1,5 @@
 [package]
-name = "stressfield-logo"
+name = "femos-logo"
 version = "0.1.0"
 edition = "2021"
 publish = false

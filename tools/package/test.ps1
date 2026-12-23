@@ -2,7 +2,7 @@
 # No network, nothing downloaded is run.  powershell -File tools\package\test.ps1
 . (Join-Path $PSScriptRoot 'common.ps1')
 
-$work = New-TempFolder ('stressfield test ' + [char]0xE9 + ' ')
+$work = New-TempFolder ('femos test ' + [char]0xE9 + ' ')
 $passed = 0
 function Check([bool]$Ok, [string]$What) {
     if (-not $Ok) { throw "FAILED: $What" }

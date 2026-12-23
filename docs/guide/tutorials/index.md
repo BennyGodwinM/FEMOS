@@ -23,4 +23,4 @@ beside the model.
 8. [Scripting](08-scripting.md)
 
 The commands below assume a POSIX-style or PowerShell prompt in the repository
-folder, and that `stressfield` stands for the built executable.
+folder, and that `femos` stands for the built executable.

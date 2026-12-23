@@ -8,7 +8,9 @@ use crate::deck::{include_rest, Line};
 use crate::{num, Error, Warnings};
 
 /// Executive statements the writer adds for NASTRAN-95; not kept on read.
-pub(crate) const N95_ID: &str = "ID STRESSFIELD,DECK";
+pub(crate) const N95_ID: &str = "ID FEMOS,DECK";
+/// Written before the product was renamed; still recognised on import.
+const OLD_N95_ID: &str = "ID STRESSFIELD,DECK";
 pub(crate) const N95_APP: &str = "APP DISPLACEMENT";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -281,7 +283,7 @@ pub(crate) fn parse(
                 }
             };
         } else {
-            let n95_header = upper == N95_ID || upper == N95_APP;
+            let n95_header = upper == N95_ID || upper == OLD_N95_ID || upper == N95_APP;
             if nastran95
                 && (n95_header
                     || upper

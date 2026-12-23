@@ -3,7 +3,7 @@
 # A throwaway settings file name keeps the user's real settings out of it.
 set -u
 cd "$(dirname "$0")/.."
-exe=target/debug/stressfield.exe
+exe=target/debug/femos.exe
 out=dist/shots
 none="$out/no-settings.json"
 mkdir -p "$out"

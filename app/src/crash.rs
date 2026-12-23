@@ -15,7 +15,13 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 use std::thread::ThreadId;
 
 /// Set to leave out the message box, for unattended runs and tests.
-pub const NO_DIALOG: &str = "STRESSFIELD_NO_CRASH_DIALOG";
+pub const NO_DIALOG: &str = "FEMOS_NO_CRASH_DIALOG";
+/// Its name before the product was renamed; still honoured.
+const OLD_NO_DIALOG: &str = "STRESSFIELD_NO_CRASH_DIALOG";
+
+fn dialog_off(set: impl Fn(&str) -> bool) -> bool {
+    set(NO_DIALOG) || set(OLD_NO_DIALOG)
+}
 
 struct Config {
     dir: Option<PathBuf>,
@@ -155,7 +161,7 @@ pub fn die(recovery: Option<Result<PathBuf, String>>) -> ! {
     let mut text = lock(&LAST).clone();
     match recovery {
         Some(Ok(p)) => {
-            let _ = write!(text, "\n\nYour unsaved work was saved to:\n{}\nIt will be offered when Stressfield next starts.", p.display());
+            let _ = write!(text, "\n\nYour unsaved work was saved to:\n{}\nIt will be offered when FEMOS next starts.", p.display());
         }
         Some(Err(e)) => {
             let _ = write!(text, "\n\nYour unsaved work could not be saved: {e}");
@@ -169,7 +175,7 @@ pub fn die(recovery: Option<Result<PathBuf, String>>) -> ! {
 /// A native message box, on its own thread so that the failed window's messages
 /// are not processed while it is up.
 fn show(text: &str) {
-    if std::env::var_os(NO_DIALOG).is_some() {
+    if dialog_off(|name| std::env::var_os(name).is_some()) {
         return;
     }
     let text = text.to_string();
@@ -178,7 +184,7 @@ fn show(text: &str) {
         .spawn(move || {
             rfd::MessageDialog::new()
                 .set_level(rfd::MessageLevel::Error)
-                .set_title("Stressfield has stopped")
+                .set_title("FEMOS has stopped")
                 .set_description(text)
                 .show();
         });
@@ -236,7 +242,7 @@ fn hook(info: &PanicHookInfo<'_>) {
         }
         return;
     }
-    let text = format!("Stressfield met an internal error:\n{message}\n\n{where_}");
+    let text = format!("FEMOS met an internal error:\n{message}\n\n{where_}");
     *lock(&LAST) = text.clone();
     if !GUARDED.get() {
         show(&text);
@@ -251,7 +257,7 @@ fn report(
     log: &[String],
     trace: &str,
 ) -> String {
-    let mut r = String::from("Stressfield crash report\r\n\r\n");
+    let mut r = String::from("FEMOS crash report\r\n\r\n");
     let _ = write!(r, "{}", system_info());
     let _ = write!(
         r,
@@ -372,6 +378,13 @@ fn os_version() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_old_name_of_the_no_dialog_switch_still_works() {
+        assert!(dialog_off(|name| name == "STRESSFIELD_NO_CRASH_DIALOG"));
+        assert!(dialog_off(|name| name == "FEMOS_NO_CRASH_DIALOG"));
+        assert!(!dialog_off(|_| false));
+    }
     use crate::safeio::test_dir::TestDir;
 
     #[test]

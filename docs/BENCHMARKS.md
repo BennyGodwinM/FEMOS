@@ -222,7 +222,7 @@ Not done here: no existing fixture, test or source file was edited.
 
 1. New files `fixtures/solid_block/solid_block_buckling_v2.bdf` and `.inp` (added by this study): axial 1000 N,
    20x4x4 hex8, consistent loads, 4 modes. Run directly with the solvers: MYSTRAN **700.6** (+4.0%),
-   CalculiX C3D8I **678.1** (+0.7%), CalculiX vs MYSTRAN -3.2%. Not yet run through Stressfield's reader and writer.
+   CalculiX C3D8I **678.1** (+0.7%), CalculiX vs MYSTRAN -3.2%. Not yet run through FEMOS's reader and writer.
 2. Paragraph for `fixtures/README.md`:
    > **solid_block buckling (v2).** The block meshed 20 x 4 x 4, x = 0 fixed, 1000 N compression on the tip face
    > (consistent nodal loads), so the factor is the critical load in kN. Reference: fixed-free column with Engesser
@@ -231,7 +231,7 @@ Not done here: no existing fixture, test or source file was edited.
    > here and can be wrong by 17-30% for shear or bending preloads on compact solids.
 3. Benchmark and tests: add the v2 case with reference 673.6 and a 5% limit. Make no cross-solver claim for solid
    buckling beyond axially dominated cases.
-4. Stressfield: warn on MYSTRAN buckling with solid elements; warn or raise the count when a CalculiX buckling run
+4. FEMOS: warn on MYSTRAN buckling with solid elements; warn or raise the count when a CalculiX buckling run
    asks for fewer than 6 modes.
 5. Upstream: report to MYSTRAN. The same routine has a disabled `ELSE` branch that looks like the complete term;
    this was not built or tested.
@@ -276,7 +276,7 @@ Against the first study's complete-Kg value of 8523, MYSTRAN's 40x8x8 result is 
 Not re-run: the independent solver (so the 8523 value and the rotation-only attribution), the slender-section and
 end-moment cases, 20-node hexahedra. Not verified: the reading of `HEXA.f90` (the MYSTRAN source is not on this PC).
 
-In Stressfield (`sf_solve::CheckRules`, Preferences > Solvers, each switchable):
+In FEMOS (`sf_solve::CheckRules`, Preferences > Solvers, each switchable):
 
 * `mystran-solid-buckling`: a pre-flight warning for MYSTRAN buckling of a model with solid elements.
 * `calculix-few-buckling-modes`: CalculiX is asked for at least 6 modes and only the lowest ones asked for are kept

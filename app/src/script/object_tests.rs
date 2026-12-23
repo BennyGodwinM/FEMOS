@@ -13,7 +13,7 @@ use sf_script::{ErrorKind, Level};
 use std::collections::BTreeMap;
 
 fn solvers() -> PathBuf {
-    std::env::var_os(sf_solve::SOLVERS_ENV).map_or_else(
+    sf_solve::solvers_env().0.map_or_else(
         || Path::new(env!("CARGO_MANIFEST_DIR")).join("../solvers"),
         PathBuf::from,
     )

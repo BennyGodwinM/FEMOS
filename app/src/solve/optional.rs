@@ -6,7 +6,7 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Duration;
 
 use eframe::egui;
-use sf_solve::{OptionalSolver, OptionalState};
+use sf_solve::{OptionalSolver, OptionalState, Registry};
 
 use super::{approve, setup};
 use crate::settings::{Settings, SolverEntry};
@@ -68,29 +68,48 @@ pub fn unavailable(
         )),
         (_, false) => Some((
             format!("{} (translator not yet available)", solver.name),
-            "Stressfield can find this program but cannot write its input or read its results yet.",
+            "FEMOS can find this program but cannot write its input or read its results yet.",
         )),
         _ => None,
     }
 }
 
+/// What a solver list offers, as `(key, name)`, and what it only shows greyed,
+/// as `(line, reason)`.
+type Listed = (
+    Vec<(&'static str, &'static str)>,
+    Vec<(String, &'static str)>,
+);
+
+fn listed(settings: &Settings, command_line: &[PathBuf], registry: &Registry) -> Listed {
+    let usable = registry
+        .iter()
+        .filter(|def| {
+            sf_solve::optional_solver(def.key)
+                .and_then(|o| unavailable(settings, command_line, o))
+                .is_none()
+        })
+        .map(|def| (def.key, def.name))
+        .collect();
+    let greyed = registry
+        .optional()
+        .iter()
+        .filter_map(|solver| unavailable(settings, command_line, solver))
+        .collect();
+    (usable, greyed)
+}
+
 /// The entries of a solver list: the usable ones to choose from, the others
 /// greyed with the reason on hover.
 pub fn choices(ui: &mut egui::Ui, settings: &Settings, s: &AppState, chosen: &mut String) {
-    let dirs = &s.solve.solver_dirs;
-    for def in s.solve.registry.iter() {
-        let greyed =
-            sf_solve::optional_solver(def.key).and_then(|o| unavailable(settings, dirs, o));
-        if greyed.is_none() {
-            ui.selectable_value(chosen, def.key.to_string(), def.name);
-        }
+    let (usable, greyed) = listed(settings, &s.solve.solver_dirs, &s.solve.registry);
+    for (key, name) in usable {
+        ui.selectable_value(chosen, key.to_string(), name);
     }
-    for solver in s.solve.registry.optional() {
-        if let Some((text, how)) = unavailable(settings, dirs, solver) {
-            ui.add_enabled_ui(false, |ui| ui.selectable_label(false, text))
-                .inner
-                .on_disabled_hover_text(how);
-        }
+    for (text, how) in greyed {
+        ui.add_enabled_ui(false, |ui| ui.selectable_label(false, text))
+            .inner
+            .on_disabled_hover_text(how);
     }
 }
 
@@ -253,7 +272,7 @@ fn check_row(
         Some(Probe::Ask(asked)) if asked == path => {
             ui.add(
                 egui::Label::new(format!(
-                    "This runs {} and allows Stressfield to run it from now on.",
+                    "This runs {} and allows FEMOS to run it from now on.",
                     path.display()
                 ))
                 .wrap(),
@@ -289,6 +308,34 @@ fn check_row(
                     .probes
                     .insert(solver.key, Probe::Ask(path.to_path_buf()));
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_solver_that_is_not_installed_is_greyed_and_cannot_be_chosen() {
+        let mut settings = Settings::default();
+        for solver in sf_solve::OPTIONAL_SOLVERS {
+            // A named program that is not there: not installed, whatever this
+            // computer has.
+            entry_of(&mut settings, solver).path = "no such folder/solver.exe".into();
+        }
+        let registry = Registry::builtin();
+        let (usable, greyed) = listed(&settings, &[], &registry);
+        assert!(usable.iter().any(|(key, _)| *key == "mystran"));
+        for solver in registry.optional() {
+            assert!(
+                usable.iter().all(|(key, _)| *key != solver.key),
+                "{} can be chosen",
+                solver.name
+            );
+            assert!(greyed
+                .iter()
+                .any(|(line, reason)| line.starts_with(solver.name) && !reason.is_empty()));
         }
     }
 }

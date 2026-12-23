@@ -1,12 +1,27 @@
 # Changelog
 
-All notable changes to Stressfield are recorded here. The format follows
+All notable changes to FEMOS (formerly Stressfield) are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/). No version has been released yet.
 
 ## [Unreleased]
 
 Everything so far. "Fixed" means fixed during development, before any release.
+
+### Changed
+
+- 2026-12-23: the product is renamed from Stressfield to **FEMOS** (Finite
+  Element Modelling for Open Solvers). The program is `femos.exe`, packages are
+  `FEMOS-x.y.z-*`, the installer has a new `AppId`, and the wordmark reads FEMOS.
+  Model files keep the extension `.sfm`. On the first start, settings, scripts
+  and recovery copies are copied from the `Stressfield` folders, which are left
+  as they were. Files, decks, job folders, script headers, environment variables
+  and the company defaults file written under the old name are still read.
+
+### Fixed
+
+- The default-solver list in Preferences offered optional solvers that are not
+  installed; they are now greyed with the reason, as in the Analysis Manager.
 
 ### Added
 

@@ -50,7 +50,7 @@ $bom = [ordered]@{
     metadata     = [ordered]@{
         timestamp = $info.date
         component = [ordered]@{
-            type = 'application'; 'bom-ref' = 'stressfield'; name = $m['package']['name']; version = $info.version
+            type = 'application'; 'bom-ref' = 'femos'; name = $m['package']['name']; version = $info.version
             licenses = @(@{ license = @{ id = 'MIT' } })
             hashes = @(@{ alg = 'SHA-256'; content = $info.exe.sha256 })
         }

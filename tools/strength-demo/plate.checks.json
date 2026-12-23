@@ -1,4 +1,4 @@
-{"format":"stressfield-checks","version":1,"checks":[
+{"format":"femos-checks","version":1,"checks":[
 {"id":1,"name":"Plate yield and ultimate","kind":"Isotropic","selection":"All","sets":[],"values":{"yield":"250","ultimate":"310","fs_yield":"1","fs_ultimate":"1.5","fitting":"1.15","casting":"1"}},
 {"id":2,"name":"Outboard half, yield","kind":"Isotropic","selection":{"Elements":[6,7,8,9,10,16,17,18,19,20]},"sets":[],"values":{"yield":"250","check_ultimate":"no","fs_yield":"1","fitting":"1","casting":"1"}},
 {"id":3,"name":"Root bay buckling","kind":"Buckling","selection":{"Elements":[1,2,11,12]},"sets":[],"values":{"reduction":"Long flange, clamped","yield":"250","ro_n":"10","bending_stress":"60","bending_k":"23.9","q":"2","fs":"1.5","fitting":"1"}}

@@ -125,7 +125,7 @@ impl Plan {
     }
 }
 
-/// Elmer element code and, for each Elmer node, the index in Stressfield's
+/// Elmer element code and, for each Elmer node, the index in FEMOS's
 /// (Nastran) node order.
 fn code(kind: ElementKind) -> Option<(u32, &'static [usize])> {
     const ORDER: [usize; 20] = [
@@ -726,7 +726,7 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
 
     // ---- the solver input file
     let mut sif = format!(
-        "! Written by Stressfield for ElmerSolver.\n! {}\nHeader\n  Mesh DB \".\" \"mesh\"\n  Results Directory \".\"\nEnd\n\n",
+        "! Written by FEMOS for ElmerSolver.\n! {}\nHeader\n  Mesh DB \".\" \"mesh\"\n  Results Directory \".\"\nEnd\n\n",
         model.title.replace(['\n', '\r'], " ")
     );
     sif.push_str(

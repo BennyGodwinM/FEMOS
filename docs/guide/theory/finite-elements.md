@@ -9,11 +9,11 @@ nav_order: 1
 A static analysis solves \( K u = f \): stiffness matrix, nodal displacements,
 nodal loads. Stresses are recovered from the displacements element by element.
 Which element formulation is used is decided by the **solver**, from the card or
-type Stressfield writes.
+type FEMOS writes.
 
 ## What each element becomes
 
-| Stressfield element | MYSTRAN (Nastran card) | CalculiX type |
+| FEMOS element | MYSTRAN (Nastran card) | CalculiX type |
 |---|---|---|
 | Rod | CROD | T3D2 |
 | Bar | CBAR | B31 (default) |
@@ -74,7 +74,7 @@ shells S4 and S3 become very stiff in bending in some meshes:
 | Same plate, first frequency, Hz | 245.9 | 401.35 (+63 %) | 246.01 |
 | Cantilever plate, tip deflection, mm | 4.762 | 4.5352 (−4.8 %) | 4.6021 (−3.4 %) |
 
-Stressfield therefore **promotes linear shells to quadratic for the solve** (a
+FEMOS therefore **promotes linear shells to quadratic for the solve** (a
 setting, on by default). It adds midside nodes to a temporary copy, keeps
 pressures on their element and nodal loads on the corner nodes, holds a midside
 node where both ends of its edge are held, solves, and brings the results back to
@@ -111,11 +111,11 @@ Two solver pitfalls, both of which return a number with no error:
 1. **CalculiX can miss the lowest factor** when few modes are requested. On one
    <!-- bench: 1 -> 12223 + 4 -> 8570 -->
    block: 1 mode requested gave a factor of 12223, 2 gave 10321, 3 gave 8744, 6
-   gave 8569. Stressfield asks for at least 6 and reports the lowest.
+   gave 8569. FEMOS asks for at least 6 and reports the lowest.
 
 2. **MYSTRAN's geometric stiffness for solid elements is incomplete**, about 17 %
    low under a transverse (shear) preload on a compact block and about +3 % under
-   axial load. Stressfield warns. See [limitations](../verification/limitations.md).
+   axial load. FEMOS warns. See [limitations](../verification/limitations.md).
 
 ## Equation solvers
 

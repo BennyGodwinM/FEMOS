@@ -5,7 +5,7 @@ Reason: The deck may be named by the first argument (NASA reads standard input o
        SDSN(9) = VALUE
        CALL GETENV ( 'SOF10', VALUE )
        SDSN(10) = VALUE
-+CSTRESSFIELD: the deck may be named by the first argument.
++CFEMOS: the deck may be named by the first argument.
 +      VALUE = ' '
 +      CALL GETARG ( 1, VALUE )
 +      IF ( VALUE .NE. ' ' ) OPEN ( 5, FILE=VALUE, STATUS='OLD' )

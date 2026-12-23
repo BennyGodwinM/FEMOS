@@ -277,7 +277,7 @@ Test files are in `fixtures/step/` (see its README) and `fixtures/step-gmsh/`
 
 A 200 x 100 x 2 plate with a 20 mm hole, meshed from geometry (size 5), 10 kN on
 one end through a load on the curve, solved with MYSTRAN
-(`cargo test -p stressfield plate_with_a_hole -- --nocapture`). Reference:
+(`cargo test -p femos plate_with_a_hole -- --nocapture`). Reference:
 Heywood's fit, recalled rather than checked against the source,
 `Kt_net = 2 + (1 - d/W)^3 = 2.512`, so the peak is 157.0 MPa. Peak von Mises
 (element values) against it, by divisions round the hole:

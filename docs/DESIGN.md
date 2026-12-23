@@ -1,6 +1,6 @@
 # Design system
 
-Stressfield's styling follows [Nuxt UI](https://ui.nuxt.com) (v4): colour
+FEMOS's styling follows [Nuxt UI](https://ui.nuxt.com) (v4): colour
 levels, radii, component states. Layout and behaviour stay FEMAP's. No Nuxt
 logo, name or brand mark is used in the program. Every token is in
 `app/src/theme/tokens.rs`; shared widgets are in `app/src/theme/widgets.rs`;
@@ -42,12 +42,12 @@ Computed from the tokens (Tailwind's OKLCH values as sRGB).
 | Zinc | #FAFAFA | #F4F4F5 | #E4E4E7 | #D4D4D8 | #9F9FA9 | #71717B | #52525C | #3F3F46 | #27272A | #18181B | #09090B |
 | Neutral | #FAFAFA | #F5F5F5 | #E5E5E5 | #D4D4D4 | #A1A1A1 | #737373 | #525252 | #404040 | #262626 | #171717 | #0A0A0A |
 | Stone | #FAFAF9 | #F5F5F4 | #E7E5E4 | #D6D3D1 | #A6A09B | #79716B | #57534D | #44403B | #292524 | #1C1917 | #0C0A09 |
-| Stressfield blue | #EEF5FE | #D9E8FD | #BAD6FC | #89BEFE | #4C9AFF | #2A76FF | #1A53F6 | #1A3DE2 | #1C35B6 | #1C348C | #162254 |
+| FEMOS blue | #EEF5FE | #D9E8FD | #BAD6FC | #89BEFE | #4C9AFF | #2A76FF | #1A53F6 | #1A3DE2 | #1C35B6 | #1C348C | #162254 |
 
 Type: the font size setting (12.5) is the base; small text is 1.5 smaller,
 monospace 0.5 smaller, dialog titles 3.5 larger.
 
-## Mapping in Stressfield
+## Mapping in FEMOS
 
 * **Dark (OLED).** Every background sits one step below Nuxt's: ground (panes,
   inputs, table ground, graphics floor) is true black; bars, toolbars, caption

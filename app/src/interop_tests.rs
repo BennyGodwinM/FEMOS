@@ -30,7 +30,7 @@ fn decks() -> Vec<(PathBuf, Format)> {
 }
 
 fn temp(name: &str) -> PathBuf {
-    std::env::temp_dir().join(format!("stressfield-interop-{}-{name}", std::process::id()))
+    std::env::temp_dir().join(format!("femos-interop-{}-{name}", std::process::id()))
 }
 
 fn state() -> AppState {

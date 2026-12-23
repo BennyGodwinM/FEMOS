@@ -6,7 +6,9 @@ use super::CheckDef;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-const FORMAT: &str = "stressfield-checks";
+const FORMAT: &str = "femos-checks";
+/// Written before the product was renamed; still read.
+const OLD_FORMAT: &str = "stressfield-checks";
 const VERSION: u32 = 1;
 
 #[derive(Serialize, Deserialize)]
@@ -45,12 +47,12 @@ pub fn load(path: &Path) -> Result<Vec<CheckDef>, String> {
 
 pub fn parse(text: &str) -> Result<Vec<CheckDef>, String> {
     let file: File = serde_json::from_str(text).map_err(|e| format!("not a checks file: {e}"))?;
-    if file.format != FORMAT {
+    if file.format != FORMAT && file.format != OLD_FORMAT {
         return Err("not a checks file".into());
     }
     if file.version > VERSION {
         return Err(format!(
-            "written by a newer version of Stressfield (checks version {})",
+            "written by a newer version of FEMOS (checks version {})",
             file.version
         ));
     }

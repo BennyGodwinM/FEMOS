@@ -5,11 +5,11 @@ nav_order: 8
 
 # Licences and third-party notices
 
-Stressfield is **MIT** licensed, Copyright (c) 2026 BennyGodwinM. See
+FEMOS is **MIT** licensed, Copyright (c) 2026 BennyGodwinM. See
 [LICENSE](https://github.com/BennyGodwinM/stressfield/blob/main/LICENSE). It is
 provided without warranty.
 
-## Programs run by Stressfield
+## Programs run by FEMOS
 
 They are **not** part of the repository and are run as separate programs.
 
@@ -17,10 +17,10 @@ They are **not** part of the repository and are run as separate programs.
 |---|---|---|
 | MYSTRAN 19.0.0 | MIT | |
 | CalculiX ccx 2.24 | GPL-2.0 | |
-| Gmsh 5.0.0 | GPL version 2 or later, with a linking exception | Stressfield writes `.geo` scripts, passes options and reads MSH files; it does not link Gmsh or contain its code |
+| Gmsh 5.0.0 | GPL version 2 or later, with a linking exception | FEMOS writes `.geo` scripts, passes options and reads MSH files; it does not link Gmsh or contain its code |
 
 **To be confirmed by the owner before release.** The project's position is that
-running these programs does not affect Stressfield's licence, and that an
+running these programs does not affect FEMOS's licence, and that an
 installer that ships Gmsh must ship the official binary unmodified with
 `LICENSE.txt`, `CREDITS.txt` and `licenses\`, and offer the source
 (`https://gmsh.info/src/gmsh-5.0.0-source.tgz`). A release that ships CalculiX

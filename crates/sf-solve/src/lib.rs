@@ -1,4 +1,4 @@
-//! Solver registry and job runner of Stressfield.
+//! Solver registry and job runner of FEMOS.
 //!
 //! A job takes the neutral model and an [`sf_model::Analysis`], writes the deck
 //! of the chosen solver into a folder of its own, runs the solver executable,
@@ -45,7 +45,10 @@ pub use calculix::{CalculiX, ALLOW_SPOOLES_LABEL};
 pub use catalog::{
     end_time, progress, AnalysisType, Progress, StartValues, DEFAULT_ANALYSIS_STEPS,
 };
-pub use config::{find_executable, find_named, SolverConfig, SOLVERS_ENV};
+pub use config::{
+    choose_solvers_env, find_executable, find_named, solvers_env, SolverConfig, OLD_SOLVERS_ENV,
+    SOLVERS_ENV,
+};
 pub use elmer::{Elmer, ELMER_NOT_INSTALLED};
 pub use equilibrium::{balance, Balance};
 pub use error::Error;

@@ -1,6 +1,6 @@
 //! Running Gmsh: its own job folder as working directory, standard input
 //! closed, output line by line, cancel, time limit, and the whole process tree
-//! taken down (also when Stressfield itself dies).
+//! taken down (also when FEMOS itself dies).
 
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};

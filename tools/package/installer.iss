@@ -1,9 +1,9 @@
-; Stressfield installer (Inno Setup 6.7). Do not compile this file by itself:
+; FEMOS installer (Inno Setup 6.7). Do not compile this file by itself:
 ; tools\package\installer.ps1 writes "generated.iss" from the package folder and
 ; third-party.toml and passes its path as /DGenerated=...
 ;
 ; Silent installation (see docs\RELEASING.md):
-;   Stressfield-x.y.z-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+;   FEMOS-x.y.z-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 ;     /CURRENTUSER | /ALLUSERS   per user (default) or per machine (needs admin)
 ;     /DIR="D:\path"  /COMPONENTS="core,mystran"  /TASKS="assocsfm"  /LOG="file"
 ;     /ACCEPTLICENCES="id,id"    needed for optional parts fetched at install
@@ -16,7 +16,7 @@
 #include Generated
 
 [Setup]
-AppId={{7C1E9B54-2F0A-4E6B-9B7D-3A5C8D41E2A9}
+AppId={{8487ACD6-50B5-4137-BA5D-E8087AB9AD22}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher={#AppPublisher}
@@ -52,10 +52,10 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 
 [Registry]
 ; HKA is HKCU for a per-user install and HKLM for a per-machine one.
-Root: HKA; Subkey: "Software\Classes\.sfm"; ValueType: string; ValueName: ""; ValueData: "Stressfield.Model"; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: assocsfm
-Root: HKA; Subkey: "Software\Classes\Stressfield.Model"; ValueType: string; ValueName: ""; ValueData: "Stressfield model"; Flags: uninsdeletekey; Tasks: assocsfm
-Root: HKA; Subkey: "Software\Classes\Stressfield.Model\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#AppExe},0"; Tasks: assocsfm
-Root: HKA; Subkey: "Software\Classes\Stressfield.Model\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: assocsfm
+Root: HKA; Subkey: "Software\Classes\.sfm"; ValueType: string; ValueName: ""; ValueData: "FEMOS.Model"; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: assocsfm
+Root: HKA; Subkey: "Software\Classes\FEMOS.Model"; ValueType: string; ValueName: ""; ValueData: "FEMOS model"; Flags: uninsdeletekey; Tasks: assocsfm
+Root: HKA; Subkey: "Software\Classes\FEMOS.Model\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#AppExe},0"; Tasks: assocsfm
+Root: HKA; Subkey: "Software\Classes\FEMOS.Model\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: assocsfm
 
 [UninstallDelete]
 Type: files; Name: "{app}\fetch\installed.txt"
@@ -167,7 +167,7 @@ begin
     FetchFailed := True;
     Log('Fetch failed for ' + Id + ', code ' + IntToStr(Code));
     SuppressibleMsgBox(Title + ' was not installed: the download or its verification failed. ' +
-      'The rest of Stressfield is installed.', mbError, MB_OK, IDOK);
+      'The rest of FEMOS is installed.', mbError, MB_OK, IDOK);
   end;
 end;
 
@@ -226,7 +226,7 @@ begin
   begin
     Remove := HasParam('/DELETEUSERDATA');
     if (not Remove) and (not UninstallSilent) then
-      Remove := MsgBox('Also delete your Stressfield settings, logs and recovery files?' + #13#10 +
+      Remove := MsgBox('Also delete your FEMOS settings, logs and recovery files?' + #13#10 +
         'Model files are never deleted. Choose No to keep everything.',
         mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
     if Remove then

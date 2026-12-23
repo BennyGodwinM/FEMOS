@@ -146,10 +146,10 @@ fn every_form_draws_and_every_scenario_builds() {
 }
 
 /// Peak stress at the hole against the finite-width stress concentration
-/// factor. Needs MYSTRAN (`STRESSFIELD_SOLVERS`, else `solvers/`).
+/// factor. Needs MYSTRAN (`FEMOS_SOLVERS`, else `solvers/`).
 #[test]
 fn a_plate_with_a_hole_meshed_from_geometry_gives_the_expected_peak_stress() {
-    let solvers = std::env::var_os(sf_solve::SOLVERS_ENV).map_or_else(
+    let solvers = sf_solve::solvers_env().0.map_or_else(
         || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../solvers"),
         std::path::PathBuf::from,
     );

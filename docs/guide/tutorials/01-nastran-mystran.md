@@ -66,7 +66,7 @@ higher than any value shown.
 ## Without the window
 
 ```
-stressfield --solvers solvers --analyze all plate_cantilever_static.bdf
+femos --solvers solvers --analyze all plate_cantilever_static.bdf
 ```
 
 Next: [the same model on CalculiX](02-calculix-compare.md).

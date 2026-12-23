@@ -1,8 +1,8 @@
-# The optimised stressfield.exe and its build-info.json.
+# The optimised femos.exe and its build-info.json.
 #
 #   powershell -File tools\package\build.ps1
 #
-# Output: target\package\<target>\release\{stressfield.exe, build-info.json}.
+# Output: target\package\<target>\release\{femos.exe, build-info.json}.
 # Optimisation and stripping are the workspace's [profile.release]; the version,
 # icon and Windows version resource come from the workspace and app\build.rs.
 #
@@ -60,7 +60,7 @@ try {
     $flags = @(
         "--remap-path-prefix=$cargoHome=cargo",
         "--remap-path-prefix=$sysroot=rust",
-        "--remap-path-prefix=$($script:RepoRoot)=stressfield",
+        "--remap-path-prefix=$($script:RepoRoot)=femos",
         '-C', 'link-arg=--no-insert-timestamp'
     )
     if (@($flags | Where-Object { $_.Contains("'") }).Count) { throw 'a build path holds an apostrophe' }

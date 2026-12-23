@@ -4,14 +4,14 @@ parent: Getting started
 nav_order: 1
 ---
 
-# What Stressfield is and is not
+# What FEMOS is and is not
 
 **It is** a desktop program that builds or imports a finite element model, writes
 a solver deck, runs the solver, reads the results back and displays them, and
 runs hand-calculation strength checks on them.
 
 **It is not a solver.** Stiffness matrices, eigenvalues and stresses come from
-MYSTRAN or CalculiX. Stressfield's own numbers are those of the strength checks
+MYSTRAN or CalculiX. FEMOS's own numbers are those of the strength checks
 and of the post-processing (averaging, extremes, totals).
 
 ## What works today

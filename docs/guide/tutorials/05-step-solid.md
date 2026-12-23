@@ -32,7 +32,7 @@ corner fillet and a 6 mm hole.
 
 ![Deformed bracket](../assets/img/gmsh-solved.png)
 
-To reproduce it: `stressfield --solvers solvers --show gmsh:solved --shot bracket.png`.
+To reproduce it: `femos --solvers solvers --show gmsh:solved --shot bracket.png`.
 
 ## The built-in STEP reader and mesher
 

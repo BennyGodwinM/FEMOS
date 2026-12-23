@@ -1,4 +1,4 @@
-# Builds, tests and packages Stressfield; on request, leaves a DRAFT release for a
+# Builds, tests and packages FEMOS; on request, leaves a DRAFT release for a
 # person to read and publish. Started by hand only. It cannot publish.
 # Procedure: docs/RELEASING.md.
 name: Release
@@ -109,7 +109,7 @@ jobs:
 
       - name: Installer
         run: |
-          $package = "dist\package\Stressfield-$($env:INPUT_VERSION)-win64"
+          $package = "dist\package\FEMOS-$($env:INPUT_VERSION)-win64"
           .\tools\package\installer.ps1 -Package $package -Iscc $env:ISCC
 
       # The GPL programs' source must travel with the binaries. A draft cannot be
@@ -128,11 +128,11 @@ jobs:
           $v = $env:INPUT_VERSION
           $out = 'dist\release'
           New-Item -ItemType Directory -Force $out | Out-Null
-          Copy-Item "dist\package\Stressfield-$v-win64.zip", "dist\package\Stressfield-$v-setup.exe" $out
-          Copy-Item "dist\package\Stressfield-$v-win64\build-info.json" $out
-          Copy-Item "dist\package\Stressfield-$v-win64\THIRD-PARTY-NOTICES.txt" $out
+          Copy-Item "dist\package\FEMOS-$v-win64.zip", "dist\package\FEMOS-$v-setup.exe" $out
+          Copy-Item "dist\package\FEMOS-$v-win64\build-info.json" $out
+          Copy-Item "dist\package\FEMOS-$v-win64\THIRD-PARTY-NOTICES.txt" $out
           if (Test-Path dist\package\sources) { Get-ChildItem dist\package\sources -File | Copy-Item -Destination $out }
-          .\tools\package\sbom.ps1 -BuildInfo "$out\build-info.json" -Out "$out\Stressfield-$v.cdx.json"
+          .\tools\package\sbom.ps1 -BuildInfo "$out\build-info.json" -Out "$out\FEMOS-$v.cdx.json"
           $sums = Get-ChildItem $out -File | Sort-Object Name | ForEach-Object { "$(Get-Sha256 $_.FullName)  $($_.Name)" }
           # LF line ends, so that sha256sum -c reads it too.
           [IO.File]::WriteAllText((Join-Path (Resolve-Path $out) 'SHA256SUMS.txt'), (($sums -join "`n") + "`n"))
@@ -140,7 +140,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: stressfield-release
+          name: femos-release
           path: dist/release/
           if-no-files-found: error
 
@@ -155,7 +155,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: stressfield-release
+          name: femos-release
           path: release
 
       - name: Install silently, run both solvers, uninstall
@@ -163,7 +163,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $v = $env:INPUT_VERSION
           # A folder with a space and an accented letter.
-          $dir = Join-Path $env:RUNNER_TEMP ("Stressfield smoke " + [char]0xE9)
+          $dir = Join-Path $env:RUNNER_TEMP ("FEMOS smoke " + [char]0xE9)
           $work = Join-Path $env:RUNNER_TEMP 'smoke-data'
           New-Item -ItemType Directory -Force $work | Out-Null
 
@@ -176,8 +176,8 @@ jobs:
             if ($p.ExitCode -ne 0) { throw "$What ended with $($p.ExitCode)" }
           }
 
-          Invoke-Program "release\Stressfield-$v-setup.exe" @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/TASKS=assocsfm', "/DIR=`"$dir`"", "/LOG=`"$work\setup.log`"") 'setup'
-          foreach ($need in 'stressfield.exe', 'unins000.exe', 'solvers\mystran', 'solvers\calculix\ccx_i4_static.exe', 'solvers\gmsh\gmsh.exe', 'licences', 'THIRD-PARTY-NOTICES.txt') {
+          Invoke-Program "release\FEMOS-$v-setup.exe" @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/TASKS=assocsfm', "/DIR=`"$dir`"", "/LOG=`"$work\setup.log`"") 'setup'
+          foreach ($need in 'femos.exe', 'unins000.exe', 'solvers\mystran', 'solvers\calculix\ccx_i4_static.exe', 'solvers\gmsh\gmsh.exe', 'licences', 'THIRD-PARTY-NOTICES.txt') {
             if (-not (Test-Path -LiteralPath (Join-Path $dir $need))) { throw "not installed: $need" }
           }
 
@@ -188,7 +188,7 @@ jobs:
           foreach ($run in $runs) {
             $data = Join-Path $work $run.name
             New-Item -ItemType Directory -Force $data | Out-Null
-            Invoke-Program (Join-Path $dir 'stressfield.exe') @("`"$(Join-Path $dir $run.deck)`"", '--solvers', "`"$dir\solvers`"", '--analyze', 'all', '--settings', "`"$data\settings.json`"", '--data', "`"$data`"") "analysis with $($run.name)"
+            Invoke-Program (Join-Path $dir 'femos.exe') @("`"$(Join-Path $dir $run.deck)`"", '--solvers', "`"$dir\solvers`"", '--analyze', 'all', '--settings', "`"$data\settings.json`"", '--data', "`"$data`"") "analysis with $($run.name)"
             $results = @(Get-ChildItem $data -Recurse -Filter $run.result)
             if (-not ($results | Select-String -SimpleMatch $run.says -Quiet)) { throw "$($run.name): no results found" }
           }
@@ -200,7 +200,7 @@ jobs:
             Get-ChildItem -LiteralPath $dir -Recurse | ForEach-Object FullName
             throw 'files were left behind'
           }
-          if (Test-Path 'HKCU:\Software\Classes\Stressfield.Model') { throw 'the file association was left behind' }
+          if (Test-Path 'HKCU:\Software\Classes\FEMOS.Model') { throw 'the file association was left behind' }
 
       - name: Keep the setup log
         if: failure()
@@ -223,7 +223,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: stressfield-release
+          name: femos-release
           path: release
 
       - name: Verify the sums, then create a draft
@@ -244,5 +244,5 @@ jobs:
           if ($existing -ccontains $tag) { throw "a release or draft $tag already exists" }
           $notes = "Draft. Check docs/RELEASING.md before publishing. Built from $($env:GITHUB_SHA)."
           $files = (Get-ChildItem release -File).FullName
-          gh release create $tag @files --draft --prerelease --target $env:GITHUB_SHA --title "Stressfield $($env:INPUT_VERSION)" --notes $notes
+          gh release create $tag @files --draft --prerelease --target $env:GITHUB_SHA --title "FEMOS $($env:INPUT_VERSION)" --notes $notes
           if ($LASTEXITCODE -ne 0) { throw 'the draft was not created' }

@@ -90,6 +90,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "femos-logo"
+version = "0.1.0"
+dependencies = [
+ "ico",
+ "resvg",
+]
+
+[[package]]
 name = "flate2"
 version = "1.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -242,14 +250,6 @@ name = "smallvec"
 version = "1.16.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
-
-[[package]]
-name = "stressfield-logo"
-version = "0.1.0"
-dependencies = [
- "ico",
- "resvg",
-]
 
 [[package]]
 name = "strict-num"

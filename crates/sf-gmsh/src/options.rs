@@ -87,7 +87,7 @@ impl Recombination {
     }
 }
 
-/// What Stressfield writes into the script. The defaults are Stressfield's;
+/// What FEMOS writes into the script. The defaults are FEMOS's;
 /// every one can be set back to Gmsh's own.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(default)]

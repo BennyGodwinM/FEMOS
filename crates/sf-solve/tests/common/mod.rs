@@ -14,10 +14,12 @@ pub fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// A config that finds the solver in `STRESSFIELD_SOLVERS` or the workspace
+/// A config that finds the solver in `FEMOS_SOLVERS` or the workspace
 /// `solvers` folder, or `None` (with a note) when it is not there.
 pub fn config(key: &str) -> Option<SolverConfig> {
-    let dir = std::env::var_os(SOLVERS_ENV).map_or_else(|| root().join("solvers"), PathBuf::from);
+    let dir = sf_solve::solvers_env()
+        .0
+        .unwrap_or_else(|| root().join("solvers"));
     let config = SolverConfig {
         key: key.to_string(),
         search_dirs: vec![dir.clone()],

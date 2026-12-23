@@ -182,7 +182,7 @@ mod tests {
     #[test]
     fn a_bundle_holds_logs_and_reports_but_no_secrets() {
         let d = TestDir::new("diag");
-        for (folder, name) in [("logs", "stressfield.log"), ("crashes", "crash-1.txt")] {
+        for (folder, name) in [("logs", "femos.log"), ("crashes", "crash-1.txt")] {
             std::fs::create_dir_all(d.path(folder)).unwrap_or_else(|e| panic!("{e}"));
             std::fs::write(d.path(folder).join(name), "x").unwrap_or_else(|e| panic!("{e}"));
         }
@@ -194,7 +194,7 @@ mod tests {
         let out = d.path("diag.zip");
         let names = collect(&out, &s).unwrap_or_else(|e| panic!("{e}"));
         assert!(
-            names.contains(&"logs/stressfield.log".to_string())
+            names.contains(&"logs/femos.log".to_string())
                 && names.contains(&"crashes/crash-1.txt".to_string())
         );
         let bytes = std::fs::read(&out).unwrap_or_default();

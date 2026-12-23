@@ -1,4 +1,4 @@
-// Written by Stressfield for Gmsh.
+// Written by FEMOS for Gmsh.
 Point(1) = {0, 0, 0, 0.5};
 Point(2) = {2, 0, 0, 0.5};
 Point(3) = {2, 1, 0, 0.5};

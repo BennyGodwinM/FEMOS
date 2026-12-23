@@ -28,14 +28,14 @@ pub(crate) fn register<H: Host>(r: &mut Reg, ctx: &Ctx<H>) {
     def!(
         r,
         "api_version() -> string",
-        "The scripting API version of this Stressfield.",
+        "The scripting API version of this FEMOS.",
         "print(api_version());",
         || { crate::api_version_text() }
     );
     def!(
         r,
         "require_api(version)",
-        "Ends the script with a clear message if this Stressfield's API cannot run one written for `version`. The `// stressfield-api:` header does the same before anything runs.",
+        "Ends the script with a clear message if this FEMOS's API cannot run one written for `version`. The `// femos-api:` header does the same before anything runs.",
         "require_api(\"1.0\");",
         |v: ImmutableString| -> Fallible<()> {
             let wanted = crate::parse_version(&v).ok_or_else(|| fail(format!("'{v}' is not an API version")))?;

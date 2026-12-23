@@ -1,8 +1,14 @@
-# Stressfield architecture
+# FEMOS architecture
 
-Stressfield is a finite element pre- and post-processor for Windows, laid out
+FEMOS is a finite element pre- and post-processor for Windows, laid out
 like FEMAP, that drives open-source solvers (MYSTRAN, CalculiX, NASA
 NASTRAN-95, and more later). Written from scratch in Rust with egui.
+
+FEMOS ("Finite Element Modelling for Open Solvers") was called Stressfield.
+The program and its package are `femos`; the library crates keep their `sf-*`
+names, which no user sees. `.sfm` stays the extension of model files. Names
+written under the old product name are still read (the guide's installation
+page lists them).
 
 ## Ground rules
 
@@ -41,7 +47,7 @@ NASTRAN-95, and more later). Written from scratch in Rust with egui.
 | `crates/sf-gmsh` | Meshing and CAD import through Gmsh run as a separate program | sf-geom, sf-model, sf-automesh, sf-mesh |
 | `crates/sf-step` | Built-in STEP reader | sf-geom, sf-model, sf-automesh |
 | `crates/sf-script` | Scripting API (Rhai) and its sandbox | model, deck and result crates, strength crates |
-| `app` (binary `stressfield`) | Window, panes, GPU viewport, solver runner, settings | all of the above |
+| `app` (binary `femos`) | Window, panes, GPU viewport, solver runner, settings | all of the above |
 
 Shared dependency versions live in the root `Cargo.toml` under
 `[workspace.dependencies]`. A crate that needs a new dependency adds it to its

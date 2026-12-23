@@ -43,7 +43,7 @@ pub struct JobSettings {
 impl Default for JobSettings {
     fn default() -> Self {
         JobSettings {
-            folder: std::env::temp_dir().join("stressfield_jobs"),
+            folder: std::env::temp_dir().join("femos_jobs"),
             name: None,
             overwrite: false,
             keep_scratch: false,

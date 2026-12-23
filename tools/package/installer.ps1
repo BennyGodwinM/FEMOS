@@ -1,6 +1,6 @@
 # Builds the installer from a package folder made by portable.ps1.
 #
-#   powershell -File tools\package\installer.ps1 -Package dist\package\Stressfield-x.y.z-win64 -Iscc <ISCC.exe>
+#   powershell -File tools\package\installer.ps1 -Package dist\package\FEMOS-x.y.z-win64 -Iscc <ISCC.exe>
 #
 # Without -Iscc only the generated part of the script is written (-OutDir), so
 # that it can be read and checked on a PC without Inno Setup.
@@ -29,12 +29,12 @@ function Pascal([string]$s) { "'" + $s.Replace("'", "''") + "'" }
 $defines = [ordered]@{
     AppName = $pkg['name']; AppVersion = $info.version; AppPublisher = $pkg['publisher']; AppUrl = $pkg['url']
     AppExe = $pkg['exe']; PackageDir = $Package; OutDir = $OutDir; OutName = $outName
-    IconFile = (Join-Path $script:RepoRoot 'assets\stressfield.ico')
+    IconFile = (Join-Path $script:RepoRoot 'assets\femos.ico')
 }
 $lines = New-Object System.Collections.ArrayList
 foreach ($k in $defines.Keys) { [void]$lines.Add("#define $k $(Quote $defines[$k])") }
 
-$components = @('Name: "core"; Description: "Stressfield"; Types: full compact custom; Flags: fixed')
+$components = @('Name: "core"; Description: "FEMOS"; Types: full compact custom; Flags: fixed')
 $files = @('Source: "{#PackageDir}\*"; DestDir: "{app}"; Excludes: "\solvers\*"; Components: core; Flags: ignoreversion recursesubdirs createallsubdirs')
 $optional = @()
 $pending = @()
@@ -79,8 +79,8 @@ if ($optional.Count) {
 
 [void]$lines.Add('')
 [void]$lines.Add('[Types]')
-[void]$lines.Add('Name: "full"; Description: "Stressfield and its solvers"')
-[void]$lines.Add('Name: "compact"; Description: "Stressfield only"')
+[void]$lines.Add('Name: "full"; Description: "FEMOS and its solvers"')
+[void]$lines.Add('Name: "compact"; Description: "FEMOS only"')
 [void]$lines.Add('Name: "custom"; Description: "Choose"; Flags: iscustom')
 [void]$lines.Add('[Components]')
 $components | ForEach-Object { [void]$lines.Add($_) }

@@ -188,7 +188,7 @@ fn param_value(text: &str) -> F {
     }
 }
 
-/// Stressfield (Nastran CHEXA20) node order to CIHEX2 order: the lower face as
+/// FEMOS (Nastran CHEXA20) node order to CIHEX2 order: the lower face as
 /// a ring of 8, the 4 middle nodes, the upper face as a ring of 8
 /// (um/BULK.TXT, CIHEX2).
 const CIHEX2_ORDER: [usize; 20] = [
