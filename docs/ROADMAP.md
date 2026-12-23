@@ -17,6 +17,12 @@ a package lands.
   springs, masses, laminates).
 - Publish as a public MIT GitHub repo with a Pages user guide (with theory).
   Every release needs the owner's explicit go-ahead.
+- 2026-12-22, later the same day, replacing the line above about releases:
+  "You have full admin right to publish, create and manage and merge PRs etc."
+  The lead may push, open and merge PRs, manage CI, enable Pages and publish
+  releases on this repo without asking. Lead's own rule: publish only what is
+  verified end to end, mark early builds pre-release, report what was
+  published, no force-pushes, nothing outside this repo.
 - Checks per stage: closed-form benchmarks, cross-solver agreement, the
   solvers' own example decks, saved window pictures (`--shot`).
 - Always verify and validate before reporting a stage done.
