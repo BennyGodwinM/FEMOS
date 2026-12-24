@@ -4,6 +4,9 @@
 
 mod common;
 
+#[path = "../../sf-solve/tests/common/lock.rs"]
+mod lock;
+
 use std::sync::atomic::AtomicBool;
 
 use sf_gmsh::{
@@ -270,7 +273,7 @@ fn solver(key: &str) -> Option<SolverConfig> {
         key: key.to_string(),
         search_dirs: vec![common::workspace().join("solvers")],
         search_standard: false,
-        timeout_seconds: Some(1800.0),
+        timeout_seconds: Some(lock::timeout_seconds()),
         ..SolverConfig::default()
     };
     match find_executable(Registry::builtin().get(key)?.def(), &config) {
@@ -315,8 +318,15 @@ fn solve(model: &Model, key: &str, group: Id, axis: usize) -> Option<(f64, f64)>
         settings,
     )
     .unwrap();
+    let turn = lock::acquire();
     let outcome = job.run(&mut |_| {}, &never());
-    assert!(outcome.status.ok, "{key}: {:?}", outcome.status.errors);
+    drop(turn);
+    assert!(
+        outcome.status.ok,
+        "{key}: {:?} ({})",
+        outcome.status.errors,
+        lock::limit_note()
+    );
     let set = &outcome.results.sets[0];
     let nodes = &model.groups[&group].nodes;
     let mean = nodes

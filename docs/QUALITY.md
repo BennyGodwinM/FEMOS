@@ -76,11 +76,12 @@ options; there is no `rustfmt.toml`. `allow` attributes are used on negated
 comparisons that reject NaN (`neg_cmp_op_on_partial_ord`) and on
 `Document::revision` (`misnamed_getters`), each with its reason.
 
-`rust-toolchain.toml` says `stable`, so CI may run a newer clippy than a
-developer's PC and report lints that do not show locally.
+`rust-toolchain.toml` names one exact version, which CI and every PC use, so
+lints do not differ between them (`docs/RELEASING.md`, "Moving the Rust
+toolchain").
 
 `tools\docs-check\check-docs.ps1` checks the documents against the code (see
-`tools/docs-check/README.md`). CI does not run it yet.
+`tools/docs-check/README.md`). CI runs it.
 
 ## Panic-site scan (2026-12-22, history)
 

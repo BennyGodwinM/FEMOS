@@ -205,7 +205,9 @@ fn calculix_reports_the_chosen_method() {
             s,
         )
         .unwrap();
+        let turn = common::lock::acquire();
         let outcome = job.run(&mut |_| {}, &AtomicBool::new(false));
+        drop(turn);
         let text = std::fs::read_to_string(&outcome.log_path).unwrap();
         let _ = std::fs::remove_dir_all(folder);
         (outcome.status, text)
@@ -337,7 +339,7 @@ fn timings() {
         let Some(mut config) = config(key) else {
             continue;
         };
-        config.timeout_seconds = Some(1200.0);
+        config.timeout_seconds = Some(common::lock::timeout_seconds());
         let solver = Registry::builtin().get(key).unwrap();
         for (family, kind) in [
             (AnalysisFamily::Static, AnalysisKind::Static),
@@ -376,7 +378,9 @@ fn timings() {
                     s,
                 )
                 .unwrap();
+                let turn = common::lock::acquire();
                 let o = job.run(&mut |_| {}, &AtomicBool::new(false));
+                drop(turn);
                 let seconds = o.duration.as_secs_f64();
                 if !o.status.ok {
                     println!(

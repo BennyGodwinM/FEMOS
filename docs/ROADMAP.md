@@ -13,6 +13,8 @@ a package lands.
   FeMOS on SourceForge (MOSFET simulation) and FEMOS 2D (University of
   Ljubljana, an optical simulator). No trademark register was searched. The
   repository and guide address are unchanged pending the owner's answer.
+  Repository renamed to FEMOS on 2026-12-23 at the owner's instruction
+  ("Rename it to Femos" then "FEMOS"); guide at https://bennygodwinm.github.io/FEMOS/
 - FEMAP-style layout (menu bar, icon toolbars, Model Info tree, Entity Editor,
   Meshing Toolbox, Messages, 3D graphics window), Rust + egui, OLED dark theme
   (true black, blue accent) with a light option.

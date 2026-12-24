@@ -51,9 +51,8 @@ jobs:
 
       - name: Install the pinned toolchain
         run: |
-          . .\tools\package\common.ps1
-          $m = Get-Manifest
-          $toolchain = "$($m.package.rust_version)-$($m.package.target)"
+          $toolchain = [regex]::Match((Get-Content rust-toolchain.toml -Raw), '(?m)^channel = "([^"]+)"').Groups[1].Value
+          if (-not $toolchain) { throw 'rust-toolchain.toml names no channel' }
           rustup toolchain install $toolchain --profile minimal --component rustfmt,clippy --force-non-host
           if ($LASTEXITCODE -ne 0) { throw "toolchain $toolchain could not be installed" }
           Add-Content -Path $env:GITHUB_ENV -Value "RUSTUP_TOOLCHAIN=$toolchain" -Encoding ascii
@@ -68,8 +67,21 @@ jobs:
           $have = ($meta.packages | Where-Object { $_.name -eq $m.package.crate }).version
           if ($have -cne $env:INPUT_VERSION) { throw "the workspace version is $have, not $($env:INPUT_VERSION)" }
           if ($env:INPUT_CREATE -eq 'true' -and $env:GITHUB_REF -cne 'refs/heads/main') { throw 'a release is drafted from main only' }
-          $unrecorded = @($m.program | Where-Object { $_.group -eq 'bundled' -and $_.status -eq 'available' -and $_.Contains('source') } | ForEach-Object { $_.source } | Where-Object { -not $_.sha256 } | ForEach-Object { $_.file })
-          if ($env:INPUT_CREATE -eq 'true' -and $unrecorded) { throw "no SHA-256 recorded for: $unrecorded" }
+          # Every third-party file this run or its draft would download must have
+          # a recorded SHA-256: programs, their source archives, Inno Setup.
+          $unrecorded = @()
+          if (-not $m.innosetup.sha256) { $unrecorded += $m.innosetup.file }
+          foreach ($p in @($m.program | Where-Object { $_.group -eq 'bundled' })) {
+            foreach ($key in 'download', 'source') {
+              if (-not $p.Contains($key)) { continue }
+              foreach ($d in $p[$key]) { if (-not $d.sha256) { $unrecorded += $d.file } }
+            }
+          }
+          if ($env:INPUT_CREATE -eq 'true' -and $unrecorded) { throw "no draft: no SHA-256 recorded for $($unrecorded -join ', ')" }
+          if ($unrecorded) { Write-Output "::warning::no SHA-256 recorded for $($unrecorded -join ', '): a draft would be refused" }
+          foreach ($p in @($m.program | Where-Object { $_.group -eq 'bundled' -and $_.status -eq 'pending' })) {
+            Write-Output "::warning::$($p.name) is not built on this machine and is left out of the package"
+          }
 
       - name: Create the Windows import libraries
         run: .\tools\make-importlibs.ps1
@@ -89,6 +101,14 @@ jobs:
 
       - name: Portable package
         run: .\tools\package\portable.ps1 -RequireToolchain
+
+      # portable.ps1 runs the same check; this step shows it on its own and fails
+      # the run should the script ever stop doing so.
+      - name: Nothing of the build machine in the package
+        run: |
+          $package = "dist\package\FEMOS-$($env:INPUT_VERSION)-win64"
+          .\tools\package\check-privacy.ps1 -Path "$package,$package.zip"
+          if ($LASTEXITCODE -ne 0) { throw 'the privacy check failed' }
 
       # The image is not assumed to have Inno Setup: the version in the manifest
       # is fetched from its publisher and verified before it is installed.
@@ -132,7 +152,7 @@ jobs:
           Copy-Item "dist\package\FEMOS-$v-win64\build-info.json" $out
           Copy-Item "dist\package\FEMOS-$v-win64\THIRD-PARTY-NOTICES.txt" $out
           if (Test-Path dist\package\sources) { Get-ChildItem dist\package\sources -File | Copy-Item -Destination $out }
-          .\tools\package\sbom.ps1 -BuildInfo "$out\build-info.json" -Out "$out\FEMOS-$v.cdx.json"
+          Copy-Item "dist\package\FEMOS-$v-win64\FEMOS-$v.cdx.json" $out
           $sums = Get-ChildItem $out -File | Sort-Object Name | ForEach-Object { "$(Get-Sha256 $_.FullName)  $($_.Name)" }
           # LF line ends, so that sha256sum -c reads it too.
           [IO.File]::WriteAllText((Join-Path (Resolve-Path $out) 'SHA256SUMS.txt'), (($sums -join "`n") + "`n"))

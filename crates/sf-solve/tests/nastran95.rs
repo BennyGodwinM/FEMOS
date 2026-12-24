@@ -9,7 +9,7 @@ mod common;
 use common::*;
 use sf_model::results::names;
 use sf_model::*;
-use sf_solve::JobSettings;
+use sf_solve::{find_executable, JobSettings, Registry};
 
 /// Runs a small deck (bulk data in free field) on NASTRAN-95.
 fn run(case: &str, bulk: &str) -> Option<Results> {
@@ -348,4 +348,34 @@ fn tetra_and_wedge_stress() {
                 FORCE,1,4,,100.,0.,0.,1.\nFORCE,1,5,,100.,0.,0.,1.\nFORCE,1,6,,100.,0.,0.,1.\n";
     let r = statics(bulk).unwrap();
     near(&r, &names::solid(names::Z_NORMAL_STRESS), 1, 6.0);
+}
+
+/// The program takes 72 characters of rigid format folder; a longer one, as
+/// under a long user name, is copied into the job folder.
+#[test]
+fn a_deeply_nested_solvers_folder_still_runs() {
+    let Some(mut config) = config("nastran95") else {
+        return;
+    };
+    let Ok(program) = find_executable(Registry::builtin().get("nastran95").unwrap().def(), &config)
+    else {
+        return;
+    };
+    let installed = program.parent().unwrap().join("rf");
+    let deep = scratch("deep").join("a folder name long enough to pass the limit of the program");
+    let rf = deep.join("rf");
+    std::fs::create_dir_all(&rf).unwrap();
+    assert!(rf.display().to_string().len() > 72);
+    for entry in std::fs::read_dir(installed).unwrap() {
+        let entry = entry.unwrap();
+        std::fs::copy(entry.path(), rf.join(entry.file_name())).unwrap();
+    }
+    config
+        .env
+        .insert("RFDIR".to_string(), rf.display().to_string());
+    let (model, analysis) = fixture("plate_cantilever", "plate_cantilever_static");
+    let out = solve(&config, &model, &analysis, JobSettings::default());
+    let tip = displacement(&out.results, 22, 2).abs();
+    assert!((tip - 4.66).abs() < 0.05, "tip {tip}");
+    let _ = std::fs::remove_dir_all(deep.parent().unwrap());
 }

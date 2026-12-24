@@ -32,8 +32,8 @@ if asked, leaves a **draft** that only a person can publish.
    removal.
 4. **Draft.** Run again with `create_draft_release` ticked (`main` only). The run
    refuses if the version differs from `Cargo.toml`, if a release or draft of
-   that tag exists, or if a source-archive hash is missing from
-   `tools/package/third-party.toml`.
+   that tag exists, or if a download, source-archive or Inno Setup hash is
+   missing from `tools/package/third-party.toml`.
 5. **Publish** by hand on the Releases page, after reading the draft: keep
    "pre-release" ticked for early builds, check the attached files against
    `SHA256SUMS.txt`, and have the decisions below answered. Publishing creates
@@ -41,6 +41,29 @@ if asked, leaves a **draft** that only a person can publish.
 
 To withdraw a bad release, mark it in its notes and publish a higher version; do
 not replace files of a published release.
+
+## The privacy search
+
+`tools\package\check-privacy.ps1` searches every file of the package, zip
+entries included, for the build machine's profile and workspace folders and for
+any `\Users\<name>\` path, as ASCII and UTF-16. `portable.ps1` and the workflow
+stop when it finds one. A file published by its maker and checked against its
+recorded hash (MYSTRAN) may hold the maker's own paths; it is listed, not failed.
+
+## The workflow has no NASTRAN-95
+
+The runner does not build NASTRAN-95, so a package made by the workflow leaves it
+out (the run warns). A package made on a PC with `solvers\nastran95` built
+includes it with NASA's agreement, the modified source, patches and change log.
+
+## Moving the Rust toolchain
+
+`rust-toolchain.toml` pins the exact version; CI and the release workflow read it
+from there. To move: change `channel` there, `rust_version` in
+`tools/package/third-party.toml` (`tools\package\test.ps1` compares them), and
+the versions quoted in `docs/QUALITY.md`; then run the four checks of
+`docs/QUALITY.md` before merging. `rustup` fetches a newly pinned version the
+first time `cargo` runs; `RUSTUP_TOOLCHAIN` overrides the file for one shell.
 
 ## Before the first draft can be made
 
@@ -109,6 +132,8 @@ a new program and leaves an installed Stressfield in place.
 powershell -File tools\package\fetch.ps1       # solvers, verified (downloads)
 powershell -File tools\package\portable.ps1    # build, assemble, zip
 powershell -File tools\package\test.ps1        # checks of fetch and the manifest, no network
+powershell -File tools\package\check-installer.ps1 -Package dist\package\FEMOS-<v>-win64
+powershell -File tools\package\release-dryrun.ps1   # the workflow's steps, run here; publishes nothing
 ```
 
 `installer.ps1` without `-Iscc` only writes the generated part of the installer

@@ -13,7 +13,9 @@ name = "FEMOS"
 crate = "femos"
 exe = "femos.exe"
 publisher = "BennyGodwinM"
-url = "https://github.com/BennyGodwinM/stressfield"
+url = "https://github.com/BennyGodwinM/FEMOS"
+# The published user guide, named in the package's README.txt.
+guide = "https://bennygodwinm.github.io/FEMOS/"
 target = "x86_64-pc-windows-gnullvm"
 # The release workflow builds with exactly this; a local build warns if it differs.
 rust_version = "1.100.1"

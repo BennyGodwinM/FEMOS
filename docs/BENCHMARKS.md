@@ -311,6 +311,9 @@ alpha = 1.2e-5. "Recalled" means the reference value or formula was not read fro
 | Single freedom (k = 1000, m = 0.001, F = 10), zeta = 0.05, peak response F/(2 zeta k) | CalculiX | 0.100000 | 0.1 | 0.000 | 0.5 |
 | same, phase at resonance, degrees | CalculiX | -90.000 | -90 | 0.000 | 0.5 |
 | same, load doubled by a function of frequency | CalculiX | 0.200000 | 0.2 | 0.000 | 0.5 |
+| Same oscillator, structural damping G = 0.1, resonance peak F/(k G) | CalculiX | 0.100000 | 0.1 | 0.000 | 0.5 |
+| Half-sine pulse one period long, undamped, largest displacement (Duhamel's integral), modal | CalculiX | 0.017319 | 0.017320 | -0.008 | 1 |
+| same, direct | CalculiX | 0.017318 | 0.017320 | -0.012 | 1 |
 | Step load, undamped, peak 2 F/k, modal | CalculiX | 0.020000 | 0.02 | -0.002 | 0.3 |
 | same, direct | CalculiX | 0.019997 | 0.02 | -0.017 | 0.3 |
 | Step load, zeta = 0.05 (modal ratio), F/k (1 + exp(-pi zeta / sqrt(1 - zeta^2))) | CalculiX | 0.018536 | 0.018545 | -0.048 | 0.3 |

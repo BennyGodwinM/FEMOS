@@ -32,7 +32,7 @@ and of the post-processing (averaging, extremes, totals).
 
 ## What it does not do
 
-* No released version: the installer is scripted (see [`docs/RELEASING.md`](https://github.com/BennyGodwinM/stressfield/blob/main/docs/RELEASING.md)) but nothing is published.
+* No released version: the installer is scripted (see [`docs/RELEASING.md`](https://github.com/BennyGodwinM/FEMOS/blob/main/docs/RELEASING.md)) but nothing is published.
 * Connections tie parts together (rigid, interpolation, spring, glued,
   fastener); there is no sliding contact.
 * No separate volume entity and no per-region mesh controls.

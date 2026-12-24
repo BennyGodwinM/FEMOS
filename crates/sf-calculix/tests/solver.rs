@@ -3,6 +3,9 @@
 
 mod common;
 
+#[path = "../../sf-solve/tests/common/lock.rs"]
+mod lock;
+
 use common::*;
 use sf_calculix::*;
 use sf_model::*;
@@ -32,6 +35,7 @@ fn solve(ccx: &Path, name: &str, deck: &str) -> String {
     let dir = std::env::temp_dir().join(format!("sf_calculix_{name}_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("job.inp"), deck).unwrap();
+    let _turn = lock::acquire();
     let out = std::process::Command::new(ccx)
         .arg("job")
         .current_dir(&dir)
@@ -225,6 +229,7 @@ fn shell_conventions_match_nastran() {
     let dir = std::env::temp_dir().join(format!("sf_calculix_offset_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("job.inp"), &text).unwrap();
+    let _turn = lock::acquire();
     std::process::Command::new(&ccx)
         .arg("job")
         .current_dir(&dir)

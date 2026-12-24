@@ -29,7 +29,7 @@ femos [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo]
             [--show <spec>[,<spec>...]] [--shot <file.png>]
             [--solvers <dir>]... [--analyze <id|all>]...
             [--run <script> [--arg <name>=<value>]... [--allow <folder>]... [--json]]
-            [--trust <program>=<sha256>]...
+            [--trust <program>=<sha256>]... [--version]
 ```
 
 | Option | Meaning |
@@ -49,6 +49,7 @@ femos [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo]
 | `--arg <name>=<value>`, `--allow <folder>` | For `--run`: a value the script reads from `args`; a further folder it may use |
 | `--json`, `--trust <program>=<sha256>` | For `--run`: one JSON document on stdout; allow a solver or Gmsh executable by path and contents |
 | `--help`, `-h` | Print the command line and exit |
+| `--version` | Print the version and exit |
 | `--crash-test <kind>` | For testing crash handling: makes the program fail on purpose |
 
 With `--settings`, `--shot` or `--data`, job folders, logs, recovery and crash files never go to the user's own

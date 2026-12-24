@@ -187,6 +187,13 @@ fn damping(ui: &mut egui::Ui, a: &mut Analysis, modal: bool) {
             {
                 number(ui, "Damping ratio of every mode", damping);
             }
+            optional(
+                ui,
+                "Structural damping G",
+                &mut a.settings.structural_damping,
+                0.02,
+                "none",
+            );
         }
         ui.label("Rayleigh, C = alpha M + beta K");
         let mut on = a.settings.rayleigh.is_some();
@@ -202,6 +209,9 @@ fn damping(ui: &mut egui::Ui, a: &mut Analysis, modal: bool) {
     if !modal {
         ui.weak("A direct solution takes material damping: Rayleigh only.");
         return;
+    }
+    if a.settings.structural_damping.is_some() {
+        ui.weak("G is solved as the ratio G/2 of every mode: exact at each resonance.");
     }
     let mut remove = None;
     for (i, d) in a.settings.damping_table.iter_mut().enumerate() {
@@ -472,6 +482,34 @@ pub fn settings(ui: &mut egui::Ui, model: &Model, a: &mut Analysis) {
     }
 }
 
+/// The button that fills a function from a file of value pairs, and what went
+/// wrong with the last file.
+fn read_csv(ui: &mut egui::Ui, f: &mut Function) {
+    let id = ui.make_persistent_id(("function-file", f.id));
+    if ui.button("Read a CSV file...").clicked() {
+        let chosen = crate::filedialog::FileDialog::new()
+            .add_filter("Value pairs", &["csv", "txt"])
+            .pick_file();
+        if let Some(path) = chosen {
+            let read = std::fs::read_to_string(&path)
+                .map_err(|e| format!("{}: {e}", path.display()))
+                .and_then(|text| table::parse_file(&text));
+            let why = match read {
+                Ok(points) => {
+                    f.points = points;
+                    String::new()
+                }
+                Err(why) => why,
+            };
+            ui.data_mut(|d| d.insert_temp(id, why));
+        }
+    }
+    let why = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_default();
+    if !why.is_empty() {
+        ui.colored_label(ui.visuals().warn_fg_color, why);
+    }
+}
+
 /// The function editor: list, points and a plot.
 pub fn functions(
     ui: &mut egui::Ui,
@@ -496,6 +534,7 @@ pub fn functions(
                 title: format!("Function {id}"),
                 domain,
                 points: vec![[0.0, 0.0], [1.0, 1.0]],
+                ..Function::default()
             });
             *selected = Some(id);
         }
@@ -531,14 +570,20 @@ pub fn functions(
             ui.vertical(|ui| {
                 ui.label(format!("{against}, factor (one pair to a line)"));
                 table::editor(ui, ("function", id), &mut f.points);
+                ui.horizontal(|ui| {
+                    ui.label("Logarithmic");
+                    crate::theme::checkbox(ui, &mut f.x_log, against);
+                    crate::theme::checkbox(ui, &mut f.y_log, "factor");
+                });
+                read_csv(ui, f);
                 if f.points.windows(2).any(|w| w[1][0] < w[0][0]) {
                     ui.colored_label(ui.visuals().warn_fg_color, "The first column must rise.");
                 }
-                ui.weak("Linear between points, held constant outside.");
+                ui.weak("Straight between points on the axes chosen, held constant outside.");
             });
             let series = [plot::Series {
                 name: f.title.clone(),
-                points: f.points.clone(),
+                points: f.linearised(16),
             }];
             let size = egui::vec2(ui.available_width().max(260.0), 260.0);
             plot::show(ui, &series, against, "Factor", size);

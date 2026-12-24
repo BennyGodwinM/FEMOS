@@ -9,6 +9,9 @@ use std::f64::consts::PI;
 
 const INITIAL: &str = "INITIAL CONDITIONS";
 
+/// Straight pieces each segment of a logarithmic function is written with.
+const LOG_PIECES: u32 = 32;
+
 /// Modes retained by a modal solution when the analysis does not say.
 pub const DEFAULT_RETAINED_MODES: u32 = 20;
 
@@ -803,7 +806,8 @@ impl<'a> Writer<'a> {
                 continue;
             }
             self.line(format!("*AMPLITUDE, NAME={}", amplitude_name(id)));
-            for chunk in f.points.chunks(4) {
+            // *AMPLITUDE knows straight lines only.
+            for chunk in f.linearised(LOG_PIECES).chunks(4) {
                 let line: Vec<String> = chunk.iter().map(|p| self.reals(p)).collect();
                 self.line(line.join(", "));
             }
@@ -854,22 +858,28 @@ impl<'a> Writer<'a> {
             self.line("*MODAL DAMPING, RAYLEIGH");
             let line = self.reals(&[alpha, beta]);
             self.line(format!(",, {line}"));
-            if ratio != 0.0 || !s.damping_table.is_empty() {
+            if ratio != 0.0 || !s.damping_table.is_empty() || s.structural_damping.is_some() {
                 self.warn(
-                    "Rayleigh damping is given, so the damping ratios are not written".to_string(),
+                    "Rayleigh damping is given, so the damping ratios and structural damping are not written".to_string(),
                 );
             }
             return;
         }
+        let extra = s.structural_damping.unwrap_or(0.0) / 2.0;
+        if extra != 0.0 {
+            self.warn(
+                "structural damping G is solved as the viscous ratio G/2 of every mode: exact at each resonance, not away from it".to_string(),
+            );
+        }
         if !s.damping_table.is_empty() {
             self.line("*MODAL DAMPING");
             for d in &s.damping_table {
-                let value = self.real(d.ratio);
+                let value = self.real(d.ratio + extra);
                 self.line(format!("{}, {}, {value}", d.first_mode, d.last_mode));
             }
-        } else if ratio != 0.0 {
+        } else if ratio + extra != 0.0 {
             self.line("*MODAL DAMPING");
-            let value = self.real(ratio);
+            let value = self.real(ratio + extra);
             self.line(format!("1, {modes}, {value}"));
         }
     }
@@ -1031,7 +1041,10 @@ impl<'a> Writer<'a> {
                     self.line(line);
                     self.modal_damping(a, *damping, modes);
                 } else {
-                    if *damping != 0.0 || !a.settings.damping_table.is_empty() {
+                    if *damping != 0.0
+                        || !a.settings.damping_table.is_empty()
+                        || a.settings.structural_damping.is_some()
+                    {
                         self.warn("modal damping ratios have no meaning in direct integration: use Rayleigh damping".to_string());
                     }
                     let fixed = if a.settings.max_increment.is_none() {

@@ -436,6 +436,32 @@ $total = [regex]::Match($audit, '\| \*\*Total\*\* \|.*\*\*(\d+)\*\* \|\s*$', 'Mu
 if ($total -ne "$($rows.Count)") { Fail "audit.md: total says $total, the tables hold $($rows.Count)" }
 $counts['audit rows'] = $rows.Count
 
+# ------------------------------------------------------------- old addresses
+
+# The repository and guide moved when the product was renamed; the old guide
+# address is dead. Only the dated records may still name them.
+$old = 'stress' + 'field'
+$oldAddress = "(?i)github\.com[/:]BennyGodwinM/$old|bennygodwinm\.github\.io/$old|(?m:^\s*cd $old\s*`$)"
+$records = 'docs\ROADMAP.md', 'docs\WORKER-REPORTS.md'
+$scanned = 0
+$queue = New-Object System.Collections.Queue
+$queue.Enqueue($Root)
+while ($queue.Count) {
+    foreach ($entry in Get-ChildItem -LiteralPath $queue.Dequeue() -Force) {
+        if ($entry.PSIsContainer) {
+            if ('.git', 'target', 'dist', 'solvers', 'winlibs' -notcontains $entry.Name) { $queue.Enqueue($entry.FullName) }
+            continue
+        }
+        if ('.md', '.rs', '.toml', '.yml', '.yaml', '.ps1', '.iss', '.rhai', '.json', '.txt', '.sh' -notcontains $entry.Extension) { continue }
+        $rel = Get-Rel $entry.FullName
+        if ($records -contains $rel) { continue }
+        $scanned++
+        $text = [IO.File]::ReadAllText($entry.FullName, [Text.Encoding]::UTF8)
+        foreach ($m in [regex]::Matches($text, $oldAddress)) { Fail "${rel}: old address '$($m.Value.Trim())'" }
+    }
+}
+$counts['files free of old addresses'] = $scanned
+
 # ---------------------------------------------------------------------- result
 
 foreach ($k in $counts.Keys) { Write-Output ('{0,-28} {1}' -f $k, $counts[$k]) }

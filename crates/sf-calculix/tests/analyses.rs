@@ -79,6 +79,7 @@ fn transient_modal_and_direct() {
                 title: "ramp".into(),
                 domain: FunctionDomain::Time,
                 points: vec![[0.0, 0.0], [1.0, 1.0]],
+                ..Function::default()
             },
         );
         if let Some(set) = a.subcases[0].load_set {

@@ -11,6 +11,12 @@ pub mod setup;
 #[cfg(test)]
 mod tests;
 
+/// The ceiling of a solver run in tests (FEMOS_TEST_SOLVER_TIMEOUT).
+#[cfg(test)]
+pub(crate) fn test_timeout() -> f64 {
+    run::test_lock::timeout_seconds()
+}
+
 use crate::log::Level;
 use crate::settings::Pane;
 use crate::state::AppState;

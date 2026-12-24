@@ -12,8 +12,8 @@ There is no installer yet. You build from source with `rustup` (the toolchain
 version is pinned in the repository):
 
 ```powershell
-git clone https://github.com/BennyGodwinM/stressfield
-cd stressfield
+git clone https://github.com/BennyGodwinM/FEMOS
+cd FEMOS
 powershell -File tools\make-importlibs.ps1
 cargo build --release -p femos
 ```

@@ -9,6 +9,9 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
+#[path = "../../sf-solve/tests/common/lock.rs"]
+mod lock;
+
 /// MYSTRAN under `FEMOS_SOLVERS` or the workspace `solvers` folder.
 fn mystran() -> Option<PathBuf> {
     let dir = std::env::var_os("FEMOS_SOLVERS")
@@ -168,6 +171,7 @@ fn a_meshed_cantilever_matches_beam_theory_in_mystran() {
     };
     let deck = sf_nastran::write_bdf(&model, model.analyses.get(&1), &options).unwrap();
     std::fs::write(dir.join("plate.bdf"), deck).unwrap();
+    let _turn = lock::acquire();
     let run = Command::new(&exe)
         .arg("plate.bdf")
         .current_dir(&dir)

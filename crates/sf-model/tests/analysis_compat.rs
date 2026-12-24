@@ -54,3 +54,28 @@ fn a_file_without_the_new_fields_loads_with_the_defaults() {
     let text = serde_json::to_string(&model).unwrap();
     assert_eq!(serde_json::from_str::<Model>(&text).unwrap(), model);
 }
+
+#[test]
+fn logarithmic_axes_and_their_straight_pieces() {
+    let mut f = Function {
+        points: vec![[1.0, 1.0], [100.0, 100.0]],
+        ..Function::default()
+    };
+    let near = |a: Option<f64>, b: f64| assert!((a.unwrap_or(f64::NAN) - b).abs() < 1e-9 * b);
+    near(f.value(10.0), 1.0 + 99.0 * 9.0 / 99.0);
+    (f.x_log, f.y_log) = (true, true);
+    near(f.value(10.0), 10.0);
+    (f.x_log, f.y_log) = (true, false);
+    near(f.value(10.0), 50.5);
+    (f.x_log, f.y_log) = (false, true);
+    near(f.value(50.5), 10.0);
+    let pieces = f.linearised(8);
+    assert_eq!(pieces.len(), 9);
+    for p in pieces {
+        near(f.value(p[0]), p[1]);
+    }
+    // A segment that touches zero stays linear.
+    (f.x_log, f.y_log) = (true, true);
+    f.points = vec![[0.0, 0.0], [2.0, 4.0]];
+    near(f.value(1.0), 2.0);
+}

@@ -433,7 +433,9 @@ impl Job {
         let mut command = Command::new(&program);
         command.args(&arguments).current_dir(&files.folder);
         let solver = self.solver.as_ref();
-        command.envs(run_environment(solver, &self.config, &self.settings));
+        let mut environment = run_environment(solver, &self.config, &self.settings);
+        solver.localise(files, &mut environment)?;
+        command.envs(environment);
 
         outcome.log_path = files.file("log");
         let log = File::create(&outcome.log_path)

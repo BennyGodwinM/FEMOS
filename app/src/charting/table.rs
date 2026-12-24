@@ -28,6 +28,24 @@ pub fn parse(text: &str) -> Result<Vec<[f64; 2]>, String> {
     Ok(out)
 }
 
+/// The pairs of a file: as [`parse`], after any heading lines at the top (lines
+/// holding no number at all).
+pub fn parse_file(text: &str) -> Result<Vec<[f64; 2]>, String> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let heading = |line: &&str| {
+        !line
+            .split(|c: char| c == ',' || c == ';' || c.is_whitespace())
+            .any(|p| p.parse::<f64>().is_ok())
+    };
+    let skipped = text.lines().take_while(heading).count();
+    let body: Vec<&str> = text.lines().skip(skipped).collect();
+    let points = parse(&body.join("\n"))?;
+    if points.is_empty() {
+        return Err("the file holds no value pairs".to_string());
+    }
+    Ok(points)
+}
+
 pub fn text_of(points: &[[f64; 2]]) -> String {
     points
         .iter()
@@ -91,5 +109,15 @@ mod tests {
         );
         assert!(parse("0, 1\nx, 2").is_err_and(|e| e.starts_with("line 2")));
         assert!(parse("1").is_err() && parse("1, inf").is_err());
+    }
+
+    #[test]
+    fn a_file_may_start_with_headings() {
+        assert_eq!(
+            parse_file("\u{feff}time,factor\n0,1\n2,3\n"),
+            Ok(vec![[0.0, 1.0], [2.0, 3.0]])
+        );
+        assert!(parse_file("time,factor\n").is_err());
+        assert!(parse_file("0,1\nend\n").is_err_and(|e| e.starts_with("line 2")));
     }
 }

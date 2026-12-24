@@ -57,11 +57,26 @@ added as extra deck lines. NASA NASTRAN-95 (built from NASA's source) runs
 static, modes and buckling.
 
 The evidence behind each entry is in
-[`docs/SOLVERS.md`](https://github.com/BennyGodwinM/stressfield/blob/main/docs/SOLVERS.md),
+[`docs/SOLVERS.md`](https://github.com/BennyGodwinM/FEMOS/blob/main/docs/SOLVERS.md),
 and the check values in [Benchmarks](../verification/benchmarks.md).
 
 The CalculiX deck **reader** does not read dynamic, plasticity and similar
 keywords back into the model; an imported deck keeps them as text.
+
+## Damping and time or frequency functions
+
+A modal frequency response or transient run takes a viscous damping ratio for
+every mode, a table of ratios by mode number, or Rayleigh coefficients.
+**Structural damping G** adds G/2 to every ratio. A structurally damped mode and
+a viscous mode with ratio G/2 give the same amplitude at resonance,
+F/(k G); away from resonance they differ. Damping tabled against frequency is not
+offered.
+
+A function (Analysis Manager, Functions) scales a load against time or
+frequency. Its points can be typed or read from a CSV file (heading lines are
+skipped), and either axis can be logarithmic. A half-sine pulse one natural
+period long on an undamped oscillator reproduces Duhamel's integral to 0.01 %
+at the peak (see [Benchmarks](../verification/benchmarks.md)).
 
 ## Shells in CalculiX
 

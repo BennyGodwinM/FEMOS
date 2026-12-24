@@ -163,7 +163,8 @@ Date: $today    Originator: the FEMOS project (tools/build-nastran95.ps1)
 $($applied -join "`r`n")
 
 No other source file was changed. The utility mds/chkfil.f, a separate program, is
-not built.
+not built. The source archive leaves out the compiled programs and libraries of
+NASA's repository (*.exe, *.a), which are not source.
 "@
 # --- compile and link --------------------------------------------------------
 $objects = @()
@@ -174,18 +175,22 @@ foreach ($dir in 'bd', 'mds', 'mis') {
     # chkfil.f is a separate utility program.
     $files = @(Get-ChildItem -LiteralPath (Join-Path $src $dir) -Filter *.f | Where-Object { $_.Name -ne 'chkfil.f' })
     Write-Host "compiling $($files.Count) files of $dir"
-    Push-Location $out
+    # Compiled from inside the source folder by bare file name: gfortran writes the
+    # name it was given into the program (for its run-time messages), so a full
+    # path would put this machine's folders into nastran95.exe.
+    Push-Location (Join-Path $src $dir)
     try {
         for ($i = 0; $i -lt $files.Count; $i += 40) {
-            $batch = @($files[$i..([Math]::Min($i + 39, $files.Count - 1))] | ForEach-Object { $_.FullName })
-            & $Gfortran -c @flags "-I$src\mds" "-I$src\mis" @batch
+            $batch = @($files[$i..([Math]::Min($i + 39, $files.Count - 1))] | ForEach-Object { $_.Name })
+            & $Gfortran -c @flags '-I..\mds' '-I..\mis' @batch
             if ($LASTEXITCODE -ne 0) {
                 foreach ($f in $batch) {
-                    & $Gfortran -c @flags "-I$src\mds" "-I$src\mis" $f
-                    if ($LASTEXITCODE -ne 0) { $failed += $f }
+                    & $Gfortran -c @flags '-I..\mds' '-I..\mis' $f
+                    if ($LASTEXITCODE -ne 0) { $failed += "$dir\$f" }
                 }
             }
         }
+        Get-ChildItem -Filter *.o | Move-Item -Destination $out
     } finally { Pop-Location }
     $objects += @(Get-ChildItem -LiteralPath $out -Filter *.o | ForEach-Object { $_.FullName.Replace('\', '/') })
 }
@@ -223,6 +228,11 @@ Copy-Item -LiteralPath (Join-Path $src 'NASA Open Source Agreement-NASTRAN 95.do
 # A binary may be redistributed only with its source available.
 $sourceOut = Join-Path $OutDir 'nastran95-source-modified.zip'
 if (Test-Path -LiteralPath $sourceOut) { Remove-Item -LiteralPath $sourceOut -Force -Confirm:$false }
+# NASA's repository also holds programs and libraries it had built itself. They
+# are not source, so they are left out of the source archive (CHANGES.txt says so).
+Get-ChildItem -LiteralPath $src -Recurse -File |
+    Where-Object { '.exe', '.a', '.o', '.obj', '.dll', '.lib' -contains $_.Extension } |
+    Remove-Item -Force -Confirm:$false
 Compress-Archive -Path (Join-Path $src '*') -DestinationPath $sourceOut
 $patchOut = Join-Path $OutDir 'patches'
 New-Item -ItemType Directory -Force $patchOut | Out-Null
@@ -245,7 +255,8 @@ $record = @(
     "source archive SHA256: $((Get-FileHash -LiteralPath $SourceZip -Algorithm SHA256).Hash.ToLower())",
     "compiler: $((& $Gfortran --version | Select-Object -First 1))",
     "compile flags: $($flags -join ' ')",
-    "link flags: $($linkFlags -join ' ')  (the specs file, used when the compiler path has a space, only leaves out default-manifest.o)",
+    # The specs file is named without its folder: this record travels with the program.
+    "link flags: $(($linkFlags -replace '^-specs=.*[\\/]', '-specs=') -join ' ')  (the specs file, used when the compiler path has a space, only leaves out default-manifest.o)",
     "patches (folder patches, listed in CHANGES.txt): $(($patches | ForEach-Object Name) -join ', ')",
     "run-time DLLs: $dlls",
     "nastran95.exe: $((Get-Item -LiteralPath $installed).Length) bytes",

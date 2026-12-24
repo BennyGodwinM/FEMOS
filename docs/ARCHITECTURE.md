@@ -82,7 +82,7 @@ changing it.
 
 ## Build
 
-Toolchain `stable-x86_64-pc-windows-gnullvm` (pinned in `rust-toolchain.toml`),
+Toolchain `x86_64-pc-windows-gnullvm`, one exact version pinned in `rust-toolchain.toml`,
 linked with the bundled `rust-lld`. The PC has no Visual Studio and no MinGW.
 Run `cargo` with `%USERPROFILE%\.cargo\bin` on PATH, from the workspace root.
 Several people build at once: use `cargo test -p <your crate>` and

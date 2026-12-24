@@ -581,7 +581,7 @@ impl Harness {
                 break;
             }
             assert!(
-                start.elapsed() < Duration::from_secs(900),
+                start.elapsed().as_secs_f64() < 2.0 * crate::solve::test_timeout(),
                 "job did not finish: {:?}",
                 self.log_tail(20)
             );

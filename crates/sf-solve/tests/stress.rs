@@ -68,7 +68,9 @@ fn repeat(key: &str, label: &str, model: Model, solution: SolutionOptions) {
         )
         .unwrap();
         let started = Instant::now();
+        let turn = common::lock::acquire();
         let outcome = job.run(&mut |_| {}, &AtomicBool::new(false));
+        drop(turn);
         let took = started.elapsed().as_secs_f64();
         seconds.push(took);
         let off = first

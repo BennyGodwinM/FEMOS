@@ -6,7 +6,7 @@ members = ["crates/*", "app"]
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/BennyGodwinM/stressfield"
+repository = "https://github.com/BennyGodwinM/FEMOS"
 
 [workspace.dependencies]
 sf-model = { path = "crates/sf-model" }

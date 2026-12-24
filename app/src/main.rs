@@ -54,10 +54,12 @@ use theme::ThemeChoice;
 
 const USAGE: &str = "femos [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo] [--theme dark|light] [--settings <file>] [--data <dir>] \
 [--show <spec>[,<spec>...]] [--shot <file.png>] [--solvers <dir>]... [--analyze <id|all>]... \
-[--run <script> [--arg <name>=<value>]... [--allow <folder>]... [--json]] [--trust <program>=<sha256>]...";
+[--run <script> [--arg <name>=<value>]... [--allow <folder>]... [--json]] [--trust <program>=<sha256>]... [--version]";
 
 #[derive(Default, Debug, PartialEq)]
 struct Args {
+    /// Print the version and exit.
+    version: bool,
     file: Option<PathBuf>,
     results: Vec<PathBuf>,
     demo: bool,
@@ -93,6 +95,7 @@ fn parse_args(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args
         match word.as_str() {
             "--demo" => out.demo = true,
             "--help" | "-h" => out.help = true,
+            "--version" => out.version = true,
             "--crash-test" => {
                 let kind = value()?.to_string_lossy().into_owned();
                 out.crash_test = Some(
@@ -313,7 +316,7 @@ fn start_safety(s: &mut state::AppState, args: &Args) {
 
 fn main() -> ExitCode {
     // So that a windowed build can print to the console it was started from.
-    if std::env::args_os().any(|a| a == "--run" || a == "--help" || a == "-h") {
+    if std::env::args_os().any(|a| a == "--run" || a == "--help" || a == "-h" || a == "--version") {
         script::cli::attach_console();
     }
     let args = match parse_args(std::env::args_os().skip(1)) {
@@ -323,6 +326,10 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    if args.version {
+        println!("FEMOS {}", env!("CARGO_PKG_VERSION"));
+        return ExitCode::SUCCESS;
+    }
     if args.help {
         println!("{USAGE}");
         return ExitCode::SUCCESS;

@@ -52,6 +52,7 @@ fn long_job(config: &SolverConfig, folder: PathBuf) -> Job {
 
 #[test]
 fn cancel_ends_the_process() {
+    let _turn = common::lock::acquire();
     for key in ["mystran", "calculix"] {
         let Some(config) = config(key) else { continue };
         let folder = scratch("cancel");
@@ -71,7 +72,9 @@ fn cancel_ends_the_process() {
                 &flag,
             )
         });
-        let pid = receive.recv_timeout(Duration::from_secs(600)).unwrap();
+        let pid = receive
+            .recv_timeout(Duration::from_secs(600))
+            .expect("the solver did not start");
         std::thread::sleep(Duration::from_millis(1500));
         assert!(alive(pid), "{key} ended before it could be cancelled");
         let asked = Instant::now();
@@ -92,6 +95,7 @@ fn cancel_ends_the_process() {
 
 #[test]
 fn time_limit_ends_the_process() {
+    let _turn = common::lock::acquire();
     for key in ["mystran", "calculix"] {
         let Some(mut config) = config(key) else {
             continue;
@@ -116,6 +120,7 @@ fn time_limit_ends_the_process() {
 
 #[test]
 fn a_fatal_deck_is_reported() {
+    let _turn = common::lock::acquire();
     for key in ["mystran", "calculix"] {
         let Some(config) = config(key) else { continue };
         let mut model = block(4, 2, 2);
@@ -150,6 +155,7 @@ fn a_fatal_deck_is_reported() {
 
 #[test]
 fn folders_and_names_with_spaces() {
+    let _turn = common::lock::acquire();
     for key in ["mystran", "calculix"] {
         let Some(config) = config(key) else { continue };
         let root = scratch("with space").join("a folder with spaces");
@@ -194,6 +200,7 @@ fn folders_and_names_with_spaces() {
 
 #[test]
 fn output_is_streamed_and_logged() {
+    let _turn = common::lock::acquire();
     let Some(config) = config("calculix") else {
         return;
     };

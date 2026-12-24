@@ -79,12 +79,15 @@ foreach ($item in $package['include']) {
     }
 }
 
-& (Join-Path $PSScriptRoot 'licences.ps1') -Manifest $Manifest -Out $folder
+& (Join-Path $PSScriptRoot 'licences.ps1') -Manifest $Manifest -Solvers $Solvers -Out $folder
+& (Join-Path $PSScriptRoot 'sbom.ps1') -Manifest $Manifest -Solvers $Solvers `
+    -BuildInfo (Join-Path $folder 'build-info.json') -Out (Join-Path $folder "$($package['name'])-$($info.version).cdx.json")
 
 $listed = ($programs | ForEach-Object { "  solvers\$($_['dir'])\  $($_['name']) $($_['version']) ($($_['licence']))" }) -join "`n"
 Write-Text (Join-Path $folder 'README.txt') @"
 FEMOS $($info.version) (portable)
 $($package['url'])
+User guide: $($package['guide'])
 
 Run femos.exe. Nothing needs installing and no administrator rights are
 needed. The first time an analysis or a Gmsh mesh is run, FEMOS asks
@@ -94,6 +97,7 @@ $listed
   examples\   example scripts
   fixtures\   the models the tutorials use
   licences\   licence texts; see THIRD-PARTY-NOTICES.txt
+  $($package['name'])-$($info.version).cdx.json   bill of materials (CycloneDX 1.5)
 
 Settings, logs and recovery files go to %APPDATA%\FEMOS and
 %LOCALAPPDATA%\FEMOS. "femos.exe --settings <file> --data <folder>"
@@ -120,6 +124,11 @@ try {
         try { $from.CopyTo($to) } finally { $from.Dispose(); $to.Dispose() }
     }
 } finally { $zip.Dispose() }
+
+# Nothing of this machine may be in what is handed out.
+$check = Join-Path $PSScriptRoot 'check-privacy.ps1'
+& (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File $check -Path "$folder,$zipPath" -Manifest $(if ($Manifest) { $Manifest } else { Join-Path $PSScriptRoot 'third-party.toml' })
+if ($LASTEXITCODE -ne 0) { throw "the package failed the privacy check (code $LASTEXITCODE); do not hand it out" }
 
 $size = ($all | Measure-Object Length -Sum).Sum
 Write-Host "package: $folder"

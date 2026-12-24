@@ -59,4 +59,4 @@ running them.
 
 Exit codes, `--json`, the version and deprecation rules and the table of which
 menu command maps to which function are in
-[SCRIPTING.md](https://github.com/BennyGodwinM/stressfield/blob/main/docs/SCRIPTING.md).
+[SCRIPTING.md](https://github.com/BennyGodwinM/FEMOS/blob/main/docs/SCRIPTING.md).

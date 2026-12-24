@@ -7,11 +7,13 @@
 #   powershell -File tools\package\licences.ps1 -Out <folder>
 param(
     [string]$Manifest,
+    # Where the external programs are; default solvers\.
+    [string]$Solvers,
     [Parameter(Mandatory = $true)][string]$Out
 )
 . (Join-Path $PSScriptRoot 'common.ps1')
 
-$m = Get-Manifest $Manifest
+$m = Get-Manifest $Manifest $Solvers
 $target = $m['package']['target']
 $crates = Get-ThirdPartyCrates (Get-CargoMetadata $target)
 $bundle = Join-Path $Out 'licences'

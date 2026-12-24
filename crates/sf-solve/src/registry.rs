@@ -218,6 +218,16 @@ pub trait Solver: Send + Sync {
     }
 
     /// Problems with the environment the run would be given.
+    /// Puts into the job folder what the program cannot reach where it is, and
+    /// points environment at the copy. Called just before the program starts.
+    fn localise(
+        &self,
+        _files: &RunFiles,
+        _environment: &mut std::collections::BTreeMap<String, String>,
+    ) -> Result<(), String> {
+        Ok(())
+    }
+
     fn check_environment(&self, _config: &SolverConfig, _settings: &JobSettings) -> Vec<Issue> {
         Vec::new()
     }

@@ -284,6 +284,39 @@ impl Solver for Nastran95 {
             .collect()
     }
 
+    /// A rigid format folder too deep for the program's path field is copied into
+    /// the job folder and named from there.
+    fn localise(
+        &self,
+        files: &RunFiles,
+        environment: &mut std::collections::BTreeMap<String, String>,
+    ) -> Result<(), String> {
+        let Some((_, value)) = environment
+            .iter_mut()
+            .find(|(k, _)| k.eq_ignore_ascii_case("RFDIR"))
+        else {
+            return Ok(());
+        };
+        if value.len() <= RFDIR_WIDTH {
+            return Ok(());
+        }
+        let from = PathBuf::from(value.as_str());
+        let to = files.folder.join("rf");
+        let copy = || -> std::io::Result<()> {
+            std::fs::create_dir_all(&to)?;
+            for entry in std::fs::read_dir(&from)? {
+                let entry = entry?;
+                if entry.file_type()?.is_file() {
+                    std::fs::copy(entry.path(), to.join(entry.file_name()))?;
+                }
+            }
+            Ok(())
+        };
+        copy().map_err(|e| format!("the rigid format folder {value} could not be copied: {e}"))?;
+        *value = "rf".to_string();
+        Ok(())
+    }
+
     fn check_environment(&self, config: &SolverConfig, _settings: &JobSettings) -> Vec<Issue> {
         let Ok(program) = find_executable(&DEF, config) else {
             return vec![Issue::error(format!(
@@ -298,12 +331,6 @@ impl Solver for Nastran95 {
         if !dir.join("NASINFO").is_file() {
             out.push(Issue::error(format!(
                 "no NASINFO in {}: NASTRAN-95 needs the rigid format folder (rf) of its source",
-                dir.display()
-            )));
-        }
-        if dir.display().to_string().len() > RFDIR_WIDTH {
-            out.push(Issue::error(format!(
-                "the rigid format folder path is longer than {RFDIR_WIDTH} characters: {}",
                 dir.display()
             )));
         }

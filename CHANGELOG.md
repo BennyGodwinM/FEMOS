@@ -6,10 +6,34 @@ All notable changes to FEMOS (formerly Stressfield) are recorded here. The forma
 
 ## [Unreleased]
 
+### Added
+
+- Structural damping coefficient G for modal frequency response and transient
+  runs (CalculiX), solved as the ratio G/2 of every mode.
+- Functions can have logarithmic axes and can be read from a CSV file.
+- A portable package and its zip are searched for folders of the machine that
+  built them; the build fails if any are found. The bill of materials is in the
+  package.
+- Installer-definition check and a local dry run of the release workflow.
+- `femos --version`.
+
+### Fixed
+
+- NASTRAN-95 runs when its `rf` folder is deeper than the 72 characters the
+  program takes: the folder is copied into the job folder.
+- The built NASTRAN-95 program, its provenance file and source archive no longer
+  hold folders of the build machine.
+- Solver tests take turns across processes and no longer fail on a busy machine
+  (`FEMOS_TEST_SOLVER_TIMEOUT`, seconds, default 3600).
+
 Everything so far. "Fixed" means fixed during development, before any release.
 
 ### Changed
 
+- 2026-12-23: the repository is now <https://github.com/BennyGodwinM/FEMOS> and the
+  user guide <https://bennygodwinm.github.io/FEMOS/>. The program, its update
+  check and every link use the new addresses; a saved guide address that is the
+  old default is moved to the new one.
 - 2026-12-23: the product is renamed from Stressfield to **FEMOS** (Finite
   Element Modelling for Open Solvers). The program is `femos.exe`, packages are
   `FEMOS-x.y.z-*`, the installer has a new `AppId`, and the wordmark reads FEMOS.

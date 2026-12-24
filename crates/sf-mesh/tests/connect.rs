@@ -12,6 +12,9 @@ use sf_solve::{find_executable, Job, JobSettings, Registry, SolverConfig};
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 
+#[path = "../../sf-solve/tests/common/lock.rs"]
+mod lock;
+
 fn close(a: f64, b: f64) {
     assert!((a - b).abs() <= 1e-9 * b.abs().max(1.0), "{a} is not {b}");
 }
@@ -212,7 +215,7 @@ fn config(key: &str) -> Option<SolverConfig> {
         key: key.to_string(),
         search_dirs: vec![dir],
         search_standard: false,
-        timeout_seconds: Some(1800.0),
+        timeout_seconds: Some(lock::timeout_seconds()),
         ..SolverConfig::default()
     };
     let solver = Registry::builtin().get(key)?;
@@ -248,13 +251,16 @@ fn solve(model: &Model, key: &str, config: &SolverConfig, tag: &str) -> (f64, f6
         settings,
     )
     .unwrap();
+    let turn = lock::acquire();
     let outcome = job.run(&mut |_| {}, &AtomicBool::new(false));
+    drop(turn);
     assert!(
         outcome.status.ok && !outcome.results.sets.is_empty(),
-        "{key} {tag}: {:?} {:?} in {}",
+        "{key} {tag}: {:?} {:?} in {} ({})",
         outcome.end,
         outcome.status.errors,
-        folder.display()
+        folder.display(),
+        lock::limit_note()
     );
     let set = &outcome.results.sets[0];
     let reaction = set.vector(names::CF1).expect("reactions");

@@ -6,7 +6,7 @@ nav_order: 8
 # Licences and third-party notices
 
 FEMOS is **MIT** licensed, Copyright (c) 2026 BennyGodwinM. See
-[LICENSE](https://github.com/BennyGodwinM/stressfield/blob/main/LICENSE). It is
+[LICENSE](https://github.com/BennyGodwinM/FEMOS/blob/main/LICENSE). It is
 provided without warranty.
 
 ## Programs run by FEMOS

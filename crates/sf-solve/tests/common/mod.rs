@@ -3,6 +3,8 @@
 
 #![allow(dead_code, clippy::unwrap_used)]
 
+pub mod lock;
+
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
@@ -24,7 +26,7 @@ pub fn config(key: &str) -> Option<SolverConfig> {
         key: key.to_string(),
         search_dirs: vec![dir.clone()],
         search_standard: false,
-        timeout_seconds: Some(600.0),
+        timeout_seconds: Some(lock::timeout_seconds()),
         ..SolverConfig::default()
     };
     let solver = Registry::builtin().get(key).unwrap();
@@ -77,13 +79,16 @@ pub fn solve(
     .unwrap();
     let issues = job.preflight();
     assert!(!has_errors(&issues), "{}: {issues:?}", config.key);
+    let turn = lock::acquire();
     let outcome = job.run(&mut |_| {}, &AtomicBool::new(false));
+    drop(turn);
     assert!(
         outcome.status.ok,
-        "{}: {:?} (folder {})",
+        "{}: {:?} (folder {}; {})",
         config.key,
         outcome.status.errors,
-        folder.display()
+        folder.display(),
+        lock::limit_note()
     );
     let _ = std::fs::remove_dir_all(folder);
     outcome

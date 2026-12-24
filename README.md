@@ -16,7 +16,7 @@ here is qualified for airworthiness, pressure equipment or any other regulated
 use, many strength constants have not been compared with their printed sources,
 and you check every result.
 
-**[User guide and theory manual](https://bennygodwinm.github.io/stressfield/)**
+**[User guide and theory manual](https://bennygodwinm.github.io/FEMOS/)**
 
 ![The main window](docs/guide/assets/img/dark.png)
 
@@ -47,8 +47,8 @@ Needs Windows and [rustup](https://rustup.rs). The pinned toolchain brings its
 own linker, so no Visual Studio or MinGW is required.
 
 ```powershell
-git clone https://github.com/BennyGodwinM/stressfield
-cd stressfield
+git clone https://github.com/BennyGodwinM/FEMOS
+cd FEMOS
 powershell -File tools\make-importlibs.ps1    # once after cloning
 cargo run --release -p femos -- --solvers solvers
 ```

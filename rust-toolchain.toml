@@ -1,5 +1,8 @@
 # The gnullvm toolchain carries its own linker (LLD) and C runtime, so the
 # project builds on a PC with no Visual Studio and no MinGW.
 [toolchain]
-channel = "stable-x86_64-pc-windows-gnullvm"
+# The exact version, so that every build and lint run uses one compiler. To move
+# it, follow docs/RELEASING.md, "Moving the Rust toolchain".
+channel = "1.100.1-x86_64-pc-windows-gnullvm"
 profile = "minimal"
+components = ["rustfmt", "clippy"]

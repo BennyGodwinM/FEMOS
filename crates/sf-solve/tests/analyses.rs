@@ -167,11 +167,15 @@ fn run(config: &SolverConfig, model: &Model, analysis: &Analysis) -> Results {
         settings,
     )
     .unwrap();
+    let turn = lock::acquire();
     let outcome = job.run(&mut |_| {}, &AtomicBool::new(false));
+    drop(turn);
     assert!(
         outcome.status.ok,
-        "{:?} {:?}",
-        outcome.status.errors, outcome.status.warnings
+        "{:?} {:?} ({})",
+        outcome.status.errors,
+        outcome.status.warnings,
+        lock::limit_note()
     );
     outcome.results
 }
@@ -534,6 +538,7 @@ fn oscillator_frequency_response() {
                     title: String::new(),
                     domain: FunctionDomain::Frequency,
                     points: vec![[0.0, 1.0], [100.0, 1.0], [natural, 2.0], [1000.0, 2.0]],
+                    ..Function::default()
                 },
             );
             a.settings.load_functions.insert(1, 1);
@@ -691,6 +696,7 @@ fn oscillator_ramp_load() {
             title: "ramp".into(),
             domain: FunctionDomain::Time,
             points: vec![[0.0, 0.0], [0.2, 1.0], [1.0, 1.0]],
+            ..Function::default()
         },
     );
     for method in [DynamicMethod::Modal, DynamicMethod::Direct] {
@@ -799,6 +805,112 @@ fn prestressed_modes_of_a_pinned_beam() {
             frequency(&results, 1),
             reference,
             0.5,
+        );
+    }
+}
+
+/// Structural damping G = 2 zeta gives the resonance amplitude F / (k G).
+#[test]
+fn oscillator_structural_damping() {
+    let Some(config) = config("calculix") else {
+        return;
+    };
+    let natural = (K / M).sqrt() / (2.0 * PI);
+    let kind = AnalysisKind::FrequencyResponse {
+        f_start: 0.5 * natural,
+        f_end: 1.5 * natural,
+        steps: 5,
+        damping: 0.0,
+    };
+    let mut a = job("calculix", kind, Some(1));
+    a.settings.modes = Some(1);
+    a.settings.frequency_bias = Some(1.0);
+    a.settings.structural_damping = Some(2.0 * ZETA);
+    let results = run(&config, &oscillator(), &a);
+    let peak = results
+        .sets
+        .iter()
+        .map(|s| at(s, names::T1, 1).hypot(at(s, &format!("{}{}", names::T1, names::IMAGINARY), 1)))
+        .fold(0.0f64, f64::max);
+    check(
+        "oscillator resonance, structural damping G = 0.1: peak",
+        peak,
+        F / (K * 2.0 * ZETA),
+        0.5,
+    );
+}
+
+/// A half-sine pulse lasting one natural period, undamped, against the closed
+/// form (Duhamel's integral): with b = pi / (t_d w) and s = F / k,
+/// u = s / (1 - b^2) (sin(pi t / t_d) - b sin(w t)) during the pulse and
+/// u = -s b / (1 - b^2) (sin(w t) + sin(w (t - t_d))) after it.
+#[test]
+fn oscillator_half_sine_pulse() {
+    let Some(config) = config("calculix") else {
+        return;
+    };
+    let w = (K / M).sqrt();
+    let pulse = 2.0 * PI / w;
+    let b = PI / (pulse * w);
+    let s = F / K;
+    let exact = |t: f64| {
+        if t <= pulse {
+            s / (1.0 - b * b) * ((PI * t / pulse).sin() - b * (w * t).sin())
+        } else {
+            -s * b / (1.0 - b * b) * ((w * t).sin() + (w * (t - pulse)).sin())
+        }
+    };
+    let mut points: Vec<[f64; 2]> = (0..=100)
+        .map(|i| {
+            let x = f64::from(i) / 100.0;
+            [x * pulse, if i == 100 { 0.0 } else { (PI * x).sin() }]
+        })
+        .collect();
+    points.push([4.0 * pulse, 0.0]);
+    let mut m = oscillator();
+    m.functions.insert(
+        3,
+        Function {
+            id: 3,
+            title: "half sine".into(),
+            domain: FunctionDomain::Time,
+            points,
+            ..Function::default()
+        },
+    );
+    let step = pulse / 200.0;
+    for method in [DynamicMethod::Modal, DynamicMethod::Direct] {
+        let kind = AnalysisKind::Transient {
+            time_step: step,
+            steps: 500,
+            damping: 0.0,
+        };
+        let mut a = job("calculix", kind, Some(1));
+        a.settings.method = method;
+        a.settings.modes = Some(1);
+        a.settings.load_functions.insert(1, 3);
+        let results = run(&config, &m, &a);
+        let mut found = (0.0f64, 0.0f64);
+        let mut reference = 0.0f64;
+        for set in &results.sets {
+            let ResultKind::Step { time } = set.kind else {
+                continue;
+            };
+            let u = at(set, names::T1, 1);
+            found.0 = found.0.max(u.abs());
+            found.1 = found.1.max((u - exact(time)).abs() / s);
+            reference = reference.max(exact(time).abs());
+        }
+        check(
+            &format!("oscillator half-sine pulse, {method:?}: largest displacement"),
+            found.0,
+            reference,
+            1.0,
+        );
+        assert!(
+            found.1 < 0.03,
+            "{method:?}: furthest from the closed form {} F/k",
+            found.1
         );
     }
 }

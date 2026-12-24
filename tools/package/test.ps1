@@ -21,6 +21,8 @@ function Invoke-Fetch([string[]]$More) {
 try {
     $real = Get-Manifest
     Check (@($real.program).Count -ge 3) 'the real manifest reads and validates'
+    $pin = [regex]::Match([IO.File]::ReadAllText((Join-Path $script:RepoRoot 'rust-toolchain.toml')), '(?m)^channel = "([^"]+)"').Groups[1].Value
+    Check ($pin -ceq "$($real.package.rust_version)-$($real.package.target)") 'the manifest and rust-toolchain.toml name one toolchain'
 
     # A stand-in publisher: one zip and one plain file.
     $site = Join-Path $work 'site'

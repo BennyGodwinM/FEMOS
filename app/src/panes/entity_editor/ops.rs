@@ -6,6 +6,8 @@ use sf_model::coords::Frames;
 use sf_model::*;
 
 #[derive(Clone, PartialEq, Debug)]
+// One is made per edit and applied at once; boxing the large ones buys nothing.
+#[allow(clippy::large_enum_variant)]
 pub enum EditOp {
     Node(Node),
     CoordSys(CoordSys),

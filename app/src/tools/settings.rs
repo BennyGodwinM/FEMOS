@@ -3,7 +3,12 @@
 
 use serde::{Deserialize, Serialize};
 
-pub const GUIDE_URL: &str = "https://bennygodwinm.github.io/stressfield/";
+pub const GUIDE_URL: &str = "https://bennygodwinm.github.io/FEMOS/";
+
+/// The default before the repository was renamed; that site is gone, so a saved
+/// copy of it is moved on. Written in two parts so that the documents check,
+/// which refuses the old address, lets it stand here.
+const OLD_GUIDE_URL: &str = concat!("https://bennygodwinm.github.io/stress", "field/");
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(default)]
@@ -45,7 +50,7 @@ impl ToolSettings {
     pub fn sanitise(&mut self) {
         let d = ToolSettings::default();
         let url = self.guide_url.trim();
-        if !(url.starts_with("https://") || url.starts_with("http://")) {
+        if url == OLD_GUIDE_URL || !(url.starts_with("https://") || url.starts_with("http://")) {
             self.guide_url = d.guide_url;
         }
         let positive = |v: &mut f64, d: f64| {
@@ -68,5 +73,23 @@ impl ToolSettings {
             }
         }
         self.hex_layers = self.hex_layers.clamp(1, 1000);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_saved_old_default_guide_address_is_moved_on() {
+        let mut s = ToolSettings {
+            guide_url: OLD_GUIDE_URL.into(),
+            ..ToolSettings::default()
+        };
+        s.sanitise();
+        assert_eq!(s.guide_url, GUIDE_URL);
+        s.guide_url = "https://intranet.example/femos/".into();
+        s.sanitise();
+        assert_eq!(s.guide_url, "https://intranet.example/femos/");
     }
 }

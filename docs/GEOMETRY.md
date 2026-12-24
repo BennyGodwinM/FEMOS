@@ -57,7 +57,7 @@ arcs, rational B-spline curves and patches; planar, ruled, extruded, revolved an
 NURBS surfaces), with [`spade`](https://crates.io/crates/spade) used only for
 constrained Delaunay triangulation.
 
-Constraints: the toolchain is `stable-x86_64-pc-windows-gnullvm` with no C/C++
+Constraints: the toolchain is `x86_64-pc-windows-gnullvm` with no C/C++
 compiler (OpenCASCADE bindings cannot build), the licence must be permissive, and
 STEP/IGES import and tetrahedral meshing must stay possible.
 

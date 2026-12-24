@@ -10,7 +10,6 @@ permissions:
 env:
   # Do not set RUSTFLAGS here: it would replace the linker flags in .cargo/config.toml.
   CARGO_TERM_COLOR: always
-  TOOLCHAIN: stable-x86_64-pc-windows-gnullvm # keep in step with rust-toolchain.toml
 
 jobs:
   build:
@@ -20,8 +19,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The one place the version is written is rust-toolchain.toml.
       - name: Install the pinned toolchain
-        run: rustup toolchain install $env:TOOLCHAIN --profile minimal --component rustfmt,clippy --force-non-host
+        run: |
+          $channel = [regex]::Match((Get-Content rust-toolchain.toml -Raw), '(?m)^channel = "([^"]+)"').Groups[1].Value
+          if (-not $channel) { throw 'rust-toolchain.toml names no channel' }
+          rustup toolchain install $channel --profile minimal --component rustfmt,clippy --force-non-host
+          if ($LASTEXITCODE -ne 0) { throw "toolchain $channel could not be installed" }
 
       - uses: Swatinem/rust-cache@v2
 
@@ -58,6 +62,14 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
+      - name: Documents agree with the code
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\docs-check\check-docs.ps1
+
+      - name: Packaging script checks (no network)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\package\test.ps1
+
   audit:
     name: Licences and advisories
     runs-on: windows-latest
@@ -65,8 +77,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The one place the version is written is rust-toolchain.toml.
       - name: Install the pinned toolchain
-        run: rustup toolchain install $env:TOOLCHAIN --profile minimal --force-non-host
+        run: |
+          $channel = [regex]::Match((Get-Content rust-toolchain.toml -Raw), '(?m)^channel = "([^"]+)"').Groups[1].Value
+          if (-not $channel) { throw 'rust-toolchain.toml names no channel' }
+          rustup toolchain install $channel --profile minimal --component rustfmt,clippy --force-non-host
+          if ($LASTEXITCODE -ne 0) { throw "toolchain $channel could not be installed" }
 
       - uses: taiki-e/install-action@v2
         with:

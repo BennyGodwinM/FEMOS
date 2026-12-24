@@ -301,6 +301,7 @@ fn case(name: &str) -> (Model, Analysis) {
                             [t, if i == 12 { 0.0 } else { v }]
                         })
                         .collect(),
+                    ..Function::default()
                 },
             );
             let kind = AnalysisKind::NonlinearStatic {

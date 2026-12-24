@@ -64,9 +64,9 @@ nav_order: 2
   source with a numerical patch to the symmetric decomposition (patch 06); solid
   elements read about 14% too stiff in bending; one NASA demonstration problem
   (d14011a) differs from NASA's listing. What would remove the label is in
-  [`docs/SOLVERS.md`](https://github.com/BennyGodwinM/stressfield/blob/main/docs/SOLVERS.md#why-nastran-95-is-marked-experimental).
+  [`docs/SOLVERS.md`](https://github.com/BennyGodwinM/FEMOS/blob/main/docs/SOLVERS.md#why-nastran-95-is-marked-experimental).
 * **NASA NASTRAN-95** must be built from NASA's source
-  ([`docs/NASTRAN95-BUILD.md`](https://github.com/BennyGodwinM/stressfield/blob/main/docs/NASTRAN95-BUILD.md)).
+  ([`docs/NASTRAN95-BUILD.md`](https://github.com/BennyGodwinM/FEMOS/blob/main/docs/NASTRAN95-BUILD.md)).
   It runs static, modes and buckling. It has no CBEAM, CBUSH, 6-node triangle,
   8-node shell or 10-node tetrahedron, so FEMOS refuses those. Its 8-node
   hexahedron locks in bending on coarse meshes. Modes that fail its own accuracy

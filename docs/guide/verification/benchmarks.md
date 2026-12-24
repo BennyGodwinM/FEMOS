@@ -51,6 +51,8 @@ was not read from a document: see the [audit list](../theory/audit.md).
 | Same at 200 s<!-- bench: same at 200 s --> | 31.2775 | 31.3290 | -0.16 |
 | Held bar, thermal stress, MYSTRAN<!-- bench: Bar held at both ends --> | 252.000 | 252 | 0.000 |
 | Frequency response at resonance, peak<!-- bench: Single freedom --> | 0.100000 | 0.1 | 0.000 |
+| Structural damping G = 0.1, resonance peak<!-- bench: Same oscillator, structural damping --> | 0.100000 | 0.1 | 0.000 |
+| Half-sine pulse, modal, largest displacement<!-- bench: Half-sine pulse --> | 0.017319 | 0.017320 | -0.008 |
 | Step load, modal, peak<!-- bench: Step load, undamped --> | 0.020000 | 0.02 | -0.002 |
 | Damped step load, peak<!-- bench: Step load, zeta --> | 0.018536 | 0.018545 | -0.048 |
 | Ramp load, half way, modal<!-- bench: Ramp over --> | 0.005025 | 0.005 | +0.51 |

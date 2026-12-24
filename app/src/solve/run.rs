@@ -12,6 +12,11 @@ use std::sync::Arc;
 
 use super::setup::{self, Found};
 
+/// Tests take turns at the solvers, across every test program on the PC.
+#[cfg(test)]
+#[path = "../../../crates/sf-solve/tests/common/lock.rs"]
+pub(crate) mod test_lock;
+
 pub const RECORD: &str = "job.json";
 /// Marks a folder as one this program made, so only those are ever removed.
 const MARK: &str = "femos_job";
@@ -142,6 +147,8 @@ pub fn run(spec: Spec, cancel: &AtomicBool, send: &mut dyn FnMut(Msg)) {
     }
     let mut version = None;
     let mut command = None;
+    #[cfg(test)]
+    let _turn = test_lock::acquire_unless(cancel);
     let mut outcome = job.run(
         &mut |event| match event {
             JobEvent::Started { pid, command: line } => {

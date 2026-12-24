@@ -276,6 +276,11 @@ pub(crate) fn check_data(model: &Model, analysis: &Analysis, out: &mut Vec<Issue
     {
         bad("the step period and the increment bounds must be positive");
     }
+    if s.structural_damping
+        .is_some_and(|g| !(g.is_finite() && g >= 0.0))
+    {
+        bad("the structural damping coefficient G must be 0 or more");
+    }
     for d in &s.damping_table {
         if d.first_mode == 0 || d.last_mode < d.first_mode || d.ratio.is_nan() || d.ratio < 0.0 {
             bad("each damping row needs a range of modes from 1 and a ratio of 0 or more");

@@ -274,6 +274,11 @@ Things that matter for the decks:
 * ARPACK fails ("too many eigenvalues requested") on a model with very few free degrees of freedom.
 * Modal Rayleigh damping is `*MODAL DAMPING, RAYLEIGH` with the line `,,alpha,beta`; direct solutions take
   `*DAMPING, ALPHA=, BETA=` of the material, which springs and point masses do not have.
+* Structural damping G (modal solutions only) has no keyword of its own here: it is added to every
+  mode's ratio as G/2 in `*MODAL DAMPING`, which is exact at each resonance and not away from it.
+  Modal damping tabled against frequency (TABDMP1) is not offered: the table here is by mode number.
+* `*AMPLITUDE` is piecewise linear only; a function with a logarithmic axis is written as 32 straight
+  pieces per segment.
 * The steady state `.frd` holds `DISP` and `DISPI` (real, imaginary) and the `.dat` two tables per frequency.
 * No unit conversion is made: heat analyses need one consistent set (N, mm, t, s: k in mW/(mm K), cp in
   mm2/(s2 K), film coefficient in mW/(mm2 K), flux in mW/mm2).
@@ -387,7 +392,7 @@ nastran95.exe <job>.nas
 
 * NASA's program reads the deck from standard input; the file argument is one of the patches.
 * Environment (from NASA's `bin\nastran` and `mds\nastrn.f`): `RFDIR` (the `rf` folder; `rf` beside the program
-  unless configured; at most 72 characters, so a deeply nested `solvers` folder is refused), `DIRCTY=.`,
+  unless configured; the program takes at most 72 characters, so a longer folder is copied into the job folder and named `rf`), `DIRCTY=.`,
   `LOGNM=nastran.f03`, `DBMEM=12000000`, `OCMEM=2000000` (words), and `none` for `NPTPNM PLTNM DICTNM PUNCHNM OPTPNM
   FTN11`-`FTN21 SOF1`-`SOF10` (the program opens a file of that name; it is removed with the scratch files).
 * Files: scratch `scr1`-`scr90`, log `nastran.f03`. Cancel ends the whole process tree.

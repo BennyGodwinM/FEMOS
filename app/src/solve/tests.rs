@@ -368,7 +368,9 @@ fn alive(pid: u32) -> bool {
 }
 
 fn wait(s: &mut AppState, what: impl Fn(&AppState) -> bool) {
-    let until = Instant::now() + Duration::from_secs(900);
+    // Longer than the solvers' own ceiling: the job may first wait its turn.
+    let until =
+        Instant::now() + Duration::from_secs_f64(2.0 * super::run::test_lock::timeout_seconds());
     while !what(s) {
         assert!(Instant::now() < until, "timed out: {:?}", errors(s));
         poll(s);

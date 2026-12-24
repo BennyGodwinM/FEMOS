@@ -786,7 +786,8 @@ pub enum FunctionDomain {
     Frequency,
 }
 
-/// A piecewise linear factor against time or frequency.
+/// A factor against time or frequency, joined point to point by straight lines
+/// on linear or logarithmic axes (the four TABLED1 cases).
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Function {
@@ -795,10 +796,18 @@ pub struct Function {
     pub domain: FunctionDomain,
     /// (abscissa, factor), abscissa increasing. Held constant outside.
     pub points: Vec<[f64; 2]>,
+    /// Interpolate along the logarithm of the abscissa.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub x_log: bool,
+    /// Interpolate the logarithm of the factor.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub y_log: bool,
 }
 
 impl Function {
-    /// The factor at `x`: linear between points, constant outside them.
+    /// The factor at `x`: interpolated between points, constant outside them. A
+    /// logarithmic axis applies to a segment only where both of its ends are
+    /// positive on that axis; the segment is linear otherwise.
     /// `None` for a function with no points.
     pub fn value(&self, x: f64) -> Option<f64> {
         let first = self.points.first()?;
@@ -808,12 +817,47 @@ impl Function {
                 if p[0] == last[0] {
                     return Some(p[1]);
                 }
-                let t = (x - last[0]) / (p[0] - last[0]);
-                return Some(last[1] + t * (p[1] - last[1]));
+                let t = if self.x_log && last[0] > 0.0 && x > 0.0 {
+                    (x / last[0]).ln() / (p[0] / last[0]).ln()
+                } else {
+                    (x - last[0]) / (p[0] - last[0])
+                };
+                return Some(if self.y_log && last[1] > 0.0 && p[1] > 0.0 {
+                    last[1] * (p[1] / last[1]).powf(t)
+                } else {
+                    last[1] + t * (p[1] - last[1])
+                });
             }
             last = p;
         }
         Some(last[1])
+    }
+
+    /// Points that straight lines on linear axes can stand in for the function
+    /// with: each segment of a logarithmic function is cut into `pieces`.
+    pub fn linearised(&self, pieces: u32) -> Vec<[f64; 2]> {
+        if !(self.x_log || self.y_log) || pieces < 2 {
+            return self.points.clone();
+        }
+        let mut out: Vec<[f64; 2]> = self.points.first().copied().into_iter().collect();
+        for w in self.points.windows(2) {
+            let ([a, _], [b, end]) = (w[0], w[1]);
+            if b > a {
+                for i in 1..pieces {
+                    let s = f64::from(i) / f64::from(pieces);
+                    let x = if self.x_log && a > 0.0 {
+                        a * (b / a).powf(s)
+                    } else {
+                        a + s * (b - a)
+                    };
+                    if let Some(y) = self.value(x) {
+                        out.push([x, y]);
+                    }
+                }
+            }
+            out.push([b, end]);
+        }
+        out
     }
 }
 
@@ -861,6 +905,10 @@ pub struct AnalysisSettings {
     /// Damping ratios by mode range. Where empty, the uniform ratio of the
     /// [`AnalysisKind`] applies.
     pub damping_table: Vec<ModalDamping>,
+    /// Uniform structural damping coefficient G of a modal solution, on top of
+    /// the damping ratios. Solved as the viscous ratio G/2 of every mode, which
+    /// is exact at each resonance.
+    pub structural_damping: Option<f64>,
     /// Rayleigh damping C = alpha M + beta K.
     pub rayleigh: Option<[f64; 2]>,
     /// Load set id -> function id: that set is multiplied by the function.

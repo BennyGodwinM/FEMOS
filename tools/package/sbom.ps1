@@ -4,12 +4,14 @@
 #   powershell -File tools\package\sbom.ps1 -BuildInfo <build-info.json> -Out <file.cdx.json>
 param(
     [string]$Manifest,
+    # Where the external programs are; default solvers\.
+    [string]$Solvers,
     [Parameter(Mandatory = $true)][string]$BuildInfo,
     [Parameter(Mandatory = $true)][string]$Out
 )
 . (Join-Path $PSScriptRoot 'common.ps1')
 
-$m = Get-Manifest $Manifest
+$m = Get-Manifest $Manifest $Solvers
 $info = Get-Content -LiteralPath $BuildInfo -Raw -Encoding UTF8 | ConvertFrom-Json
 $components = New-Object System.Collections.ArrayList
 
