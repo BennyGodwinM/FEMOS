@@ -91,7 +91,7 @@ fn nastran(ui: &mut egui::Ui, o: &mut NastranExport, from_analysis: bool) {
     );
     ui.end_row();
     ui.label("NASTRAN-95 TIME (minutes)");
-    ui.add(egui::DragValue::new(&mut o.nastran95_time).range(1..=100_000));
+    ui.add(crate::numbers::drag(ui, &mut o.nastran95_time).range(1..=100_000));
     ui.end_row();
     if from_analysis {
         analysis_decides(ui);
@@ -104,7 +104,7 @@ fn nastran(ui: &mut egui::Ui, o: &mut NastranExport, from_analysis: bool) {
             o.mystran_solid_in = on.then(|| NastranExport::default().mystran_solid_in.unwrap_or(2));
         }
         if let Some(n) = &mut o.mystran_solid_in {
-            ui.add(egui::DragValue::new(n).range(1..=9));
+            ui.add(crate::numbers::drag(ui, n).range(1..=9));
         }
     });
     ui.end_row();
@@ -155,7 +155,7 @@ fn calculix(ui: &mut egui::Ui, o: &mut CalculixExport, from_analysis: bool) {
             o.precision = (!exact).then_some(10);
         }
         if let Some(n) = &mut o.precision {
-            ui.add(egui::DragValue::new(n).range(1..=17));
+            ui.add(crate::numbers::drag(ui, n).range(1..=17));
         }
     });
     ui.end_row();
@@ -286,7 +286,7 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
     if go {
         dialog.draft.include_analysis =
             dialog.analysis.is_some() || s.doc.model.analyses.is_empty();
-        s.settings.export = dialog.draft.clone();
+        let before = std::mem::replace(&mut s.settings.export, dialog.draft.clone());
         s.save_settings();
         let stem = s
             .doc
@@ -317,6 +317,9 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
             }
             match interop::export(&path, &model, dialog.analysis, format, &dialog.draft) {
                 Ok(log) => {
+                    let now = s.settings.export.clone();
+                    crate::script::record::preferences(s, "export", &before, &now);
+                    crate::script::record::exported(s, &path, dialog.analysis);
                     interop::log_all(s, log);
                     close = true;
                 }

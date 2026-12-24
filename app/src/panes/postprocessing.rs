@@ -297,7 +297,10 @@ pub fn run(s: &mut AppState, action: Action) {
             let separator = s.settings.post.csv_separator.char();
             match super::data_table::results_text(s, separator) {
                 Some(text) => match crate::safeio::write_atomic(&path, text.as_bytes()) {
-                    Ok(()) => s.log.info(format!("Results saved to {}", path.display())),
+                    Ok(()) => {
+                        crate::script::record::table_saved(s, &path);
+                        s.log.info(format!("Results saved to {}", path.display()));
+                    }
                     Err(e) => s
                         .log
                         .error(format!("Cannot save results to {}: {e}", path.display())),
@@ -347,9 +350,26 @@ fn tick(ui: &mut egui::Ui, label: &str, value: &mut bool) {
     });
 }
 
+/// A number held in single precision.
+fn single(ui: &mut egui::Ui, label: &str, value: &mut f32) {
+    row(ui, label, |ui| {
+        let speed = (value.abs() * 0.005).max(0.001);
+        let drag = crate::numbers::drag(ui, value)
+            .speed(speed)
+            .update_while_editing(false);
+        ui.add_sized(
+            [
+                ui.available_width().min(240.0),
+                ui.spacing().interact_size.y,
+            ],
+            drag,
+        );
+    });
+}
+
 fn whole(ui: &mut egui::Ui, label: &str, value: &mut u32, range: std::ops::RangeInclusive<u32>) {
     row(ui, label, |ui| {
-        ui.add(egui::DragValue::new(value).speed(0.1).range(range));
+        ui.add(crate::numbers::drag(ui, value).speed(0.1).range(range));
     });
 }
 
@@ -358,7 +378,7 @@ fn format_rows(ui: &mut egui::Ui, label: &str, f: &mut NumberFormat) {
     row(ui, "Digits", |ui| {
         ui.push_id(label, |ui| {
             ui.add(
-                egui::DragValue::new(&mut f.digits)
+                crate::numbers::drag(ui, &mut f.digits)
                     .speed(0.05)
                     .range(0..=MOST_DIGITS),
             )
@@ -452,33 +472,36 @@ fn deform_section(ui: &mut egui::Ui, v: &mut Viewport, view: &mut ViewConfig, sh
     });
     match &mut v.display.deform_scale {
         DeformScale::Auto => {
-            let mut percent = f64::from(view.deform_fraction) * 100.0;
-            number(ui, "Percent", &mut percent);
-            let fraction = (percent / 100.0) as f32;
-            if (fraction - view.deform_fraction).abs() > 1e-7 {
-                view.deform_fraction = fraction.clamp(0.0, 10.0);
-            }
+            row(ui, "Percent", |ui| {
+                let speed = (view.deform_fraction.abs() * 0.005).max(0.000_01);
+                let drag = crate::numbers::percent(ui, &mut view.deform_fraction)
+                    .speed(speed)
+                    .range(0.0..=10.0)
+                    .clamp_existing_to_range(false)
+                    .update_while_editing(false);
+                ui.add_sized(
+                    [
+                        ui.available_width().min(240.0),
+                        ui.spacing().interact_size.y,
+                    ],
+                    drag,
+                );
+            });
         }
-        DeformScale::Factor(f) => {
-            let mut x = f64::from(*f);
-            number(ui, "Factor", &mut x);
-            if x as f32 != *f {
-                *f = x as f32;
-            }
-        }
+        DeformScale::Factor(f) => single(ui, "Factor", f),
     }
     tick(ui, "Undeformed outline", &mut view.show_undeformed);
 }
 
 fn decimal(ui: &mut egui::Ui, label: &str, value: &mut f32, range: std::ops::RangeInclusive<f32>) {
     row(ui, label, |ui| {
-        ui.add(egui::DragValue::new(value).speed(0.005).range(range));
+        ui.add(crate::numbers::drag(ui, value).speed(0.005).range(range));
     });
 }
 
 fn count(ui: &mut egui::Ui, label: &str, value: &mut usize) {
     row(ui, label, |ui| {
-        ui.add(egui::DragValue::new(value).speed(5.0));
+        ui.add(crate::numbers::drag(ui, value).speed(5.0));
     });
 }
 
@@ -716,12 +739,8 @@ fn contour_section(
     );
     tick(ui, "Reverse colours", &mut view.contour_reversed);
     tick(ui, "Legend", &mut view.show_legend);
-    let mut width = f64::from(view.legend_width);
-    let mut height = f64::from(view.legend_height);
-    number(ui, "Legend bar width", &mut width);
-    number(ui, "Legend height", &mut height);
-    view.legend_width = width as f32;
-    view.legend_height = height as f32;
+    single(ui, "Legend bar width", &mut view.legend_width);
+    single(ui, "Legend height", &mut view.legend_height);
     format_rows(ui, "Legend numbers", &mut post.legend_format);
     tick(ui, "Min / max markers", &mut post.show_markers);
     text(ui, "Marker label", &mut post.marker_label);
@@ -785,9 +804,7 @@ fn animation_section(
         fixed(ui, "Frame", format!("{} of {len}", v.player.frame + 1));
     }
     whole(ui, "Frames per cycle", &mut post.animation_frames, 2..=360);
-    let mut fps = f64::from(post.animation_fps);
-    number(ui, "Frames per second", &mut fps);
-    post.animation_fps = fps as f32;
+    single(ui, "Frames per second", &mut post.animation_fps);
     choose(
         ui,
         "Static sets swing",
@@ -855,6 +872,9 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) {
     };
     let view_before = s.settings.graphics.view.clone();
     let post_before = s.settings.post.clone();
+    let display_before = s
+        .viewport_mut()
+        .map(|v| crate::script::record::display_of(v));
     let mut action = None;
     egui::ScrollArea::vertical()
         .id_salt("post")
@@ -894,7 +914,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) {
                 if let Some((axis, value)) = here.filter(|_| shown.sets.len() > 1) {
                     row(ui, axis.label(), |ui| {
                         let last = shown.sets.len() as u32;
-                        ui.add(egui::Slider::new(&mut picked, 1..=last).show_value(false));
+                        ui.add(crate::numbers::slider(ui, &mut picked, 1..=last).show_value(false));
                         ui.label(crate::entity::num(value));
                     });
                     row(ui, "", |ui| {
@@ -954,13 +974,26 @@ pub fn show(ui: &mut egui::Ui, s: &mut AppState) {
                 restore_defaults(s);
             }
         });
-    if let Some(a) = action {
-        run(s, a);
-    }
     if s.settings.graphics.view != view_before || s.settings.post != post_before {
         s.settings.graphics.view.sanitise();
         s.settings.post.sanitise();
+        let view = s.settings.graphics.view.clone();
+        crate::script::record::preferences(s, "graphics.view", &view_before, &view);
+        let post = s.settings.post.clone();
+        crate::script::record::preferences(s, "post", &post_before, &post);
         ui.data_mut(|d| d.insert_temp(egui::Id::unique("post-unsaved"), true));
+    }
+    // What the widgets set on the view itself; the buttons' actions are
+    // recorded as commands, after it.
+    let display_now = s
+        .viewport_mut()
+        .map(|v| crate::script::record::display_of(v));
+    if let (Some(before), Some(now)) = (display_before, display_now) {
+        let keys = crate::script::record::DISPLAY_KEYS;
+        crate::script::record::options(s, "post.display", &keys, &before, &now);
+    }
+    if let Some(a) = action {
+        crate::commands::dispatch(s, crate::commands::Command::Post(a));
     }
     // Written once the drag ends.
     let unsaved: bool = ui

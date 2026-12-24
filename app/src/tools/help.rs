@@ -97,7 +97,7 @@ The licences page of the user guide has the full statement.";
 
 /// One line per solver and for Gmsh: where it is, and the version the last
 /// results of this document came from. No program is started.
-pub fn solver_lines(s: &AppState) -> Vec<String> {
+pub fn solver_lines(s: &AppState) -> Vec<(String, sf_solve::Maturity)> {
     let version = |name: &str| {
         s.doc
             .results
@@ -108,26 +108,26 @@ pub fn solver_lines(s: &AppState) -> Vec<String> {
             .find(|p| !p.version.is_empty() && p.solver.eq_ignore_ascii_case(name))
             .map(|p| p.version.clone())
     };
-    let mut out: Vec<String> = s
+    let mut out: Vec<(String, sf_solve::Maturity)> = s
         .solve
         .registry
         .iter()
-        .map(
-            |def| match crate::solve::setup::locate(&s.settings, &s.solve.solver_dirs, def) {
+        .map(|def| {
+            let line = match crate::solve::setup::locate(&s.settings, &s.solve.solver_dirs, def) {
                 Ok(found) => {
                     let version = version(def.name).map_or_else(String::new, |v| format!(" {v}"));
                     format!("{}{version}: {}", def.name, found.path.display())
                 }
                 Err(_) => format!("{}: not found", def.name),
-            },
-        )
+            };
+            (line, def.maturity)
+        })
         .collect();
-    out.push(
-        match crate::gmsh::locate(&s.settings, &s.solve.solver_dirs) {
-            Ok(found) => format!("Gmsh: {}", found.path.display()),
-            Err(_) => "Gmsh: not found".into(),
-        },
-    );
+    let gmsh = match crate::gmsh::locate(&s.settings, &s.solve.solver_dirs) {
+        Ok(found) => format!("Gmsh: {}", found.path.display()),
+        Err(_) => "Gmsh: not found".into(),
+    };
+    out.push((gmsh, sf_solve::Maturity::Established));
     out
 }
 

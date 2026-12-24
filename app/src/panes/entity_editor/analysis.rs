@@ -10,7 +10,7 @@ use sf_model::*;
 fn whole(ui: &mut egui::Ui, label: &str, v: &mut u32) {
     row(ui, label, |ui| {
         ui.add(
-            egui::DragValue::new(v)
+            crate::numbers::drag(ui, v)
                 .speed(0.2)
                 .update_while_editing(false),
         );

@@ -1,6 +1,5 @@
 //! Rows of the property grid.
 
-use crate::entity::num;
 use crate::theme::rgb;
 use crate::theme::space;
 use crate::theme::stroke;
@@ -180,11 +179,9 @@ pub fn text(ui: &mut egui::Ui, label: &str, value: &mut String) {
 /// A number box. Typing is applied on Enter or when focus leaves.
 pub fn value(ui: &mut egui::Ui, v: &mut f64, width: f32) -> egui::Response {
     let speed = (v.abs() * 0.005).max(0.001);
-    let drag = egui::DragValue::new(v)
+    let drag = crate::numbers::drag(ui, v)
         .speed(speed)
-        .update_while_editing(false)
-        .custom_formatter(|x, _| num(x))
-        .custom_parser(|s| s.trim().parse::<f64>().ok().filter(|x| x.is_finite()));
+        .update_while_editing(false);
     ui.add_sized([width, ui.spacing().interact_size.y], drag)
 }
 
@@ -293,7 +290,7 @@ pub fn dofs(ui: &mut egui::Ui, d: &mut Dofs) {
 
 /// An id typed as a number.
 pub fn id_field(ui: &mut egui::Ui, v: &mut u32) {
-    let drag = egui::DragValue::new(v)
+    let drag = crate::numbers::drag(ui, v)
         .speed(0.0)
         .update_while_editing(false);
     ui.add_sized([field(ui).min(120.0), ui.spacing().interact_size.y], drag);

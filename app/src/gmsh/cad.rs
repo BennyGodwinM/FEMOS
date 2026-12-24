@@ -388,7 +388,7 @@ pub fn window(ctx: &egui::Context, s: &mut AppState, queued: &mut Vec<Action>) {
             ui.horizontal(|ui| {
                 ui.label("Size on picked");
                 ui.add(
-                    egui::DragValue::new(&mut c.size_text)
+                    crate::numbers::drag(ui, &mut c.size_text)
                         .speed(0.1)
                         .range(0.0..=1e12),
                 );
@@ -405,7 +405,7 @@ pub fn window(ctx: &egui::Context, s: &mut AppState, queued: &mut Vec<Action>) {
             ui.horizontal(|ui| {
                 ui.label("Force");
                 for v in &mut c.force {
-                    ui.add(egui::DragValue::new(v).speed(10.0));
+                    ui.add(crate::numbers::drag(ui, v).speed(10.0));
                 }
                 if ui.button("Apply force").clicked() {
                     attach_now = Some(What::Force(c.force));
@@ -413,7 +413,7 @@ pub fn window(ctx: &egui::Context, s: &mut AppState, queued: &mut Vec<Action>) {
             });
             ui.horizontal(|ui| {
                 ui.label("Pressure");
-                ui.add(egui::DragValue::new(&mut c.pressure).speed(0.1));
+                ui.add(crate::numbers::drag(ui, &mut c.pressure).speed(0.1));
                 if ui.button("Apply pressure").clicked() {
                     attach_now = Some(What::Pressure(c.pressure));
                 }
@@ -436,14 +436,14 @@ pub fn window(ctx: &egui::Context, s: &mut AppState, queued: &mut Vec<Action>) {
             ui.horizontal(|ui| {
                 ui.label("Element size");
                 ui.add(
-                    egui::DragValue::new(&mut g.cad_size)
+                    crate::numbers::drag(ui, &mut g.cad_size)
                         .speed(0.1)
                         .range(0.0..=1e12)
                         .custom_formatter(|v, _| {
                             if v == 0.0 {
                                 "automatic".into()
                             } else {
-                                format!("{v}")
+                                crate::numbers::shortest(v)
                             }
                         }),
                 );

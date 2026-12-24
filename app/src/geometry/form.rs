@@ -370,7 +370,7 @@ fn tick(ui: &mut egui::Ui, label: &str, v: &mut bool) {
 
 fn whole(ui: &mut egui::Ui, label: &str, v: &mut u32, lo: u32) {
     fields::row(ui, label, |ui| {
-        let drag = egui::DragValue::new(v)
+        let drag = crate::numbers::drag(ui, v)
             .speed(0.1)
             .range(lo..=1_000_000)
             .update_while_editing(false);
@@ -386,7 +386,7 @@ fn color(ui: &mut egui::Ui, label: &str, v: &mut [u8; 3]) {
 
 fn slider(ui: &mut egui::Ui, label: &str, v: &mut f32, lo: f32, hi: f32) {
     fields::row(ui, label, |ui| {
-        ui.add(egui::Slider::new(v, lo..=hi));
+        ui.add(crate::numbers::slider(ui, v, lo..=hi));
     });
 }
 

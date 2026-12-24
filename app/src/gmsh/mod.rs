@@ -23,7 +23,7 @@ use sf_gmsh::{GeoJob, RunSettings};
 use sf_model::Model;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
@@ -232,11 +232,19 @@ pub fn version_of(s: &mut AppState, found: &setup::Found) -> Option<String> {
     if !trusted(s, found) {
         return None;
     }
-    let folder = std::env::temp_dir().join(format!("femos-gmsh-{}", std::process::id()));
+    let folder = version_folder();
     let version = sf_gmsh::version(&found.path, &folder).unwrap_or_default();
     let _ = std::fs::remove_dir_all(folder);
     s.gmsh.versions.insert(at, version.clone());
     (!version.is_empty()).then_some(version)
+}
+
+/// A folder for one version question. Two questions asked at once must not share
+/// it: the first to finish removes it, and the other would get no answer.
+fn version_folder() -> PathBuf {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    std::env::temp_dir().join(format!("femos-gmsh-{}-{n}", std::process::id()))
 }
 
 /// Whether geometry is to be meshed by Gmsh now.

@@ -165,9 +165,9 @@ fn appearance(ui: &mut egui::Ui, d: &mut Settings) {
             ui.label("UI scale");
             ui.horizontal(|ui| {
                 ui.add(
-                    egui::Slider::new(&mut d.ui_scale, 0.6..=2.5)
+                    crate::numbers::slider(ui, &mut d.ui_scale, 0.6..=2.5)
                         .step_by(0.05)
-                        .custom_formatter(|v, _| format!("{:.0} %", v * 100.0))
+                        .custom_formatter(|v, _| format!("{} %", crate::numbers::percent_text(v)))
                         .custom_parser(|t| {
                             let t = t.trim().trim_end_matches('%').trim();
                             t.parse::<f64>().ok().map(|v| v / 100.0)
@@ -181,7 +181,7 @@ fn appearance(ui: &mut egui::Ui, d: &mut Settings) {
             });
             ui.end_row();
             ui.label("Font size");
-            ui.add(egui::Slider::new(&mut d.font_size, 9.0..=22.0).step_by(0.5));
+            ui.add(crate::numbers::slider(ui, &mut d.font_size, 9.0..=22.0).step_by(0.5));
             ui.end_row();
         });
     ui.add_space(space::M);
@@ -214,10 +214,10 @@ fn general(ui: &mut egui::Ui, d: &mut Settings) {
         .spacing([space::L, 6.0])
         .show(ui, |ui| {
             ui.label("Undo levels");
-            ui.add(egui::DragValue::new(&mut d.undo_levels).range(0..=1000));
+            ui.add(crate::numbers::drag(ui, &mut d.undo_levels).range(0..=1000));
             ui.end_row();
             ui.label("Recent files kept");
-            ui.add(egui::DragValue::new(&mut d.recent_count).range(0..=30));
+            ui.add(crate::numbers::drag(ui, &mut d.recent_count).range(0..=30));
             ui.end_row();
             ui.label("When FEMOS starts");
             ui.vertical(|ui| {
@@ -281,7 +281,7 @@ fn tool_defaults(ui: &mut egui::Ui, t: &mut crate::tools::settings::ToolSettings
                 ui.end_row();
                 let number = |ui: &mut egui::Ui, label: &str, v: &mut f64| {
                     ui.label(label);
-                    ui.add(egui::DragValue::new(v).speed(0.01).range(0.0..=1e15));
+                    ui.add(crate::numbers::drag(ui, v).speed(0.01).range(0.0..=1e15));
                     ui.end_row();
                 };
                 number(ui, "Connection tolerance", &mut t.connect_tolerance);
@@ -295,7 +295,7 @@ fn tool_defaults(ui: &mut egui::Ui, t: &mut crate::tools::settings::ToolSettings
                 }
                 number(ui, "Hex mesh element size", &mut t.hex_size);
                 ui.label("Hex mesh layers");
-                ui.add(egui::DragValue::new(&mut t.hex_layers).range(1..=1000));
+                ui.add(crate::numbers::drag(ui, &mut t.hex_layers).range(1..=1000));
                 ui.end_row();
             });
     });
@@ -331,7 +331,15 @@ fn solver_block(
             });
             d.solvers.len() - 1
         });
-    ui.strong(def.name);
+    ui.horizontal(|ui| {
+        ui.strong(def.name);
+        if let Some(badge) = def.maturity.badge() {
+            let mark = egui::RichText::new(badge)
+                .small()
+                .color(ui.visuals().warn_fg_color);
+            crate::solve::optional::explained(ui.label(mark), def.maturity);
+        }
+    });
     let found = setup::locate(d, &s.solve.solver_dirs, def);
     egui::Grid::new(("solver", def.key))
         .num_columns(2)
@@ -447,7 +455,7 @@ fn solvers(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, forget: &mut V
             ui.end_row();
             ui.label("Job folders kept");
             ui.add(
-                egui::DragValue::new(&mut a.keep_jobs).custom_formatter(|v, _| {
+                crate::numbers::drag(ui, &mut a.keep_jobs).custom_formatter(|v, _| {
                     if v == 0.0 {
                         "all".into()
                     } else {
@@ -457,11 +465,11 @@ fn solvers(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, forget: &mut V
             );
             ui.end_row();
             ui.label("Jobs running at once");
-            ui.add(egui::DragValue::new(&mut a.parallel_jobs).range(1..=64));
+            ui.add(crate::numbers::drag(ui, &mut a.parallel_jobs).range(1..=64));
             ui.end_row();
             ui.label("Time limit per job");
             ui.add(
-                egui::DragValue::new(&mut a.timeout_seconds).custom_formatter(|v, _| {
+                crate::numbers::drag(ui, &mut a.timeout_seconds).custom_formatter(|v, _| {
                     if v == 0.0 {
                         "none".into()
                     } else {
@@ -471,15 +479,22 @@ fn solvers(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, forget: &mut V
             );
             ui.end_row();
             ui.label("Solver of a new analysis");
-            egui::ComboBox::from_id_salt("default-solver")
-                .selected_text(a.default_solver.clone())
+            let maturity = s
+                .solve
+                .registry
+                .get(&a.default_solver)
+                .map_or(sf_solve::Maturity::Established, |x| x.def().maturity);
+            let shown = crate::solve::optional::badged(ui, &a.default_solver, maturity);
+            let combo = egui::ComboBox::from_id_salt("default-solver")
+                .selected_text(shown)
                 .show_ui(ui, |ui| {
                     crate::solve::optional::choices(ui, &draft, s, &mut a.default_solver);
                 });
+            crate::solve::optional::explained(combo.response, maturity);
             ui.end_row();
             ui.label("Solver log lines shown");
             ui.add(
-                egui::DragValue::new(&mut a.log_lines)
+                crate::numbers::drag(ui, &mut a.log_lines)
                     .speed(100.0)
                     .range(100..=2_000_000),
             );
@@ -534,7 +549,8 @@ fn solvers(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, forget: &mut V
                     ui.label("Fewest modes to ask for");
                     let range = 1..=1000;
                     ui.add(
-                        egui::DragValue::new(&mut checks.calculix_min_buckling_modes).range(range),
+                        crate::numbers::drag(ui, &mut checks.calculix_min_buckling_modes)
+                            .range(range),
                     );
                 });
                 crate::theme::checkbox(
@@ -553,7 +569,7 @@ fn solvers(ui: &mut egui::Ui, d: &mut Settings, s: &mut AppState, forget: &mut V
             ui.horizontal(|ui| {
                 ui.label("Flag above");
                 ui.add(
-                    egui::DragValue::new(&mut a.checks.equilibrium_tolerance_ppm)
+                    crate::numbers::drag(ui, &mut a.checks.equilibrium_tolerance_ppm)
                         .range(0..=1_000_000)
                         .suffix(" ppm"),
                 )
@@ -672,6 +688,8 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
         }
         s.doc.undo_levels = new.undo_levels;
         new.safety.sanitise();
+        let old = s.settings.clone();
+        crate::script::record::preferences(s, "", &old, &new);
         s.settings = new;
         s.save_settings();
         s.apply_safety_settings();

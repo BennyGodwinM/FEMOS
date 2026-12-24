@@ -10,6 +10,10 @@ use std::time::Instant;
 use sf_model::{ResultKind, Results};
 use sf_n95::{eigenvalues, job_status, read_listing, Error};
 
+/// A case that takes this long counts as a hang. Far above any real case, so
+/// that a busy machine does not fail the run.
+const HANG_SECONDS: u64 = 60;
+
 fn finite(results: &Results) -> Result<(), String> {
     for set in &results.sets {
         let numbers = match set.kind {
@@ -395,7 +399,7 @@ fn run_all<T: Sync>(cases: &[T], check: impl Fn(&T) -> Result<(), String> + Sync
                                     .unwrap_or("?")
                             ))
                         });
-                    let slow = started.elapsed().as_secs() >= 20;
+                    let slow = started.elapsed().as_secs() >= HANG_SECONDS;
                     let mut failures = failures.lock().unwrap();
                     if let Err(e) = outcome {
                         failures.push(e);

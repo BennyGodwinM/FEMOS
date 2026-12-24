@@ -42,7 +42,7 @@ fn number(ui: &mut egui::Ui, label: &str, v: &mut f64) {
     ui.label(label);
     let speed = v.abs().max(1e-3) * 0.01;
     ui.add(
-        egui::DragValue::new(v)
+        crate::numbers::drag(ui, v)
             .speed(speed)
             .max_decimals(9)
             .update_while_editing(false),
@@ -53,7 +53,7 @@ fn number(ui: &mut egui::Ui, label: &str, v: &mut f64) {
 fn whole(ui: &mut egui::Ui, label: &str, v: &mut u32) {
     ui.label(label);
     ui.add(
-        egui::DragValue::new(v)
+        crate::numbers::drag(ui, v)
             .speed(0.1)
             .update_while_editing(false),
     );
@@ -72,7 +72,7 @@ fn optional(ui: &mut egui::Ui, label: &str, v: &mut Option<f64>, start: f64, abs
             Some(x) => {
                 let speed = x.abs().max(1e-3) * 0.01;
                 ui.add(
-                    egui::DragValue::new(x)
+                    crate::numbers::drag(ui, x)
                         .speed(speed)
                         .max_decimals(9)
                         .update_while_editing(false),
@@ -95,7 +95,7 @@ fn optional_whole(ui: &mut egui::Ui, label: &str, v: &mut Option<u32>, start: u3
         }
         match v {
             Some(x) => {
-                ui.add(egui::DragValue::new(x).update_while_editing(false));
+                ui.add(crate::numbers::drag(ui, x).update_while_editing(false));
             }
             None => {
                 ui.weak(absent);
@@ -207,12 +207,12 @@ fn damping(ui: &mut egui::Ui, a: &mut Analysis, modal: bool) {
     for (i, d) in a.settings.damping_table.iter_mut().enumerate() {
         ui.horizontal(|ui| {
             ui.label("Modes");
-            ui.add(egui::DragValue::new(&mut d.first_mode).range(1..=100_000));
+            ui.add(crate::numbers::drag(ui, &mut d.first_mode).range(1..=100_000));
             ui.label("to");
-            ui.add(egui::DragValue::new(&mut d.last_mode).range(1..=100_000));
+            ui.add(crate::numbers::drag(ui, &mut d.last_mode).range(1..=100_000));
             ui.label("ratio");
             ui.add(
-                egui::DragValue::new(&mut d.ratio)
+                crate::numbers::drag(ui, &mut d.ratio)
                     .speed(0.001)
                     .max_decimals(6),
             );
@@ -452,7 +452,7 @@ pub fn settings(ui: &mut egui::Ui, model: &Model, a: &mut Analysis) {
                     match &mut s.initial_velocity {
                         Some(v) => {
                             for x in v {
-                                ui.add(egui::DragValue::new(x).max_decimals(9));
+                                ui.add(crate::numbers::drag(ui, x).max_decimals(9));
                             }
                         }
                         None => {

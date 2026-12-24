@@ -791,12 +791,23 @@ fn show_results(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
         } else {
             Kind::Node
         };
-        s.doc.selection.set(EntityRef::new(kind, id));
+        let entity = EntityRef::new(kind, id);
+        s.doc.selection.set(entity);
+        crate::script::record::picked(s, entity);
     }
     command
 }
 
 pub fn show(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
+    let before = crate::script::record::table_of(&s.table);
+    let command = contents(ui, s);
+    let now = crate::script::record::table_of(&s.table);
+    let keys = crate::script::record::TABLE_KEYS;
+    crate::script::record::options(s, "app.data_table", &keys, &before, &now);
+    command
+}
+
+fn contents(ui: &mut egui::Ui, s: &mut AppState) -> Option<Command> {
     if s.table.results.on {
         return show_results(ui, s);
     }

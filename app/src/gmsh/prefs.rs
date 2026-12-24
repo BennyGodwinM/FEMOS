@@ -121,7 +121,7 @@ fn number(ui: &mut egui::Ui, label: &str, value: &mut Option<f64>, start: f64) {
         }
         match value {
             Some(v) => {
-                ui.add(egui::DragValue::new(v).speed(0.05).range(0.0..=1e12));
+                ui.add(crate::numbers::drag(ui, v).speed(0.05).range(0.0..=1e12));
             }
             None => {
                 ui.weak("Gmsh default");
@@ -210,7 +210,7 @@ fn healing(ui: &mut egui::Ui, g: &mut GmshSettings) {
             number(ui, "Tolerance", &mut h.tolerance, 1e-6);
             ui.label("Scale");
             ui.add(
-                egui::DragValue::new(&mut h.scaling)
+                crate::numbers::drag(ui, &mut h.scaling)
                     .speed(0.001)
                     .range(1e-9..=1e9),
             );
@@ -267,7 +267,7 @@ pub fn meshing(ui: &mut egui::Ui, d: &mut Settings, s: &AppState) {
     ui.horizontal(|ui| {
         ui.label("Time limit of a Gmsh run");
         ui.add(
-            egui::DragValue::new(&mut g.time_limit_seconds).custom_formatter(|v, _| {
+            crate::numbers::drag(ui, &mut g.time_limit_seconds).custom_formatter(|v, _| {
                 if v == 0.0 {
                     "none".into()
                 } else {

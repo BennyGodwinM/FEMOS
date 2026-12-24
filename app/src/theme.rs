@@ -3,6 +3,8 @@
 //! neutral and primary scales, with any colour the user changed laid over it.
 //! Shared widgets are in [`widgets`].
 
+#[cfg(test)]
+mod centre_tests;
 pub mod gallery;
 mod public_sans;
 #[cfg(test)]
@@ -10,9 +12,11 @@ mod tests;
 pub mod tokens;
 pub mod widgets;
 
+use eframe::egui::widget_style::{StyleArgs, TextEditStyle};
 use eframe::egui::{
     self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Stroke, TextStyle,
 };
+use egui::theme::{DefaultStyle, StyleProvider};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -388,7 +392,21 @@ pub struct Wanted {
     pub striped: bool,
 }
 
+/// egui's look for text fields, without its top alignment: a single line
+/// stands in the middle of its field however high the density makes it, and a
+/// box of several lines still begins at the top.
+struct CentredFields;
+
+impl StyleProvider<TextEditStyle> for CentredFields {
+    fn style(&mut self, args: &StyleArgs<'_>) -> TextEditStyle {
+        let mut style: TextEditStyle = DefaultStyle.style(args);
+        style.atom_layout.align2 = None;
+        style
+    }
+}
+
 pub fn apply(ctx: &egui::Context, wanted: &Wanted) {
+    ctx.replace_widget_theme::<TextEditStyle>(CentredFields);
     let Wanted {
         choice,
         palette: p,

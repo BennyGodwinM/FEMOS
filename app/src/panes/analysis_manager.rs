@@ -4,7 +4,7 @@
 //! `solve/`.
 
 use crate::entity::{analysis_kind_name, EntityRef, Kind};
-use crate::solve::{self, forms, setup, State};
+use crate::solve::{self, forms, optional, setup, State};
 use crate::state::AppState;
 use crate::theme::space;
 use crate::theme::{rgb, Palette};
@@ -310,11 +310,16 @@ fn tree(ui: &mut egui::Ui, s: &mut AppState) {
                 }
             })
             .body(|ui| {
-                let solver = s.solve.registry.get(&a.solver).map_or_else(
-                    || format!("{} (unknown)", a.solver),
-                    |x| x.def().name.into(),
-                );
-                ui.label(format!("Solver: {solver}"));
+                match s.solve.registry.get(&a.solver).map(|x| x.def()) {
+                    Some(def) => {
+                        let text = format!("Solver: {}", def.name);
+                        let text = optional::badged(ui, &text, def.maturity);
+                        optional::explained(ui.label(text), def.maturity);
+                    }
+                    None => {
+                        ui.label(format!("Solver: {} (unknown)", a.solver));
+                    }
+                }
                 ui.label(format!("Type: {}", analysis_kind_name(&a.kind)));
                 for c in &a.subcases {
                     ui.label(format!(
@@ -360,17 +365,17 @@ fn general(ui: &mut egui::Ui, p: &Palette, s: &mut AppState, a: &mut Analysis) {
             ui.add(egui::TextEdit::singleline(&mut a.title).desired_width(230.0));
             ui.end_row();
             ui.label("Solver");
-            let shown = s
-                .solve
-                .registry
-                .get(&a.solver)
-                .map_or_else(|| a.solver.clone(), |x| x.def().name.into());
-            egui::ComboBox::from_id_salt("am-solver")
+            let chosen = s.solve.registry.get(&a.solver).map(|x| x.def());
+            let maturity = chosen.map_or(sf_solve::Maturity::Established, |d| d.maturity);
+            let name = chosen.map_or(a.solver.as_str(), |d| d.name);
+            let shown = optional::badged(ui, name, maturity);
+            let combo = egui::ComboBox::from_id_salt("am-solver")
                 .width(230.0)
                 .selected_text(shown)
                 .show_ui(ui, |ui| {
-                    crate::solve::optional::choices(ui, &s.settings, s, &mut a.solver);
+                    optional::choices(ui, &s.settings, s, &mut a.solver);
                 });
+            optional::explained(combo.response, maturity);
             ui.end_row();
             ui.label("Analysis type");
             let def = s.solve.registry.get(&a.solver).map(|x| x.def());
@@ -641,7 +646,11 @@ fn solution(ui: &mut egui::Ui, p: &Palette, s: &mut AppState, a: &mut Analysis) 
                     a.solution.threads = (!default).then_some(4);
                 }
                 if let Some(n) = &mut a.solution.threads {
-                    ui.add(egui::DragValue::new(n).range(1..=256).suffix(" threads"));
+                    ui.add(
+                        crate::numbers::drag(ui, n)
+                            .range(1..=256)
+                            .suffix(" threads"),
+                    );
                 }
             });
         });

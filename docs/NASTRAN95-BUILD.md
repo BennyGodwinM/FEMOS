@@ -37,16 +37,35 @@ listed with its reason in the installed `CHANGES.txt`.
 | 03 `ETIME` | `mds/cputim.f`, `mds/nastim.f` | Does not compile: gfortran's subroutine needs the second argument. |
 | 04 `LINK`, `RENAME` | `mis/endsys.f`, `mis/pexit.f`, `mis/sofut.f` | Does not compile: NASTRAN's own routines collide with gfortran intrinsics without `EXTERNAL`. |
 | 05 missing routines | `mds/dummy.f` | Does not link: `Q8SHPD`, `T6SHPD`, `JACOBD` are not in NASA's release. Only `SHTRMD` calls them, which NASA's comment says is not used; they stop with a message. |
-| 06 symmetric decomposition | `mis/smc2rs.f`, `smc2rd.f`, `smc2cs.f`, `smc2cd.f` | **Wrong answers**: about 1% in the static displacements of `d01011a`. See below. |
+| 06 symmetric decomposition | `mis/smc2rs.f`, `smc2rd.f`, `smc2cs.f`, `smc2cd.f` | **Wrong answers** (a defect of NASA's): static displacements of `d01011a` off by up to 5%. See below. |
 
 ### Patch 06
 
-The decomposition NASA added after the 1995 listings (`SMCOMP`) keeps the rows of earlier columns in a circular buffer
-and reuses them for the next column. That reuse gives wrong values: with it, `d01011a` differs from NASA's listing by
-about 1%; with the old method (`DIAG 44`) or with the buffer reloaded for every column the numbers are NASA's to the
-last printed digit. The patch always reloads (NASA's own path for a column with no overlap) and clears the row marker
-by buffer slot instead of column number. The exact faulty branch of the reuse logic was not isolated. The cost is more
-copying in the decomposition; it was not timed against the unpatched program.
+The decomposition NASA added after the 1995 listings (`SMCOMP`, routines `SMC2RS`, `SMC2RD`, `SMC2CS`, `SMC2CD`)
+keeps the rows of earlier columns in a circular buffer and reuses them for the next pivot column. **The defect is in
+NASA's source**, not in the way it is compiled. `LASROW` says up to where each buffered column holds rows, and zero
+means "skip it". A column whose last row lies above the current pivot is zero after a fresh load, but with reuse it
+keeps its old mark; the buffer has moved past it, the mark then reads as "wrapped round", and terms of other columns
+are subtracted from the pivot column. Separately, `LASROW(J)` is indexed by column number where the buffer slot is
+meant, which runs past the array once `J` exceeds it.
+
+The patch reloads the buffer for every column (NASA's own path for a column with no overlap) and indexes `LASROW` by
+slot. The cost is more copying in the decomposition; it was not timed against the unpatched program.
+
+How this was established (all 132 decks each time; 69 give result tables that could be compared):
+
+| Build of the four routines | Differ from NASA by more than 0.1% |
+|---|---|
+| unpatched, the project's flags | `d01011a` (static displacements, up to 5% of a column's largest value), `d02011a`, `d03031a`, `d14011a`, `t13022a` |
+| unpatched, `-g -fcheck=all -finit-local-zero` | the same, to the same digits; no run-time error |
+| the same with `-finit-integer=-99999 -finit-real=snan -ffpe-trap=invalid,zero,overflow` | the same; nothing trapped |
+| reuse kept, only "ended columns are zeroed" and the `LASROW` index corrected | all but `d01011a` |
+| patch 06 | all but `d01011a` |
+
+For the two checked builds, assumed-size stand-ins in the declarations (`ZI(10)`, `NAR(I3)`, `RTEMP(I3)`) were widened,
+as `-fcheck=all` otherwise stops on them. Either correction alone was tried: the index one changes nothing, the ended
+columns one removes the error. Another slip seen by reading (`DO 2524 I = IILROW1` should start at `IILROW`) does not
+change these results and cannot be reached when every column is reloaded.
 
 ## Compiler and linker settings
 

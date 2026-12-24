@@ -79,6 +79,8 @@ pub struct GridForce {
 pub struct Provenance {
     /// Solver name.
     pub solver: String,
+    /// Why the solver is marked experimental; empty when it is not.
+    pub experimental: String,
     /// As the solver printed it.
     pub version: String,
     /// The deck that was run.
@@ -110,7 +112,8 @@ impl Provenance {
             )
         });
         let mut out = vec![
-            ("Solver", format!("{} {}", self.solver, self.version)),
+            ("Solver", self.named()),
+            ("Experimental", self.experimental.clone()),
             ("Started", self.started.clone()),
             ("Ended", self.ended.clone()),
             ("Options", self.options.clone()),
@@ -132,9 +135,19 @@ impl Provenance {
         out
     }
 
+    /// Solver and version, saying when the solver is experimental.
+    fn named(&self) -> String {
+        let name = format!("{} {}", self.solver, self.version);
+        if self.experimental.is_empty() {
+            name
+        } else {
+            format!("{} (experimental)", name.trim_end())
+        }
+    }
+
     /// One line: solver, version, start and whether shells were promoted.
     pub fn summary(&self) -> String {
-        let mut parts = vec![format!("{} {}", self.solver, self.version)];
+        let mut parts = vec![self.named()];
         if !self.started.is_empty() {
             parts.push(self.started.clone());
         }

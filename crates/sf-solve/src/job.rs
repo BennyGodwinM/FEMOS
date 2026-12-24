@@ -520,6 +520,7 @@ impl Job {
         let stamp = std::fs::metadata(&program).ok();
         let provenance = Provenance {
             solver: def.name.to_string(),
+            experimental: def.maturity.reason().unwrap_or_default().to_string(),
             version: stdout.lines().find_map(version_in).unwrap_or_default(),
             deck: outcome.deck_path.display().to_string(),
             job_folder: files.folder.display().to_string(),

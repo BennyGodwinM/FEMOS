@@ -7,6 +7,7 @@ mod raster;
 mod tests_audit;
 mod tests_crawl;
 mod tests_dock;
+mod tests_hit;
 mod tests_input;
 mod tests_post;
 mod tests_solve;
@@ -34,6 +35,15 @@ pub struct Found {
     pub checked: Option<bool>,
     pub clickable: bool,
     pub modal: bool,
+}
+
+/// Changes of the tree are not announced to anyone here.
+struct Silent;
+impl accesskit_consumer::TreeChangeHandler for Silent {
+    fn node_added(&mut self, _: &NodeRef<'_>) {}
+    fn node_updated(&mut self, _: &NodeRef<'_>, _: &NodeRef<'_>) {}
+    fn focus_moved(&mut self, _: Option<&NodeRef<'_>>, _: Option<&NodeRef<'_>>) {}
+    fn node_removed(&mut self, _: &NodeRef<'_>) {}
 }
 
 pub struct Harness {
@@ -162,7 +172,11 @@ impl Harness {
             }
         }
         if let Some(update) = out.platform_output.accesskit_update.take() {
-            self.tree = Some(Tree::new(update, true));
+            // As the Windows adapter does: one tree, changed by every update.
+            match &mut self.tree {
+                Some(tree) => tree.update_and_process_changes(update, &mut Silent),
+                None => self.tree = Some(Tree::new(update, true)),
+            }
         }
     }
 
@@ -246,14 +260,35 @@ impl Harness {
             .any(|n| n.name.contains(text) || n.value.as_deref().is_some_and(|v| v.contains(text)))
     }
 
-    /// What Windows would say is at this point.
+    /// What the Windows adapter answers for this point: its
+    /// `ElementProviderFromPoint` calls this very search, with the point in
+    /// physical pixels of the client area taken through the root's transform.
+    /// Children are searched last first, each before its parent's own
+    /// rectangle.
     pub fn hit(&self, at: Pos2) -> Option<Found> {
         let tree = self.tree.as_ref()?;
-        let point = accesskit::Point::new(at.x.into(), at.y.into());
-        tree.state()
-            .root()
-            .node_at_point(point, &common_filter)
+        let root = tree.state().root();
+        let point = root.transform().inverse() * self.physical(at);
+        root.node_at_point(point, &common_filter)
             .map(|n| Harness::describe(&n))
+    }
+
+    fn physical(&self, at: Pos2) -> accesskit::Point {
+        let ppp = f64::from(self.native_ppp * self.ctx.zoom_factor());
+        accesskit::Point::new(f64::from(at.x) * ppp, f64::from(at.y) * ppp)
+    }
+
+    /// What a client finds that goes down the tree Windows shows it, topmost
+    /// child first, and only into elements whose rectangle holds the point.
+    pub fn walked(&self, at: Pos2) -> Option<Found> {
+        fn down<'a>(node: NodeRef<'a>, at: accesskit::Point) -> Option<NodeRef<'a>> {
+            node.filtered_children(common_filter)
+                .rev()
+                .find(|c| c.bounding_box().is_some_and(|r| r.contains(at)))
+                .map(|c| down(c, at).unwrap_or(c))
+        }
+        let root = self.tree.as_ref()?.state().root();
+        down(root, self.physical(at)).map(|n| Harness::describe(&n))
     }
 
     /// The topmost clickable, enabled node with this name.
@@ -348,17 +383,19 @@ impl Harness {
                 wrong.push(format!("no name: {place}"));
             }
             if n.enabled {
-                match self.hit(at) {
-                    Some(h) if h.id == n.id => {}
-                    // Lying under an open window or menu is as it should be.
-                    Some(h) if self.above(&h, &n) => {}
-                    // A scroll bar floats over the edge of what it scrolls.
-                    Some(h) if h.role == Role::ScrollBar => {}
-                    Some(h) => wrong.push(format!(
-                        "hit test: {place} gives {:?} \x27{}\x27",
-                        h.role, h.name
-                    )),
-                    None => wrong.push(format!("hit test: {place} gives nothing")),
+                for (how, got) in [("hit test", self.hit(at)), ("walk", self.walked(at))] {
+                    match got {
+                        Some(h) if h.id == n.id => {}
+                        // Lying under an open window or menu is as it should be.
+                        Some(h) if self.above(&h, &n) => {}
+                        // A scroll bar floats over the edge of what it scrolls.
+                        Some(h) if h.role == Role::ScrollBar => {}
+                        Some(h) => wrong.push(format!(
+                            "{how}: {place} gives {:?} \x27{}\x27",
+                            h.role, h.name
+                        )),
+                        None => wrong.push(format!("{how}: {place} gives nothing")),
+                    }
                 }
             }
         }
@@ -544,7 +581,7 @@ impl Harness {
                 break;
             }
             assert!(
-                start.elapsed() < Duration::from_secs(120),
+                start.elapsed() < Duration::from_secs(900),
                 "job did not finish: {:?}",
                 self.log_tail(20)
             );

@@ -1,6 +1,6 @@
 <!-- Generated from crates/sf-script. Do not edit: run `cargo test -p sf-script` with SF_SCRIPT_BLESS=1. -->
 
-# FEMOS scripting API 1.1
+# FEMOS scripting API 1.2
 
 Overview, sandbox and command line: [SCRIPTING.md](SCRIPTING.md). Examples: `examples/scripts/`.
 
@@ -702,6 +702,18 @@ Reads strength check definitions (.checks), replacing the document's.
 
     app.load_checks("wing.checks");
 
+### `app.data_table(options)`
+
+What the Data Table lists: results (bool), kind, sort and results_sort ([column, ascending] or ()), elements, all, vectors.
+
+    app.data_table(#{results: true, elements: false, all: true});
+
+### `app.save_data_table(out)`
+
+Saves the Data Table's result listing as CSV, as Save as CSV does.
+
+    app.save_data_table("listing.csv");
+
 ### `app.new_model()`
 
 Starts an empty model.
@@ -1342,6 +1354,12 @@ The solvers an analysis can name.
 
     print(analysis.solvers());
 
+### `analysis.solver_list() -> array`
+
+The solvers as #{key, name, experimental, reason}.
+
+    for s in analysis.solver_list() { if s.experimental { print(s.reason); } }
+
 ### `analysis.add(type) -> id`
 
 A new analysis of a type with one subcase from the active sets.
@@ -1493,6 +1511,12 @@ As wait, calling progress(status) while the job runs; a result of false cancels.
 ## post
 
 Output calculation, envelopes, combinations and the view of results.
+
+### `post.display(options)`
+
+What the current view shows of the results, as the PostProcessing pane sets it: output_set, vector, contour, deform, deform_vector, deform_scale (() = percent of model), range (() = automatic, or [low, high]), criteria, vectors, animation ("off", "single", "sets"), playing.
+
+    post.display(#{deform: true, deform_scale: 50.0, range: [0.0, 200.0]});
 
 ### `post.output_vector(options) -> text`
 

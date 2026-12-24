@@ -499,7 +499,7 @@ pub fn equation_fields(ui: &mut egui::Ui, e: &mut Equation, m: &Model) {
                 );
                 row(ui, "Node", |ui| id_field(ui, node));
                 row(ui, "Degree of freedom", |ui| {
-                    ui.add(egui::DragValue::new(dof).speed(0.05).range(1..=6));
+                    ui.add(crate::numbers::drag(ui, dof).speed(0.05).range(1..=6));
                 });
                 number(ui, "Coefficient", c);
                 if button(ui, "", "Remove term") {

@@ -5,6 +5,7 @@ use sf_model::{
     Analysis, AnalysisKind, Dialect, ElementKind, JobStatus, Model, PropertyData, Results,
 };
 
+use crate::Maturity;
 use crate::{
     AnalysisFamily, Availability, DeckText, Error, Issue, JobSettings, MassFormulation,
     MethodField, MethodOption, RunFiles, Solver, SolverDef, MYSTRAN_SOLID_BUCKLING,
@@ -41,6 +42,7 @@ const YES: Availability = Availability::Available;
 static DEF: SolverDef = SolverDef {
     key: "mystran",
     name: "MYSTRAN",
+    maturity: Maturity::Established,
     dialect: Dialect::Nastran,
     analyses: ALL,
     unsupported_elements: &[

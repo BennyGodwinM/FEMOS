@@ -1,4 +1,4 @@
-Reason: Wrong answers (about 1% in static displacements): the new symmetric decomposition's reuse of its inner loop buffer from the previous column is wrong, so it is reloaded for every column; LASROW is cleared by buffer slot.
+Reason: Wrong answers (about 1% in static displacements of d01011a), a defect in NASA's source: when the symmetric decomposition reuses its inner loop buffer it goes on adding stale terms of columns that have no rows left, so the buffer is reloaded for every column; LASROW is cleared by buffer slot (indexing it by column number runs past its end).
 --- a/mis/smc2cd.f
 +++ b/mis/smc2cd.f
 @@ -87,7 +87,8 @@
@@ -6,7 +6,7 @@ Reason: Wrong answers (about 1% in static displacements): the new symmetric deco
  C THEN MUST RELOAD THE INNER AND OUTER LOOP ARRAYS
  C
 -      IF ( KLSCOLP .LT. KFRCOLP ) GO TO 1350
-+CFEMOS: always reload; the incremental reuse below gave wrong rows.
++CFEMOS: ALWAYS RELOAD. THE REUSE BELOW KEEPS ENDED COLUMNS LIVE.
 +      GO TO 1350
  C     
  C NOW MUST FIND THE ROW AND COLUMN NUMBER FOR THIS PIVOT COLUMN
@@ -27,7 +27,7 @@ Reason: Wrong answers (about 1% in static displacements): the new symmetric deco
  C THEN MUST RELOAD THE INNER AND OUTER LOOP ARRAYS
  C
 -      IF ( KLSCOLP .LT. KFRCOLP ) GO TO 1350
-+CFEMOS: always reload; the incremental reuse below gave wrong rows.
++CFEMOS: ALWAYS RELOAD. THE REUSE BELOW KEEPS ENDED COLUMNS LIVE.
 +      GO TO 1350
  C     
  C NOW MUST FIND THE ROW AND COLUMN NUMBER FOR THIS PIVOT COLUMN
@@ -48,7 +48,7 @@ Reason: Wrong answers (about 1% in static displacements): the new symmetric deco
  C THEN MUST RELOAD THE INNER AND OUTER LOOP ARRAYS
  C
 -      IF ( KLSCOLP .LT. KFRCOLP ) GO TO 1350
-+CFEMOS: always reload; the incremental reuse below gave wrong rows.
++CFEMOS: ALWAYS RELOAD. THE REUSE BELOW KEEPS ENDED COLUMNS LIVE.
 +      GO TO 1350
  C     
  C NOW MUST FIND THE ROW AND COLUMN NUMBER FOR THIS PIVOT COLUMN
@@ -69,7 +69,7 @@ Reason: Wrong answers (about 1% in static displacements): the new symmetric deco
  C THEN MUST RELOAD THE INNER AND OUTER LOOP ARRAYS
  C
 -      IF ( KLSCOLP .LT. KFRCOLP ) GO TO 1350
-+CFEMOS: always reload; the incremental reuse below gave wrong rows.
++CFEMOS: ALWAYS RELOAD. THE REUSE BELOW KEEPS ENDED COLUMNS LIVE.
 +      GO TO 1350
  C     
  C NOW MUST FIND THE ROW AND COLUMN NUMBER FOR THIS PIVOT COLUMN

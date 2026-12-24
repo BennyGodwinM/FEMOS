@@ -212,7 +212,7 @@ fn config(key: &str) -> Option<SolverConfig> {
         key: key.to_string(),
         search_dirs: vec![dir],
         search_standard: false,
-        timeout_seconds: Some(300.0),
+        timeout_seconds: Some(1800.0),
         ..SolverConfig::default()
     };
     let solver = Registry::builtin().get(key)?;

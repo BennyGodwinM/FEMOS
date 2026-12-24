@@ -191,7 +191,7 @@ fn body(ui: &mut egui::Ui, s: &mut AppState) {
         ui.horizontal(|ui| {
             expand = ui.button("Make phase-angle output sets").clicked();
             ui.add(
-                egui::DragValue::new(&mut s.solve.chart.phases)
+                crate::numbers::drag(ui, &mut s.solve.chart.phases)
                     .range(4..=360)
                     .suffix(" angles"),
             );

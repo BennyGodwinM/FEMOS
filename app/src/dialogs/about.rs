@@ -30,7 +30,7 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
     // Looked up once per opening: finding the programs touches the disk.
     let store = egui::Id::unique("about-solvers");
     let solvers = ctx
-        .data(|d| d.get_temp::<Vec<String>>(store))
+        .data(|d| d.get_temp::<Vec<(String, sf_solve::Maturity)>>(store))
         .unwrap_or_else(|| {
             let lines = crate::tools::help::solver_lines(s);
             ctx.data_mut(|d| d.insert_temp(store, lines.clone()));
@@ -57,8 +57,13 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
             egui::CollapsingHeader::new("Solvers")
                 .default_open(true)
                 .show(ui, |ui| {
-                    for line in &solvers {
-                        ui.add(egui::Label::new(line).wrap());
+                    for (line, maturity) in &solvers {
+                        let line = match maturity.badge() {
+                            Some(badge) => format!("{line} [{badge}]"),
+                            None => line.clone(),
+                        };
+                        let shown = ui.add(egui::Label::new(line).wrap());
+                        crate::solve::optional::explained(shown, *maturity);
                     }
                 });
             ui.collapsing("Third-party notices", |ui| {
@@ -71,6 +76,6 @@ pub fn show(ctx: &egui::Context, s: &mut AppState) {
     });
     if modal.inner || modal.should_close() {
         s.about_open = false;
-        ctx.data_mut(|d| d.remove::<Vec<String>>(store));
+        ctx.data_mut(|d| d.remove::<Vec<(String, sf_solve::Maturity)>>(store));
     }
 }

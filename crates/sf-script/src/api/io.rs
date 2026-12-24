@@ -204,6 +204,22 @@ pub(crate) fn register_io<H: Host>(r: &mut Reg, ctx: &Ctx<H>) {
                     ),
                     None => None,
                 };
+                // As the export dialog does: an analysis that leaves the shell
+                // elements open follows the preference.
+                let filled = analysis
+                    .filter(|a| a.solution.quadratic_shells.is_none())
+                    .zip(h.quadratic_shells())
+                    .map(|(a, on)| {
+                        let mut copy = model.clone();
+                        if let Some(a) = copy.analyses.get_mut(&a.id) {
+                            a.solution.quadratic_shells = Some(on);
+                        }
+                        (copy, a.id)
+                    });
+                let (model, analysis) = match &filled {
+                    Some((copy, id)) => (copy, copy.analyses.get(id)),
+                    None => (model, analysis),
+                };
                 let (text, warnings) = match dialect(&path) {
                     Dialect::Nastran => {
                         sf_nastran::write_bdf_with_warnings(model, analysis, &h.nastran_options())

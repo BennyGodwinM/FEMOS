@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 use sf_model::{Analysis, Dialect, JobStatus, Model, Results};
 
+use crate::Maturity;
 use crate::{
     find_executable, AnalysisFamily, Availability, DeckText, Error, Issue, JobSettings,
     MethodField, MethodOption, RunFiles, Solver, SolverConfig, SolverDef,
@@ -27,6 +28,7 @@ use AnalysisFamily::{Modes, Static, SteadyHeat, TransientHeat};
 static DEF: SolverDef = SolverDef {
     key: "elmer",
     name: "Elmer FEM",
+    maturity: Maturity::Established,
     // Only decides which passthrough text an export keeps; none suits Elmer.
     dialect: Dialect::Nastran,
     analyses: &[Static, Modes, SteadyHeat, TransientHeat],

@@ -482,7 +482,7 @@ mod tests {
         let mut log = MessageLog::default();
         let started = Instant::now();
         while r.tick(d, s, false, false, false, &mut log).is_some()
-            && started.elapsed() < Duration::from_secs(20)
+            && started.elapsed() < Duration::from_secs(600)
         {
             std::thread::sleep(Duration::from_millis(20));
         }

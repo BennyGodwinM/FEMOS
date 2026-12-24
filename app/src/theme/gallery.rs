@@ -84,7 +84,9 @@ fn fields(ui: &mut Ui) {
                         .selected_text("CalculiX")
                         .show_ui(ui, |_| {});
                 });
-                forced(ui, state, |ui| ui.add(egui::DragValue::new(&mut number)));
+                forced(ui, state, |ui| {
+                    ui.add(crate::numbers::drag(ui, &mut number))
+                });
                 ui.end_row();
             }
         });
@@ -191,7 +193,7 @@ pub fn show(ui: &mut Ui) {
                 ui.add_space(space::L);
                 widgets::card(ui, "Slider and progress", |ui| {
                     let mut v = 0.6;
-                    ui.add(egui::Slider::new(&mut v, 0.0..=1.0));
+                    ui.add(crate::numbers::slider(ui, &mut v, 0.0..=1.0));
                     ui.add(
                         egui::ProgressBar::new(0.45)
                             .fill(rgb(t.p.accent))

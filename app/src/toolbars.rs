@@ -1338,10 +1338,10 @@ pub fn preferences(ui: &mut egui::Ui, t: &mut ToolbarSettings) {
         .spacing([space::L, 4.0])
         .show(ui, |ui| {
             ui.label("Toolbar icon size");
-            ui.add(egui::Slider::new(&mut t.icon_size, 12.0..=32.0).step_by(1.0));
+            ui.add(crate::numbers::slider(ui, &mut t.icon_size, 12.0..=32.0).step_by(1.0));
             ui.end_row();
             ui.label("Colour of disabled icons");
-            ui.add(egui::Slider::new(&mut t.disabled_strength, 0.1..=1.0).step_by(0.05));
+            ui.add(crate::numbers::slider(ui, &mut t.disabled_strength, 0.1..=1.0).step_by(0.05));
             ui.end_row();
         });
     ui.add_space(space::S);
@@ -1379,7 +1379,7 @@ pub fn preferences(ui: &mut egui::Ui, t: &mut ToolbarSettings) {
                         }
                     });
                 let mut row = p.row + 1;
-                ui.add(egui::DragValue::new(&mut row).range(1..=MOST_ROWS));
+                ui.add(crate::numbers::drag(ui, &mut row).range(1..=MOST_ROWS));
                 p.row = row - 1;
                 ui.horizontal(|ui| {
                     if ui.add_enabled(i > 0, egui::Button::new("Up")).clicked() {

@@ -257,7 +257,7 @@ fn extra(
             category(ui, "Spring");
             for (name, d) in [("Dof at end 1", dof_a), ("Dof at end 2", dof_b)] {
                 row(ui, name, |ui| {
-                    ui.add(eframe::egui::DragValue::new(d).speed(0.05).range(0..=6));
+                    ui.add(crate::numbers::drag(ui, d).speed(0.05).range(0..=6));
                 });
             }
             optional(ui, "Stiffness", k, 0.0, "from property");

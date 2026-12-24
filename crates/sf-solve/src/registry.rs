@@ -77,12 +77,40 @@ pub struct MethodOption {
     pub availability: Availability,
 }
 
+/// How far a solver's results may be relied on.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Maturity {
+    Established,
+    /// Shown wherever the solver is offered or named, with the reason.
+    Experimental {
+        reason: &'static str,
+    },
+}
+
+impl Maturity {
+    /// The word shown beside the solver's name; `None` when nothing is.
+    pub fn badge(self) -> Option<&'static str> {
+        match self {
+            Maturity::Established => None,
+            Maturity::Experimental { .. } => Some("experimental"),
+        }
+    }
+
+    pub fn reason(self) -> Option<&'static str> {
+        match self {
+            Maturity::Established => None,
+            Maturity::Experimental { reason } => Some(reason),
+        }
+    }
+}
+
 /// The fixed facts about a solver.
 #[derive(Debug)]
 pub struct SolverDef {
     /// The key used in [`Analysis::solver`] and [`crate::SolverConfig::key`].
     pub key: &'static str,
     pub name: &'static str,
+    pub maturity: Maturity,
     pub dialect: Dialect,
     pub analyses: &'static [AnalysisFamily],
     /// Element kinds the solver cannot run, with the reason.

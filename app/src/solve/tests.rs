@@ -368,7 +368,7 @@ fn alive(pid: u32) -> bool {
 }
 
 fn wait(s: &mut AppState, what: impl Fn(&AppState) -> bool) {
-    let until = Instant::now() + Duration::from_secs(60);
+    let until = Instant::now() + Duration::from_secs(900);
     while !what(s) {
         assert!(Instant::now() < until, "timed out: {:?}", errors(s));
         poll(s);

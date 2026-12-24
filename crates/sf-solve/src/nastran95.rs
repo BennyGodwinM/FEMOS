@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 
 use sf_model::{Analysis, Dialect, JobStatus, Model, Results};
 
+use crate::Maturity;
 use crate::{
     find_executable, AnalysisFamily, Availability, DeckText, Error, Issue, JobSettings,
     MassFormulation, MethodField, MethodOption, RunFiles, Solver, SolverConfig, SolverDef,
@@ -51,9 +52,17 @@ const fn option(
 
 const YES: Availability = Availability::Available;
 
+/// Why the solver is marked experimental; docs/SOLVERS.md has the evidence.
+const EXPERIMENTAL: &str = "built from NASA's 1995 source with a numerical patch to the \
+    symmetric decomposition (patch 06); solid elements read about 14% too stiff in bending; one \
+    NASA demonstration problem (d14011a) differs from NASA's listing";
+
 static DEF: SolverDef = SolverDef {
     key: "nastran95",
     name: "NASA NASTRAN-95",
+    maturity: Maturity::Experimental {
+        reason: EXPERIMENTAL,
+    },
     dialect: Dialect::Nastran,
     analyses: ALL,
     unsupported_elements: sf_n95::UNSUPPORTED_ELEMENTS,

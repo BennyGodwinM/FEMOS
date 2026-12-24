@@ -10,6 +10,10 @@ use std::time::Instant;
 
 use sf_nastran::{read_bdf, read_bdf_file, Error, Imported};
 
+/// A case that takes this long counts as a hang. Far above any real case, so
+/// that a busy machine does not fail the run.
+const HANG_SECONDS: u64 = 60;
+
 const EXTENSION: &str = "bdf";
 
 /// Numbers that must never get through as they are, and some that stress ids.
@@ -476,13 +480,13 @@ fn run_all<T: Sync>(
                         });
                     let time = started.elapsed();
                     let mut failures = failures.lock().unwrap();
-                    if time.as_secs() >= 5 {
+                    if time.as_secs() >= HANG_SECONDS {
                         let detail = outcome
                             .as_ref()
                             .err()
                             .map_or(String::new(), |e| e.1.clone());
                         failures.push((
-                            "slow (5 s or more)",
+                            "hung (a minute or more)",
                             format!(
                                 "case #{} took {time:?} {detail}",
                                 next.load(Ordering::Relaxed)

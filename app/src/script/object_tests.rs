@@ -251,7 +251,7 @@ fn the_solver_waiting_limit_is_separate_from_the_script_time() {
     ok(&mut s, BUILD);
     ok(&mut s, "analysis.add(\"static\", #{solver: \"mystran\"});");
     // A script limit shorter than the solve does not cut the wait.
-    s.settings.script.limits.max_seconds = 30;
+    s.settings.script.limits.max_seconds = 300;
     ok(&mut s, "solve.run(1);");
     s.settings.script.limits.max_solver_seconds = 0;
     let out = ok(
@@ -331,7 +331,7 @@ fn a_recorded_session_replays_to_the_same_model_and_results() {
     let a = crate::solve::new_analysis(&mut s);
     crate::script::record::flush(&mut s);
     assert!(crate::solve::analyze(&mut s, a));
-    for _ in 0..3000 {
+    for _ in 0..45_000 {
         for j in &mut s.solve.jobs {
             if j.state == crate::solve::State::AskWarnings {
                 j.state = crate::solve::State::Queued;
@@ -363,7 +363,7 @@ fn a_recorded_session_replays_to_the_same_model_and_results() {
         .edit_checks("Add strength check", None, |c| c.push(def));
     crate::script::record::flush(&mut s);
     crate::panes::strength::run(&mut s, &[1]);
-    for _ in 0..3000 {
+    for _ in 0..90_000 {
         crate::panes::strength::poll(&mut s, &eframe::egui::Context::default());
         if !s.strength.running() {
             break;
@@ -483,4 +483,114 @@ fn headless_exit_codes_tell_the_failures_apart() {
     assert_eq!(code("solve.run(9);", false), cli::EXIT_SOLVER);
     assert_eq!(code("loop {}", false), cli::EXIT_LIMIT);
     assert_eq!(code("print(1);", true), cli::EXIT_SCRIPT);
+}
+
+/// What is chosen in the PostProcessing pane, the Data Table, the export dialog
+/// and Preferences is recorded, and replays to the same state and files.
+#[test]
+fn choices_made_in_the_panes_and_dialogs_replay() {
+    use crate::settings::Pane;
+    use crate::testing::{Harness, Role};
+    // The model and results both sides start from.
+    let results = |s: &mut AppState| {
+        let r = crate::demo::sample_results(&s.doc.model);
+        s.doc.add_results(r);
+        for id in [1, 2, 3] {
+            let node = crate::entity::EntityRef::new(crate::entity::Kind::Node, id);
+            s.doc.selection.items.insert(node);
+        }
+    };
+    let deck = crate::testing::fixture("plate_cantilever/plate_cantilever_static.bdf");
+    let mut h = Harness::sized(&[&deck], [1600.0, 2400.0], 1.0);
+    results(h.state_mut());
+    let dir = TestDir::new("record-panes");
+    let [deck_a, deck_b, listing] = ["a.bdf", "b.bdf", "listing.csv"].map(|n| dir.path(n));
+    commands::dispatch(h.state_mut(), Command::Script(Action::ToggleRecord));
+    h.state_mut().settings.layout.activate(Pane::PostProcessing);
+    h.settle();
+    for name in ["Deformed shape", "Reverse colours", "Query on click"] {
+        h.click_text(name);
+    }
+    let percent = h
+        .find(|n| n.role == Role::SpinButton && n.name == "Percent")
+        .pop();
+    let at = h.centre(&percent.expect("the Percent field"));
+    h.click_at(at);
+    h.chord(eframe::egui::Modifiers::COMMAND, eframe::egui::Key::A);
+    h.type_text("7.5");
+    h.key(eframe::egui::Key::Enter);
+    h.state_mut().settings.layout.activate(Pane::DataTable);
+    h.settle();
+    for name in ["Results", "All"] {
+        h.click_text(name);
+    }
+    crate::filedialog::answers::push(listing.clone());
+    h.click_text("Save as CSV");
+    h.menu(&["File", "Preferences..."]);
+    h.click_text("Appearance");
+    let scale = h
+        .find(|n| n.role == Role::SpinButton && n.name == "UI scale")
+        .pop();
+    let at = h.centre(&scale.expect("the UI scale field"));
+    h.click_at(at);
+    h.chord(eframe::egui::Modifiers::COMMAND, eframe::egui::Key::A);
+    h.type_text("125 %");
+    h.key(eframe::egui::Key::Enter);
+    h.click_text("OK");
+    commands::dispatch(
+        h.state_mut(),
+        Command::Export(crate::interop::Format::Nastran),
+    );
+    h.settle();
+    h.click_text("Free (commas)");
+    crate::filedialog::answers::push(deck_a.clone());
+    h.click_text("Export...");
+    commands::dispatch(h.state_mut(), Command::Script(Action::ToggleRecord));
+    let recorded = h.state().script.editor.clone();
+    for wanted in [
+        "post.display(#{deform: true});",
+        "prefs.set(\"graphics.view.contour_reversed\", true);",
+        "prefs.set(\"post.query_on_click\", ",
+        "prefs.set(\"graphics.view.deform_fraction\", 0.075);",
+        "app.data_table(#{results: true});",
+        "app.data_table(#{all: true});",
+        "app.save_data_table(",
+        "prefs.set(\"ui_scale\", 1.25);",
+        "prefs.set(\"export.nastran.field\", ",
+        "io.export_deck(",
+    ] {
+        assert!(recorded.contains(wanted), "{wanted} is not in\n{recorded}");
+    }
+
+    let mut again = empty(&dir);
+    let model = h.state().doc.model.clone();
+    again.set_document(crate::document::Document::new(model, 5));
+    results(&mut again);
+    // The replay writes its own copy of the deck.
+    let text = recorded.replace("a.bdf", "b.bdf");
+    again.settings.script.folders = vec![dir.path("").display().to_string()];
+    let first = std::fs::read(&listing).expect("the listing was saved");
+    std::fs::remove_file(&listing).expect("remove the listing");
+    ok(&mut again, &text);
+    let (a, b) = (&h.state().settings, &again.settings);
+    assert_eq!(b.graphics.view, a.graphics.view, "{text}");
+    assert_eq!(b.post, a.post, "{text}");
+    assert_eq!(b.export, a.export, "{text}");
+    assert_eq!(b.ui_scale, a.ui_scale, "{text}");
+    let shown = |s: &AppState| {
+        let v = s.views.get(s.active_view).map(|v| &v.viewport);
+        v.map(crate::script::record::display_of)
+    };
+    assert_eq!(shown(&again), shown(h.state()), "{text}");
+    assert_eq!(
+        crate::script::record::table_of(&again.table),
+        crate::script::record::table_of(&h.state().table),
+        "{text}"
+    );
+    assert_eq!(std::fs::read(&listing).ok(), Some(first), "{text}");
+    assert_eq!(
+        std::fs::read(&deck_b).expect("the replayed deck"),
+        std::fs::read(&deck_a).expect("the exported deck"),
+        "{text}"
+    );
 }

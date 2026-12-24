@@ -63,6 +63,12 @@ pub trait Host: 'static {
         sf_calculix::Options::default()
     }
 
+    /// The preference for shell elements an analysis leaves open, when the
+    /// application has one.
+    fn quadratic_shells(&self) -> Option<bool> {
+        None
+    }
+
     /// A function of the application (`app.*`). Arguments and result are plain data.
     fn app(&mut self, name: &str, _args: &[Value]) -> Result<Value, String> {
         Err(format!("app.{name} needs the FEMOS application"))

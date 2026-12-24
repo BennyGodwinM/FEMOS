@@ -27,6 +27,7 @@ mod menus;
 mod meshing;
 mod migrate;
 mod model_ops;
+mod numbers;
 mod panes;
 mod post;
 mod recovery;

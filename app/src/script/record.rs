@@ -2,13 +2,20 @@
 //! editor, tool or command made them (undo and redo included); display and
 //! file commands are recorded as the script call that does the same.
 
+use super::object::PROTECTED_PREFERENCES;
 use super::ops;
 use crate::checks::CheckDef;
 use crate::commands::Command;
 use crate::gfx::config::ViewItem;
+use crate::gfx::geometry::{DeformScale, Range};
+use crate::panes::data_table::TableState;
+use crate::post::anim::Mode;
 use crate::post::Action as Post;
 use crate::state::AppState;
 use crate::tools::{ops::Form, Dialog};
+use crate::viewport::Viewport;
+use serde::Serialize;
+use serde_json::Value;
 use sf_model::Model;
 use sf_script::convert::{self, quote};
 use std::path::Path;
@@ -401,10 +408,210 @@ fn push(s: &mut AppState, line: String) {
     }
 }
 
+/// What `post.display` sets, in the order it is applied.
+pub const DISPLAY_KEYS: [&str; 11] = [
+    "output_set",
+    "vector",
+    "contour",
+    "deform",
+    "deform_vector",
+    "deform_scale",
+    "range",
+    "criteria",
+    "vectors",
+    "animation",
+    "playing",
+];
+
+/// What `app.data_table` sets, in the order it is applied.
+pub const TABLE_KEYS: [&str; 7] = [
+    "results",
+    "kind",
+    "sort",
+    "elements",
+    "all",
+    "vectors",
+    "results_sort",
+];
+
+/// Writes a line that sets something. The line before it is replaced when it
+/// set the same thing, so that a drag or typing leaves one line.
+fn set_line(s: &mut AppState, start: &str, line: String) {
+    if !s.script.recording() || s.script.running() {
+        return;
+    }
+    flush(s);
+    if let Some(r) = &mut s.script.recorder {
+        match r.lines.last_mut() {
+            Some(last) if last.starts_with(start) => *last = line,
+            _ => r.lines.push(line),
+        }
+    }
+}
+
+/// A number held in single precision reads back with float noise once widened:
+/// write the shortest text of the single instead.
+fn tidy(v: &Value) -> Value {
+    match v {
+        Value::Number(n) if n.is_f64() => {
+            let wide = n.as_f64().unwrap_or_default();
+            let narrow = wide as f32;
+            let short = (f64::from(narrow) == wide)
+                .then(|| narrow.to_string().parse::<f64>().ok())
+                .flatten();
+            serde_json::json!(short.unwrap_or(wide))
+        }
+        Value::Array(a) => Value::Array(a.iter().map(tidy).collect()),
+        Value::Object(o) => Value::Object(o.iter().map(|(k, v)| (k.clone(), tidy(v))).collect()),
+        other => other.clone(),
+    }
+}
+
+/// The preferences that differ below `key`, as `(dotted name, new value)`.
+/// Maps and structures are taken apart only while they keep the same names.
+fn differences(key: &str, old: &Value, new: &Value, out: &mut Vec<(String, Value)>) {
+    if old == new {
+        return;
+    }
+    let under = |a: &str, b: &str| b.is_empty() || a == b || a.starts_with(&format!("{b}."));
+    let holds_protected = PROTECTED_PREFERENCES.iter().any(|p| under(p, key));
+    if let (Value::Object(a), Value::Object(b)) = (old, new) {
+        let same_names = a.len() == b.len()
+            && b.keys()
+                .all(|k| a.contains_key(k) && !k.contains(['.', '/']));
+        if same_names || holds_protected {
+            for (name, value) in b {
+                let inner = if key.is_empty() {
+                    name.clone()
+                } else {
+                    format!("{key}.{name}")
+                };
+                differences(&inner, a.get(name).unwrap_or(&Value::Null), value, out);
+            }
+            return;
+        }
+    }
+    out.push((key.to_string(), new.clone()));
+}
+
+/// Settings the window changed, below the dotted name `key` (empty for all of
+/// them), as `prefs.set` calls.
+pub fn preferences<T: Serialize>(s: &mut AppState, key: &str, old: &T, new: &T) {
+    if !s.script.recording() || s.script.running() {
+        return;
+    }
+    let (Ok(old), Ok(new)) = (serde_json::to_value(old), serde_json::to_value(new)) else {
+        s.log
+            .warn("Recording: a preference could not be written down.");
+        return;
+    };
+    let mut changed = Vec::new();
+    differences(key, &old, &new, &mut changed);
+    for (name, value) in changed {
+        let under = |a: &str, b: &str| a == b || a.starts_with(&format!("{b}."));
+        let protected = PROTECTED_PREFERENCES
+            .iter()
+            .any(|p| under(&name, p) || under(p, &name));
+        if protected {
+            let note = format!("// Not recorded: {name} is a preference scripts may not change.");
+            set_line(s, &note, note.clone());
+        } else {
+            let start = format!("prefs.set({}, ", quote(&name));
+            let line = format!("{start}{});", convert::literal(&tidy(&value)));
+            set_line(s, &start, line);
+        }
+    }
+}
+
+/// What a view shows of the results, as `post.display` names it.
+pub fn display_of(v: &Viewport) -> Value {
+    let d = &v.display;
+    let scale = match d.deform_scale {
+        DeformScale::Auto => Value::Null,
+        DeformScale::Factor(f) => tidy(&serde_json::json!(f64::from(f))),
+    };
+    let range = match d.range {
+        Range::Auto => Value::Null,
+        Range::Manual(low, high) => serde_json::json!([low, high]),
+    };
+    let animation = match v.player.mode {
+        Mode::Off => "off",
+        Mode::Single => "single",
+        Mode::Sets => "sets",
+    };
+    serde_json::json!({
+        "output_set": d.output_set, "vector": d.vector, "contour": d.contour,
+        "deform": d.deform, "deform_vector": d.deform_vector, "deform_scale": scale,
+        "range": range, "criteria": d.criteria, "vectors": d.vectors,
+        "animation": animation, "playing": v.player.active() && v.player.playing,
+    })
+}
+
+/// What the Data Table lists, as `app.data_table` names it.
+pub fn table_of(t: &TableState) -> Value {
+    let r = &t.results;
+    serde_json::json!({
+        "results": r.on, "kind": t.kind.map(|k| k.key()), "sort": t.sort,
+        "elements": r.elements, "all": r.all, "vectors": r.chosen, "results_sort": r.sort,
+    })
+}
+
+/// One `function(#{name: value});` line for every name that changed.
+pub fn options(s: &mut AppState, function: &str, keys: &[&str], old: &Value, new: &Value) {
+    for &key in keys {
+        if old[key] != new[key] {
+            let start = format!("{function}(#{{{key}: ");
+            let line = format!("{start}{}}});", convert::literal(&new[key]));
+            set_line(s, &start, line);
+        }
+    }
+}
+
+/// An entity picked in the Data Table.
+pub fn picked(s: &mut AppState, r: crate::entity::EntityRef) {
+    let start = format!("app.select({}, ", quote(r.kind.key()));
+    let line = format!("{start}{});", r.id);
+    set_line(s, &start, line);
+}
+
+/// The deck was written from the export dialog.
+pub fn exported(s: &mut AppState, file: &Path, analysis: Option<sf_model::Id>) {
+    let line = match analysis {
+        Some(id) => format!("io.export_deck({}, {id});", path_text(file)),
+        None => format!("io.export_deck({});", path_text(file)),
+    };
+    push(s, line);
+}
+
+/// The Data Table's listing was saved.
+pub fn table_saved(s: &mut AppState, file: &Path) {
+    push(s, format!("app.save_data_table({});", path_text(file)));
+}
+
 /// The script for a command that does not edit the model.
 fn lines_for(s: &mut AppState, cmd: &Command) -> Vec<String> {
     use crate::dock::Action as W;
     use Command as C;
+    // The freebody is of the elements selected: select them again first.
+    if *cmd == C::Post(Post::ToggleFreebody) {
+        let on = s
+            .viewport_mut()
+            .is_some_and(|v| v.display.freebody.is_some());
+        let mut lines = Vec::new();
+        if on {
+            lines.push("app.clear_selection();".to_string());
+            lines.extend(
+                s.doc
+                    .selection
+                    .items
+                    .iter()
+                    .filter(|r| r.sub == 0)
+                    .map(|r| format!("app.select_add({}, {});", quote(r.kind.key()), r.id)),
+            );
+        }
+        lines.push("post.toggle_freebody();".to_string());
+        return lines;
+    }
     let view = &s.settings.graphics.view;
     let visible = |items: &mut dyn Iterator<Item = crate::entity::EntityRef>| {
         items
@@ -455,7 +662,6 @@ fn lines_for(s: &mut AppState, cmd: &Command) -> Vec<String> {
         C::Post(Post::ToggleAnimate) => one("post.toggle_animate();"),
         C::Post(Post::ToggleCriteria) => one("post.toggle_criteria();"),
         C::Post(Post::ToggleVectors) => one("post.toggle_vectors();"),
-        C::Post(Post::ToggleFreebody) => one("post.toggle_freebody();"),
         C::Post(Post::StepFrame(n)) => vec![format!("post.step_frame({n});")],
         C::Post(Post::NextSet) => one("post.next_set();"),
         C::Post(Post::PreviousSet) => one("post.previous_set();"),

@@ -73,8 +73,8 @@ pub use preflight::{
 pub use process::Stream;
 pub use promote::{Converted, QUADRATIC_SHELLS_DEFAULT};
 pub use registry::{
-    AnalysisFamily, Availability, DeckText, MethodField, MethodOption, RaisedModes, Registry,
-    RunFiles, Solver, SolverDef,
+    AnalysisFamily, Availability, DeckText, Maturity, MethodField, MethodOption, RaisedModes,
+    Registry, RunFiles, Solver, SolverDef,
 };
 pub use sf_calculix::DEFAULT_RETAINED_MODES;
 pub use sf_model::validate::Severity;

@@ -353,7 +353,11 @@ fn from_map<'a>(
 
 fn count(ui: &mut egui::Ui, label: &str, v: &mut u32) {
     fields::row(ui, label, |ui| {
-        ui.add(egui::DragValue::new(v).speed(0.1).range(0..=1_000_000_000));
+        ui.add(
+            crate::numbers::drag(ui, v)
+                .speed(0.1)
+                .range(0..=1_000_000_000),
+        );
     });
 }
 

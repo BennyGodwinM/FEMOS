@@ -7,6 +7,7 @@ use sf_model::{
     Results,
 };
 
+use crate::Maturity;
 use crate::{
     AnalysisFamily, Availability, DeckText, Error, Issue, JobSettings, MassFormulation,
     MethodField, MethodOption, RaisedModes, RunFiles, Solver, SolverConfig, SolverDef,
@@ -69,6 +70,7 @@ const SOLVERS: [(&str, &str); 5] = [
 static DEF: SolverDef = SolverDef {
     key: "calculix",
     name: "CalculiX",
+    maturity: Maturity::Established,
     dialect: Dialect::CalculiX,
     analyses: ALL,
     unsupported_elements: &[

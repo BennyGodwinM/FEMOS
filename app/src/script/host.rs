@@ -37,6 +37,7 @@ pub enum Message {
 pub struct Options {
     pub backups: u32,
     pub export: crate::interop::ExportSettings,
+    pub quadratic_shells: bool,
     pub output_lines: usize,
 }
 
@@ -84,10 +85,30 @@ impl AppHost {
             match self.replies.recv_timeout(Duration::from_millis(50)) {
                 Ok((doc, answer)) => {
                     self.doc = doc;
+                    if answer.is_ok() && name == "prefs.set" {
+                        self.refresh_options(args);
+                    }
                     return answer;
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) if !self.stop.load(Ordering::Relaxed) => {}
                 Err(_) => return Err("stopped".into()),
+            }
+        }
+    }
+
+    /// The settings this thread works from follow a script that changes them,
+    /// so that a deck written afterwards is written the new way.
+    fn refresh_options(&mut self, args: &[Value]) {
+        let key = args.first().and_then(Value::as_str).unwrap_or_default();
+        let get = |host: &mut Self, key: &str| host.ask("prefs.get", &[json!(key)]).ok();
+        if key == "export" || key.starts_with("export.") {
+            let value = get(self, "export");
+            if let Some(export) = value.and_then(|v| serde_json::from_value(v).ok()) {
+                self.options.export = export;
+            }
+        } else if key == "analysis.quadratic_shells" {
+            if let Some(on) = get(self, key).and_then(|v| v.as_bool()) {
+                self.options.quadratic_shells = on;
             }
         }
     }
@@ -205,6 +226,10 @@ impl Host for AppHost {
 
     fn calculix_options(&self) -> sf_calculix::Options {
         self.options.export.calculix.options()
+    }
+
+    fn quadratic_shells(&self) -> Option<bool> {
+        Some(self.options.quadratic_shells)
     }
 
     fn app(&mut self, name: &str, args: &[Value]) -> Result<Value, String> {

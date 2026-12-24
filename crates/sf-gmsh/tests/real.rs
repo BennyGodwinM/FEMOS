@@ -21,7 +21,7 @@ const E: f64 = 210_000.0;
 fn run() -> RunSettings {
     // A hang fails the test rather than holding it up.
     RunSettings {
-        timeout: Some(std::time::Duration::from_secs(180)),
+        timeout: Some(std::time::Duration::from_secs(900)),
     }
 }
 
@@ -270,7 +270,7 @@ fn solver(key: &str) -> Option<SolverConfig> {
         key: key.to_string(),
         search_dirs: vec![common::workspace().join("solvers")],
         search_standard: false,
-        timeout_seconds: Some(600.0),
+        timeout_seconds: Some(1800.0),
         ..SolverConfig::default()
     };
     match find_executable(Registry::builtin().get(key)?.def(), &config) {

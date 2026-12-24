@@ -172,3 +172,41 @@ fn a_picture_of_the_window_can_be_saved() {
     let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
     assert!(size > 10_000, "{size}");
 }
+
+/// Single-precision values used to come back as "15.000001": typed text stays
+/// as typed, and a value set by the program reads at its shortest.
+#[test]
+fn a_typed_number_reads_back_without_float_noise() {
+    let mut h = cantilever();
+    let results = crate::demo::sample_results(&h.state().doc.model);
+    h.state_mut().doc.add_results(results);
+    h.state_mut()
+        .settings
+        .layout
+        .activate(crate::settings::Pane::PostProcessing);
+    h.settle();
+    let at = h.centre(&field(&h, "Percent"));
+    h.click_at(at);
+    h.chord(Modifiers::COMMAND, Key::A);
+    h.type_text("15");
+    h.key(Key::Enter);
+    let fraction = |h: &Harness| h.state().settings.graphics.view.deform_fraction;
+    assert_eq!(fraction(&h), (15.0_f64 / 100.0) as f32);
+    assert_eq!(field(&h, "Percent").value.as_deref(), Some("15"));
+    // Opening and leaving the field changes nothing.
+    let at = h.centre(&field(&h, "Percent"));
+    h.click_at(at);
+    h.key(Key::Enter);
+    assert_eq!(fraction(&h), 0.15_f32);
+    // As typed, while it means the same value.
+    let at = h.centre(&field(&h, "Percent"));
+    h.click_at(at);
+    h.chord(Modifiers::COMMAND, Key::A);
+    h.type_text("7.50");
+    h.key(Key::Enter);
+    assert_eq!(field(&h, "Percent").value.as_deref(), Some("7.50"));
+    for name in ["Legend bar width", "Legend height"] {
+        let shown = field(&h, name).value.expect(name);
+        assert!(shown.len() <= 5, "{name}: {shown}");
+    }
+}

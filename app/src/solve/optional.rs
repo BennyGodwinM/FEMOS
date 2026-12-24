@@ -6,7 +6,7 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Duration;
 
 use eframe::egui;
-use sf_solve::{OptionalSolver, OptionalState, Registry};
+use sf_solve::{Maturity, OptionalSolver, OptionalState, Registry};
 
 use super::{approve, setup};
 use crate::settings::{Settings, SolverEntry};
@@ -74,10 +74,35 @@ pub fn unavailable(
     }
 }
 
+/// A solver's name with its maturity badge, if it has one.
+pub fn badged(ui: &egui::Ui, name: &str, maturity: Maturity) -> egui::WidgetText {
+    let Some(badge) = maturity.badge() else {
+        return name.into();
+    };
+    let body = egui::TextStyle::Body.resolve(ui.style());
+    let small = egui::TextStyle::Small.resolve(ui.style());
+    let mut job = egui::text::LayoutJob::default();
+    let plain = egui::TextFormat::simple(body, egui::Color32::PLACEHOLDER);
+    job.append(name, 0.0, plain);
+    let mut mark = egui::TextFormat::simple(small, ui.visuals().warn_fg_color);
+    mark.background = ui.visuals().extreme_bg_color;
+    mark.valign = egui::Align::Center;
+    job.append(badge, space::S, mark);
+    job.into()
+}
+
+/// Gives a widget naming a solver the reason for its badge.
+pub fn explained(response: egui::Response, maturity: Maturity) -> egui::Response {
+    match maturity.reason() {
+        Some(reason) => response.on_hover_text(format!("Experimental: {reason}.")),
+        None => response,
+    }
+}
+
 /// What a solver list offers, as `(key, name)`, and what it only shows greyed,
 /// as `(line, reason)`.
 type Listed = (
-    Vec<(&'static str, &'static str)>,
+    Vec<(&'static str, &'static str, Maturity)>,
     Vec<(String, &'static str)>,
 );
 
@@ -89,7 +114,7 @@ fn listed(settings: &Settings, command_line: &[PathBuf], registry: &Registry) ->
                 .and_then(|o| unavailable(settings, command_line, o))
                 .is_none()
         })
-        .map(|def| (def.key, def.name))
+        .map(|def| (def.key, def.name, def.maturity))
         .collect();
     let greyed = registry
         .optional()
@@ -103,8 +128,9 @@ fn listed(settings: &Settings, command_line: &[PathBuf], registry: &Registry) ->
 /// greyed with the reason on hover.
 pub fn choices(ui: &mut egui::Ui, settings: &Settings, s: &AppState, chosen: &mut String) {
     let (usable, greyed) = listed(settings, &s.solve.solver_dirs, &s.solve.registry);
-    for (key, name) in usable {
-        ui.selectable_value(chosen, key.to_string(), name);
+    for (key, name, maturity) in usable {
+        let text = badged(ui, name, maturity);
+        explained(ui.selectable_value(chosen, key.to_string(), text), maturity);
     }
     for (text, how) in greyed {
         ui.add_enabled_ui(false, |ui| ui.selectable_label(false, text))
@@ -326,10 +352,10 @@ mod tests {
         }
         let registry = Registry::builtin();
         let (usable, greyed) = listed(&settings, &[], &registry);
-        assert!(usable.iter().any(|(key, _)| *key == "mystran"));
+        assert!(usable.iter().any(|(key, ..)| *key == "mystran"));
         for solver in registry.optional() {
             assert!(
-                usable.iter().all(|(key, _)| *key != solver.key),
+                usable.iter().all(|(key, ..)| *key != solver.key),
                 "{} can be chosen",
                 solver.name
             );

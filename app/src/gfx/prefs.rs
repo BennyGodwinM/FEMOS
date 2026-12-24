@@ -37,7 +37,7 @@ fn number(
     speed: f64,
 ) {
     ui.label(label);
-    ui.add(egui::DragValue::new(v).range(range).speed(speed));
+    ui.add(crate::numbers::drag(ui, v).range(range).speed(speed));
     ui.end_row();
 }
 
@@ -117,7 +117,7 @@ fn display(ui: &mut egui::Ui, v: &mut ViewConfig) {
         );
         ui.label("Most labels on screen");
         ui.add(
-            egui::DragValue::new(&mut v.label_limit)
+            crate::numbers::drag(ui, &mut v.label_limit)
                 .range(0..=100_000)
                 .speed(10),
         );
@@ -194,7 +194,7 @@ fn sizes(ui: &mut egui::Ui, v: &mut ViewConfig) {
             MapChoice::label,
         );
         ui.label("Colour bands (0 = smooth)");
-        ui.add(egui::DragValue::new(&mut v.contour_levels).range(0..=64));
+        ui.add(crate::numbers::drag(ui, &mut v.contour_levels).range(0..=64));
         ui.end_row();
         number(ui, "Legend width", &mut v.legend_width, 6.0..=60.0, 0.2);
         number(ui, "Legend height", &mut v.legend_height, 0.2..=0.9, 0.01);

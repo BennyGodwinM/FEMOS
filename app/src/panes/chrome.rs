@@ -142,11 +142,11 @@ pub fn preferences(ui: &mut egui::Ui, c: &mut ChromeSettings) {
                 ("Drag starts after", &mut c.drag_threshold, 2.0..=30.0),
             ] {
                 ui.label(label);
-                ui.add(egui::Slider::new(v, range).step_by(1.0));
+                ui.add(crate::numbers::slider(ui, v, range).step_by(1.0));
                 ui.end_row();
             }
             ui.label("Fly-out delay, seconds");
-            ui.add(egui::Slider::new(&mut c.flyout_delay, 0.0..=3.0).step_by(0.05));
+            ui.add(crate::numbers::slider(ui, &mut c.flyout_delay, 0.0..=3.0).step_by(0.05));
             ui.end_row();
             ui.label("Floating panes as OS windows");
             crate::theme::switch(ui, &mut c.native_floating, "");

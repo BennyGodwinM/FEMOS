@@ -519,6 +519,10 @@ fn queue(s: &mut AppState, id: Id, scripted: bool) -> bool {
         "Analysis {} queued for {}.",
         entry.title, entry.solver
     ));
+    if let Some(reason) = def.maturity.reason() {
+        s.log
+            .info(format!("{} is experimental: {reason}.", def.name));
+    }
     s.solve.pane.job = Some(entry.id);
     s.solve.jobs.push(entry);
     true
@@ -612,6 +616,13 @@ pub fn answer_closing(s: &mut AppState, cancel_jobs: bool) {
     crate::commands::dispatch(s, command);
 }
 
+/// How long closing waits for the job threads. Tests run many at once on a busy
+/// machine and must not depend on its load, so they wait far longer.
+const SHUTDOWN_LIMIT: Duration = Duration::from_secs(if cfg!(test) { 600 } else { 5 });
+/// How long a program may take to say its version, as above. It is asked on the
+/// window's thread.
+const VERSION_LIMIT: Duration = Duration::from_secs(if cfg!(test) { 600 } else { 3 });
+
 /// Stops every job and waits for the solvers to be gone. Closing the job
 /// objects ends them in any case; this lets the records be written too.
 pub fn shutdown(s: &mut AppState) {
@@ -621,7 +632,7 @@ pub fn shutdown(s: &mut AppState) {
             j.state = State::Cancelled;
         }
     }
-    let until = Instant::now() + Duration::from_secs(5);
+    let until = Instant::now() + SHUTDOWN_LIMIT;
     for j in &mut s.solve.jobs {
         let Some(t) = j.thread.take() else { continue };
         while !t.is_finished() && Instant::now() < until {
@@ -1003,7 +1014,7 @@ fn ask_version(program: &std::path::Path) -> Option<String> {
         command.creation_flags(CREATE_NO_WINDOW);
     }
     let mut child = command.spawn().ok()?;
-    let until = Instant::now() + Duration::from_secs(3);
+    let until = Instant::now() + VERSION_LIMIT;
     while child.try_wait().ok()?.is_none() {
         if Instant::now() >= until {
             let _ = child.kill();

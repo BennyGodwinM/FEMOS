@@ -352,7 +352,7 @@ fn pick_or(
 
 fn whole(ui: &mut egui::Ui, label: &str, v: &mut u32, lo: u32) {
     fields::row(ui, label, |ui| {
-        let drag = egui::DragValue::new(v)
+        let drag = crate::numbers::drag(ui, v)
             .speed(0.1)
             .range(lo..=1_000_000_000)
             .update_while_editing(false);

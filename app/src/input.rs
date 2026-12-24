@@ -7,6 +7,10 @@
 //! * In the accessibility tree the floating windows and dialogs come in the
 //!   order they are stacked on screen, everything behind a modal dialog is
 //!   marked disabled, and an "invoke" aimed there is dropped.
+//! * Every container has a rectangle. egui leaves its panels, dialogs, menus and
+//!   pop-ups without one; a client that looks for what is at a point by going
+//!   down the tree through the rectangles then passes them by, with everything
+//!   in them, and answers with whatever lies behind.
 
 use eframe::egui::{self, accesskit, Event, FullOutput, PointerButton, Pos2, RawInput};
 use std::collections::{HashMap, HashSet};
@@ -299,9 +303,90 @@ fn stack(ctx: &egui::Context, update: &mut accesskit::TreeUpdate) -> HashSet<acc
             }
         }
     }
+    let top = modal.map(|m| {
+        lifted
+            .iter()
+            .filter(|c| c.0 == rank(m))
+            .map(|c| c.1)
+            .collect::<HashSet<_>>()
+    });
     kept.extend(lifted.into_iter().map(|c| c.1));
     update.nodes[root_at].1.set_children(kept);
+    enclose(ctx, update, &index, root, &top.unwrap_or_default());
     blocked
+}
+
+/// Gives every node without a rectangle one that holds all that is in it, and
+/// the modal dialog the whole window: with its backdrop it covers all of it, so
+/// that nothing behind can be found at any point. A dialog is named after its
+/// first line of text.
+fn enclose(
+    ctx: &egui::Context,
+    update: &mut accesskit::TreeUpdate,
+    index: &HashMap<accesskit::NodeId, usize>,
+    root: accesskit::NodeId,
+    modal: &HashSet<accesskit::NodeId>,
+) {
+    // Parents before their children, so that the reverse does children first.
+    let mut order = vec![root];
+    let mut next = 0;
+    while next < order.len() {
+        if let Some(&i) = index.get(&order[next]) {
+            order.extend_from_slice(update.nodes[i].1.children());
+        }
+        next += 1;
+    }
+    let screen = ctx.content_rect();
+    for id in order.into_iter().rev() {
+        let Some(&i) = index.get(&id) else {
+            continue;
+        };
+        if modal.contains(&id) {
+            update.nodes[i].1.set_bounds(accesskit::Rect {
+                x0: screen.min.x.into(),
+                y0: screen.min.y.into(),
+                x1: screen.max.x.into(),
+                y1: screen.max.y.into(),
+            });
+        } else if update.nodes[i].1.bounds().is_none() {
+            let around = update.nodes[i]
+                .1
+                .children()
+                .iter()
+                .filter_map(|c| update.nodes[*index.get(c)?].1.bounds())
+                .reduce(|a, b| a.union(b));
+            if let Some(around) = around {
+                update.nodes[i].1.set_bounds(around);
+            }
+        }
+        let node = &update.nodes[i].1;
+        if node.role() == accesskit::Role::Dialog && node.label().is_none() {
+            if let Some(name) = first_text(update, index, id) {
+                update.nodes[i].1.set_label(name);
+            }
+        }
+    }
+}
+
+/// The first line of text under a node, in reading order.
+fn first_text(
+    update: &accesskit::TreeUpdate,
+    index: &HashMap<accesskit::NodeId, usize>,
+    top: accesskit::NodeId,
+) -> Option<String> {
+    let mut todo = vec![top];
+    while let Some(id) = todo.pop() {
+        let node = &update.nodes[*index.get(&id)?].1;
+        if node.role() == accesskit::Role::Label {
+            if let Some(text) = node.value().or_else(|| node.label()) {
+                if !text.trim().is_empty() {
+                    return Some(text.to_string());
+                }
+            }
+        }
+        todo.extend(node.children().iter().rev());
+    }
+    None
 }
 #[cfg(test)]
 mod tests {

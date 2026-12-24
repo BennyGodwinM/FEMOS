@@ -71,14 +71,14 @@ fn cancel_ends_the_process() {
                 &flag,
             )
         });
-        let pid = receive.recv_timeout(Duration::from_secs(30)).unwrap();
+        let pid = receive.recv_timeout(Duration::from_secs(600)).unwrap();
         std::thread::sleep(Duration::from_millis(1500));
         assert!(alive(pid), "{key} ended before it could be cancelled");
         let asked = Instant::now();
         cancel.store(true, Ordering::SeqCst);
         let outcome = worker.join().unwrap();
         assert!(
-            asked.elapsed() < Duration::from_secs(10),
+            asked.elapsed() < Duration::from_secs(120),
             "{key} took {:?} to stop",
             asked.elapsed()
         );

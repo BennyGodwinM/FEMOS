@@ -640,7 +640,7 @@ fn whole(ui: &mut egui::Ui, label: &str, value: &mut u64, speed: f64) -> bool {
     let mut changed = false;
     row(ui, label, |ui| {
         changed = ui
-            .add(egui::DragValue::new(value).speed(speed))
+            .add(crate::numbers::drag(ui, value).speed(speed))
             .on_hover_text("0 means no limit")
             .changed();
     });
@@ -707,7 +707,7 @@ fn settings(ui: &mut egui::Ui, s: &mut AppState) {
         row(ui, "Output lines", |ui| {
             changed |= ui
                 .add(
-                    egui::DragValue::new(&mut c.output_lines)
+                    crate::numbers::drag(ui, &mut c.output_lines)
                         .speed(10.0)
                         .range(100..=1_000_000),
                 )
@@ -719,7 +719,7 @@ fn settings(ui: &mut egui::Ui, s: &mut AppState) {
         row(ui, "Font size", |ui| {
             changed |= ui
                 .add(
-                    egui::DragValue::new(&mut c.editor_font_size)
+                    crate::numbers::drag(ui, &mut c.editor_font_size)
                         .speed(0.1)
                         .range(8.0..=30.0),
                 )

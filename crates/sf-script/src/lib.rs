@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 /// The version of the object model. The major number changes when a script
 /// written for an older version could stop working; the minor number when
 /// functions are added.
-pub const API_VERSION: (u32, u32) = (1, 1);
+pub const API_VERSION: (u32, u32) = (1, 2);
 
 pub fn api_version_text() -> String {
     format!("{}.{}", API_VERSION.0, API_VERSION.1)

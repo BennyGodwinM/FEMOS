@@ -705,9 +705,35 @@ Still wrong:
    correctly disabled.
 2. Deform > Percent shows "15.000001" after typing 15 (single-precision
    round trip in the field's display).
-3. NASTRAN-95 patch 06 changes NASA's decomposition code (always reload):
-   cause of the original 1% error not established; treat the solver as
-   experimental until understood. Demo d14011a unexplained.
+3. NASTRAN-95 patch 06 changes NASA's decomposition code (always reload). The
+   solver is now labelled experimental in the app, scripts, results and docs;
+   the bar for removing the label is in docs/SOLVERS.md "Why NASTRAN-95 is
+   marked experimental".
 Running: Elmer translator + optional-solver framework + Criteria / Vector /
 Freebody displays (one worker); Public Sans font bundling (owner approved).
 Owner asked for an acronym name like FEMAP: options proposed, awaiting choice.
+
+### Addendum 8 (2026-12-23): state after the FEMOS rename
+Commits: c3c6321 criteria/vector/freebody displays, optional-solver
+framework, sf-elmer (never run: no ElmerSolver here), Public Sans;
+e24c4ca rename to FEMOS (owner: "Yep, FEMOS works", after being shown the
+two existing same-named tools); this commit: test nondeterminism removed
+(four clean full runs), accessibility tree rectangles/names for dialogs
+and popups (real Windows UI Automation NOT re-checked: do it in the
+background with the app open), shared number formatting, text field
+centring, recording of post/data-table/preferences (script API 1.2),
+NASTRAN-95 marked experimental with the bar for removing the label in
+docs/SOLVERS.md.
+Open with the owner: rename the GitHub repository / guide address to femos
+(asked, unanswered: do not rename without their answer); telling NASA about
+the modified NASTRAN-95 build if it is redistributed; trademark check of
+the name before a public release.
+Open, technical: Elmer download hash and a real Elmer run; installer and
+release workflow never executed; package build with path remapping not
+re-verified since the rename; egui "experimental" feature flag is a risk
+at the next egui upgrade; CalculiX transient tests have a 600 s limit that
+tripped once under foreign CPU load; on-screen click-through still owed
+for file dialogs, Gmsh meshing, strength checks, Script pane; lead's own
+re-run of the NASTRAN-95 patch comparison; brick stiffness (-14%);
+stage 5 gaps (structural damping, tables, radiation, shell heat loads);
+Code_Aster and OpenRadioss-fork translators; 66-item formula audit.

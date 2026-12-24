@@ -417,6 +417,20 @@ fn analysis(s: &mut AppState, function: &str, args: &[Value]) -> Answer {
         "solvers" => Ok(Value::Array(
             s.solve.registry.iter().map(|x| json!(x.key)).collect(),
         )),
+        "solver_list" => Ok(Value::Array(
+            s.solve
+                .registry
+                .iter()
+                .map(|x| {
+                    json!({
+                        "key": x.key,
+                        "name": x.name,
+                        "experimental": x.maturity.badge().is_some(),
+                        "reason": x.maturity.reason().unwrap_or_default(),
+                    })
+                })
+                .collect(),
+        )),
         "add" => {
             let key = text(args, 0)?;
             ops::type_from(key)?;
@@ -577,6 +591,7 @@ fn post(s: &mut AppState, function: &str, args: &[Value], replaced: &mut bool) -
         return run_command(s, command, replaced);
     }
     match function {
+        "display" => display(s, arg(args, 0)),
         "output_vector" => dialog_apply(s, Dialog::OutputVector, args),
         "output_set" => dialog_apply(s, Dialog::OutputSet, args),
         "calculate" => dialog_apply(s, Dialog::Calculate, args),
@@ -702,6 +717,98 @@ fn post(s: &mut AppState, function: &str, args: &[Value], replaced: &mut bool) -
         }
         other => Err(format!("post.{other} is not available")),
     }
+}
+
+/// The entries of an options map; a misspelt name is an error, not ignored.
+fn options<'a>(
+    value: &'a Value,
+    known: &[&str],
+    what: &str,
+) -> Result<&'a serde_json::Map<String, Value>, String> {
+    let map = value
+        .as_object()
+        .ok_or_else(|| format!("{what} takes a map of options"))?;
+    match map.keys().find(|k| !known.contains(&k.as_str())) {
+        Some(k) => Err(format!("{what} has no option '{k}': {}", known.join(", "))),
+        None => Ok(map),
+    }
+}
+
+/// `post.display`: the choices of the PostProcessing pane that belong to the
+/// view and not to the settings.
+fn display(s: &mut AppState, value: &Value) -> Answer {
+    use crate::gfx::geometry::{DeformScale, Range};
+    use crate::post::anim::Mode;
+    let map = options(value, &crate::script::record::DISPLAY_KEYS, "post.display")?;
+    let sets = s.doc.results.sets.len();
+    let view = s.viewport_mut().ok_or("there is no graphics window")?;
+    for key in crate::script::record::DISPLAY_KEYS {
+        let Some(v) = map.get(key) else { continue };
+        let flag = || v.as_bool().ok_or_else(|| format!("{key} is true or false"));
+        let d = &mut view.display;
+        match key {
+            "output_set" => {
+                d.output_set = match v.as_u64() {
+                    None if v.is_null() => None,
+                    Some(n) if n >= 1 && n <= sets as u64 => u32::try_from(n).ok(),
+                    _ => return Err(format!("there is no output set {v}; there are {sets}")),
+                }
+            }
+            "vector" => d.vector = typed(v, key)?,
+            "contour" => d.contour = flag()?,
+            "deform" => d.deform = flag()?,
+            "deform_vector" => d.deform_vector = typed(v, key)?,
+            "deform_scale" => {
+                let factor: Option<f32> = typed(v, key)?;
+                d.deform_scale = factor.map_or(DeformScale::Auto, DeformScale::Factor);
+            }
+            "range" => {
+                let limits: Option<(f64, f64)> = typed(v, key)?;
+                d.range = limits.map_or(Range::Auto, |(a, b)| Range::Manual(a, b));
+            }
+            "criteria" => d.criteria = flag()?,
+            "vectors" => d.vectors = flag()?,
+            "animation" => {
+                let mode = match v.as_str() {
+                    Some("off") => Mode::Off,
+                    Some("single") => Mode::Single,
+                    Some("sets") => Mode::Sets,
+                    _ => return Err("animation is \"off\", \"single\" or \"sets\"".into()),
+                };
+                view.animate(mode);
+            }
+            _ => view.player.playing = flag()? && view.player.active(),
+        }
+    }
+    Ok(Value::Null)
+}
+
+/// `app.data_table`: what the Data Table lists.
+fn data_table(s: &mut AppState, value: &Value) -> Answer {
+    let known = crate::script::record::TABLE_KEYS;
+    let map = options(value, &known, "app.data_table")?;
+    let t = &mut s.table;
+    for key in known {
+        let Some(v) = map.get(key) else { continue };
+        let flag = || v.as_bool().ok_or_else(|| format!("{key} is true or false"));
+        match key {
+            "results" => t.results.on = flag()?,
+            "kind" => {
+                t.kind = match v.as_str() {
+                    None => None,
+                    Some(name) => Some(
+                        Kind::from_key(name).ok_or_else(|| format!("there is no kind '{name}'"))?,
+                    ),
+                }
+            }
+            "sort" => t.sort = typed(v, key)?,
+            "elements" => t.results.elements = flag()?,
+            "all" => t.results.all = flag()?,
+            "vectors" => t.results.chosen = typed(v, key)?,
+            _ => t.results.sort = typed(v, key)?,
+        }
+    }
+    Ok(Value::Null)
 }
 
 fn axis(name: &str) -> Result<charting::Axis, String> {
@@ -1075,6 +1182,14 @@ fn app(s: &mut AppState, function: &str, args: &[Value], replaced: &mut bool) ->
                 other => return Err(format!("there is no theme '{other}': dark or light")),
             };
             ops::set_theme(s, dark);
+            Ok(Value::Null)
+        }
+        "data_table" => data_table(s, arg(args, 0)),
+        "save_data_table" => {
+            let separator = s.settings.post.csv_separator.char();
+            let listing = crate::panes::data_table::results_text(s, separator)
+                .ok_or("there are no results to save")?;
+            crate::safeio::write_atomic(Path::new(text(args, 0)?), listing.as_bytes())?;
             Ok(Value::Null)
         }
         other => Err(format!("app.{other} is not available")),

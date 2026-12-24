@@ -128,8 +128,10 @@ pub struct RunResult {
     pub warnings: Vec<String>,
 }
 
-/// The process id of the last Gmsh started, for tests.
-pub(crate) static LAST_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+// The process id of the last Gmsh started by this thread, for tests.
+thread_local! {
+    pub(crate) static LAST_PID: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
 
 fn forward(pipe: impl Read + Send + 'static, to: Sender<String>) {
     std::thread::spawn(move || {
@@ -191,7 +193,7 @@ pub fn run_gmsh(
         ))
     })?;
     let tree = tree::Tree::of(&child);
-    LAST_PID.store(child.id(), Ordering::SeqCst);
+    LAST_PID.set(child.id());
 
     let (send, lines) = channel::<String>();
     if let Some(pipe) = child.stdout.take() {
@@ -287,7 +289,7 @@ pub fn version(program: &Path, folder: &Path) -> Result<String, Error> {
         folder: folder.to_path_buf(),
         args: vec!["-version".into()],
         settings: RunSettings {
-            timeout: Some(Duration::from_secs(30)),
+            timeout: Some(Duration::from_secs(120)),
         },
     };
     let result = run_gmsh(&request, &AtomicBool::new(false), &mut |_| {})?;
@@ -345,7 +347,7 @@ mod tests {
                 cancel.store(true, Ordering::SeqCst);
             });
             let r = run_gmsh(&request(None), &cancel, &mut |_| {});
-            seen = LAST_PID.load(Ordering::SeqCst);
+            seen = LAST_PID.get();
             r
         });
         assert!(matches!(result, Err(Error::Cancelled)), "{result:?}");
@@ -358,7 +360,7 @@ mod tests {
             &mut |_| {},
         );
         assert!(matches!(result, Err(Error::TimedOut)), "{result:?}");
-        let pid = LAST_PID.load(Ordering::SeqCst);
+        let pid = LAST_PID.get();
         assert!(!alive(pid), "process {pid} still runs");
         let _ = std::fs::remove_dir_all(folder);
     }

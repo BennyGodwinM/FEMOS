@@ -323,6 +323,39 @@ copy of that archive with each release, so the offer does not depend on the site
 `solvers\nastran95\` (static: only Windows' own DLLs). Build, patches and compiler settings:
 `docs/NASTRAN95-BUILD.md`. The translator is `crates/sf-n95`, the runner `crates/sf-solve/src/nastran95.rs`.
 
+### Why NASTRAN-95 is marked experimental
+
+FEMOS shows an "experimental" badge on this solver wherever it is offered or named, with this reason: built from
+NASA's 1995 source with a numerical patch to the symmetric decomposition (patch 06); solid elements read about 14%
+too stiff in bending; one NASA demonstration problem (d14011a) differs from NASA's listing. The status is data on
+the solver's registry entry (`SolverDef::maturity`, `crates/sf-solve/src/nastran95.rs`).
+
+**What patch 06 changes.** The symmetric decomposition (`SMC2RS`, `SMC2RD`, `SMC2CS`, `SMC2CD`) no longer reuses
+the buffered rows of earlier columns: it reloads the buffer for every pivot column and indexes `LASROW` by buffer
+slot, not by column number. With reuse, a column with no rows left kept a stale mark and its terms were subtracted
+from later pivot columns.
+
+**Evidence.** All 132 demonstration decks were run with each build variant; 69 give comparable result tables
+([NASTRAN95-BUILD.md](NASTRAN95-BUILD.md), "Patch 06"). Unpatched, with or without run-time checks and traps, five
+decks differ from NASA by more than 0.1%, `d01011a` by up to 5% of a column's largest value. With patch 06, or with
+reuse kept and only those two faults corrected, `d01011a` agrees and the other four differences are unchanged. Over
+the wider comparison below, 100 of 107 decks agree everywhere within 0.1%.
+
+**Open points.**
+
+1. The patch changes NASA's numerics. It has been judged on NASA's demonstration problems only, and by one person's
+   analysis of the code.
+2. Solid elements: the 8-node hexahedron (`CIHEX1`) reads about 14% too stiff in bending on the benchmark block.
+   CalculiX C3D8 and MYSTRAN `ISOP=FULL` give the same value on that mesh ([BENCHMARKS.md](BENCHMARKS.md)), which
+   points to shear locking of a fully integrated element; refine, or use 20-node hexahedra.
+3. `d14011a` differs from NASA's listing, with or without the patch.
+
+**The bar for removing the label.**
+
+* The lead re-runs patched against unpatched on a sample of decks.
+* `d14011a` is checked against an independent solver or a hand value.
+* The brick stiffness is explained, or documented as a limit of the element.
+
 ### Source and licence
 
 * https://github.com/nasa/NASTRAN-95 (the 1995 release of COSMIC NASTRAN), commit
@@ -459,8 +492,12 @@ tables of 107 decks were compared, 215,140 values; a difference is taken relativ
 
 The seven with a difference above 0.1%:
 
-* `d14011a` (cyclic symmetry statics): the displacements of the right and left half-segments appear **swapped** against
-  NASA's listing (same values, other block). **Cause not found.** Cyclic symmetry is not something FEMOS writes.
+* `d14011a` (cyclic symmetry statics): the displacements of the right and left halves of each segment are the other
+  way round in NASA's listing. **Ours is the consistent one:** in this dihedral model the right half of segment n and
+  the left half of segment n-1 share a boundary, and our displacements agree there exactly in all six places, while
+  NASA's printed ones differ by up to 0.077 (both listings agree on the boundary between the halves of one segment).
+  So it is neither output ordering of ours nor a reading error; why NASA's 1995 run labels the halves so is not known.
+  Cyclic symmetry is not something FEMOS writes.
 * `d12011a`: rows misaligned in the comparison (our listing has two more lines); lines compared by hand differ only in
   the last digits.
 * `d02011a`: 29% on a constraint force of 0.003 where the reactions are 100 (round-off).

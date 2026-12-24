@@ -438,6 +438,11 @@ pub(crate) fn register<H: Host>(engine: &mut Engine, docs: &mut Vec<FnDoc>, ctx:
             "print(analysis.solvers());"
         ),
         (
+            "solver_list() -> array",
+            "The solvers as #{key, name, experimental, reason}.",
+            "for s in analysis.solver_list() { if s.experimental { print(s.reason); } }"
+        ),
+        (
             "add(type) -> id",
             "A new analysis of a type with one subcase from the active sets.",
             "let a = analysis.add(\"modes\");"
@@ -539,6 +544,11 @@ pub(crate) fn register<H: Host>(engine: &mut Engine, docs: &mut Vec<FnDoc>, ctx:
     object!(
         PostObj,
         "post",
+        (
+            "display(options)",
+            "What the current view shows of the results, as the PostProcessing pane sets it: output_set, vector, contour, deform, deform_vector, deform_scale (() = percent of model), range (() = automatic, or [low, high]), criteria, vectors, animation (\"off\", \"single\", \"sets\"), playing.",
+            "post.display(#{deform: true, deform_scale: 50.0, range: [0.0, 200.0]});"
+        ),
         (
             "output_vector(options) -> text",
             "Output vector operations (dialog fields).",
@@ -874,6 +884,16 @@ pub(crate) fn register<H: Host>(engine: &mut Engine, docs: &mut Vec<FnDoc>, ctx:
     object!(
         AppObj,
         "app",
+        (
+            "data_table(options)",
+            "What the Data Table lists: results (bool), kind, sort and results_sort ([column, ascending] or ()), elements, all, vectors.",
+            "app.data_table(#{results: true, elements: false, all: true});"
+        ),
+        (
+            "save_data_table(out)",
+            "Saves the Data Table's result listing as CSV, as Save as CSV does.",
+            "app.save_data_table(\"listing.csv\");"
+        ),
         ("new_model()", "Starts an empty model.", "app.new_model();"),
         (
             "open_example()",

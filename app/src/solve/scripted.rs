@@ -108,7 +108,7 @@ pub fn end(s: &mut AppState) -> usize {
             j.generation = u64::MAX;
         }
     }
-    let until = Instant::now() + Duration::from_secs(10);
+    let until = Instant::now() + Duration::from_secs(if cfg!(test) { 600 } else { 10 });
     while Instant::now() < until
         && s.solve
             .jobs

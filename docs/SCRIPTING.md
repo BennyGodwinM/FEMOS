@@ -163,10 +163,16 @@ the Script pane, ready to save and run.
 - New, open and import, result loading and saving are recorded as `app`, `io`
   and `results` calls with full paths; those folders must be granted on replay.
 - View commands are recorded as `app`, `post` and `layout` calls.
+- Choices in the PostProcessing pane are recorded as `post.display` (what the
+  view shows) and `prefs.set` (the pane's settings); those of the Data Table as
+  `app.data_table`, `app.select` and `app.save_data_table`.
+- An export from the export dialog is recorded as the writer options it changed
+  (`prefs.set("export...")`) and `io.export_deck`.
+- Preferences applied are recorded as `prefs.set`. A preference scripts may not
+  change is left as a comment saying so.
 
-Not recorded: rotating, panning, zooming and picking with the mouse; choices made
-directly in the PostProcessing pane and the Data Table; export through the export
-dialog; preferences.
+Not recorded: rotating, panning, zooming and picking with the mouse, and copying
+to the clipboard.
 
 ## Without a window
 
@@ -293,9 +299,9 @@ Every command of the menus and toolbars and the script functions that do the sam
 | `post::Action::ShowSet` | `app.output_set` |
 | `post::Action::ShowVector` | `app.contour` |
 | `post::Action::Summary` | `post.summary` |
-| `post::Action::CopyResults` | excluded: writes the clipboard; use post.save_csv |
-| `post::Action::SaveResultsCsv` | `post.save_csv` |
-| `post::Action::SaveResultsCsvPath` | `post.save_csv` |
+| `post::Action::CopyResults` | excluded: writes the clipboard; use app.save_data_table |
+| `post::Action::SaveResultsCsv` | `app.save_data_table` |
+| `post::Action::SaveResultsCsvPath` | `app.save_data_table` |
 | `geometry::Action::Open` | excluded: only opens, closes or moves within the window; there is nothing to script |
 | `geometry::Action::Close` | excluded: only opens, closes or moves within the window; there is nothing to script |
 | `geometry::Action::Run` | `geometry.point`, `geometry.mesh_surface` |

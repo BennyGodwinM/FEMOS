@@ -48,6 +48,13 @@ fn mesh_op(s: &AppState, surface: u32) -> geometry::Action {
     }))
 }
 
+/// Each version question has a folder of its own: tests that asked at once shared
+/// one, and one of them got no version.
+#[test]
+fn version_questions_do_not_share_a_folder() {
+    assert_ne!(super::version_folder(), super::version_folder());
+}
+
 #[test]
 fn without_gmsh_the_built_in_mesher_is_used() {
     let mut s = state();

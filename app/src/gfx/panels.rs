@@ -40,7 +40,7 @@ fn rotate(ui: &mut egui::Ui, view: &mut Viewport, graphics: &mut Graphics) {
     let step = &mut graphics.view.rotate_step_deg;
     ui.horizontal(|ui| {
         ui.label("Step, degrees");
-        ui.add(egui::DragValue::new(step).range(1.0..=180.0));
+        ui.add(crate::numbers::drag(ui, step).range(1.0..=180.0));
     });
     let step = *step;
     egui::Grid::new("rotate").num_columns(3).show(ui, |ui| {
@@ -118,7 +118,7 @@ fn view_select(ui: &mut egui::Ui, view: &mut Viewport, doc: &Document, graphics:
                     };
                 }
                 if let DeformScale::Factor(f) = &mut d.deform_scale {
-                    ui.add(egui::DragValue::new(f).speed(0.5));
+                    ui.add(crate::numbers::drag(ui, f).speed(0.5));
                 }
             });
             ui.end_row();
@@ -164,9 +164,9 @@ fn view_select(ui: &mut egui::Ui, view: &mut Viewport, doc: &Document, graphics:
                 }
                 if let Range::Manual(lo, hi) = &mut d.range {
                     let speed = ((*hi - *lo).abs() / 200.0).max(1e-9);
-                    ui.add(egui::DragValue::new(lo).speed(speed).max_decimals(8));
+                    ui.add(crate::numbers::drag(ui, lo).speed(speed).max_decimals(8));
                     ui.label("to");
-                    ui.add(egui::DragValue::new(hi).speed(speed).max_decimals(8));
+                    ui.add(crate::numbers::drag(ui, hi).speed(speed).max_decimals(8));
                 }
             });
             ui.end_row();

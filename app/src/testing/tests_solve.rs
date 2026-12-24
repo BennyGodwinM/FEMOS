@@ -1,7 +1,7 @@
 //! Test a: the cantilever from deck to contour, by mouse alone.
 
 use super::*;
-use eframe::egui;
+use eframe::egui::{self, pos2};
 
 /// Imports the cantilever, opens the Analysis Manager, analyses and confirms.
 /// `None`, said aloud, when the solvers are not there.
@@ -112,7 +112,27 @@ fn run_it_is_invoked_through_accessibility() {
     h.invoke_accessible("Analysis Manager...");
     h.invoke_accessible("Analyze");
     let run = h.target_named("Run it");
-    assert_eq!(h.hit(h.centre(&run)).map(|n| n.id), Some(run.id));
+    for button in [run.clone(), h.target_named("Do not run")] {
+        let at = h.centre(&button);
+        assert_eq!(h.hit(at).map(|n| n.id), Some(button.id), "{}", button.name);
+        // The dialog had no rectangle: this found the Analysis Manager.
+        assert_eq!(
+            h.walked(at).map(|n| n.id),
+            Some(button.id),
+            "{}",
+            button.name
+        );
+    }
+    let dialog = h.named("Run this program?");
+    let dialog = dialog
+        .iter()
+        .find(|n| n.modal)
+        .expect("a named modal dialog");
+    assert_eq!(dialog.role, Role::Dialog);
+    // Beside the dialog there is its backdrop, never what lies behind.
+    for found in [h.hit(pos2(5.0, 5.0)), h.walked(pos2(5.0, 5.0))] {
+        assert_eq!(found.map(|n| n.id), Some(dialog.id));
+    }
     assert!(
         h.named("Analyze").iter().all(|n| !n.enabled),
         "behind the modal"

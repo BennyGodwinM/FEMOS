@@ -89,6 +89,7 @@ fn begin(s: &mut AppState, source: String, file: Option<PathBuf>, args: BTreeMap
     let host_options = Options {
         backups: s.settings.safety.backups,
         export: s.settings.export.clone(),
+        quadratic_shells: s.settings.analysis.quadratic_shells,
         output_lines: s.settings.script.output_lines,
     };
     let (send, receive) = mpsc::channel();

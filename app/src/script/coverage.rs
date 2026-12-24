@@ -186,10 +186,16 @@ const ROWS: &[(&str, Is)] = &[
     ("post::Action::Summary", Api(&["post.summary"])),
     (
         "post::Action::CopyResults",
-        Excluded("writes the clipboard; use post.save_csv"),
+        Excluded("writes the clipboard; use app.save_data_table"),
     ),
-    ("post::Action::SaveResultsCsv", Api(&["post.save_csv"])),
-    ("post::Action::SaveResultsCsvPath", Api(&["post.save_csv"])),
+    (
+        "post::Action::SaveResultsCsv",
+        Api(&["app.save_data_table"]),
+    ),
+    (
+        "post::Action::SaveResultsCsvPath",
+        Api(&["app.save_data_table"]),
+    ),
     ("geometry::Action::Open", Excluded(WINDOW)),
     ("geometry::Action::Close", Excluded(WINDOW)),
     (

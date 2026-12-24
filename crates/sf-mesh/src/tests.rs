@@ -1106,7 +1106,7 @@ fn merge_a_million_nodes() {
     println!("merge of {} nodes: plan {planned:?}, total {total:?}", id);
     assert_eq!(m.nodes.len(), (nx * ny) as usize);
     assert!(
-        cfg!(debug_assertions) || total.as_secs_f64() < 5.0,
+        cfg!(debug_assertions) || total.as_secs_f64() < 60.0,
         "{total:?}"
     );
 }

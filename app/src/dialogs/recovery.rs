@@ -118,14 +118,14 @@ pub fn preferences(ui: &mut egui::Ui, d: &mut SafetySettings) {
             ui.label("Autosave interval");
             ui.add_enabled(
                 d.autosave,
-                egui::DragValue::new(&mut d.autosave_seconds)
+                crate::numbers::drag(ui, &mut d.autosave_seconds)
                     .range(1..=86_400)
                     .suffix(" s"),
             );
             ui.end_row();
             ui.label("Previous versions kept");
             ui.add(
-                egui::DragValue::new(&mut d.backups)
+                crate::numbers::drag(ui, &mut d.backups)
                     .range(0..=20)
                     .suffix(" .bak files"),
             );
@@ -141,16 +141,16 @@ pub fn preferences(ui: &mut egui::Ui, d: &mut SafetySettings) {
             ui.end_row();
             ui.label("Log file size limit");
             ui.add(
-                egui::DragValue::new(&mut d.log_max_kb)
+                crate::numbers::drag(ui, &mut d.log_max_kb)
                     .range(1..=1_000_000)
                     .suffix(" KB"),
             );
             ui.end_row();
             ui.label("Log files kept");
-            ui.add(egui::DragValue::new(&mut d.log_files).range(1..=100));
+            ui.add(crate::numbers::drag(ui, &mut d.log_files).range(1..=100));
             ui.end_row();
             ui.label("Log lines in a crash report");
-            ui.add(egui::DragValue::new(&mut d.crash_log_lines).range(0..=5000));
+            ui.add(crate::numbers::drag(ui, &mut d.crash_log_lines).range(0..=5000));
             ui.end_row();
             ui.label("Deck includes");
             crate::theme::checkbox(
