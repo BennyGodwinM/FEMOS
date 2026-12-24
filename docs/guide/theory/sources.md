@@ -248,6 +248,37 @@ validity range or whether the method suits a given structure.
 | Value 6.97, `tests/plate.rs` | clamped unloaded edges, compression | 6.98 (third-digit difference, inside test tolerance) | TN3781 table (ref. 29) | **DIFFERS** (6.97 vs 6.98, test only) |
 | Test value 10.07, `tests/plate.rs` | square clamped, compression | Ritz with beam functions gives 10.074 | `crates/sf-panels/tests/audit.rs::p10_` | derived: agrees |
 
+## sf-mesh
+
+Audited 2026-12-23. Pinned on hand-worked shapes in `sf-mesh/tests/audit.rs`.
+AUTO is the GEOMCHECK page of the Autodesk Nastran 2022 reference,
+https://help.autodesk.com/cloudhelp/2022/DEU/NSTRN-Reference/files/GUID-69125711-AB89-4A46-8FA9-B7DB2C856A13.htm ;
+VERD is the Verdict library manual, Sandia SAND2007-1751, https://www.osti.gov/servlets/purl/901967 .
+Verdict credits J. Robinson (1987) for these measures; his papers were not read.
+
+| Item | In FEMOS | Source read | Verdict |
+|---|---|---|---|
+| Quadrilateral aspect ratio | longer / shorter midline | VERD section 5.9, "maximum edge ratio" | `matches secondary` |
+| Quadrilateral skew | 90 minus the acute angle between the midlines, degrees | AUTO, Q4_SKEW: midline angle minus 90 | `matches secondary` (same size). VERD section 5.20 reports the cosine of the midline angle |
+| Quadrilateral taper | largest deviation of the four diagonal-triangle areas from their mean, over the mean | AUTO, Q4_TAPER: corner triangle area over half the face area, minus one, largest of four | `matches secondary` for a flat convex face. A concave face differs (a dart gives 1 here). VERD section 5.22 is another measure |
+
+## Reference values of the benchmarks
+
+Not used in any calculation of the program: the closed-form side of some solver
+benchmarks. Audited 2026-12-23 by solving the governing equation numerically,
+without the formula, in `sf-solve/tests/audit_reference.rs`. The books usually
+cited for them (Timoshenko and Gere; Bisshopp and Drucker 1945; Carslaw and
+Jaeger; Blevins) were not read.
+
+| Item | Value | Re-derived by | Verdict |
+|---|---|---|---|
+| Shear-flexible column, P = P_E/(1 + P_E/(kGA)), k = 5/6 | 673.6 kN in the benchmark | shooting on the column equations with the shear force normal to the deflected axis | `derived: agrees`. This is Engesser's form; Haringx's gives 674.0 kN |
+| Elastica of an end-loaded cantilever, PL²/EI = 1 and 3 | 0.30172, 0.05643; 0.60325, 0.25442 | shooting on the elastica equation | `derived: agrees` (within 4e-6) |
+| Transient conduction in a slab | insulated face 9.0343, 31.3290 | Crank-Nicolson with Richardson extrapolation | `derived: agrees` (within 2e-5) |
+| Pinned beam, f1 = (π/(2L²))√(EI/(ρA)) | 23.4533 Hz | shooting on the beam equation | `derived: agrees` |
+| Pinned beam under a tension equal to its Euler load | f1 √2 = 33.1680 Hz | the same with the tension term | `derived: agrees` |
+| Lateral-torsional buckling of a narrow cantilever | 4.013 √(E Iz G J)/L² (end load at the centroid); π √(E Iz G J)/(2L) (end moment) | shooting on the twist equation, no warping | `derived: agrees` (4.0126; π/2) |
+
 ## Differences
 
 Ordered by effect on a margin.

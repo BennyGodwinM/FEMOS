@@ -87,8 +87,8 @@ MYSTRAN vs CalculiX S8R: 3.2% displacement, 1.7% frequency. Vs S4/S3: about 65% 
 **solid_block buckling (v2).** `solid_block_buckling_v2.bdf` / `.inp`: the block meshed 20 x 4 x 4, x = 0 fixed, 1000 N
 compression on the tip face (consistent nodal loads), so the factor is the critical load in kN. Reference: fixed-free
 column with Engesser shear correction, P = P_E / (1 + P_E / (k G A)), P_E = pi^2 E I / (4 L^2), k = 5/6 = **673.6 kN**
-(Euler 690.9 kN). **Formula recalled, not checked against the source** (Timoshenko & Gere, *Theory of Elastic
-Stability*). Through FEMOS: MYSTRAN 700.64 (+4.0%), CalculiX C3D8I 678.08 (+0.7%). Limits: MYSTRAN 4.5%,
+(Euler 690.9 kN). The formula was not read in its usual source (Timoshenko & Gere, *Theory of Elastic
+Stability*) but re-derived numerically (`crates/sf-solve/tests/audit_reference.rs`). Through FEMOS: MYSTRAN 700.64 (+4.0%), CalculiX C3D8I 678.08 (+0.7%). Limits: MYSTRAN 4.5%,
 CalculiX 1.2%, difference 3.8%. This agreement holds for axial compression only: under shear preload MYSTRAN is about
 17% below CalculiX (`docs/BENCHMARKS.md`, "Solid-block buckling").
 

@@ -28,8 +28,8 @@ although most of them have not been
 compared with the original publication either. Huth, Swift, Tate-Rosenfeld,
 Boeing and Grumman flexibility are in that group.
 
-The second audit of 2026-12-23 covered rows F, B, L, M, P and T. Only the rows
-below are left from those groups. Rows Q and V were not audited.
+The second audit of 2026-12-23 covered rows F, B, L, M, P and T, and a third on
+the same day rows Q and V. Only the rows below are left.
 
 ## Fastened joints
 
@@ -67,25 +67,18 @@ No rows left.
 
 ## Mesh quality metrics
 
-| No | Item | In FEMOS | Status | Check against (recalled) |
-|---|---|---|---|---|
-| Q1 | Quadrilateral aspect ratio | longer / shorter midline | recalled | J. Robinson, quadrilateral shape parameters (CRE papers, 1980s) |
-| Q2 | Quadrilateral skew | 90° minus the acute angle between midlines | recalled | Robinson, as above |
-| Q3 | Quadrilateral taper | largest deviation of the four diagonal-triangle areas | recalled | Robinson, as above (normalisation is own) |
+No rows left. The three quadrilateral measures (aspect ratio, skew, taper) were
+compared with published definitions and pinned on hand-worked shapes: see
+"sf-mesh" in [Sources](sources.md) and [Mesh quality metrics](mesh-quality.md).
+J. Robinson's papers, to which the measures are usually credited, were not read.
 
 ## Reference values used to verify solver results
 
-These are not used in any calculation of the program. They are the "closed form"
-side of some benchmarks.
-
-| No | Item | Value or formula | Status | Check against (recalled) |
-|---|---|---|---|---|
-| V1 | Engesser shear correction of the Euler column | P = P_E/(1 + P_E/(kGA)), k = 5/6 | recalled | Timoshenko and Gere, section 2.17 |
-| V2 | Elastica of an end-loaded cantilever | deflection and shortening ratios 0.30172, 0.05643, 0.60325, 0.25442 | recalled | K. E. Bisshopp and D. C. Drucker, *Quarterly of Applied Mathematics* 3 (1945) |
-| V3 | Transient conduction in a slab, series solution | insulated-face temperatures 9.0343, 31.3290 | recalled | H. S. Carslaw and J. C. Jaeger, *Conduction of Heat in Solids*, 2nd ed. (1959) |
-| V4 | Pinned beam natural frequency | f1 = (π/(2L²))√(EI/(ρA)) | recalled | R. D. Blevins, *Formulas for Natural Frequency and Mode Shape* |
-| V5 | Frequency of a pinned beam under axial tension | f1 √2 at a tension equal to the Euler load | recalled | Blevins, as above |
-| V6 | Lateral-torsional buckling of a cantilever | 4.013 √(E Iz G J)/L² (end load); π √(E Iz G J)/(2L) (end moment) | recalled | Timoshenko and Gere ch. 6 |
+No rows left. The six values (shear-flexible column, elastica, slab conduction,
+two beam frequencies, lateral-torsional buckling) were recomputed by solving
+their governing equations numerically and agree: see "Reference values of the
+benchmarks" in [Sources](sources.md). The books usually cited for them were
+not read.
 
 ## Counts
 
@@ -97,6 +90,6 @@ side of some benchmarks.
 | Metallic strength and stability | 1 | 0 | 1 | 2 |
 | Composite and sandwich panels | 1 | 0 | 1 | 2 |
 | Fatigue and damage tolerance | 0 | 0 | 0 | 0 |
-| Mesh quality metrics | 0 | 3 | 0 | 3 |
-| Verification reference values | 0 | 6 | 0 | 6 |
-| **Total** | **3** | **9** | **3** | **15** |
+| Mesh quality metrics | 0 | 0 | 0 | 0 |
+| Verification reference values | 0 | 0 | 0 | 0 |
+| **Total** | **3** | **0** | **3** | **6** |

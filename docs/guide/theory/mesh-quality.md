@@ -13,10 +13,16 @@ node positions alone. None depends on units. Line, spring, mass and constraint
 elements are not measured.
 
 "Source" says where a definition comes from. Where it says **own**, the
-definition was written for FEMOS; where it says **after Robinson**, it
-follows the quadrilateral shape parameters published by J. Robinson (CRE,
-1980s) as recalled from memory and **not yet compared with a printed copy**.
-No definition is claimed to match any particular commercial checker.
+definition was written for FEMOS; where it names a document, the definition was compared with that
+document on 2026-12-23 and pinned on hand-worked shapes in
+`crates/sf-mesh/tests/audit.rs`. The documents are the GEOMCHECK page of the
+Autodesk Nastran 2022 reference
+(https://help.autodesk.com/cloudhelp/2022/DEU/NSTRN-Reference/files/GUID-69125711-AB89-4A46-8FA9-B7DB2C856A13.htm)
+and the Verdict library manual, Sandia report SAND2007-1751
+(https://www.osti.gov/servlets/purl/901967), which credits J. Robinson (1987)
+for the quadrilateral measures. Robinson's papers themselves were not read.
+Other checkers define metrics of the same name differently, so numbers are
+not interchangeable between programs without reading their definitions.
 
 Solids are measured face by face for skew, taper, warp and angles; the worst
 face is reported. Midside nodes of quadratic elements enter the Jacobian only;
@@ -26,7 +32,7 @@ the other metrics use corner nodes.
 
 | Shape | Definition | Source |
 |---|---|---|
-| Quadrilateral | longer / shorter of the two midlines (lines joining the midpoints of opposite edges) | after Robinson |
+| Quadrilateral | longer / shorter of the two midlines (lines joining the midpoints of opposite edges) | same as Verdict "maximum edge ratio" (section 5.9); other programs use longest / shortest edge |
 | Triangle | (longest edge / shortest altitude) x sqrt(3)/2; an equilateral triangle gives 1 | own normalisation of the edge/altitude ratio |
 | Solid | longest edge / shortest edge | own |
 
@@ -34,14 +40,17 @@ the other metrics use corner nodes.
 
 | Shape | Definition | Source |
 |---|---|---|
-| Quadrilateral | 90 minus the acute angle between the two midlines | after Robinson |
+| Quadrilateral | 90 minus the acute angle between the two midlines | same size as Autodesk Nastran Q4_SKEW; Verdict reports the cosine of the midline angle instead |
 | Triangle | for each corner, the acute angle between the median from that corner and the opposite edge; skew = 90 minus the smallest of the three | own, following common practice |
 
 ## Taper (quadrilateral faces, 0 is ideal)
 
 Split the face along each diagonal into two triangles, four triangles in all.
 With `m` their mean area (half the face area for a flat convex face):
-taper = max \|Ai - m\| / m. Source: after Robinson (normalisation own).
+taper = max \|Ai - m\| / m. Source: equal to
+Autodesk Nastran Q4_TAPER (corner triangle area over half the face area,
+minus one, largest of the four) for a flat convex face. It differs for a
+concave face, and Verdict's taper is another measure.
 
 Example: corners (0,0), (2,0), (1.5,1), (0.5,1) give areas 1, 0.5, 1, 0.5,
 m = 0.75, taper = 1/3.

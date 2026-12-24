@@ -31,23 +31,24 @@ hexahedra as **C3D8I**, the application's default for analyses (see
 Euler-Bernoulli frequencies; plate buckling: the Euler column (the wide-plate
 value 379.6 N is an upper bound). Pressure plate: thin plate theory, simply
 supported, 0.00406235 p a⁴/D. Solid column buckling: Euler with the Engesser shear
-correction (formula recalled, not checked against its source). Solid frequencies
+correction (formula re-derived numerically, not read in its source). Solid frequencies
 are against Euler-Bernoulli theory, which is slightly high for so short a block.
 
 ## Further analysis types
 
 CalculiX 2.24 except where a solver is named; hexahedra C3D8I. Limits and full
-rows are in `docs/BENCHMARKS.md`. *Recalled* means the reference value or formula
-was not read from a document: see the [audit list](../theory/audit.md).
+rows are in `docs/BENCHMARKS.md`. *Re-derived* means the reference value was not read
+from a document but recomputed by solving its governing equation numerically:
+see [Sources](../theory/sources.md).
 
 | Case | Result | Reference | Error % |
 |---|---|---|---|
-| Large deflection of a cantilever, deflection/L (elastica, recalled)<!-- bench: Cantilever large deflection --> | 0.301692 | 0.30172 | -0.009 |
+| Large deflection of a cantilever, deflection/L (elastica, re-derived)<!-- bench: Cantilever large deflection --> | 0.301692 | 0.30172 | -0.009 |
 | Same at three times the load<!-- bench: P L^2/(EI) = 3, deflection --> | 0.603190 | 0.60325 | -0.010 |
 | Plastic bar, elongation<!-- bench: Plastic bar; elongation --> | 3.133333 | 3.133333 | 0.000 |
 | Conduction with film, end temperature<!-- bench: Conduction + film --> | 31.0345 | 31.0345 | 0.000 |
 | Conduction with surface flux<!-- bench: surface flux q --> | 120.000 | 120.000 | 0.000 |
-| Transient conduction at 100 s (series, recalled)<!-- bench: Transient conduction --> | 9.1592 | 9.0343 | +1.38 |
+| Transient conduction at 100 s (series, re-derived)<!-- bench: Transient conduction --> | 9.1592 | 9.0343 | +1.38 |
 | Same at 200 s<!-- bench: same at 200 s --> | 31.2775 | 31.3290 | -0.16 |
 | Held bar, thermal stress, MYSTRAN<!-- bench: Bar held at both ends --> | 252.000 | 252 | 0.000 |
 | Frequency response at resonance, peak<!-- bench: Single freedom --> | 0.100000 | 0.1 | 0.000 |
@@ -56,8 +57,8 @@ was not read from a document: see the [audit list](../theory/audit.md).
 | Step load, modal, peak<!-- bench: Step load, undamped --> | 0.020000 | 0.02 | -0.002 |
 | Damped step load, peak<!-- bench: Step load, zeta --> | 0.018536 | 0.018545 | -0.048 |
 | Ramp load, half way, modal<!-- bench: Ramp over --> | 0.005025 | 0.005 | +0.51 |
-| Pinned beam frequency, Hz (recalled)<!-- bench: Pinned beam 1000 --> | 23.4775 | 23.4533 | +0.10 |
-| Same under axial tension, Hz (recalled)<!-- bench: axial tension P --> | 33.1847 | 33.1680 | +0.05 |
+| Pinned beam frequency, Hz (re-derived)<!-- bench: Pinned beam 1000 --> | 23.4775 | 23.4533 | +0.10 |
+| Same under axial tension, Hz (re-derived)<!-- bench: axial tension P --> | 33.1847 | 33.1680 | +0.05 |
 | Radiating shell plate, equilibrium temperature<!-- bench: Radiating shell plate -->| 417.8410 | 417.7295 | +0.027 |
 | Shell fin with convection, mid span<!-- bench: Shell fin with convection -->| 35.6315 | 35.6292 | +0.006 |
 | Shell strip with uniform flux, free end<!-- bench: Shell strip, uniform flux -->| 47.7788 | 47.7778 | +0.002 |
@@ -67,7 +68,7 @@ was not read from a document: see the [audit list](../theory/audit.md).
 ## Stress concentration
 
 Plate with a hole, 200 × 100 × 2 mm, 20 mm hole, 10 kN, reference peak 157.0 MPa
-(Heywood Kt 2.512 on net section, recalled and unverified). Built-in mesher:
+(Heywood Kt 2.512 on net section; the formula matches a secondary source, see [Sources](../theory/sources.md)). Built-in mesher:
 
 | Divisions on the hole | 56 | 96 | 144 | 192 |
 |---|---|---|---|---|

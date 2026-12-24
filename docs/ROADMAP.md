@@ -825,6 +825,18 @@ the sign of the buckling factor, how success is recognised).
 Asked of the owner, not answered yet: leave to download OpenCourant
 (350 MB) and Elmer 26.1 (124 MB) into `solvers/` to prove the optional
 translators on real runs. The explicit-dynamics translator waits for it.
-Still open: see Addendum 8 and 9 lists; Q and V rows of the audit; the
+Still open: see Addendum 8 and 9 lists; the
 three unverified rows; installer never compiled; release workflow never
 run; CalculiX and Gmsh source hashes missing.
+
+Later the same day, rows Q and V of the audit: the three quadrilateral
+mesh measures were compared with published definitions (Autodesk Nastran
+GEOMCHECK page, Verdict manual SAND2007-1751) and pinned on hand-worked
+shapes in `crates/sf-mesh/tests/audit.rs`; the six benchmark reference
+values were recomputed by solving their governing equations numerically
+in `crates/sf-solve/tests/audit_reference.rs`. All nine agree; the column
+formula is Engesser's form. The audit list is down to 6 rows: 3
+unverified (F2, M5, P2) and 3 own choices (B3, M11, P8). The books and
+Robinson's papers themselves were not read. The lead read the Autodesk
+page through a separate fetch; the Verdict section rests on the
+worker's reading.

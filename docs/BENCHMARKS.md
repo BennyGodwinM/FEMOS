@@ -27,7 +27,7 @@ takes in the program (see "Solid element formulations").
 * `plate_cantilever`: Between the Euler column and the wide-plate load.
 * `plate_pressure`: CalculiX solves the S4/S3 deck as S8R/S6 (the default). As modelled it is 64% off: see the comparison below.
 * `solid_block`: MYSTRAN CHEXA8 (IN=2) on two elements through the depth is 5.9% stiff: limit 6% instead of 5%. CalculiX uses C3D8I.
-* `solid_block`: Axial column, factor on 1000 N (so kN). Reference: Euler with the Engesser shear correction, formula recalled, not checked against the source. MYSTRAN's solid buckling is not to be trusted under shear preload (see below).
+* `solid_block`: Axial column, factor on 1000 N (so kN). Reference: Euler with the Engesser shear correction, formula re-derived numerically (see "Solid column" below), not read in the source. MYSTRAN's solid buckling is not to be trusted under shear preload (see below).
 * `plate_cantilever` buckling has no single closed form: the Euler column (345.4 N) is shown, a pass lies
   between it and the wide-plate value (379.6 N).
 * `solid_block*` frequencies are against Euler-Bernoulli theory, which is slightly high for so stubby a block.
@@ -197,7 +197,9 @@ stress of about 1680 MPa is above yield for ordinary steel, which is irrelevant 
 
 * Euler: P_E = pi^2 E I / (4 L^2) = 690.9 kN.
 * Engesser: P = P_E / (1 + P_E / (k G A)), k = 5/6, G = 80769, A = 400 -> **673.6 kN** (Haringx's form gives 674.0).
-  Formulas and k recalled from Timoshenko & Gere, *Theory of Elastic Stability*, section 2.17; not checked against a copy.
+  The formula and k are those usually credited to Timoshenko & Gere, *Theory of Elastic Stability*, section 2.17, which
+  was not read. Both figures were re-derived on 2026-12-23 by solving the column equations numerically
+  (`crates/sf-solve/tests/audit_reference.rs`).
 * The converged independent solver gives 675.9 kN, 0.3% above (the clamp also restrains Poisson contraction).
 
 ### Axial results (factor on 1000 N, so kN; % against 673.6)
@@ -237,8 +239,9 @@ There is no closed form for this square section. The reference is the independen
 | hex20, rotation-only Kg | independent | 7442 | -12.7 | 7108 | -16.6 | 7043 | -17.4 |
 
 ### Checks that separate the causes (finest mesh run)
-"Textbook" is the elementary formula, which ignores shear and end restraint. Lateral-torsional formulas recalled from
-Timoshenko & Gere, chapter 6 (end load 4.013 sqrt(E Iz G J) / L^2; end moment pi sqrt(E Iz G J) / (2 L)).
+"Textbook" is the elementary formula, which ignores shear and end restraint. Lateral-torsional formulas are those usually credited to
+Timoshenko & Gere, chapter 6 (end load 4.013 sqrt(E Iz G J) / L^2; end moment pi sqrt(E Iz G J) / (2 L)); the book was
+not read, and both coefficients were re-derived numerically (`crates/sf-solve/tests/audit_reference.rs`).
 The end moment is 1e5 N mm. b is the width in Y.
 
 | Case | Textbook | Independent, complete Kg | CalculiX C3D8I | MYSTRAN CHEXA8 |
@@ -333,21 +336,22 @@ The upstream report is drafted, not sent: `docs/upstream/mystran-solid-buckling.
 
 Run by `cargo test -p sf-solve --test analyses -- --nocapture` (2026-12-23, MYSTRAN 19.0.0, CalculiX 2.24, deck options
 as the cross-solver checks: C3D8I). Units N, mm, t, s, K, mW; steel E = 210000, rho = 7.85e-9, k = 45, cp = 4.6e8,
-alpha = 1.2e-5. "Recalled" means the reference value or formula was not read from a document on this PC.
+alpha = 1.2e-5. "Re-derived" means the reference value was not read from a document: it was
+recomputed by solving its governing equation numerically (`crates/sf-solve/tests/audit_reference.rs`).
 
 | Case | Solver | Result | Reference | Error % | Limit % |
 |---|---|---|---|---|---|
-| Cantilever large deflection, P L^2/(EI) = 1, deflection / L (elastica of Bisshopp and Drucker, recalled) | CalculiX | 0.301692 | 0.30172 | -0.009 | 1 |
-| same, axial shortening / L (recalled) | CalculiX | 0.056426 | 0.05643 | -0.008 | 2 |
-| same, P L^2/(EI) = 3, deflection / L (recalled) | CalculiX | 0.603190 | 0.60325 | -0.010 | 1 |
-| same, axial / L (recalled) | CalculiX | 0.254381 | 0.25442 | -0.015 | 2 |
+| Cantilever large deflection, P L^2/(EI) = 1, deflection / L (elastica of Bisshopp and Drucker, re-derived) | CalculiX | 0.301692 | 0.30172 | -0.009 | 1 |
+| same, axial shortening / L (re-derived) | CalculiX | 0.056426 | 0.05643 | -0.008 | 2 |
+| same, P L^2/(EI) = 3, deflection / L (re-derived) | CalculiX | 0.603190 | 0.60325 | -0.010 | 1 |
+| same, axial / L (re-derived) | CalculiX | 0.254381 | 0.25442 | -0.015 | 2 |
 | Plastic bar, stress 280, yield 250, H = 1000: elongation = L (s/E + (s - sy)/H) | CalculiX | 3.133333 | 3.133333 | 0.000 | 0.1 |
 | same, equivalent plastic strain (s - sy)/H | CalculiX | 0.029999 | 0.030 | -0.004 | 0.1 |
 | Conduction + film, end T = T0 (k/L)/(k/L + h) | CalculiX | 31.0345 | 31.0345 | 0.000 | 0.01 |
 | same, flux k (T0 - TL)/L | CalculiX | 31.0332 | 31.0345 | -0.004 | 0.01 |
 | Conduction + surface flux q, TL = T0 + q L/k | CalculiX | 120.000 | 120.000 | 0.000 | 0.01 |
 | same, the heat as point sources | CalculiX | 120.000 | 120.000 | 0.000 | 0.01 |
-| Transient conduction, face held, other insulated: insulated face at 100 s (series of Carslaw and Jaeger, recalled), 20 elements, dt = 2 s | CalculiX | 9.1592 | 9.0343 | +1.38 | 1.5 |
+| Transient conduction, face held, other insulated: insulated face at 100 s (series of Carslaw and Jaeger, re-derived), 20 elements, dt = 2 s | CalculiX | 9.1592 | 9.0343 | +1.38 | 1.5 |
 | same at 200 s | CalculiX | 31.2775 | 31.3290 | -0.16 | 1.5 |
 | Free bar, thermal expansion alpha dT L | MYSTRAN, CalculiX | 0.120000 | 0.12 | 0.000 | 0.1 |
 | Bar held at both ends, von Mises = E alpha dT | MYSTRAN | 252.000 | 252 | 0.000 | 0.1 |
@@ -364,8 +368,8 @@ alpha = 1.2e-5. "Recalled" means the reference value or formula was not read fro
 | same with Rayleigh alpha = 2 zeta omega | CalculiX | 0.018536 | 0.018545 | -0.048 | 0.3 |
 | Ramp over 0.2 s (32 periods): half way F/(2k), modal | CalculiX | 0.005025 | 0.005 | +0.51 | 1 |
 | same, direct | CalculiX | 0.005016 | 0.005 | +0.32 | 1 |
-| Pinned beam 1000 x 10 x 10, f1 = (pi/(2 L^2)) sqrt(EI/(rho A)) (recalled), Hz | CalculiX | 23.4775 | 23.4533 | +0.10 | 0.5 |
-| same with axial tension P = Euler load: f1 sqrt(2) (recalled), Hz | CalculiX | 33.1847 | 33.1680 | +0.05 | 0.5 |
+| Pinned beam 1000 x 10 x 10, f1 = (pi/(2 L^2)) sqrt(EI/(rho A)) (re-derived), Hz | CalculiX | 23.4775 | 23.4533 | +0.10 | 0.5 |
+| same with axial tension P = Euler load: f1 sqrt(2) (re-derived), Hz | CalculiX | 33.1847 | 33.1680 | +0.05 | 0.5 |
 
 The frequency response matches the closed form at all nine points to the digits printed. MYSTRAN 19.0.0 runs none of
 these types except thermal stress (see `SOLVERS.md`, "Analysis types").
