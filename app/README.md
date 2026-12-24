@@ -24,7 +24,8 @@ to run scripts, allow it for that one command as your policy permits.
 ## Command line
 
 ```
-femos [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo]
+femos [file.sfm|.bdf|.dat|.nas|.inp|.step|.stp|.iges|.igs|.brep|.brp]
+            [--results <file>] [--demo]
             [--theme dark|light] [--settings <file>] [--data <dir>]
             [--show <spec>[,<spec>...]] [--shot <file.png>]
             [--solvers <dir>]... [--analyze <id|all>]...
@@ -36,6 +37,7 @@ femos [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo]
 |---|---|
 | `file.sfm` | Model to open, with the results saved beside it |
 | `file.bdf`, `.dat`, `.nas`, `.inp` | Deck to import at start-up (a `.dat` holding CalculiX tables is read as results) |
+| `file.step`, `.stp`, `.iges`, `.igs`, `.brep`, `.brp` | CAD geometry to import at start-up, as File > Import does (see `docs/guide/reference/command-line.md`) |
 | `--results <file>` | MYSTRAN `.f06` or CalculiX `.frd` / `.dat` to load onto the model; may be repeated |
 | `--demo` | Open the built-in stiffened panel |
 | `--theme` | Theme for this run only |

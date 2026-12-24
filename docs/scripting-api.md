@@ -2318,6 +2318,18 @@ Library calculation. Inputs: rt rs.
 
     metallic.tension_shear(#{});
 
+### `metallic.ramberg_from_yield_and_ultimate(inputs) -> value`
+
+Library calculation. Inputs: e yield_stress offset ultimate_stress ultimate_strain.
+
+    metallic.ramberg_from_yield_and_ultimate(#{});
+
+### `metallic.ramberg_point(inputs) -> value`
+
+Library calculation. Inputs: curve stress.
+
+    metallic.ramberg_point(#{});
+
 ## fatigue
 
 The fatigue library, called the same way.
@@ -2519,6 +2531,12 @@ Library calculation. Inputs: pairs critical_damage scatter_factor.
 Library calculation. Inputs: spectrum curve mean_stress compressive critical_damage scatter_factor.
 
     fatigue.spectrum_life(#{});
+
+### `fatigue.sn_life(inputs) -> value`
+
+Library calculation. Inputs: curve amplitude.
+
+    fatigue.sn_life(#{});
 
 ### `fatigue.surface_crack(inputs) -> value`
 

@@ -637,6 +637,10 @@ fn execute(s: &mut AppState, cmd: Command) {
 
 /// The command that a file given on the command line or dropped on the window asks for.
 pub fn command_for(path: PathBuf) -> Command {
+    // A CAD file is imported as geometry, not opened as a model.
+    if sf_gmsh::is_cad_file(&path) {
+        return Command::Geometry(crate::geometry::Action::ImportOpen(path));
+    }
     match interop::file_type(&path) {
         FileType::Results => Command::LoadResults(path),
         FileType::Model | FileType::Deck(_) => Command::OpenPath(path),

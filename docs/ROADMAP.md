@@ -858,3 +858,20 @@ empty name; all 48 colour buttons of the preferences were called
 now follow the layout (same layer, nearest scope first, nothing in
 between), and expand and collapse act. Not done: a review with a screen
 reader; the entries behind file dialogs; meshing a CAD file on screen.
+
+CAD on the command line: a `.step`, `.stp`, `.iges`, `.igs`, `.brep` or
+`.brp` file given as the file argument (or dropped on the window) is now
+imported as geometry by the menu's own route instead of being read as a
+native model; a run that cannot ask says why Gmsh did not run and exits
+with 1. With that, the smoke walk covers meshing on screen: bar.step,
+Gmsh, 1993 nodes and 982 ten-node tetrahedra, and picking an entry from
+a list. Lead's run: 98 passed, 0 failed, 6 skipped. Not tried: a real
+IGES or BREP file, the file drop, the "Allow" button of the consent
+question (a `--solvers` folder counts as consent).
+
+Script interface: the inventory showed that all nine calculators of the
+Strength Checks pane were already scriptable (`calc.run`); three library
+functions they use were missing and are added (`metallic.ramberg_point`,
+`metallic.ramberg_from_yield_and_ultimate`, `fatigue.sn_life`). Found by
+reading, to be corrected next: `calc.run` ignores a misspelt input name
+and a misspelt choice falls back to a default without a word.

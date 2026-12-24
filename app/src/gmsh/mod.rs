@@ -268,10 +268,33 @@ pub fn geometry(s: &mut AppState, action: geometry::Action) {
                 }
             }
         }
-        geometry::Action::ImportOpen(path) if sf_gmsh::is_cad_file(&path) && in_use(s) => {
+        // BREP has no built-in reader, so it goes to Gmsh even when Gmsh cannot
+        // be used, and Gmsh says why.
+        geometry::Action::ImportOpen(path)
+            if sf_gmsh::is_cad_file(&path) && (in_use(s) || is_brep(&path)) =>
+        {
             run(s, Action::ImportFile(path));
         }
         other => geometry::run(s, other),
+    }
+}
+
+fn is_brep(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("brep") || e.eq_ignore_ascii_case("brp"))
+}
+
+/// For a run that cannot ask or press a button: finishes the import that a CAD
+/// file on the command line began. What goes wrong is logged as an error.
+pub fn finish_unattended_import(s: &mut AppState) {
+    if let Some((found, task)) = s.gmsh.ask.take() {
+        let why = crate::solve::approve::refusal(&found.path);
+        say(s, Level::Error, format!("{}: not run. {why}", task.title()));
+    }
+    // The built-in reader's options window: the same as pressing Import.
+    if s.geometry.import.is_some() {
+        geometry::import::start(s);
+        s.geometry.import = None;
     }
 }
 

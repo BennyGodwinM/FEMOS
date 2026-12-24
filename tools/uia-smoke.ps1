@@ -16,9 +16,11 @@
        input and checks that the result changes;
     4. runs a one-line script in the Script pane and reads its output;
     5. runs the analysis as uia-check.ps1 does and picks another result vector;
-    6. says why meshing with Gmsh is not covered.
+    6. starts on a STEP fixture, meshes it with Gmsh and reads the node and
+       element counts.
 
-  Only UI Automation patterns are used (Invoke, Toggle, SelectionItem, Value).
+  Only UI Automation patterns are used (Invoke, Toggle, SelectionItem, Value,
+  ExpandCollapse).
   No keys are sent, the mouse is not moved and no window is brought to the
   front. A window opens each time the program is started. Only the processes
   this script started are stopped, by their process id.
@@ -64,6 +66,8 @@ if (-not $Solvers) { $Solvers = Join-Path $repo 'solvers' }
 if (-not (Test-Path -LiteralPath (Join-Path $Solvers 'mystran'))) { Stop-Check "no MYSTRAN under $Solvers" }
 $deck = Join-Path $repo 'fixtures\plate_cantilever\plate_cantilever_static.bdf'
 if (-not (Test-Path -LiteralPath $deck)) { Stop-Check "the fixture is missing: $deck" }
+$step = Join-Path $repo 'fixtures\step-gmsh\bar.step'
+if (-not (Test-Path -LiteralPath $step)) { Stop-Check "the fixture is missing: $step" }
 
 $WorkDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($WorkDir)
 New-Item -ItemType Directory -Force $WorkDir | Out-Null
@@ -94,13 +98,13 @@ function Add-Note([string]$text) {
 
 # ---------------------------------------------------------------- the program
 
-function Start-Program([string[]]$extra) {
+function Start-Program([string[]]$extra, [string]$file = $deck) {
     $script:run++
     $folder = Join-Path $WorkDir "run-$($script:run)"
     if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse -Force -Confirm:$false }
     New-Item -ItemType Directory -Force (Join-Path $folder 'data') | Out-Null
     $script:folder = $folder
-    $arguments = @("`"$deck`"", '--solvers', "`"$Solvers`"", '--settings', "`"$(Join-Path $folder 'settings.json')`"",
+    $arguments = @("`"$file`"", '--solvers', "`"$Solvers`"", '--settings', "`"$(Join-Path $folder 'settings.json')`"",
         '--data', "`"$(Join-Path $folder 'data')`"") + $extra
     $script:process = Start-Process -FilePath $Exe -ArgumentList $arguments -PassThru -WorkingDirectory $repo
     $script:ofProcess = New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, $script:process.Id)
@@ -392,6 +396,42 @@ function Test-Expand {
     } catch { Add-Step $label 'FAIL' $_.Exception.Message }
 }
 
+# Picks another entry from the 'Calculator' list and reads the shown value.
+function Test-Choose([string]$other) {
+    $label = 'choose a calculator from its selector'
+    try {
+        $combo = { Find-Named 'Calculator' 'ComboBox' }
+        if (-not (Wait-Until { & $combo } 10)) { throw "there is no ComboBox 'Calculator'" }
+        $old = (Get-Pattern (& $combo) 'Value').Current.Value
+        if ($old -eq $other) { throw "the selector already shows '$other'" }
+        $before = Get-Names
+        (Get-Pattern (& $combo) 'ExpandCollapse').Expand()
+        # The list entry is an element of this name that was not there before.
+        $entry = {
+            Find-All $null $null | Where-Object {
+                $_.Current.Name -eq $other -and -not $before.ContainsKey("$(Get-Kind $_)|$other")
+            } | Select-Object -First 1
+        }
+        if (-not (Wait-Until { & $entry } 5)) { throw "the list has no new entry '$other'" }
+        $found = & $entry
+        $select = Get-Pattern $found 'SelectionItem'
+        if ($select) { $select.Select() } else { Invoke-Element $found }
+        if (-not (Wait-Until { (Get-Pattern (& $combo) 'Value').Current.Value -eq $other } 5)) {
+            throw "the selector shows '$((Get-Pattern (& $combo) 'Value').Current.Value)', expected '$other'"
+        }
+        # egui closes a list on a pointer click only, so it may still be open.
+        $list = { Get-Pattern (& $combo) 'ExpandCollapse' }
+        if ((& $list).Current.ExpandCollapseState.ToString() -eq 'Expanded') {
+            Add-Note "the 'Calculator' list stays open after an entry is picked through UI Automation"
+            (& $list).Collapse()
+            if (-not (Wait-Until { (& $list).Current.ExpandCollapseState.ToString() -eq 'Collapsed' } 5)) {
+                throw 'the list did not close after the pick'
+            }
+        }
+        Add-Step $label 'PASS' "'$old' -> '$other'"
+    } catch { Add-Step $label 'FAIL' $_.Exception.Message }
+}
+
 # Every colour button of Preferences > Graphics goes by its own name.
 function Test-ColourNames {
     $label = 'colour button names in Preferences'
@@ -559,12 +599,57 @@ function Test-Results {
     } catch { Add-Step 'result vector selector' 'FAIL' $_.Exception.Message }
 }
 
+# The first name in the window that matches, or $null.
+function Find-Like([string]$pattern) {
+    return @(Find-All $null $null | ForEach-Object { $_.Current.Name } | Where-Object { $_ -match $pattern }) |
+        Select-Object -First 1
+}
+
+# The number in the model tree's row "Nodes  (12)" and the like.
+function Get-Count([string]$what) {
+    $row = Find-Like "^$what\s+\(\d+\)$"
+    if (-not $row) { return $null }
+    return [int]($row -replace '\D', '')
+}
+
+# The program was started on a STEP file: the shape is there, then mesh it.
+function Test-Gmsh {
+    $arrived = 'STEP file on the command line'
+    try {
+        if (-not (Wait-Until { (Find-Named 'CAD Shape (Gmsh)' 'Window') -or (Find-Named 'Allow' 'Button') } 90)) {
+            throw "no 'CAD Shape (Gmsh)' window 90 s after start: $(Find-Like 'Gmsh|bar\.step')"
+        }
+        if (Find-Named 'Allow' 'Button') {
+            Press 'Allow' 'Button'
+            if (-not (Wait-Until { Find-Named 'CAD Shape (Gmsh)' 'Window' } 90)) { throw "no 'CAD Shape (Gmsh)' window after 'Allow'" }
+        }
+        $summary = Find-Like '^bar\.step: \d+ solid'
+        if ($summary -notmatch '1 solid\(s\), 6 surface\(s\)') { throw "the CAD window says '$summary'" }
+        $nodes = Get-Count 'Nodes'
+        if ($nodes -ne 0) { throw "before meshing the tree's node count is '$nodes'" }
+        Add-Step $arrived 'PASS' $summary
+    } catch { Add-Step $arrived 'FAIL' $_.Exception.Message; return }
+
+    $label = 'meshing with Gmsh'
+    try {
+        $mesh = Find-Named 'Mesh' 'Button' (Find-Named 'CAD Shape (Gmsh)' 'Window')
+        if (-not $mesh) { throw "the CAD window has no 'Mesh' button" }
+        Invoke-Element $mesh
+        if (-not (Wait-Until { (Get-Count 'Nodes') -gt 0 -and (Get-Count 'Elements') -gt 0 } 90)) {
+            throw "no nodes and elements in the tree 90 s after 'Mesh': $(Find-Like 'Mesh CAD')"
+        }
+        $said = Find-Like 'Mesh CAD: Meshed with Gmsh'
+        if (-not $said) { throw "Messages does not say 'Mesh CAD: Meshed with Gmsh'" }
+        Add-Step $label 'PASS' "$(Get-Count 'Nodes') nodes, $(Get-Count 'Elements') elements; $($said -replace '^.*Mesh CAD: ', '')"
+    } catch { Add-Step $label 'FAIL' $_.Exception.Message }
+}
+
 # One start of the program; whatever goes wrong, it is stopped again.
-function Invoke-Run([string]$name, [string[]]$extra, [scriptblock]$body) {
+function Invoke-Run([string]$name, [string[]]$extra, [scriptblock]$body, [string]$file = $deck) {
     Write-Host "--- $name"
     $clock = [Diagnostics.Stopwatch]::StartNew()
     try {
-        Start-Program $extra
+        Start-Program $extra $file
         & $body
     } catch {
         Add-Step $name 'FAIL' $_.Exception.Message
@@ -654,7 +739,7 @@ Invoke-Run 'strength: fastener flexibility and script pane' @() {
     Select-Tab 'Strength Checks'
     Press 'Calculators' 'Button'
     Test-Calculator 'Fastener flexibility' 'Shear stiffness' 'Fastener diameter' '8'
-    Add-Step 'choose a calculator from its selector' 'SKIPPED' "the list opens and closes through UI Automation (next step), but picking an entry from it is not scripted here; the second calculator is opened with --show"
+    Test-Choose 'Crippling'
     Test-Expand
     Test-ScriptPane
 }
@@ -663,8 +748,7 @@ Invoke-Run 'strength: crippling' @('--show', 'strength:calc:crippling') {
 }
 Invoke-Run 'results' @() { Test-Results }
 
-Add-Step 'meshing with Gmsh' 'SKIPPED' ('a STEP fixture cannot be opened from the command line (a .step file is read as a native model); ' +
-    'the CAD import in the menus opens a file dialog')
+Invoke-Run 'meshing' @() { Test-Gmsh } $step
 
 Write-Host ''
 Write-Host '=== summary'

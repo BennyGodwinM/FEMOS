@@ -52,7 +52,7 @@ use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 use theme::ThemeChoice;
 
-const USAGE: &str = "femos [file.sfm|.bdf|.dat|.nas|.inp] [--results <file>] [--demo] [--theme dark|light] [--settings <file>] [--data <dir>] \
+const USAGE: &str = "femos [file.sfm|.bdf|.dat|.nas|.inp|.step|.stp|.iges|.igs|.brep|.brp] [--results <file>] [--demo] [--theme dark|light] [--settings <file>] [--data <dir>] \
 [--show <spec>[,<spec>...]] [--shot <file.png>] [--solvers <dir>]... [--analyze <id|all>]... \
 [--run <script> [--arg <name>=<value>]... [--allow <folder>]... [--json]] [--trust <program>=<sha256>]... [--version]";
 
@@ -252,6 +252,9 @@ fn startup_state(args: &Args) -> state::AppState {
     }
     if let Some(file) = &args.file {
         commands::dispatch(&mut s, commands::command_for(file.clone()));
+        if (picture || scripted) && sf_gmsh::is_cad_file(file) {
+            gmsh::finish_unattended_import(&mut s);
+        }
     } else if args.demo {
         commands::dispatch(&mut s, Command::OpenExample);
     } else if !picture && !scripted {
@@ -269,6 +272,14 @@ fn startup_state(args: &Args) -> state::AppState {
         commands::dispatch(&mut s, Command::LoadResults(results.clone()));
     }
     s
+}
+
+/// A CAD file was named and no geometry came of it.
+fn cad_unread(args: &Args, s: &state::AppState) -> bool {
+    args.file.as_deref().is_some_and(sf_gmsh::is_cad_file)
+        && s.gmsh.cad.is_none()
+        && s.doc.model.geometry == Default::default()
+        && s.log.entries.iter().any(|e| e.level == log::Level::Error)
 }
 
 /// Starts the log file, crash folder and recovery session. A picture run
@@ -355,6 +366,11 @@ fn main() -> ExitCode {
             migrate::Note::Done(text) => state.log.info(text),
             migrate::Note::Failed(text) => state.log.warn(text),
         }
+    }
+    // With --run the script runner reports it; here nothing else would.
+    if args.run.is_none() && (picture || !args.analyze.is_empty()) && cad_unread(&args, &state) {
+        print_log(&state);
+        return ExitCode::FAILURE;
     }
     let mut analyzed = true;
     if !args.analyze.is_empty() {
@@ -561,6 +577,70 @@ mod tests {
         // An ordinary run is as it was.
         let _ = startup_state(&args(&["--demo"]).unwrap_or_default());
         assert_eq!(safeio::data_folder(), None);
+    }
+
+    fn is_error(e: &log::Entry) -> bool {
+        e.level == log::Level::Error
+    }
+
+    #[test]
+    fn a_cad_file_is_imported_not_opened_as_a_model() {
+        let d = safeio::test_dir::TestDir::new("cad-arg");
+        let file = d.path("settings.json");
+        let settings = file.to_string_lossy();
+
+        // With a window and the built-in reader, the menu's options window.
+        let mut built_in = Settings::default();
+        built_in.gmsh.engine = gmsh::Engine::BuiltIn;
+        assert_eq!(built_in.save(&file), Ok(()));
+        let step = testing::fixture("step/box.stp");
+        let a = args(&[&step, "--settings", &settings]).unwrap_or_default();
+        let s = startup_state(&a);
+        assert!(s.geometry.import.is_some() && !s.log.entries.iter().any(is_error));
+
+        // A run that cannot press Import does it itself, with the same settings.
+        let a = args(&[&step, "--settings", &settings, "--analyze", "all"]).unwrap_or_default();
+        let s = startup_state(&a);
+        assert!(s.geometry.import.is_none() && !cad_unread(&a, &s));
+        assert_eq!(s.doc.model.geometry.solids.len(), 1);
+
+        // What cannot be read is an error, never a native model.
+        for name in ["step/broken.stp", "step/no-such.igs"] {
+            let path = testing::fixture(name);
+            let a = args(&[&path, "--settings", &settings, "--shot", "x.png"]).unwrap_or_default();
+            assert!(cad_unread(&a, &startup_state(&a)), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_cad_file_says_why_gmsh_did_not_run() {
+        let d = safeio::test_dir::TestDir::new("cad-gmsh");
+        let program = d.path("gmsh.exe");
+        assert!(std::fs::write(&program, b"not a program").is_ok());
+        let settings = d.path("settings.json");
+        let mut set = Settings::default();
+        let brep = d.path("part.brep").display().to_string();
+        let step = testing::fixture("step/box.stp");
+        // Not there, then there but never allowed.
+        for (executable, file, expected) in [
+            (d.path("none.exe"), &brep, "Import part.brep"),
+            (program, &step, "has not been allowed to run"),
+        ] {
+            set.gmsh.executable = executable.display().to_string();
+            assert_eq!(set.save(&settings), Ok(()));
+            let path = settings.to_string_lossy();
+            let a = args(&[file, "--settings", &path, "--run", "x.rhai"]).unwrap_or_default();
+            let s = startup_state(&a);
+            assert!(s.gmsh.ask.is_none() && s.gmsh.job.is_none() && cad_unread(&a, &s));
+            assert!(
+                s.log
+                    .entries
+                    .iter()
+                    .any(|e| is_error(e) && e.text.contains(expected)),
+                "{expected}: {:?}",
+                s.log.entries.iter().map(|e| &e.text).collect::<Vec<_>>()
+            );
+        }
     }
 
     #[test]

@@ -165,6 +165,10 @@ pub(crate) fn register(engine: &mut Engine, docs: &mut Vec<FnDoc>) {
     met!(axial_bending(ra: f64, rb: f64) => give(mt::strength::axial_bending(ra, rb)));
     met!(bending_shear(rb: f64, rs: f64) => give(mt::strength::bending_shear(rb, rs)));
     met!(tension_shear(rt: f64, rs: f64) => give(mt::strength::tension_shear(rt, rs)));
+    // The stress-strain curve, as the Ramberg-Osgood calculator uses it.
+    met!(ramberg_from_yield_and_ultimate(e: f64, yield_stress: f64, offset: f64, ultimate_stress: f64, ultimate_strain: f64) =>
+        give(mt::material::RambergOsgood::from_yield_and_ultimate(e, yield_stress, offset, ultimate_stress, ultimate_strain)));
+    met!(ramberg_point(curve: mt::material::RambergOsgood, stress: f64) => give(curve.point(stress)));
 
     macro_rules! fat {
         ($($t:tt)*) => { f!(FatigueObj, "fatigue", $($t)*) };
@@ -215,6 +219,7 @@ pub(crate) fn register(engine: &mut Engine, docs: &mut Vec<FnDoc>) {
         give(fg::stress_life::miner(&pairs, critical_damage, scatter_factor)));
     fat!(spectrum_life(spectrum: Vec<fg::spectrum::LoadCycle>, curve: fg::stress_life::SnCurve, mean_stress: fg::stress_life::MeanStress, compressive: fg::stress_life::CompressiveMean, critical_damage: f64, scatter_factor: f64) =>
         give(fg::stress_life::spectrum_life(&spectrum, &curve, mean_stress, compressive, critical_damage, scatter_factor)));
+    fat!(sn_life(curve: fg::stress_life::SnCurve, amplitude: f64) => give(curve.life(amplitude)));
     fat!(surface_crack(crack: fg::surface_crack::PartCrack, phi: f64) => give(fg::surface_crack::surface_crack(crack, phi)));
     fat!(corner_crack(crack: fg::surface_crack::PartCrack, phi: f64) => give(fg::surface_crack::corner_crack(crack, phi)));
 
