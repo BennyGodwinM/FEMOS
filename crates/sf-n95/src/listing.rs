@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use sf_model::coords::Frames;
-use sf_model::results::names as n;
+use sf_model::results::names::{self, self as n};
 use sf_model::{Id, Location, Model, OutputVector, Quantity, ResultKind, ResultSet, Results, V3};
 
 use crate::Error;
@@ -40,7 +40,21 @@ pub fn eigenvalues(text: &str) -> Vec<Eigenvalue> {
 /// stresses and forces of a listing. With a model, nodal results in output
 /// coordinate systems are turned to the basic system.
 pub fn read_listing(text: &str, model: Option<&Model>) -> Result<(Results, Vec<String>), Error> {
+    read_listing_of(text, model, None)
+}
+
+/// [`read_listing`] for a listing of the deck `deck`: the `$FEMOS` comments of
+/// a heat transfer deck say which points and surface elements were added to the
+/// model and by how much its temperature scale was shifted.
+pub fn read_listing_of(
+    text: &str,
+    model: Option<&Model>,
+    deck: Option<&str>,
+) -> Result<(Results, Vec<String>), Error> {
     let mut reader = Reader::new(model);
+    if let Some(deck) = deck {
+        reader.notes = DeckNotes::read(deck);
+    }
     reader.read(text);
     if !reader.recognised && !text.contains("NASTRAN") {
         return Err(Error::NotListing);
@@ -82,11 +96,73 @@ fn is_margin(word: &str) -> bool {
         if [a, b, c, d].iter().all(|x| x.is_ascii_digit()))
 }
 
+/// What a deck's `$FEMOS` comments record.
+#[derive(Default)]
+struct DeckNotes {
+    /// Added to every temperature.
+    shift: f64,
+    /// Points that are not in the model.
+    added: BTreeSet<Id>,
+    /// Boundary surface element to the element it lies on.
+    surfaces: BTreeMap<Id, Id>,
+}
+
+impl DeckNotes {
+    fn read(deck: &str) -> DeckNotes {
+        let mut out = DeckNotes::default();
+        for line in deck.lines() {
+            let words: Vec<&str> = line.split_whitespace().collect();
+            match words.as_slice() {
+                ["$FEMOS", "HEAT", "SHIFT", v] => out.shift = number(v).unwrap_or(0.0),
+                ["$FEMOS", "AUX", id] => out.added.extend(integer(id)),
+                ["$FEMOS", "SURFACE", surface, element] => {
+                    out.surfaces.extend(integer(surface).zip(integer(element)));
+                }
+                _ => {}
+            }
+        }
+        out
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Nodal {
     Displacement,
     Load,
     Constraint,
+}
+
+/// Name of the heat applied at a point.
+const APPLIED_HEAT: &str = "Applied Heat Flow";
+
+type NodalNames = ([&'static str; 6], [&'static str; 2], [Quantity; 2]);
+
+/// Component, total and quantity names of a grid point table.
+fn nodal_names(kind: Nodal) -> NodalNames {
+    match kind {
+        Nodal::Displacement => (
+            [n::T1, n::T2, n::T3, n::R1, n::R2, n::R3],
+            [n::T_TOTAL, n::R_TOTAL],
+            [Quantity::Displacement, Quantity::Rotation],
+        ),
+        Nodal::Load => (
+            [
+                "T1 Applied Force",
+                "T2 Applied Force",
+                "T3 Applied Force",
+                "R1 Applied Moment",
+                "R2 Applied Moment",
+                "R3 Applied Moment",
+            ],
+            ["Total Applied Force", "Total Applied Moment"],
+            [Quantity::AppliedForce, Quantity::AppliedMoment],
+        ),
+        Nodal::Constraint => (
+            [n::CF1, n::CF2, n::CF3, n::CM1, n::CM2, n::CM3],
+            [n::CF_TOTAL, n::CM_TOTAL],
+            [Quantity::ConstraintForce, Quantity::ConstraintMoment],
+        ),
+    }
 }
 
 /// Columns of an element table that prints `id v1 .. vn` groups.
@@ -96,6 +172,11 @@ type Columns = &'static [(&'static str, Quantity)];
 enum Table {
     Nothing,
     Nodal(Nodal),
+    Temperature,
+    /// Temperature gradients and heat fluxes.
+    Flux,
+    /// Heat into boundary surface elements.
+    Surface,
     Roots,
     Packed(Columns),
     BarStress,
@@ -144,6 +225,15 @@ const SHELL_FORCES: [(&str, Quantity); 8] = [
 /// The table a spaced heading announces. `None` when it is not a heading.
 fn heading(compact: &str) -> Option<Result<Table, ()>> {
     let nodal = |t| Some(Ok(Table::Nodal(t)));
+    // Complex tables of a frequency response have the same columns.
+    let compact = compact
+        .strip_prefix("COMPLEX")
+        .filter(|c| {
+            ["DISPLACEMENTVECTOR", "LOADVECTOR", "FORCESOFSINGLE-POINT"]
+                .iter()
+                .any(|t| c.starts_with(t))
+        })
+        .unwrap_or(compact);
     if compact.starts_with("DISPLACEMENTVECTOR") || compact.starts_with("REALEIGENVECTORNO.") {
         return nodal(Nodal::Displacement);
     }
@@ -155,6 +245,15 @@ fn heading(compact: &str) -> Option<Result<Table, ()>> {
     }
     if compact.starts_with("REALEIGENVALUES") {
         return Some(Ok(Table::Roots));
+    }
+    if compact.starts_with("TEMPERATUREVECTOR") {
+        return Some(Ok(Table::Temperature));
+    }
+    if compact.starts_with("FINITEELEMENTTEMPERATUREGRADIENTS") {
+        return Some(Ok(Table::Flux));
+    }
+    if compact.starts_with("HEATFLOWINTOHBDYELEMENTS") {
+        return Some(Ok(Table::Surface));
     }
     let stress = compact.starts_with("STRESSES");
     let force = compact.starts_with("FORCES") || compact.starts_with("FORCE");
@@ -197,6 +296,10 @@ enum SetKey {
     Static(Id),
     /// Subcase and mode number.
     Mode(Id, u32),
+    /// Subcase and the bits of the frequency.
+    Frequency(Id, u64),
+    /// Subcase and the bits of the time.
+    Step(Id, u64),
 }
 
 struct Column {
@@ -220,11 +323,21 @@ struct Page {
     root: Option<f64>,
     /// "EIGENVECTOR NO. k".
     mode: Option<u32>,
+    /// "POINT-ID =" or "ELEMENT-ID =": the table runs over frequency or time.
+    series: Option<Id>,
+    complex: bool,
     /// A header could not be read: nothing on the page can be placed.
     unplaced: bool,
 }
 
 struct Reader<'a> {
+    notes: DeckNotes,
+    /// "APP HEAT": loads are heat flows and grid points have one temperature.
+    heat: bool,
+    /// The set of the row being stored, in a table over frequency or time.
+    at: Option<SetKey>,
+    /// Set and point of the complex row whose imaginary parts come next.
+    imaginary: Option<(SetKey, Id, bool)>,
     model: Option<&'a Model>,
     frames: Option<Frames>,
     positions: BTreeMap<Id, V3>,
@@ -253,6 +366,10 @@ impl<'a> Reader<'a> {
         let frames = model.map(|m| Frames::new(m).0);
         let positions = model.map(Model::node_positions).unwrap_or_default();
         Reader {
+            notes: DeckNotes::default(),
+            heat: false,
+            at: None,
+            imaginary: None,
             model,
             frames,
             positions,
@@ -323,6 +440,18 @@ impl<'a> Reader<'a> {
                 self.accurate = rest.split_whitespace().next().and_then(integer);
             }
         }
+        if let Some(rest) = trimmed.strip_prefix("APP ") {
+            if rest.trim() == "HEAT" {
+                self.heat = true;
+            }
+        }
+        if let Some((head, rest)) = trimmed.split_once('=') {
+            if matches!(head.trim(), "POINT-ID" | "ELEMENT-ID") {
+                self.page.series = rest.split_whitespace().next().and_then(integer);
+                self.page.unplaced |= self.page.series.is_none();
+                return;
+            }
+        }
         // The executive control echo tells buckling from normal modes.
         if let Some(rest) = trimmed.strip_prefix("SOL ") {
             if rest.trim_start().starts_with('5') {
@@ -362,6 +491,8 @@ impl<'a> Reader<'a> {
             self.pending = None;
             self.centre = false;
             self.table = Table::Nothing;
+            self.page.complex = compact.starts_with("COMPLEX");
+            self.imaginary = None;
             match heading(&compact) {
                 Some(Ok(table)) => {
                     self.recognised = true;
@@ -382,6 +513,10 @@ impl<'a> Reader<'a> {
             return;
         }
         let words: Vec<&str> = trimmed.split_whitespace().collect();
+        if self.page.series.is_some() {
+            self.series_row(&words);
+            return;
+        }
         self.row(&words);
     }
 
@@ -397,8 +532,10 @@ impl<'a> Reader<'a> {
             .filter(|w| w.contains('.') && number(w).is_some())
             .count();
         let continuation = self.table == Table::IsoSolid && matches!(first, "Y" | "Z");
-        if !matches!(self.table, Table::Nothing | Table::Nodal(_))
-            && number(first).is_none()
+        if !matches!(
+            self.table,
+            Table::Nothing | Table::Nodal(_) | Table::Temperature | Table::Flux
+        ) && number(first).is_none()
             && decimals >= 2
             && !continuation
         {
@@ -410,6 +547,9 @@ impl<'a> Reader<'a> {
         match self.table {
             Table::Nothing => {}
             Table::Nodal(kind) => self.nodal(kind, words, numbers),
+            Table::Temperature => self.temperatures(words),
+            Table::Flux => self.flux_row(words),
+            Table::Surface => self.surface_row(words),
             Table::Roots => {
                 if number(first).is_some() && numbers >= 2 {
                     self.root_row(words);
@@ -472,6 +612,9 @@ impl<'a> Reader<'a> {
     fn key(&mut self, column: &str, id: Id) -> Option<SetKey> {
         if self.page.unplaced {
             return None;
+        }
+        if self.at.is_some() {
+            return self.at;
         }
         let subcase = self.page.subcase.unwrap_or(1);
         if let Some(k) = self.page.mode {
@@ -592,6 +735,20 @@ impl<'a> Reader<'a> {
                 [Quantity::ConstraintForce, Quantity::ConstraintMoment],
             ),
         };
+        if self.heat {
+            let (name, quantity) = match kind {
+                Nodal::Displacement => (n::TEMPERATURE, Quantity::Temperature),
+                Nodal::Load => (APPLIED_HEAT, Quantity::Other),
+                Nodal::Constraint => (n::REACTION_HEAT, Quantity::Other),
+            };
+            // One value a point; consecutive ids along a row.
+            for (k, &v) in values.iter().enumerate() {
+                if let Some(point) = u32::try_from(k).ok().and_then(|k| id.checked_add(k)) {
+                    self.scalar(name, quantity, Location::Node, point, v);
+                }
+            }
+            return;
+        }
         if !grid {
             // Scalar points have one component each.
             for (k, &v) in values.iter().enumerate() {
@@ -613,6 +770,234 @@ impl<'a> Reader<'a> {
             }
             let total = part.iter().map(|x| x * x).sum::<f64>().sqrt();
             self.put(totals[i], quantities[i], Location::Node, id, total);
+        }
+    }
+
+    /// A value at a point: points the deck added are dropped and the
+    /// temperature shift is taken off.
+    fn scalar(&mut self, name: &str, quantity: Quantity, location: Location, id: Id, v: f64) {
+        if location == Location::Node && self.notes.added.contains(&id) {
+            return;
+        }
+        let v = if quantity == Quantity::Temperature {
+            v + self.notes.shift
+        } else {
+            v
+        };
+        self.put(name, quantity, location, id, v);
+    }
+
+    /// `id S v..`: the temperatures of consecutive points.
+    fn temperatures(&mut self, words: &[&str]) {
+        if words.get(1) != Some(&"S") {
+            return;
+        }
+        let id = words.first().copied().and_then(integer).filter(|&i| i > 0);
+        let values: Option<Vec<f64>> = words.iter().skip(2).map(|w| number(w)).collect();
+        let (Some(id), Some(values)) = (id, values) else {
+            return self.warn("unreadable temperature row");
+        };
+        for (k, v) in values.into_iter().enumerate() {
+            if let Some(point) = u32::try_from(k).ok().and_then(|k| id.checked_add(k)) {
+                self.scalar(
+                    n::TEMPERATURE,
+                    Quantity::Temperature,
+                    Location::Node,
+                    point,
+                    v,
+                );
+            }
+        }
+    }
+
+    /// `id type gradients.. fluxes..`; a blank column has no number.
+    fn flux_row(&mut self, words: &[&str]) {
+        let Some(id) = words.first().copied().and_then(integer).filter(|&i| i > 0) else {
+            return;
+        };
+        self.flux(id, words.get(1..).unwrap_or_default());
+    }
+
+    /// The flux of an element from `type gradients.. fluxes..`.
+    fn flux(&mut self, element: Id, words: &[&str]) {
+        let Some((&kind, rest)) = words.split_first() else {
+            return;
+        };
+        // The boundary surfaces repeat the flux of their element.
+        if kind == "HBDY" {
+            return;
+        }
+        let Some(values) = rest.iter().map(|w| number(w)).collect::<Option<Vec<f64>>>() else {
+            return self.warn("unreadable heat flux row");
+        };
+        if values.is_empty() || values.len() % 2 != 0 {
+            return self.warn("unreadable heat flux row");
+        }
+        let flux = values.get(values.len() / 2..).unwrap_or_default();
+        // Solids print basic components; lines and plates their own axes,
+        // of which only the magnitude is kept.
+        let solid =
+            kind.starts_with("IHEX") || matches!(kind, "TETRA" | "WEDGE" | "HEXA1" | "HEXA2");
+        if solid && flux.len() == 3 {
+            for (name, &v) in [n::HEAT_FLUX_X, n::HEAT_FLUX_Y, n::HEAT_FLUX_Z]
+                .iter()
+                .zip(flux)
+            {
+                self.put(name, Quantity::Other, Location::Element, element, v);
+            }
+        }
+        let total = flux.iter().map(|x| x * x).sum::<f64>().sqrt();
+        self.put(
+            n::HEAT_FLUX_TOTAL,
+            Quantity::Other,
+            Location::Element,
+            element,
+            total,
+        );
+    }
+
+    /// `surface applied convection radiation total`, added up by element.
+    fn surface_row(&mut self, words: &[&str]) {
+        let Some(surface) = words.first().copied().and_then(integer) else {
+            return;
+        };
+        self.surface_flow(surface, words.get(1..).unwrap_or_default());
+    }
+
+    fn surface_flow(&mut self, surface: Id, words: &[&str]) {
+        let Some(&element) = self.notes.surfaces.get(&surface) else {
+            return;
+        };
+        let values: Option<Vec<f64>> = words.iter().map(|w| number(w)).collect();
+        let Some([applied, convection, radiation, _]) =
+            values.and_then(|v| <[f64; 4]>::try_from(v).ok())
+        else {
+            return self.warn("unreadable surface heat flow row");
+        };
+        for (name, v) in [
+            ("Applied Heat Flow", applied),
+            ("Convection Heat Flow", convection),
+            ("Radiation Heat Flow", radiation),
+        ] {
+            let so_far = self.stored(name, element).unwrap_or(0.0);
+            self.put(
+                name,
+                Quantity::Other,
+                Location::Element,
+                element,
+                so_far + v,
+            );
+        }
+    }
+
+    fn stored(&mut self, column: &str, id: Id) -> Option<f64> {
+        let key = self.key(column, id)?;
+        let (_, set) = self.sets.get(*self.index.get(&key)?)?;
+        let column = set.columns.get(*set.index.get(column)?)?;
+        column.values.get(&id).copied()
+    }
+
+    /// A row of a table over frequency or time, for the point or element of
+    /// the page heading.
+    fn series_row(&mut self, words: &[&str]) {
+        let Some(id) = self.page.series else {
+            return;
+        };
+        if self.table == Table::Nothing || self.page.unplaced {
+            return;
+        }
+        // Column headings start with a word.
+        let Some(first) = words.first().copied().and_then(number) else {
+            return;
+        };
+        let subcase = self.page.subcase.unwrap_or(1);
+        let marked = matches!(words.get(1), Some(&("G" | "S" | "E")));
+        // The imaginary parts: numbers only, under their real parts.
+        if let Some((key, point, grid)) = self.imaginary.take() {
+            if !marked {
+                let values: Option<Vec<f64>> = words.iter().map(|w| number(w)).collect();
+                match values {
+                    Some(v) => {
+                        self.at = Some(key);
+                        self.point_values(point, grid, &v, names::IMAGINARY);
+                        self.at = None;
+                    }
+                    None => self.warn("unreadable imaginary parts"),
+                }
+                return;
+            }
+            self.warn("a complex row without its imaginary parts");
+        }
+        let key = if self.page.complex {
+            SetKey::Frequency(subcase, first.to_bits())
+        } else {
+            SetKey::Step(subcase, first.to_bits())
+        };
+        self.at = Some(key);
+        let rest = words.get(1..).unwrap_or_default();
+        match self.table {
+            Table::Flux => self.flux(id, rest),
+            Table::Surface => self.surface_flow(id, rest),
+            Table::Nodal(_) | Table::Temperature if marked => {
+                let values: Option<Vec<f64>> = words.iter().skip(2).map(|w| number(w)).collect();
+                let grid = words.get(1) == Some(&"G");
+                match values {
+                    Some(v) if v.len() == if grid { 6 } else { 1 } => {
+                        self.point_values(id, grid, &v, "");
+                        if self.page.complex {
+                            self.imaginary = Some((key, id, grid));
+                        }
+                    }
+                    _ => self.warn("unreadable row of a table over frequency or time"),
+                }
+            }
+            _ => {}
+        }
+        self.at = None;
+    }
+
+    /// The components of one point of a table over frequency or time; a
+    /// scalar point has one. Totals are left to real results.
+    fn point_values(&mut self, id: Id, grid: bool, values: &[f64], suffix: &str) {
+        let (names, totals, quantities) = match self.table {
+            Table::Nodal(kind) => nodal_names(kind),
+            _ => nodal_names(Nodal::Displacement),
+        };
+        if self.heat {
+            let (name, quantity) = match self.table {
+                Table::Nodal(Nodal::Load) => (APPLIED_HEAT, Quantity::Other),
+                Table::Nodal(Nodal::Constraint) => (n::REACTION_HEAT, Quantity::Other),
+                _ => (n::TEMPERATURE, Quantity::Temperature),
+            };
+            if let Some(&v) = values.first() {
+                self.scalar(name, quantity, Location::Node, id, v);
+            }
+            return;
+        }
+        if !grid {
+            if let Some(&v) = values.first() {
+                let name = format!("{}{suffix}", names[0]);
+                self.put(&name, quantities[0], Location::Node, id, v);
+            }
+            return;
+        }
+        if values.len() != 6 {
+            return self.warn("unreadable row of a grid point table");
+        }
+        let mut parts: [V3; 2] = [[0.0; 3]; 2];
+        for (k, v) in values.iter().enumerate() {
+            parts[k / 3][k % 3] = *v;
+        }
+        self.rotate(id, &mut parts);
+        for (i, part) in parts.iter().enumerate() {
+            for (name, value) in names.iter().skip(3 * i).zip(part) {
+                let name = format!("{name}{suffix}");
+                self.put(&name, quantities[i], Location::Node, id, *value);
+            }
+            if !self.page.complex {
+                let total = part.iter().map(|x| x * x).sum::<f64>().sqrt();
+                self.put(totals[i], quantities[i], Location::Node, id, total);
+            }
         }
     }
 
@@ -891,6 +1276,17 @@ impl<'a> Reader<'a> {
                 }
             }
             let (subcase, kind, title) = match key {
+                SetKey::Frequency(subcase, bits) => {
+                    let frequency_hz = f64::from_bits(bits);
+                    let kind = ResultKind::Frequency { frequency_hz };
+                    let title = format!("Subcase {subcase}, {frequency_hz} Hz");
+                    (subcase, kind, title)
+                }
+                SetKey::Step(subcase, bits) => {
+                    let time = f64::from_bits(bits);
+                    let title = format!("Subcase {subcase}, time {time}");
+                    (subcase, ResultKind::Step { time }, title)
+                }
                 SetKey::Static(subcase) => {
                     (subcase, ResultKind::Static, format!("Subcase {subcase}"))
                 }
@@ -933,14 +1329,19 @@ impl<'a> Reader<'a> {
                     }
                 })
                 .collect();
-            sets.push(ResultSet {
+            let complex = matches!(kind, ResultKind::Frequency { .. });
+            let mut result = ResultSet {
                 title,
                 subcase,
                 kind,
                 vectors,
                 provenance: None,
                 grid_forces: Vec::new(),
-            });
+            };
+            if complex {
+                result.add_magnitude_phase();
+            }
+            sets.push(result);
         }
         if inaccurate > 0 {
             self.warnings.push(format!(

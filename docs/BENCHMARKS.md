@@ -79,7 +79,7 @@ those of the first table. Linear shells are CQUAD4/CTRIA3, bars CBAR, 8-node hex
 | solid_block | buckling factor 1 | 673.60 | 719.01 | +6.74 | 700.64 | 678.08 |
 
 `solid_block`: CIHEX1 is fully integrated (as CalculiX C3D8 and MYSTRAN `ISOP=FULL` in the next tables), so
-this coarse mesh locks in bending: 14% stiff in deflection, 5% high in frequency, 7% high in buckling. Refine,
+this coarse mesh locks in bending: 14% stiff in deflection, 5% high in frequency, 7% high in buckling. Refine ("NASTRAN-95 bricks in bending", below),
 or use 20-node hexahedra (CIHEX2).
 
 Composite plate (no closed form): largest nodal displacement.
@@ -88,6 +88,50 @@ Composite plate (no closed form): largest nodal displacement.
 |---|---|---|---|
 | laminate_plate_sym | 0.1931 | 0.1931 | 0.2851 |
 | laminate_plate_unsym | 40.18 | 40.18 | 40.60 |
+
+## Dynamics and heat transfer through NASTRAN-95
+
+Run by `cargo test -p sf-solve --test nastran95_dynamics -- --nocapture` (2026-12-23). Units N, mm, t, s, °C, mW.
+FEMOS's own chain: deck written, solver run, listing read. Difference is NASTRAN-95 minus CalculiX 2.24.
+
+| Case | Closed form | NASTRAN-95 | % | CalculiX | % | Difference |
+|---|---|---|---|---|---|---|
+| One degree of freedom, modal damping ratio 0.05: peak F/(2zk), phase -90 | 0.100000 | 0.100000 | 0.000 | 0.100000 | 0.000 | 0.000000 |
+| same, structural damping G = 0.1, modal | 0.100000 | 0.100000 | 0.000 | 0.100000 | 0.000 | 0.000000 |
+| same, G = 0.1, direct | 0.100000 | 0.100000 | 0.000 | not offered | | |
+| Half-sine pulse, modal: largest displacement | 0.017320 | 0.017319 | -0.007 | 0.017319 | -0.008 | 0.000000 |
+| Half-sine pulse, direct | 0.017320 | 0.017318 | -0.014 | 0.017318 | -0.012 | 0.000000 |
+| Step load, modal, ratio 0.05: peak | 0.018545 | 0.018536 | -0.048 | 0.018536 | -0.048 | 0.000000 |
+| Step load, direct, undamped: peak | 0.020000 | 0.019979 | -0.104 | 0.019997 | -0.017 | -0.000018 |
+| Fin with convection on both surfaces, mid length | 35.6292 | 35.5971 | -0.090 | 35.6315 | +0.006 | -0.0344 |
+| same fin, tip | 25.7006 | 25.6786 | -0.085 | 25.7031 | +0.010 | -0.0244 |
+| Brick bar, film at the end | 31.0345 | 31.0345 | 0.000 | 31.0345 | 0.000 | 0.0000 |
+| Brick bar, flux or point sources at the end | 120.0000 | 120.0000 | 0.000 | 120.0000 | 0.000 | 0.0000 |
+| Brick bar, heat generated | 127.7778 | 127.7778 | 0.000 | 127.7780 | 0.000 | -0.0002 |
+| Radiating shell plate, equilibrium | 417.7295 | 417.7407 | +0.003 | 417.8410 | +0.027 | -0.1003 |
+| Radiating brick face | 417.7295 | 417.7406 | +0.003 | 417.7300 | 0.000 | +0.0106 |
+| Lumped mass cooling by convection, 50 s | 60.0430 | 60.3094 | +0.444 | 60.2310 | +0.313 | +0.0785 |
+| same, 150 s | 30.0323 | 30.1068 | +0.248 | 30.1742 | +0.473 | -0.0674 |
+| Wall with a suddenly held face, insulated face, 100 s | 9.0343 | 8.9057 | -1.423 | 9.1592 | +1.383 | -0.2535 |
+| same, 200 s | 31.3290 | 31.1489 | -0.575 | 31.2775 | -0.164 | -0.1286 |
+
+## NASTRAN-95 bricks in bending
+
+The cantilever 100 x 20 x 20 of the solid block (closed form 0.012276, frequency 1671 Hz), mesh length x width x
+height. `CIHEX1` with 2, 3 and 4 integration points gives the same value.
+
+| Element | Mesh | Tip | % | Frequency 1 (Hz) |
+|---|---|---|---|---|
+| CIHEX1 | 10x2x2 | 0.010510 | -14.4 | 1758 |
+| CIHEX1 | 20x4x4 | 0.011629 | -5.3 | 1670 |
+| CIHEX1 | 40x4x4 | 0.011871 | -3.3 | 1653 |
+| CIHEX1 | 40x8x8 | 0.011975 | -2.5 | 1645 |
+| CIHEX1 | 80x8x8 | 0.012043 | -1.9 | 1640 |
+| CIHEX2 (20 nodes) | 5x1x1 | 0.011759 | -4.2 | 1668 |
+| CIHEX2 | 10x2x2 | 0.012021 | -2.1 | 1643 |
+| CIHEX2 | 20x4x4 | 0.012085 | -1.6 | 1638 |
+| CHEXA1 (tetrahedra) | 10x2x2 | 0.008039 | -34.5 | 1963 |
+| CHEXA2 (tetrahedra) | 10x2x2 | 0.007632 | -37.8 | 2045 |
 
 ## Solid element formulations
 

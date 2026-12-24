@@ -20,6 +20,9 @@ param(
     [string]$BuildDir = (Join-Path $env:TEMP 'femos-n95-build'),
     # Accept an archive whose SHA256 is not the recorded one.
     [switch]$AllowOtherSource,
+    # Leave out the patch files whose names match these wildcards, e.g. '06-*'
+    # (for comparisons only: tools\nastran95-compare.ps1).
+    [string[]]$SkipPatch = @(),
     # Run the demonstration decks of fixtures\nastran95 with the new program.
     [switch]$RunDemos
 )
@@ -138,7 +141,8 @@ function Invoke-Patch([string]$patchFile, [string]$root) {
     return $files
 }
 
-$patches = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'nastran95-patches') -Filter *.patch | Sort-Object Name)
+$patches = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'nastran95-patches') -Filter *.patch |
+    Where-Object { $name = $_.Name; @($SkipPatch | Where-Object { $name -like $_ }).Count -eq 0 } | Sort-Object Name)
 if ($patches.Count -eq 0) { throw 'no patch files in tools\nastran95-patches' }
 $today = Get-Date -Format 'yyyy-MM-dd'
 $applied = @()
@@ -300,3 +304,5 @@ if ($RunDemos) {
     Write-Host 'Compare the numbers with NASA''s listings:'
     Write-Host "  `$env:N95_LISTINGS = '$listings'; cargo test -p sf-n95 --test acceptance -- --ignored --nocapture"
 }
+# The last native command can leave a non-zero code behind (Select-Object -First stops it).
+exit 0

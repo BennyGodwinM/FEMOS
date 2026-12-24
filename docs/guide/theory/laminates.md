@@ -343,8 +343,8 @@ expanded solid nodes (`sf-frd`, `shell.rs`).
 Apart from the Kaw numbers, the citations are from memory and were not checked
 against the books; article numbers may differ between editions. The formulas are
 verified independently as listed below. The Hashin, Tsai-Hill and Hoffman
-definitions and the default `S23 = Y_c/2` are definitions and have no
-independent proof beyond self-consistency: check them against the papers.
+definitions are definitions and have no independent proof beyond
+self-consistency: check them against the papers.
 
 ## 10. Verification
 
@@ -378,9 +378,10 @@ expression and coefficients, not the validity range or fitness for a given part.
 **Verified against a primary source:** none.
 
 **Verified against secondary sources:** Hashin failure surfaces and default
-`α`; Tsai-Hill; the Tsai-Wu polynomial; the Hoffman `F12`.
+`α`; Tsai-Hill; the Tsai-Wu polynomial; the Hoffman `F12`; the default
+`S23 = Yc/2` (a textbook value for a 45° fracture plane; 53° gives `0.378 Yc`);
+the default `F12* = -0.5` (weak: a commercial web page); the thin-section
+interlaminar tension formula; the interlaminar interaction exponents.
 
-**Not yet verified against a source:** the defaults `S23 = Yc/2` and
-`F12* = -0.5`; the 5/6 shear correction; the thin-section interlaminar tension
-formula; the Lekhnitskii curved beam and `β`; the interlaminar interaction
-exponents.
+**Derived independently:** the 5/6 shear correction; the Lekhnitskii curved beam
+and `β`; the thin-section formula as the limit of the curved beam.

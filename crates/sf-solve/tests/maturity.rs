@@ -3,15 +3,16 @@
 use sf_model::Provenance;
 use sf_solve::{Maturity, Registry};
 
+/// A translator that has never been run against its program is experimental
+/// and says so; a solver whose results have been checked is not. NASTRAN-95
+/// carried the mark until 2026-12-23 (docs/SOLVERS.md has what lifted it).
 #[test]
-fn only_nastran95_is_marked_experimental_with_its_reason() {
+fn only_the_never_run_translator_is_marked_experimental_with_its_reason() {
     for def in Registry::builtin().iter() {
-        if def.key == "nastran95" {
+        if def.key == "elmer" {
             assert_eq!(def.maturity.badge(), Some("experimental"));
             let reason = def.maturity.reason().unwrap_or_default();
-            for part in ["patch 06", "14% too stiff", "d14011a"] {
-                assert!(reason.contains(part), "{reason}");
-            }
+            assert!(reason.contains("has not been run"), "{reason}");
         } else {
             assert_eq!(def.maturity, Maturity::Established, "{}", def.key);
             assert_eq!(def.maturity.badge(), None);

@@ -257,18 +257,21 @@ solved and the result was checked; "refused" quotes the program.
 | Nonlinear static, geometric | refused: SOL 106, "Processing terminated", 1 error | ran (`*STEP, NLGEOM`) | CalculiX |
 | Nonlinear static, plasticity | refused as above | ran (`*PLASTIC`) | CalculiX |
 | Contact | not attempted: no nonlinear solution | ran (`*CONTACT PAIR`, surface to surface) | not modelled; extra deck lines only |
-| Heat transfer, steady | refused: `*ERROR 999: INCORRECT SOLUTION IN EXEC CONTROL. SHOULD BE 1, 3 or 31` (SOL 153) | ran (`*HEAT TRANSFER, STEADY STATE`, `*FILM`, `*CFLUX`, `*DFLUX`) | CalculiX |
-| Heat transfer, transient | refused (SOL 159, same text) | ran (`*HEAT TRANSFER`, `*AMPLITUDE`) | CalculiX |
-| Radiation to ambient; heat loads on shells | refused (no heat solution) | ran (`*RADIATE`, `*FILM`, `*DFLUX`) | CalculiX |
+| Heat transfer, steady | refused: `*ERROR 999: INCORRECT SOLUTION IN EXEC CONTROL. SHOULD BE 1, 3 or 31` (SOL 153) | ran (`*HEAT TRANSFER, STEADY STATE`, `*FILM`, `*CFLUX`, `*DFLUX`) | CalculiX, NASTRAN-95 |
+| Heat transfer, transient | refused (SOL 159, same text) | ran (`*HEAT TRANSFER`, `*AMPLITUDE`) | CalculiX, NASTRAN-95 |
+| Radiation to ambient; heat loads on shells | refused (no heat solution) | ran (`*RADIATE`, `*FILM`, `*DFLUX`) | CalculiX; NASTRAN-95 steady only |
 | Film coefficient against temperature | refused (no heat solution) | ran by repeated steady solutions | CalculiX, steady only |
-| Modal damping tabled against frequency | refused (no dynamic solution) | ran (`*MODAL DAMPING` per mode) | CalculiX |
+| Modal damping tabled against frequency | refused (no dynamic solution) | ran (`*MODAL DAMPING` per mode) | CalculiX, NASTRAN-95 (one table for every mode) |
 | Coupled temperature-displacement | not attempted: no heat solution | ran | not offered |
-| Frequency response, modal | refused (SOL 111) | ran (`*STEADY STATE DYNAMICS` after `*FREQUENCY, STORAGE=YES`) | CalculiX |
-| Frequency response, direct | refused (SOL 108) | refused: `parameter not recognized: DIRECT`, then `cannot open eigenvalue file` | neither |
-| Transient response, modal | refused (SOL 112) | ran (`*MODAL DYNAMIC`) | CalculiX |
-| Transient response, direct | refused (SOL 109, 129) | ran (`*DYNAMIC`) | CalculiX |
+| Frequency response, modal | refused (SOL 111) | ran (`*STEADY STATE DYNAMICS` after `*FREQUENCY, STORAGE=YES`) | CalculiX, NASTRAN-95 |
+| Frequency response, direct | refused (SOL 108) | refused: `parameter not recognized: DIRECT`, then `cannot open eigenvalue file` | NASTRAN-95 |
+| Transient response, modal | refused (SOL 112) | ran (`*MODAL DYNAMIC`) | CalculiX, NASTRAN-95 |
+| Transient response, direct | refused (SOL 109, 129) | ran (`*DYNAMIC`) | CalculiX, NASTRAN-95 |
 | Response spectrum | not attempted: only SOL 101, 103, 105 and 1, 3, 31 are accepted | refused: `Card image cannot be interpreted: *RESPONSESPECTRUM` | neither |
 | Complex modes | refused (SOL 107, 110) | ran (`*COMPLEX FREQUENCY, CORIOLIS`) | not written or read by FEMOS |
+
+NASTRAN-95's share of these rows is under [NASTRAN-95](#dynamics-and-heat-transfer); it also runs static, modes and
+buckling analyses, and none of the others.
 
 Things that matter for the decks:
 
@@ -335,38 +338,72 @@ copy of that archive with each release, so the offer does not depend on the site
 `solvers\nastran95\` (static: only Windows' own DLLs). Build, patches and compiler settings:
 `docs/NASTRAN95-BUILD.md`. The translator is `crates/sf-n95`, the runner `crates/sf-solve/src/nastran95.rs`.
 
-### Why NASTRAN-95 is marked experimental
+### NASTRAN-95: the evidence behind the build
 
-FEMOS shows an "experimental" badge on this solver wherever it is offered or named, with this reason: built from
-NASA's 1995 source with a numerical patch to the symmetric decomposition (patch 06); solid elements read about 14%
-too stiff in bending; one NASA demonstration problem (d14011a) differs from NASA's listing. The status is data on
-the solver's registry entry (`SolverDef::maturity`, `crates/sf-solve/src/nastran95.rs`).
+Until 2026-12-23 FEMOS showed an "experimental" badge on this solver, for three reasons: it is built from NASA's
+1995 source with a numerical patch to the symmetric decomposition (patch 06); solid elements read about 14% too stiff
+in bending; one NASA demonstration problem (d14011a) differs from NASA's listing. A bar was set for each reason.
+All three are met, each by a check that anyone can run again, and the badge was removed. The status is data on the
+solver's registry entry (`SolverDef::maturity`, `crates/sf-solve/src/nastran95.rs`); the badge and its reason now
+mark a translator that has never been run against its program (Elmer).
 
 **What patch 06 changes.** The symmetric decomposition (`SMC2RS`, `SMC2RD`, `SMC2CS`, `SMC2CD`) no longer reuses
 the buffered rows of earlier columns: it reloads the buffer for every pivot column and indexes `LASROW` by buffer
 slot, not by column number. With reuse, a column with no rows left kept a stale mark and its terms were subtracted
 from later pivot columns.
 
-**Evidence.** All 132 demonstration decks were run with each build variant; 69 give comparable result tables
-([NASTRAN95-BUILD.md](NASTRAN95-BUILD.md), "Patch 06"). Unpatched, with or without run-time checks and traps, five
-decks differ from NASA by more than 0.1%, `d01011a` by up to 5% of a column's largest value. With patch 06, or with
-reuse kept and only those two faults corrected, `d01011a` agrees and the other four differences are unchanged. Over
-the wider comparison below, 100 of 107 decks agree everywhere within 0.1%.
+The three points, the evidence for each and how it meets the bar.
 
-**Open points.**
+**1. The patch changes NASA's numerics. Bar: the lead re-runs patched against unpatched on a sample of decks.**
 
-1. The patch changes NASA's numerics. It has been judged on NASA's demonstration problems only, and by one person's
-   analysis of the code.
-2. Solid elements: the 8-node hexahedron (`CIHEX1`) reads about 14% too stiff in bending on the benchmark block.
-   CalculiX C3D8 and MYSTRAN `ISOP=FULL` give the same value on that mesh ([BENCHMARKS.md](BENCHMARKS.md)), which
-   points to shear locking of a fully integrated element; refine, or use 20-node hexahedra.
-3. `d14011a` differs from NASA's listing, with or without the patch.
+* `tools\nastran95-compare.ps1` builds the program with and without patch 06, runs 27 demonstration problems
+  (statics, modes, buckling, frequency, transient, heat) on both and compares each with NASA's listing:
+  `powershell -NoProfile -ExecutionPolicy Bypass -File tools\nastran95-compare.ps1`. Exit 0 means the patched build is
+  nowhere further from NASA.
+* Result ([nastran95-patch06-evidence.md](nastran95-patch06-evidence.md)): 135 quantities; patched closer in 5, all of
+  `d01011a`, unpatched closer in none, equal in 130.
+* All 132 demonstration decks were also run with each build variant ([NASTRAN95-BUILD.md](NASTRAN95-BUILD.md),
+  "Patch 06"): five decks differ from NASA by more than 0.1% without the patch, `d01011a` by up to 5% of a column's
+  largest value; with it `d01011a` agrees and the other four are unchanged.
+* The lead built both programs again from the source on 2026-12-23 and ran the script on them: the report was the
+  same, byte for byte. Counted number by number, the two builds differ in 263 of 32,108 numbers, every one in
+  `d01011a`; the patched build is closer to NASA in 215 of them and the unpatched in none.
+* **Meets the bar.** What stays open: the evidence is NASA's own problems; no review of the patch by a second person
+  has been made.
 
-**The bar for removing the label.**
+**2. `d14011a` differs from NASA's listing. Bar: checked against an independent solver or a hand value.**
 
-* The lead re-runs patched against unpatched on a sample of decks.
-* `d14011a` is checked against an independent solver or a hand value.
-* The brick stiffness is explained, or documented as a limit of the element.
+* The whole plate, built without cyclic symmetry and solved as plain statics with the deck's own `CQUAD2` and
+  `PLOAD2` cards and the same harmonics as the deck (`PARAM KMAX 2`), gives our numbers: `T3` 0.809870, 0.859171,
+  0.921157 at theta 0, 60 and 90 degrees, r = 0.68, and 1.807006 at theta 60, r = 0.31
+  (`crates/sf-solve/tests/nastran95_d14011a.rs`).
+* NASA's listing gives 0.809870 on one side of the join at theta 60 and 0.865441 on the other (1.742529 and 1.819767
+  at r = 0.31). A plate has one displacement there. Its two halves of segment 1 are also labelled the other way round
+  from ours.
+* MYSTRAN's solution of the whole plate (its own element) rises from theta 0 to theta 60 by 1.0665; ours 1.0609;
+  NASA's two values 1.0000 and 1.0686. CalculiX's thin shell locks on this mesh (0.06 to 0.37 against 0.81) and
+  decides nothing.
+* A second check, written separately and run outside the test suite (`tools\nastran95-d14-check.ps1`, report
+  [nastran95-d14011a-check.md](nastran95-d14011a-check.md)): with the deck unchanged our build satisfies every mirror
+  and continuity condition of the problem to 1e-8 and NASA's listing breaks nine of ten; with all harmonics
+  (`KMAX 3`) our cyclic run equals the whole plate to 1e-6.
+* **Meets the bar.** Ours is right; why NASA's 1995 run differs is not known. Cyclic symmetry is not something FEMOS
+  writes.
+
+**3. The 8-node hexahedron is too stiff in bending. Bar: explained, or documented as a limit of the element.**
+
+* FEMOS writes Hexa8 as `CIHEX1`, NASTRAN's linear isoparametric brick. It is fully integrated and has no option for
+  reduced or selective shear integration: `PIHEX` offers only the number of points (2, 3, 4), and all three give the
+  same tip deflection. NASA's manual says as much: the linear element is best for shear, the higher orders for bending
+  (User's Manual Vol. II §1.3, `um/INTR.TXT`).
+* The other 8-node choices, `CHEXA1` and `CHEXA2` (built from tetrahedra), are stiffer still, so no element choice is
+  offered. 20-node bricks (`CIHEX2`, FEMOS's Hexa20) are accurate.
+* Numbers and mesh needed: [BENCHMARKS.md](BENCHMARKS.md), "NASTRAN-95 bricks in bending". Within 2% of the closed
+  form takes about 80 x 8 x 8 `CIHEX1` on the 100 x 20 x 20 cantilever, or 20 x 4 x 4 `CIHEX2`.
+* The same study as one command, written separately (`tools\nastran95-brick-check.ps1`, report
+  [nastran95-brick-check.md](nastran95-brick-check.md)): the gap of `CIHEX1` to `CIHEX2` falls from 12.57% to 3.25%
+  to 0.36% as the element size is halved twice, and `CIHEX2` equals CalculiX C3D20 on the same mesh.
+* **Meets the bar**: a property of the element (shear locking), documented.
 
 ### Source and licence
 
@@ -410,7 +447,8 @@ nastran95.exe <job>.nas
 
 ### Deck
 
-`ID`, `APP DISPLACEMENT`, `SOL 1` (statics), `3` (normal modes) or `5` (buckling), `TIME`, `CEND` (manual
+`ID`, `APP DISPLACEMENT`, `SOL 1` (statics), `3` (normal modes) or `5` (buckling) (the dynamic and heat formats are
+below), `TIME`, `CEND` (manual
 `um\EXEC.TXT` §2.2); case control `um\CASE.TXT` §2.3; fixed 8-column bulk data `um\BULK.TXT` §2.4.
 
 * `PARAM,AUTOSPC,1` is written unless the analysis sets it: NASTRAN-95 leaves it off.
@@ -462,10 +500,70 @@ against the benchmark table (`docs/BENCHMARKS.md`, "NASTRAN-95").
 | Gravity, rotation, temperature (`TEMPD`) | `GRAV`, `RFORCE`, `TEMP`, `TEMPD` | run (`TEMP` per node not run) |
 | Enforced displacement | `SPC` / `SPCD` (not together with gravity or in a combination) | run (static) |
 | Constraints | `SPC1`, `SPC`, `MPC` | run |
-| Nonlinear, heat, frequency response, transient analyses; heat loads | not written | |
+| Frequency response and transient, direct and modal | rigid formats 8, 9, 11, 12 | run: see "Dynamics and heat transfer" |
+| Heat transfer, steady and transient; film, radiation (steady), flux, sources | `APP HEAT` 1, 3, 9 | run |
+| Nonlinear static, prestressed modes, response spectrum, complex modes | refused | |
 
 Not written: strain and strain energy output; `TREF`/`GE` of `PCOMP`; `alpha` of rigid elements. Cards kept from an
 imported deck are written only if they are fixed-format NASTRAN-95 cards; others are named in a warning.
+
+### Dynamics and heat transfer
+
+**The rigid formats**, from the manual NASA ships with the source (`um\EXEC.TXT` §2.2, executive control `SOL`; User's
+Manual Vol. II, NASA SP-222(08), `NASTRAN Users Manual 2.pdf`):
+
+| Rigid format | Analysis | Manual | FEMOS |
+|---|---|---|---|
+| `APP DISPLACEMENT`, 8 | direct frequency and random response | §2.8; case control p. 2.8-16, parameters p. 2.8-17 | frequency response, direct |
+| 9 | direct transient response | §2.9; p. 2.9-15, 2.9-16 | transient, direct |
+| 11 | modal frequency and random response | §2.11 | frequency response, modal |
+| 12 | modal transient response | §2.12; p. 2.12-15 | transient, modal |
+| `APP HEAT`, 1 | linear steady heat | §3.1; case control p. 3.1-11 | steady heat |
+| 3 | nonlinear steady heat | §3.2; p. 3.2-6 | steady heat with radiation |
+| 9 | transient heat | §3.3; p. 3.3-9, 3.3-11, case control p. 3.3-13 | transient heat |
+
+The bulk data cards and their fields are in `um\BULK.TXT` §2.4.2; heat transfer is introduced in `um\INTR.TXT` §1.8.
+FEMOS does not write random response, complex eigenvalues (7, 10), prestressed modes (13) or a response spectrum.
+
+**What is written.** `crates/sf-n95/src/write/dynamic.rs`: `EIGR`, `FREQ`/`FREQ1`, `TSTEP`, `DAREA`, `TABLED1`,
+`RLOAD1`/`TLOAD1`, `DLOAD`, `TABDMP1`, `TIC`, `PARAM G`, `W3`, `LMODES`. `write/heat.rs`: `MAT4`, `PHBDY`, `CHBDY`
+(film and radiating surfaces), `QBDY1`, `QVOL`, `SLOAD`, `RADLST`/`RADMTX`, `PARAM SIGMA`, `TABS`, `TEMPD`/`TEMP`,
+`SPC`; hexahedra of a heat analysis as `CHEXA2` (`CIHEX1`'s `PIHEX` wants a `MAT1` of the material's id, which the
+program refuses beside a `MAT4`). The reader takes complex displacements (with magnitude and phase), time histories,
+temperatures, heat flows and element fluxes. Element stresses of dynamic runs are not read.
+
+**Refused, with a reason, before the run:** prestressed or nonlinear structural analyses; Rayleigh damping; a damping
+table that does not cover all modes; non-zero enforced displacements in dynamics; initial velocity except in a direct
+transient; loads other than forces and moments in dynamics; several transient subcases; radiation in a transient; film
+functions; multipoint constraints in heat; elements other than rods, bars, 3- and 4-node shells and 4-, 6- and 8-node
+solids in heat.
+
+**What this proves.** FEMOS's dynamic and thermal definitions, translated to COSMIC NASTRAN's cards, are accepted by a
+parser and solver that share no code with FEMOS, and give the closed-form answers
+([BENCHMARKS.md](BENCHMARKS.md), "Dynamics and heat transfer through NASTRAN-95"). **What it does not.** It does not
+show that the MSC/NX-style cards FEMOS writes into `.bdf` files (checked against FEMOS's own reader) are accepted by
+MSC or NX. The forms differ:
+
+| Subject | MSC/NX style | NASTRAN-95 |
+|---|---|---|
+| Eigenvalue extraction | `EIGRL` | none: `EIGR` with a `NORM` continuation |
+| `TABDMP1` | `TYPE` field (`G`, `CRIT`, `Q`) | no `TYPE`: the values are structural damping g (a ratio becomes 2z, Q becomes 1/Q); each mode takes g/2 as viscous damping |
+| `TABLED1` | `XAXIS`/`YAXIS` linear or log | linear only; extrapolates beyond the ends, so FEMOS repeats the end values |
+| `RLOAD1` `TC`, `TD` | a number or a table | table ids only |
+| `TLOAD1` | type field 5 | field 5 blank, field 6 is the table |
+| Damping parameters | `ALPHA1`, `ALPHA2`; `W4` | no Rayleigh parameters; `G` in a transient needs `W3` |
+| Modes kept in modal solutions | from the `METHOD` card | `PARAM LMODES` is also needed |
+| Convection | `CHBDYE`/`CHBDYG`, `PCONV`, `CONV` | `CHBDY` with a type and grid points, ambient points on a continuation; the film coefficient is the `K` of a `MAT4` named by `PHBDY` |
+| `MAT4` | `K`, `CP`, `RHO`, ... | `K`, `CP` only, `CP` per unit volume (rho c) |
+| Heat flux load | `QBDY1`, `QBDY3`, `QHBDY` | `QBDY1` (no `QBDY3`) |
+| Radiation | `RADM`, `RADBC`, `SPOINT` ambient | `RADLST`/`RADMTX` with a surface standing for the ambient, emissivity on `PHBDY`, `PARAM SIGMA`, `TABS` |
+| Initial temperatures | `TEMPERATURE(INITIAL)` or `IC` | `IC = n` naming `TEMP`/`TEMPD`; nonlinear steady heat takes its first estimate from `TEMP(MATERIAL)` |
+| Held temperatures | `SPC` with the value | rigid format 1: `SPC` value; 3: `SPC` marks the point, `TEMP(MATERIAL)` gives the value; 9: `SPC` holds zero only, so FEMOS shifts the temperature scale and holds other values with stiff springs |
+| Parameters | free field | 8 columns: `5.67-11` |
+| Case control | `ANALYSIS`, `THERMAL`, `FLUX` | `APP HEAT` in executive control; `THERMAL`, `SPCFORCES`, `ELFORCE` |
+
+Limits found by running: the nonlinear heat solution diverges from a first estimate far above or below the answer
+(FEMOS estimates it from the loads), and rigid format 3 finds `TEMP(MATERIAL)` only outside `SUBCASE`.
 
 ### Reading results
 
@@ -504,12 +602,8 @@ tables of 107 decks were compared, 215,140 values; a difference is taken relativ
 
 The seven with a difference above 0.1%:
 
-* `d14011a` (cyclic symmetry statics): the displacements of the right and left halves of each segment are the other
-  way round in NASA's listing. **Ours is the consistent one:** in this dihedral model the right half of segment n and
-  the left half of segment n-1 share a boundary, and our displacements agree there exactly in all six places, while
-  NASA's printed ones differ by up to 0.077 (both listings agree on the boundary between the halves of one segment).
-  So it is neither output ordering of ours nor a reading error; why NASA's 1995 run labels the halves so is not known.
-  Cyclic symmetry is not something FEMOS writes.
+* `d14011a` (cyclic symmetry statics): NASA's listing gives two different displacements at a point where two segments
+  join; the whole plate solved without cyclic symmetry gives ours ("NASTRAN-95: the evidence behind the build", point 2).
 * `d12011a`: rows misaligned in the comparison (our listing has two more lines); lines compared by hand differ only in
   the last digits.
 * `d02011a`: 29% on a constraint force of 0.003 where the reactions are 100 (round-off).
@@ -518,6 +612,17 @@ The seven with a difference above 0.1%:
 
 `d03021a` crashed once (access violation) in the first of these runs and completed, with NASA's numbers, in every
 repeat: not explained.
+
+Of the decks of the dynamic and heat rigid formats, these are re-run by `tools\nastran95-compare.ps1` and agree with
+NASA's listing to 0.01% of the column's largest value (`d12011a` bar stresses to 0.18%):
+
+| Rigid format | Decks |
+|---|---|
+| frequency response | `d08011a` (8), `d11011a`, `d11021a` (11) |
+| transient response | `d09011a`, `d09031a` (9), `d12011a` (12) |
+| heat | `d01121a`, `t01191a`, `t01201a` (1), `d03051a`, `d03061a` (3), `d09041a` (9) |
+
+These are NASA's decks, not FEMOS's: they check the build, while the benchmarks check FEMOS's writer and reader.
 
 ### NASA's decks through the Nastran importer
 
@@ -536,6 +641,10 @@ https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-gcc-fortran, https://w
 https://api.github.com/repos/brechtsanders/winlibs_mingw/releases/tags/16.2.0posix-23.1.3-14.0.0-ucrt-r3
 
 ## Elmer (optional solver): written, not yet run
+
+FEMOS shows an "experimental" badge on Elmer wherever it is offered or named, with the reason that the translator
+was written from Elmer's documentation and has not been run against the program. The badge goes when a real run
+reproduces a closed-form value for each analysis it offers.
 
 The translator (`crates/sf-elmer`, run by `crates/sf-solve/src/elmer.rs`) was written from the documentation on
 2026-12-23. **No ElmerSolver executable was available, so nothing here has been run.** Treat every row and every

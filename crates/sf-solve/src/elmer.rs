@@ -19,6 +19,10 @@ pub const ELMER_NOT_INSTALLED: &str =
      its hash is recorded, or from https://www.elmerfem.org/) and set ElmerSolver.exe in \
      Preferences > Solvers";
 
+/// Why the solver is marked experimental.
+const NEVER_RUN: &str = "the translator was written from Elmer's documentation and has not been \
+    run against the program";
+
 /// The Elmer solver.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Elmer;
@@ -28,7 +32,7 @@ use AnalysisFamily::{Modes, Static, SteadyHeat, TransientHeat};
 static DEF: SolverDef = SolverDef {
     key: "elmer",
     name: "Elmer FEM",
-    maturity: Maturity::Established,
+    maturity: Maturity::Experimental { reason: NEVER_RUN },
     // Only decides which passthrough text an export keeps; none suits Elmer.
     dialect: Dialect::Nastran,
     analyses: &[Static, Modes, SteadyHeat, TransientHeat],

@@ -2,7 +2,8 @@
 
 This note states every equation the crate evaluates, its assumptions, validity
 range and source, and how it was checked. **The literature formulas and
-constants were written from knowledge of the sources and have not been compared
+constants were written from knowledge of the sources and, except where Source
+status says otherwise, have not been compared
 with printed copies.** Where a numerical check is listed, the check is
 independent of the source; where none is listed, confirm the constant against
 your design manual. All constants are inputs or named presets.
@@ -47,6 +48,11 @@ Gerard as collected in NACA TN 3781:
 | `SquarePlateColumn` | eta1 (0.114 + 0.886 Et/Es) |
 | `Shear` | eta1 (0.83 + 0.17 Et/Es), at `sqrt(3) tau` |
 | `CylinderCompression` | sqrt(Es Et)/E · sqrt((1-nu_e^2)/(1-nu^2)) |
+| `CylinderCompressionSp8007` | sqrt(Es Et)/E |
+
+There are two cylinder forms. `CylinderCompression` is Gerard's form; with an
+elastic Poisson ratio of 0.3 it is up to 10 % higher than
+`CylinderCompressionSp8007`, which is NASA SP-8007 equation 11.
 
 The buckling stress solves `s = eta(s) s_elastic` by bisection. `eta` is a
 ratio taken from the plasticity curve's own `E`; keep it equal to the `E` of
@@ -56,8 +62,9 @@ Check: the long-plate factors against the numerically solved
 deformation-theory orthotropic plate (`D11 = 1/4 + 3/4 Et/Es`, `D12 = 1/2`,
 `D22 = 1`, `D66 = 1/4`), at Et/Es = 0.1, 0.3, 0.6, 1. Simply supported: agrees
 to four decimals. Clamped: within 0.8 %. Clamped flange: formula is **higher
-(unconservative) by 5.1 %, 2.7 %, 1.0 %, 0 %**. `ShortPlateColumn`,
-`SquarePlateColumn`, `Shear` and `CylinderCompression` are not checked
+(unconservative) by 5.1 %, 2.7 %, 1.0 %, 0 %**. `ShortPlateColumn` and both
+cylinder forms (at `nu = 1/2`) agree with deformation theory
+(`tests/audit.rs::m19_m20_`). `SquarePlateColumn` and `Shear` are not checked
 numerically.
 
 ## 2. Static strength (`strength`)
@@ -162,7 +169,8 @@ one edge free against `0.425 + (b/a)^2` within 1.1 %.
 ### Shear (on the short side `b`)
 
 `ks = 5.34 + 4.00 (b/a)^2` simply supported, `8.98 + 5.60 (b/a)^2` clamped
-(T&G ch. 9). Both are approximations. Formula/Ritz − 1:
+(T&G ch. 9). Both are approximations. The long simply supported plate gives
+5.3363 when derived, so 5.34 stays. Formula/Ritz − 1:
 
 | a/b | 1 | 1.5 | 2 | 3 |
 |---|---|---|---|---|
@@ -183,8 +191,9 @@ are lower bounds at other lengths. Other gradients or edges: supply `k`.
 
 `Rc^p + Rb^q + Rs^r <= 1`, default (1, 1.75, 2); `bending_shear()` sets q = 2
 (Bruhn ch. C5). The compression + shear and bending + shear pairs are in NACA
-TN 3781; the compression + bending exponent 1.75 is not (source not yet
-identified). The three-term default is a combination chosen here, not a source
+TN 3781 and in NASA TM X-73305 (Astronautic Structures Manual) vol. 1, section
+B4.8, eqs 10 and 12. The compression + bending interaction `Rb^1.75` is from
+eq 13 of the same section, not from NACA TN 3781. The three-term default is a combination chosen here, not a source
 equation. Numerical
 check, simply supported, a/b = 1 and 2 (strength ratio of the formula at the
 Ritz critical point; below 1 is conservative):
@@ -250,9 +259,9 @@ Per angle unit `Fcs = Ce sqrt(Fcy E)/(b'/t)^0.75`, `b' = (a+b)/2`, `Ce` =
 0.316 / 0.342 / 0.366 for two / one / no free edges; cut off per unit; section
 value is the area-weighted mean with unit area `t(a+b)`.
 
-The Gerard straight-edge constants (0.67, 0.40) and any design-manual cut-off below yield are
-empirical and **unverified**. The distorted-edge and two-corner Gerard constants and the Needham
-constants were compared with a secondary source only (see Source status), not with the originals.
+The Gerard straight-edge constants (0.67, 0.40) were read in NACA TN 3784. That report cuts off at
+3/4 of `Fcy`; the cut-off here is your input. The distorted-edge and two-corner Gerard constants and
+the Needham constants were compared with a secondary source only (see Source status), not with the originals.
 
 ### Inter-rivet buckling
 
@@ -265,10 +274,13 @@ quoted values: flat head 4, spot weld 3.5, brazier 3, countersunk/dimpled 1.
 |---|---|
 | `VonKarman { c }` | c t sqrt(E/s)/b (1.90 simply supported; 1.7 conservative; 0.62 one edge free) |
 | `Marguerre` | (scr/s)^(1/3) |
-| `Winter { a }` | r(1 - a r), r = sqrt(scr/s), a = 0.22 (AISI) |
+| `Winter { a }` | (1 - a/l)/l, l = sqrt(s/scr); full width only for l <= 1/2 + sqrt(1/4 - a) (0.673 for a = 0.22); a at most 0.25 |
 | `Koiter` | 1.2x^0.4 - 0.65x^0.8 + 0.45x^1.2, x = scr/s |
 
-The last three give the full width for `s <= scr`. 1.90 follows from
+`Marguerre` and `Koiter` give the full width for `s <= scr`. With `Winter`,
+between l = 0.673 and 1 the width is already reduced although the stress is
+below the buckling stress; versions before 2026-12-23 gave the full width there
+(unconservative, corrected). 1.90 follows from
 `sqrt(k pi^2/(12(1-nu^2)))` with k = 4, nu = 0.3.
 
 ### Johnson-Euler with crippling
@@ -297,6 +309,7 @@ Pass the crippling stress as the cut-off of `column::johnson_euler`.
 | cylinder | `classical_cylinder_coefficient` (shell) | pass |
 | curved panels | `curved_compression_limits`, `curved_shear_flat_limit_and_curvature` | section 6 |
 | crippling, effective width | `gerard_hand_case_and_limits`, `needham_hand_case_and_sum`, `effective_width_cases`, `inter_rivet_buckling` (crippling) | pass |
+| formula audit (constants, derivations) | `m1_` to `m20_` (audit) | see [`SOURCES.md`](SOURCES.md) |
 
 The crippling hand cases check the arithmetic of the formulas, not the
 empirical constants.
@@ -306,7 +319,10 @@ empirical constants.
 Citations and details are in [`SOURCES.md`](SOURCES.md). A check covers the
 expression and coefficients, not the validity range or fitness for a given part.
 
-**Verified against a primary source:** cylinder knock-down constants, `phi`,
+**Verified against a primary source:** Batdorf `Z` (its use with the arc width
+of a panel is not from the report); Gerard straight-edge coefficients 0.67 and
+0.40; the Marguerre width; the 0.002 offset; the fitting factor value 1.15; the
+short plate column factor; cylinder knock-down constants, `phi`,
 the `R/t` limit and the classical cylinder stress; rivet end-fixity
 coefficients; clamped shear constant 8.98; simply supported bending constant
 23.9; the compression + shear and bending + shear interactions; Poisson ratio
@@ -314,16 +330,18 @@ rule and plastic value; the plasticity factors for long flanges, long plates,
 the square plate column and shear.
 
 **Verified against secondary sources:** Gerard distorted-section and two-corner
-coefficients; Needham constants; von Kármán effective width 1.90 and 1.7; column
-fixity values.
+coefficients; Needham constants; von Kármán effective width 1.90 and 1.7; the
+Winter form and `a = 0.22`; the 1.75 compression + bending exponent; Cozzone;
+column fixity values.
 
-**Not yet verified against a source:** Gerard straight-edge coefficients 0.67
-and 0.40; one-edge-free width constant 0.62; Winter, Koiter and Marguerre; the
-clamped shear aspect term 5.60; clamped bending constant 39.6; the 1.75
-compression + bending exponent (source not yet identified) and the three-way
-interaction; section interaction exponents; fitting factor 1.15; Johnson-Euler,
-flexural-torsional, secant beam-column and Cozzone; the 0.002 offset; Batdorf
-`Z`; plasticity factors for the short plate column and cylinder compression.
+**Derived independently (no document needed):** one-edge-free width constant
+0.62; shear constant 5.34 (derived 5.3363); clamped shear aspect term 5.60 (a
+fit); clamped bending constant 39.6; section interaction exponents at a point;
+Johnson-Euler; flexural-torsional; secant beam-column; the short plate column and
+cylinder compression factors at `nu = 1/2`.
 
-**Differs slightly:** the simply supported shear constant is 5.34 here and 5.35
-in the sources read (rounding).
+**Not yet verified against a source:** the Koiter width; the three-way
+interaction (chosen here).
+
+**Differs:** `CylinderCompression` keeps Gerard's Poisson factor, which SP-8007
+equation 11 does not have; `CylinderCompressionSp8007` is equation 11 itself.

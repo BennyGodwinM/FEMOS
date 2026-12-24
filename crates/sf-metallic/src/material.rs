@@ -261,9 +261,14 @@ pub enum PlasticityReduction {
     /// Plate in shear: `eta1 (0.83 + 0.17 Et/Es)`, evaluated at the equivalent
     /// stress `sqrt(3) tau`.
     Shear,
-    /// Cylinder in axial compression:
-    /// `sqrt(Es Et)/E * sqrt((1 - nu_e^2)/(1 - nu^2))`.
+    /// Cylinder in axial compression, Gerard's form:
+    /// `sqrt(Es Et)/E * sqrt((1 - nu_e^2)/(1 - nu^2))`. With an elastic
+    /// Poisson ratio of 0.3 it is up to 10% above
+    /// [`PlasticityReduction::CylinderCompressionSp8007`].
     CylinderCompression,
+    /// Cylinder in axial compression as NASA SP-8007 gives it (equation 11):
+    /// `sqrt(Es Et)/E`, without the Poisson term. The lower of the two.
+    CylinderCompressionSp8007,
 }
 
 /// A reduction factor with the values it was computed from.
@@ -317,6 +322,7 @@ impl Plasticity {
             R::SquarePlateColumn => eta1 * (0.114 + 0.886 * et / es),
             R::Shear => eta1 * (0.83 + 0.17 * et / es),
             R::CylinderCompression => (es * et).sqrt() / c.e * nu_ratio.sqrt(),
+            R::CylinderCompressionSp8007 => (es * et).sqrt() / c.e,
         };
         Ok(ReductionFactor {
             eta,

@@ -1,4 +1,6 @@
-//! NASA NASTRAN-95 (rigid formats 1, 3 and 5). The dialect itself is in
+//! NASA NASTRAN-95: statics, modes and buckling (rigid formats 1, 3, 5),
+//! frequency and transient response (8, 9, 11, 12) and heat transfer (HEAT
+//! approach 1, 3, 9). The dialect itself is in
 //! `sf-n95`; this module says how the program is run.
 //!
 //! The program is the one `tools/build-nastran95.ps1` builds from NASA's source
@@ -24,9 +26,21 @@ pub const NASTRAN95_NOT_INSTALLED: &str = "executable not installed: see docs/NA
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Nastran95;
 
-use AnalysisFamily::{Buckling, Modes, Static};
+use AnalysisFamily::{
+    Buckling, FrequencyResponse, Modes, Static, SteadyHeat, Transient, TransientHeat,
+};
 
-const ALL: &[AnalysisFamily] = &[Static, Modes, Buckling];
+const ALL: &[AnalysisFamily] = &[
+    Static,
+    Modes,
+    Buckling,
+    FrequencyResponse,
+    Transient,
+    SteadyHeat,
+    TransientHeat,
+];
+/// Analyses that extract eigenmodes for a modal superposition, and modes itself.
+const EIGEN: &[AnalysisFamily] = &[Modes, FrequencyResponse, Transient];
 /// Longest `RFDIR` the patched program takes (NASA's source takes 44).
 const RFDIR_WIDTH: usize = 72;
 /// Most model problems listed at once.
@@ -52,17 +66,12 @@ const fn option(
 
 const YES: Availability = Availability::Available;
 
-/// Why the solver is marked experimental; docs/SOLVERS.md has the evidence.
-const EXPERIMENTAL: &str = "built from NASA's 1995 source with a numerical patch to the \
-    symmetric decomposition (patch 06); solid elements read about 14% too stiff in bending; one \
-    NASA demonstration problem (d14011a) differs from NASA's listing";
-
 static DEF: SolverDef = SolverDef {
     key: "nastran95",
     name: "NASA NASTRAN-95",
-    maturity: Maturity::Experimental {
-        reason: EXPERIMENTAL,
-    },
+    // Marked experimental until 2026-12-23; docs/SOLVERS.md, "NASTRAN-95: the
+    // evidence behind the build", has what lifted the mark.
+    maturity: Maturity::Established,
     dialect: Dialect::Nastran,
     analyses: ALL,
     unsupported_elements: sf_n95::UNSUPPORTED_ELEMENTS,
@@ -89,7 +98,7 @@ static DEF: SolverDef = SolverDef {
             MethodField::EigenMethod,
             "FEER",
             "FEER (tridiagonal reduction)",
-            &[Modes, Buckling],
+            &[Modes, Buckling, FrequencyResponse, Transient],
             YES,
             "EIGR / EIGB FEER. The default.",
         ),
@@ -113,7 +122,7 @@ static DEF: SolverDef = SolverDef {
             MethodField::EigenMethod,
             "GIV",
             "Givens",
-            &[Modes],
+            EIGEN,
             YES,
             "EIGR GIV, dense; every free component needs mass.",
         ),
@@ -121,7 +130,7 @@ static DEF: SolverDef = SolverDef {
             MethodField::EigenMethod,
             "MGIV",
             "Modified Givens",
-            &[Modes],
+            EIGEN,
             YES,
             "EIGR MGIV, dense. Small models only.",
         ),
@@ -129,7 +138,7 @@ static DEF: SolverDef = SolverDef {
             MethodField::EigenMethod,
             "LANCZOS",
             "Lanczos",
-            &[Modes, Buckling],
+            &[Modes, Buckling, FrequencyResponse, Transient],
             Availability::NotOffered("NASTRAN-95 predates it: there is no EIGRL entry"),
             "Lanczos iteration.",
         ),
@@ -137,7 +146,7 @@ static DEF: SolverDef = SolverDef {
             MethodField::Mass,
             "coupled",
             "Coupled mass",
-            &[Modes],
+            EIGEN,
             YES,
             "PARAM,COUPMASS,1 (bars, rods and plates).",
         ),
@@ -348,7 +357,9 @@ impl Solver for Nastran95 {
     ) -> Result<(Results, Vec<String>), String> {
         // The listing is the console output, which the runner keeps in the log.
         let listing = files.read("log").ok_or("the listing is missing")?;
-        sf_n95::read_listing(&listing, Some(model)).map_err(|e| e.to_string())
+        // A heat transfer deck records how its results map back to the model.
+        let deck = files.read("nas");
+        sf_n95::read_listing_of(&listing, Some(model), deck.as_deref()).map_err(|e| e.to_string())
     }
 }
 

@@ -67,6 +67,10 @@ as `-fcheck=all` otherwise stops on them. Either correction alone was tried: the
 columns one removes the error. Another slip seen by reading (`DO 2524 I = IILROW1` should start at `IILROW`) does not
 change these results and cannot be reached when every column is reloaded.
 
+`tools\nastran95-compare.ps1` repeats a sample of this on demand: it builds with and without patch 06
+(`build-nastran95.ps1 -SkipPatch '06-*'`), runs 27 demonstration problems on both and writes
+`docs/nastran95-patch06-evidence.md`.
+
 ## Compiler and linker settings
 
 * `-O0 -w -fallow-invalid-boz -fallow-argument-mismatch -fdec -fno-automatic -fno-strict-aliasing -fwrapv

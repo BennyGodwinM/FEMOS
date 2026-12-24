@@ -326,7 +326,8 @@ pub struct HartSmith {
     /// Strength of an elastic adhesive limited to the same stress.
     pub elastic_strength: f64,
     /// Strength of an infinitely long overlap:
-    /// `2 sqrt(2 τp ta (γe/2+γp) 2 C_soft (1 + C_soft/C_stiff))`.
+    /// `2 sqrt(τp ta (γe/2+γp) 2 C_soft (1 + C_soft/C_stiff))`, `C = E t` per
+    /// bond line (Hart-Smith, NASA CR-112235, eqs 22, 54, 55).
     pub long_overlap_strength: f64,
 }
 

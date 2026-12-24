@@ -251,8 +251,12 @@ pub enum EffectiveWidth {
     VonKarman { c: f64 },
     /// `w/b = (scr/sigma)^(1/3)` (Marguerre).
     Marguerre,
-    /// `w/b = r (1 - a r)`, `r = sqrt(scr/sigma)` (Winter; `a = 0.22` in the
-    /// AISI specification).
+    /// `w/b = (1 - a/l)/l`, `l = sqrt(sigma/scr)` (Winter; `a = 0.22` in the
+    /// AISI specification). The full width holds only up to
+    /// `l = 1/2 + sqrt(1/4 - a)` (0.673 for 0.22), where the curve reaches 1:
+    /// between there and `l = 1` the width is already reduced although the
+    /// edge stress is below `scr`. `a` is at most 0.25; above that the curve
+    /// never reaches the full width.
     Winter { a: f64 },
     /// `w/b = 1.2 x^0.4 - 0.65 x^0.8 + 0.45 x^1.2`, `x = scr/sigma` (Koiter).
     Koiter,
@@ -285,6 +289,24 @@ pub fn effective_width(
             positive("elastic modulus", e)?;
             c * t * (e / sigma).sqrt() / b
         }
+        EffectiveWidth::Winter { a } => {
+            positive("skin buckling stress", scr)?;
+            non_negative("Winter coefficient", a)?;
+            check(
+                "Winter coefficient",
+                a,
+                a <= 0.25,
+                "at most 0.25 (above it the curve never reaches the full width)",
+            )?;
+            // Not cut off at sigma = scr as the others are: the curve joins
+            // the full width at a lower stress, without a step.
+            let lambda = (sigma / scr).sqrt();
+            if lambda <= 0.5 + (0.25 - a).sqrt() {
+                1.0
+            } else {
+                (1.0 - a / lambda) / lambda
+            }
+        }
         other => {
             positive("skin buckling stress", scr)?;
             let x = scr / sigma;
@@ -293,11 +315,6 @@ pub fn effective_width(
             } else {
                 match other {
                     EffectiveWidth::Marguerre => x.cbrt(),
-                    EffectiveWidth::Winter { a } => {
-                        non_negative("Winter coefficient", a)?;
-                        check("Winter coefficient", a, a < 1.0, "below 1")?;
-                        x.sqrt() * (1.0 - a * x.sqrt())
-                    }
                     _ => 1.2 * x.powf(0.4) - 0.65 * x.powf(0.8) + 0.45 * x.powf(1.2),
                 }
             }

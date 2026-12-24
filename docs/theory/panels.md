@@ -144,17 +144,23 @@ Solid core: `sigma = k (Ef Ec Gc)^(1/3)` (Hoff and Mautner, J. Aero. Sci. 12,
 |---|---|---|
 | `HoffMautnerDesign` (default) | 0.5 | Hoff and Mautner, fitted to tests |
 | `Allen` | 0.78 | Allen 1969, theory |
-| `Plantema` | 0.825 | Plantema, *Sandwich Construction*, 1966, theory |
+| `Plantema` | 0.825 | D. Williams 1947, per Ley et al., theory |
 | `HoffMautnerTheory` | 0.91 | Hoff and Mautner, theory |
+
+The value 0.825 is eq 9 of NASA/CR-1999-208994, which credits D. Williams
+(1947), not Plantema. That form also divides by `(1 - nu_f^2)^(1/3)`; the code
+omits it, which is conservative. A face strip on a half-space core gives 0.794
+(core `nu = 0`) to 0.780 (`nu = 1/3`), against Allen's 0.78.
 
 Honeycomb core: `sigma = k sqrt(Ec Ef tf / c)`.
 
 | Preset | k | Source |
 |---|---|---|
-| `Rounded` (default) | 0.82 | handbook rounding (Hexcel sandwich design guide) |
+| `Rounded` (default) | 0.82 | usual rounding, attributed to Yusuff in NASA/CR-1999-208994 |
 | `Theoretical` | sqrt(2/3) = 0.816 | elastic-foundation derivation below |
 
-Both honeycomb values are for perfect faces; enter a test-based value with
+The Hexcel guide does not give 0.82; its wrinkling formula is
+`0.5 (Gc Ec Ef)^(1/3)`. Both honeycomb values are for perfect faces; enter a test-based value with
 `Custom` for design. Derivation: each face on a foundation `K = 2 Ec/c` has
 `sigma tf = D q^2 + K/q^2`, minimum `2 sqrt(D K)`, `D = Ef tf^3/12`. (For a
 plate strip divide `D` by `1-nu^2`; the classical formula does not.)
@@ -167,8 +173,9 @@ interaction and face waviness are not modelled.
 
     sigma = k Ef/(1-nu^2) (tf/s)^2,   k = 2 (input)
 
-Norris, FPL report 1817; used in the Hexcel guide. Honeycomb only (`cell_size`
-given); `s` is the cell inscribed-circle diameter.
+`k = 2` with `1 - nu^2` is eq 2.1-3 of NASA CR-1457 (Norris, FPL-026). The
+Hexcel guide prints it without `1 - nu^2`, which is 11 % lower at `nu = 0.33`.
+Honeycomb only (`cell_size` given); `s` is the cell inscribed-circle diameter.
 
 ### Face stress, core shear, flatwise
 
@@ -178,7 +185,9 @@ the allowables given (composite faces needing ply criteria belong to
 `sf-laminate`). Core shear `tau = V/d`, interaction
 `(tau_x/F_x)^p + (tau_y/F_y)^p = 1`, `p = 2` (input). Local load: `P/A` against
 the flatwise tension allowable (core or bond, the lower) or core crushing
-allowable. No load spreading through the face is assumed. Missing allowables
+allowable. No source was read for the exponent `p = 2`; with equal allowables
+it makes the margin independent of the shear direction. No load spreading
+through the face is assumed. Missing allowables
 are listed in `not_checked`.
 
 ## 4. Notched laminates (`notched`)
@@ -213,8 +222,8 @@ Whitney and Nuismer (J. Composite Materials 8, 1974):
 
 Both tend to 1 as `R -> 0` and `1/Kt` as `R -> infinity`. `d0`, `a0` are inputs
 with **no default** (they carry units and depend on laminate and hole size);
-values near 1 mm and 4 mm are often quoted for graphite/epoxy, from memory and
-not to be used without test data.
+NASA CR-3784 quotes Whitney and Nuismer: `d0` = 1.02 mm and `a0` = 3.81 mm for
+T300/5208 [0/±45]s. Do not use them for another laminate without test data.
 
 Finite width (optional), gross stress, `D = 2R` (Heywood 1952):
 
@@ -222,6 +231,7 @@ Finite width (optional), gross stress, `D = 2R` (Heywood 1952):
 
 and strength is divided by it. It tends to 1 for `D/W -> 0`, and the net-section
 `Kt` to 2 as `D/W -> 1`. It is an isotropic result, approximate for laminates.
+Against a solution of Howland's problem it is 2.3 % low at `D/W = 0.5`.
 
 Centre crack, half length `c`, from `sigma x/sqrt(x^2-c^2)`:
 
@@ -266,14 +276,17 @@ Run with `cargo test -p sf-panels -- --nocapture` to see measured values.
 | Hole size limits 1 and `1/Kt` | pass | `notched::hole_size_limits` |
 | Point stress hand case 341.7 | pass | `notched::hand_case_point_stress` |
 | Heywood vs Peterson's fit of Howland, `D/W <= 0.5` | within 1.5 % | `notched::finite_width_factor_limits_and_published_fit` |
+| Formula audit: square shear; square clamped compression | 9.3245; 10.074 (9.34 is 0.17 % high) | `audit::p9_`, `audit::p10_` |
+| Formula audit: Allen; stiffness; secant; width factors; long plate | see Sources | `audit::p1_`, `p3_`, `p4_`, `p6_`, `p7_` |
 | Crack criteria against integrated stress | within 1e-9 | `notched::centre_crack_criteria` |
 
-Compared with web summaries (not the original publications): wrinkling values
-0.91, 0.5 (Hoff-Mautner), 0.78, 0.825, 0.816 and 0.82; the dimpling expression;
-the Heywood width factor. The published plate coefficients (9.34, 5.35, 10.07)
-are from memory; 6.97 and the free-edge values are also reproduced by the exact
-solutions in the tests. The Peterson polynomial is from memory and serves only
-as a cross-check of the Heywood formula.
+Compared with secondary sources (not the original publications): wrinkling
+values 0.91, 0.5 (Hoff-Mautner), 0.825, 0.816 and 0.82; the dimpling expression;
+the Heywood width factor. The square plate values are derived in the audit
+tests: 9.3245 in shear (9.325 is right, 9.34 is 0.17 % high) and 10.074 clamped
+in compression; 6.97 and the free-edge values are also reproduced by the exact
+solutions in the tests. The Peterson polynomial agrees with Roark Table 6-1
+case 2a and serves only as a cross-check of the Heywood formula.
 
 ## Source status
 
@@ -283,14 +296,15 @@ expression and coefficients, not the validity range or fitness for a given part.
 **Verified against a primary source:** the bending-twisting coupling parameters
 `gamma` and `delta`; the long-plate shear test value 5.35.
 
-**Verified against secondary sources:** wrinkling factors 0.5, 0.91, 0.825 (the
-source read attributes 0.825 to Williams, not Plantema), honeycomb 0.82 and
-0.816; the dimpling expression (the Norris report 1817 citation is unverified);
-Lekhnitskii `Kt`, Konish-Whitney, point and average stress criteria for holes
-and cracks; Heywood width factor.
+**Verified against secondary sources:** wrinkling factors 0.5, 0.91, 0.825 (by
+D. Williams, not Plantema), honeycomb 0.82 and 0.816; the dimpling expression
+(FPL Report 1817 was not read); Lekhnitskii `Kt`, Konish-Whitney, point and
+average stress criteria for holes and cracks; Heywood width factor; the
+Feddersen secant; the Peterson fit; the `d0` and `a0` values quoted above.
 
-**Not yet verified against a source:** Allen wrinkling 0.78; core shear
-interaction exponent; sandwich stiffness (not compared); Feddersen secant; long
-orthotropic plate formula; the 0.1 anisotropy threshold (the project's own
-choice); typical `d0` and `a0` values; the Peterson fit and the plate test
-values 9.34, 9.325 and 10.07.
+**Derived independently:** Allen wrinkling 0.78; sandwich stiffness (thin faces
+for `S`); long orthotropic plate formula; the square plate values 9.325 and
+10.074.
+
+**Not yet verified against a source:** core shear interaction exponent; the 0.1
+anisotropy threshold (the project's own choice).

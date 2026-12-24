@@ -36,10 +36,12 @@ and of the post-processing (averaging, extremes, totals).
 * Connections tie parts together (rigid, interpolation, spring, glued,
   fastener); there is no sliding contact.
 * No separate volume entity and no per-region mesh controls.
-* No direct frequency response, response spectrum, complex modes or contact
+* Direct frequency response only with NASTRAN-95; no response spectrum, complex
+  modes or contact
   analysis.
 * It does not convert units.
-* NASA NASTRAN-95 runs static, modes and buckling only, and you build it
+* NASA NASTRAN-95 runs static, modes, buckling, frequency response, transient
+  and heat analyses, and you build it
   yourself from NASA's source (NASA publishes no Windows program).
 
 The few commands marked *not yet available* are listed in

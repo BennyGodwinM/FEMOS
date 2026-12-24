@@ -11,7 +11,7 @@ mod status;
 mod write;
 
 pub use card::real_field;
-pub use listing::{eigenvalues, read_listing, Eigenvalue};
+pub use listing::{eigenvalues, read_listing, read_listing_of, Eigenvalue};
 pub use status::job_status;
 pub use write::{
     eigen_methods, refusals, write_deck, Options, Refusal, Written, UNSUPPORTED_ELEMENTS,

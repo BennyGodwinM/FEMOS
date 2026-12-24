@@ -52,8 +52,8 @@ count is now 12.
 | 2. Hand-built mesh: node and element creation, copy, extrude, mirror, renumber | done; the only placeholder menu entries left are Geometry > Volume and Mesh > Region |
 | 3. Geometry and auto-meshing with Gmsh | partial: 2D geometry, simple solids, Gmsh (default) and built-in meshing done; general solid modelling not built |
 | 4. CAD import (STEP/IGES) through Gmsh's OpenCASCADE kernel | done through Gmsh (STEP, IGES, BREP); a built-in STEP reader as well; limits in `docs/GEOMETRY.md` |
-| 5. More analyses: buckling, nonlinear static, heat transfer, frequency and transient response, per solver capability | done for what MYSTRAN and CalculiX can do (`docs/SOLVERS.md`, "Analysis types"); not available: direct frequency response, response spectrum, complex modes, contact |
-| 6. More solvers: NASTRAN-95 (built from NASA source), then Code_Aster, OpenRadioss, Elmer | partial: NASTRAN-95 built from NASA source and run (docs/SOLVERS.md); the other three not started |
+| 5. More analyses: buckling, nonlinear static, heat transfer, frequency and transient response, per solver capability | done for what MYSTRAN, CalculiX and NASTRAN-95 can do (`docs/SOLVERS.md`, "Analysis types"); direct frequency response through NASTRAN-95 only; not available: response spectrum, complex modes, contact |
+| 6. More solvers: NASTRAN-95 (built from NASA source), then Code_Aster, OpenRadioss, Elmer | partial: NASTRAN-95 built from NASA source and run, statics to heat transfer, no longer marked experimental (docs/SOLVERS.md); Elmer written, never run, marked experimental; Code_Aster translator in work; OpenRadioss not started |
 | 7. User guide with theory, installer, GitHub repo, first release | partial: repository, CI and guide published; installer and release workflow written (`docs/RELEASING.md`), no release made |
 
 ## Stage 1 packages
@@ -760,3 +760,65 @@ Still open: see Addendum 8 list; plus Nastran dynamic/heat cards unproven
 against a real solver; release workflow's NASTRAN-95 step never run;
 installer never compiled; CalculiX and Gmsh source hashes missing (the
 workflow refuses to draft until recorded).
+
+### Addendum 10 (2026-12-23, lead session 4): NASTRAN-95 label lifted, formula audit, accessibility check
+Lead session 4 took over from the hand-over block of session 3.
+
+NASTRAN-95 dynamics and heat (worker of session 3, verified by session 4):
+rigid formats 8, 9, 11, 12 and `APP HEAT` 1, 3, 9 are written, run and
+read (`crates/sf-n95/src/write/dynamic.rs`, `heat.rs`); closed-form
+benchmarks in `crates/sf-solve/tests/nastran95_dynamics.rs` and
+`docs/BENCHMARKS.md`. Direct frequency response now exists (NASTRAN-95
+only).
+
+The "experimental" label is off NASTRAN-95. The bar of `docs/SOLVERS.md`
+had three items; each was met by a check the lead ran in person:
+1. Patch 06: the lead built patched and unpatched programs again and ran
+   `tools/nastran95-compare.ps1` (27 NASA problems): same report byte for
+   byte; number by number the builds differ in 263 of 32,108 numbers, all
+   in d01011a, patched closer to NASA in 215, unpatched in none.
+2. d14011a: `tools/nastran95-d14-check.ps1` and, written separately,
+   `crates/sf-solve/tests/nastran95_d14011a.rs`. Ours meets every mirror
+   condition and equals the whole plate at KMAX 3; NASA's 1995 listing
+   breaks nine of ten conditions. Why NASA's run differs is not known.
+3. Bricks: `tools/nastran95-brick-check.ps1`: CIHEX1 converges, CIHEX2
+   equals CalculiX C3D20: shear locking, a limit of the element.
+Still open and said in the documents: nobody else has reviewed patch 06.
+The label mechanism stays and now marks Elmer (translator never run).
+This replaces the decision "NASTRAN-95 stays experimental" of session 3;
+to put the label back, set `maturity` in `crates/sf-solve/src/nastran95.rs`.
+
+Formula audit (four workers, one per crate, then one for the documents):
+the list of `docs/guide/theory/audit.md` went from 66 rows to 15
+(3 unverified: F2, M5, P2; 9 recalled: Q1 to Q3, V1 to V6, not audited
+yet; 3 own choice). Each derived value is pinned in `tests/audit.rs` of
+its crate. Found and corrected:
+- Winter effective width gave the full width up to the buckling stress and
+  then stepped down to 0.78. The source gives the full width only to
+  lambda = 0.673. Unconservative between; corrected, with a test that
+  sweeps the curve. Coefficients above 0.25 are refused.
+- The Hart-Smith long-overlap formula printed in the documents was too
+  large by the square root of 2; the code was right.
+- The cylinder plasticity factor carries a Poisson term that NASA SP-8007
+  does not have (up to 10% higher): both forms are now offered.
+- Attributions corrected (Rb^1.75; sandwich wrinkling 0.825; dimpling).
+- Irwin's tangent factor is up to 14% low for one crack in a strip:
+  documented, number unchanged.
+
+Accessibility on the real program: `tools/uia-check.ps1` starts FEMOS,
+presses "Analysis Manager...", "Analyze" and "Run it" through Windows UI
+Automation, checks the hit test of each button and the result 4.6719, and
+that no element reports bounds outside the window. Passed on the build of
+18:12. This closes the open risk "hit test on modal buttons fixed by
+inference only". It opens a window, so it is not part of CI.
+
+`tools/docs-check/check-docs.ps1` now skips `.claude` (agent worktrees).
+
+In work when this was written: Code_Aster translator (`crates/sf-aster`,
+a worker in a git worktree; written from the documentation, never run).
+Asked of the owner, not answered yet: leave to download OpenCourant
+(350 MB) and Elmer 26.1 (124 MB) into `solvers/` to prove the optional
+translators on real runs. The explicit-dynamics translator waits for it.
+Still open: see Addendum 8 and 9 lists; Q and V rows of the audit; the
+three unverified rows; installer never compiled; release workflow never
+run; CalculiX and Gmsh source hashes missing.

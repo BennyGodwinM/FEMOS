@@ -2,7 +2,8 @@
 
 This note states every equation the crate evaluates, its assumptions, where it
 comes from and how it was checked. **The literature formulas were written from
-knowledge of the sources and have not been compared with printed copies.**
+knowledge of the sources and, except where Source status says otherwise, have not
+been compared with printed copies.**
 Check the constants against your design manual before using results for
 certification. All constants are inputs.
 
@@ -97,10 +98,16 @@ The beam estimate is not a test-based joint property.
     Rs^m + Rt^n <= 1
 
 Strength ratio `SR` solves `(SR·Rs)^m + (SR·Rt)^n = 1` (bisection, any
-exponents); margin `= SR − 1`. Default `m = n = 2`. Other choices in use:
-`m = 3, n = 2` (steel aircraft bolts; Bruhn, MIL-HDBK-5 practice), `m = n = 1`
-(conservative), `m = 2.5, n = 1.5` and `m = 1.2, n = 2` (NASA-STD-5020, full
-shank or threads in the shear plane). An optional pull-through allowable is
+exponents); margin `= SR − 1`. Default `m = n = 2` (NASA/TM-2012-217454
+eqs 3 and 4). Other choices in use:
+
+* `m = 3, n = 2`: eq 5 of the same report (AN bolts).
+* `m = 2.5, n = 1.5`: NASA-STD-5020B eqs 20 and 21, full shank in the shear plane.
+* `m = 1.2, n = 2`: NASA-STD-5020B eqs 22 and 23, threads in the shear plane.
+* `m = n = 1`: the project's own conservative choice.
+
+The default is not the NASA-STD-5020B criterion for threads in the shear plane;
+set the exponents for that case. An optional pull-through allowable is
 checked against `f T` alone. Not included: preload, prying, fastener bending,
 gapping.
 
@@ -236,7 +243,7 @@ Plastic zones `b` (soft end, strained most) and `a`, elastic middle of length
 Joint strength `P = 2q`. With `γp = 0` this is exactly Volkersen's first-yield
 load. For long overlaps
 
-    P∞ = 2 sqrt( 2 τp ta (γe/2 + γp) · 2 C_s (1 + ρ) )
+    P∞ = 2 sqrt( τp ta (γe/2 + γp) · 2 C_s (1 + ρ) )
 
 which for a balanced joint is `sqrt(8 Ei ti ta τp (γe/2 + γp))`.
 
@@ -270,6 +277,7 @@ tests from the mechanics, not from the closed forms.
 | G-R shear | integral; finite differences of the shear ODE | `goland_reissner_shear_and_peel_resultants`, `goland_reissner_shear_matches_finite_differences` |
 | G-R peel | resultant; two beams on peel springs by finite elements (1 % of peak) | `goland_reissner_peel_matches_beams_on_elastic_foundation` |
 | Hart-Smith | elastic = Volkersen; shooting integration of the nonlinear ODE; monotonic; plateau | `hart_smith_elastic_case_is_volkersen`, `hart_smith_matches_nonlinear_integration`, `hart_smith_monotonic_and_plateau` |
+| Formula audit | default interaction; shear-out geometry; Volkersen by RK4 (1e-7); long overlap against CR-112235 | `f1_`, `f2_`, `b1_`, `b2_` (audit) |
 
 Limits of this verification:
 
@@ -286,13 +294,17 @@ Limits of this verification:
 Citations and details are in [`SOURCES.md`](SOURCES.md). A check covers the
 expression and coefficients, not the validity range or fitness for a given part.
 
-**Verified against a primary source:** none.
+**Verified against a primary source:** the default fastener interaction
+exponents (NASA/TM-2012-217454); the Hart-Smith long-overlap strength (NASA
+CR-112235).
 
 **Verified against secondary sources:** the Huth formula and its three constant
 sets; Swift, Tate-Rosenfeld, Boeing and Grumman flexibility; Goland-Reissner
 moment factors, shear and peel.
 
-**Not yet verified against a source:** Volkersen shear lag (not compared);
-Hart-Smith long-overlap strength coefficients; bond interaction exponents (the
-project's own criterion); default fastener interaction exponents; the 40°
-shear-out angle.
+**Derived independently:** Volkersen shear lag, including unequal adherends and
+thermal mismatch.
+
+**Not yet verified against a source:** bond interaction exponents (the project's
+own criterion); the 40° shear-out angle (one web page states it for lugs,
+https://mechanicalc.com/reference/lug-analysis; no primary source read).

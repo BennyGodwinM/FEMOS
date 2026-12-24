@@ -253,7 +253,8 @@ pub enum SolidWrinkling {
     HoffMautnerDesign,
     /// 0.78: Allen (1969), theoretical.
     Allen,
-    /// 0.825: Plantema (1966), theoretical.
+    /// 0.825: theoretical. NASA/CR-1999-208994 (eq 9) attributes it to
+    /// D. Williams (1947), not to Plantema (1966) as the variant name suggests.
     Plantema,
     /// 0.91: Hoff and Mautner (1945), theoretical.
     HoffMautnerTheory,
@@ -278,7 +279,8 @@ impl SolidWrinkling {
 /// the real stress; put a test-based value in `Custom`.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
 pub enum HoneycombWrinkling {
-    /// 0.82, the usual handbook rounding (for example the Hexcel design guide).
+    /// 0.82, the usual rounding, attributed to Yusuff (NASA/CR-1999-208994,
+    /// section on test correlation). The Hexcel HexWeb guide does not give it.
     #[default]
     Rounded,
     /// `sqrt(2/3) = 0.816`: face on an elastic foundation of half the core.
@@ -361,7 +363,9 @@ pub const DIMPLING_COEFFICIENT: f64 = 2.0;
 
 /// Intracell dimpling of a face over a honeycomb cell,
 /// `sigma = k Ef / (1 - nu^2) (tf/s)^2`, `k = 2` (C. B. Norris, Forest Products
-/// Laboratory report 1817; Hexcel sandwich design guide).
+/// Laboratory, as quoted in NASA CR-1457, section 2.1.1, which cites the 1964
+/// note FPL-026). The Hexcel HexWeb guide prints `2 Ef (tf/s)^2`, without
+/// `1 - nu^2`.
 pub fn dimpling(
     coefficient: f64,
     face_modulus: f64,

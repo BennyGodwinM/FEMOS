@@ -12,6 +12,9 @@ use sf_model::{
 use crate::card::{dofs, nonzero, Cards, F};
 use crate::Error;
 
+mod dynamic;
+mod heat;
+
 /// Element kinds NASTRAN-95 has no element for, with the reason.
 pub const UNSUPPORTED_ELEMENTS: &[(ElementKind, &str)] = &[
     (
@@ -219,6 +222,17 @@ impl<'a> Deck<'a> {
     }
 
     fn build(mut self) -> Result<Deck<'a>, Error> {
+        match self.analysis.kind {
+            AnalysisKind::FrequencyResponse { .. } | AnalysisKind::Transient { .. } => {
+                self.dynamic()?;
+                return Ok(self);
+            }
+            AnalysisKind::SteadyHeat | AnalysisKind::TransientHeat { .. } => {
+                self.heat()?;
+                return Ok(self);
+            }
+            _ => {}
+        }
         self.executive();
         self.case_control();
         self.cards.line("BEGIN BULK");
@@ -234,21 +248,21 @@ impl<'a> Deck<'a> {
         Ok(self)
     }
 
-    /// um/EXEC.TXT: `ID`, `APP DISPLACEMENT`, `SOL` (rigid formats, §2.2),
-    /// `TIME`, `CEND`.
+    /// um/EXEC.TXT: `ID`, `APP`, `SOL` (rigid formats, §2.2), `TIME`, `CEND`.
     fn executive(&mut self) {
         let solution = match self.analysis.kind {
             AnalysisKind::Static => 1,
             AnalysisKind::Modes { .. } => 3,
             AnalysisKind::Buckling { .. } => 5,
             _ => {
-                self.refuse(
-                    "only static, normal modes and buckling analyses can be written for NASTRAN-95",
-                    None,
-                );
+                self.refuse("this analysis type is not written for NASTRAN-95", None);
                 0
             }
         };
+        self.executive_control("DISPLACEMENT", solution);
+    }
+
+    fn executive_control(&mut self, approach: &str, solution: u32) {
         let analysis = self.analysis;
         let extra: Vec<&str> = analysis
             .extra_lines
@@ -257,7 +271,7 @@ impl<'a> Deck<'a> {
             .map(str::trim)
             .collect();
         self.cards.line("ID STRESSFI,SOLVE");
-        self.cards.line("APP DISPLACEMENT");
+        self.cards.line(&format!("APP {approach}"));
         for line in &extra {
             match first_word(line).as_str() {
                 "DIAG" => self.cards.line(&plain(line, 72)),
@@ -319,7 +333,8 @@ impl<'a> Deck<'a> {
     }
 
     /// um/CASE.TXT.
-    fn case_control(&mut self) {
+    /// Title, kept lines and MAXLINES.
+    fn case_header(&mut self) {
         let analysis = self.analysis;
         let model = self.model;
         if !model.title.is_empty() {
@@ -346,6 +361,11 @@ impl<'a> Deck<'a> {
         }) {
             self.cards.line("MAXLINES = 99999999");
         }
+    }
+
+    fn case_control(&mut self) {
+        self.case_header();
+        let analysis = self.analysis;
         let outputs = analysis.outputs;
         if outputs.strain {
             self.warn("strain output is not written for NASTRAN-95");
@@ -489,46 +509,58 @@ impl<'a> Deck<'a> {
             );
             return Ok(());
         }
-        let mut fields = vec![id, F::S(how.clone())];
         if let AnalysisKind::Modes { f_min, f_max, .. } = self.analysis.kind {
-            let real = |v: Option<f64>| v.map_or(F::Blank, F::R);
-            match how.as_str() {
-                // F1 is the centre of the range, F2 an error tolerance.
-                "FEER" => {
-                    if f_max.is_some() {
-                        self.warn("EIGR FEER takes no upper frequency: it is not written");
-                    }
-                    fields.extend([real(f_min), F::Blank, F::Blank, count_field(count)]);
-                }
-                "INV" | "DET" => {
-                    if f_max.is_none() || count == 0 {
-                        self.refuse(
-                            format!("EIGR {how} needs an upper frequency and a number of modes"),
-                            None,
-                        );
-                    }
-                    fields.extend([
-                        F::R(f_min.unwrap_or(0.0)),
-                        real(f_max),
-                        count_field(count),
-                        count_field(count),
-                    ]);
-                }
-                // GIV, MGIV: the first ND roots, or the range when ND is blank.
-                _ => {
-                    fields.extend([real(f_min), real(f_max), F::Blank, count_field(count)]);
-                }
-            }
-            fields.resize(8, F::Blank);
-            fields.push(F::S("MASS".into()));
-            self.cards.entry("EIGR", &fields)
+            self.eigr(id, &how, f_min, f_max, count)
         } else {
             // L1 is ignored by FEER; NEP is the number of roots.
+            let mut fields = vec![id, F::S(how)];
             fields.extend([F::Blank, F::Blank, count_field(count)]);
             fields.resize(8, F::Blank);
             fields.push(F::S("MAX".into()));
             self.cards.entry("EIGB", &fields)
         }
+    }
+
+    /// EIGR (um/BULK.TXT), with its continuation card.
+    fn eigr(
+        &mut self,
+        id: F,
+        how: &str,
+        f_min: Option<f64>,
+        f_max: Option<f64>,
+        count: u32,
+    ) -> Result<(), Error> {
+        let count_field = |n: u32| if n == 0 { F::Blank } else { F::from(n) };
+        let real = |v: Option<f64>| v.map_or(F::Blank, F::R);
+        let mut fields = vec![id, F::S(how.to_string())];
+        match how {
+            // F1 is the centre of the range, F2 an error tolerance.
+            "FEER" => {
+                if f_max.is_some() {
+                    self.warn("EIGR FEER takes no upper frequency: it is not written");
+                }
+                fields.extend([real(f_min), F::Blank, F::Blank, count_field(count)]);
+            }
+            "INV" | "DET" => {
+                if f_max.is_none() || count == 0 {
+                    self.refuse(
+                        format!("EIGR {how} needs an upper frequency and a number of modes"),
+                        None,
+                    );
+                }
+                fields.extend([
+                    F::R(f_min.unwrap_or(0.0)),
+                    real(f_max),
+                    count_field(count),
+                    count_field(count),
+                ]);
+            }
+            // GIV, MGIV: the first ND roots, or the range when ND is blank.
+            _ => fields.extend([real(f_min), real(f_max), F::Blank, count_field(count)]),
+        }
+        fields.resize(8, F::Blank);
+        fields.push(F::S("MASS".into()));
+        self.cards.entry("EIGR", &fields)
     }
 
     /// CORD2R / CORD2C / CORD2S and GRID.

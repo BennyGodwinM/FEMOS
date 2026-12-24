@@ -144,11 +144,11 @@ impl AnalysisType {
                 time_step: steps.heat_time_step,
                 steps: steps.time_steps,
             },
-            (T::FrequencyModal, AnalysisKind::FrequencyResponse { .. })
+            (T::FrequencyModal | T::FrequencyDirect, AnalysisKind::FrequencyResponse { .. })
             | (T::TransientModal | T::TransientDirect, AnalysisKind::Transient { .. }) => {
                 analysis.kind.clone()
             }
-            (T::FrequencyModal, _) => AnalysisKind::FrequencyResponse {
+            (T::FrequencyModal | T::FrequencyDirect, _) => AnalysisKind::FrequencyResponse {
                 f_start: steps.f_start,
                 f_end: steps.f_end,
                 steps: steps.points,
@@ -159,11 +159,11 @@ impl AnalysisType {
                 steps: steps.time_steps,
                 damping: steps.damping,
             },
-            (T::FrequencyDirect | T::ResponseSpectrum | T::ComplexModes, _) => return false,
+            (T::ResponseSpectrum | T::ComplexModes, _) => return false,
         };
         analysis.kind = kind;
         analysis.settings.prestressed = self == T::PrestressedModes;
-        analysis.settings.method = if self == T::TransientDirect {
+        analysis.settings.method = if matches!(self, T::TransientDirect | T::FrequencyDirect) {
             DynamicMethod::Direct
         } else {
             DynamicMethod::Modal
@@ -196,6 +196,21 @@ impl AnalysisType {
                 "MYSTRAN 19 accepts STATSUB and ignores it: the frequencies do not change with the preload",
             ),
             ("mystran", _) => no("MYSTRAN 19.0.0 accepts only SOL 101, 103, 105 and 31"),
+            ("nastran95", T::PrestressedModes) => no(
+                "the NASTRAN-95 translator does not write normal modes with differential stiffness (rigid format 13)",
+            ),
+            ("nastran95", T::NonlinearStatic) => no(
+                "the NASTRAN-95 translator writes linear statics only; its nonlinear heat transfer is offered as steady heat",
+            ),
+            (
+                "nastran95",
+                T::FrequencyDirect
+                | T::FrequencyModal
+                | T::TransientDirect
+                | T::TransientModal
+                | T::SteadyHeat
+                | T::TransientHeat,
+            ) => Availability::Available,
             ("calculix", T::FrequencyDirect) => no(
                 "CalculiX 2.24 has modal steady state dynamics only (DIRECT is not recognised)",
             ),

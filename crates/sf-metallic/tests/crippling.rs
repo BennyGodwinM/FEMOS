@@ -134,8 +134,16 @@ fn effective_width_cases() {
         EffectiveWidth::Koiter,
     ] {
         let at = |s: f64| effective_width(m, b, t, e, s, scr).unwrap().ratio;
-        // Full width until buckling, then monotonic decrease.
-        assert_eq!(at(scr * 0.5), 1.0);
+        // Full width at a low stress, then monotonic decrease. Marguerre and
+        // Koiter keep the full width until buckling; Winter's curve leaves it
+        // at 0.453 scr (l = 0.673) and gives 0.78 at buckling.
+        assert_eq!(at(scr * 0.4), 1.0);
+        let at_half = at(scr * 0.5);
+        if matches!(m, EffectiveWidth::Winter { .. }) {
+            close(at_half, (1.0 - 0.22 / 0.5f64.sqrt()) / 0.5f64.sqrt(), 1e-12);
+        } else {
+            assert_eq!(at_half, 1.0);
+        }
         let mut last = 1.0;
         for f in [1.0001, 1.5, 3.0, 10.0, 100.0] {
             let v = at(scr * f);

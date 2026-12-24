@@ -57,17 +57,22 @@ nav_order: 2
   * A fastener along a direction that is not a basic axis keeps the diagonal of
     its stiffness in basic axes; the coupling terms are dropped.
 * CalculiX has no CBUSH or shear panel element.
-* Frequency response, transient, heat and nonlinear runs need CalculiX. There is
-  no direct frequency response, response spectrum, complex modes or contact.
+* Frequency response, transient and heat runs need CalculiX or NASTRAN-95,
+  nonlinear runs CalculiX. Without NASTRAN-95 there is
+  no direct frequency response; there is no response spectrum, complex modes or contact.
   The CalculiX reader keeps dynamic and plasticity keywords as text.
-* **NASA NASTRAN-95 is marked experimental**: it is built from NASA's 1995
-  source with a numerical patch to the symmetric decomposition (patch 06); solid
-  elements read about 14% too stiff in bending; one NASA demonstration problem
-  (d14011a) differs from NASA's listing. What would remove the label is in
-  [`docs/SOLVERS.md`](https://github.com/BennyGodwinM/FEMOS/blob/main/docs/SOLVERS.md#why-nastran-95-is-marked-experimental).
+* **NASA NASTRAN-95** is built from NASA's 1995 source with a numerical patch to
+  the symmetric decomposition (patch 06), judged on NASA's own demonstration
+  problems. Its 8-node brick is about 14% too stiff in bending on a coarse mesh
+  (shear locking: refine, or use 20-node bricks). It carried an "experimental"
+  mark until 2026-12-23; the checks that lifted it are in
+  [`docs/SOLVERS.md`](https://github.com/BennyGodwinM/FEMOS/blob/main/docs/SOLVERS.md#nastran-95-the-evidence-behind-the-build).
+* **Elmer is marked experimental**: its translator was written from Elmer's
+  documentation and has not been run against the program.
 * **NASA NASTRAN-95** must be built from NASA's source
   ([`docs/NASTRAN95-BUILD.md`](https://github.com/BennyGodwinM/FEMOS/blob/main/docs/NASTRAN95-BUILD.md)).
-  It runs static, modes and buckling. It has no CBEAM, CBUSH, 6-node triangle,
+  It runs static, modes, buckling, frequency response, transient and heat
+  analyses; its dynamic results have no element stresses. It has no CBEAM, CBUSH, 6-node triangle,
   8-node shell or 10-node tetrahedron, so FEMOS refuses those. Its 8-node
   hexahedron locks in bending on coarse meshes. Modes that fail its own accuracy
   test are not shown (ask for more than you need). The stress axes of skewed

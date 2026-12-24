@@ -449,7 +449,7 @@ $queue.Enqueue($Root)
 while ($queue.Count) {
     foreach ($entry in Get-ChildItem -LiteralPath $queue.Dequeue() -Force) {
         if ($entry.PSIsContainer) {
-            if ('.git', 'target', 'dist', 'solvers', 'winlibs' -notcontains $entry.Name) { $queue.Enqueue($entry.FullName) }
+            if ('.git', '.claude', 'target', 'dist', 'solvers', 'winlibs' -notcontains $entry.Name) { $queue.Enqueue($entry.FullName) }
             continue
         }
         if ('.md', '.rs', '.toml', '.yml', '.yaml', '.ps1', '.iss', '.rhai', '.json', '.txt', '.sh' -notcontains $entry.Extension) { continue }

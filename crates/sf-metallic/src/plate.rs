@@ -292,8 +292,9 @@ pub fn shear_buckling_stress(
 /// Exponents of `Rc^p + Rb^q + Rs^r <= 1`.
 ///
 /// Default `p = 1`, `q = 1.75`, `r = 2`, which reduces to `Rc + Rb^1.75`
-/// and `Rc + Rs^2` (Bruhn ch. C5, Gerard and Becker NACA TN 3781) and is
-/// slightly conservative against `Rb^2 + Rs^2` for bending with shear.
+/// and `Rc + Rs^2` (NASA TM X-73305, Astronautic Structures Manual vol. 1,
+/// section B4.8, eqs 10 and 13) and is slightly conservative against
+/// `Rb^2 + Rs^2` for bending with shear.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct PlateInteraction {
     pub compression: f64,

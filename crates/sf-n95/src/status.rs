@@ -50,6 +50,25 @@ pub fn job_status(listing: &str) -> JobStatus {
         }
         into.push(message);
     }
+    // The nonlinear heat solution ends normally even when it did not converge
+    // (message 3086 gives the reason it stopped), and a divergence prints NaN.
+    if let Some(line) = listing
+        .lines()
+        .find(|l| l.contains("MESSAGE 3086") && !l.contains("NORMAL CONVERGENCE"))
+    {
+        status.errors.push(format!(
+            "the nonlinear solution did not converge: {}",
+            line.trim_start_matches(['0', '1', ' ', '*']).trim()
+        ));
+    }
+    if listing
+        .lines()
+        .any(|l| l.split_whitespace().any(|w| w == "NaN"))
+    {
+        status
+            .errors
+            .push("the listing holds NaN: the solution diverged".to_string());
+    }
     status.ok = listing.contains(END) && status.errors.is_empty();
     if !status.ok && status.errors.is_empty() {
         status

@@ -13,7 +13,7 @@ Angles are in degrees.
 |---|---|
 | Newman-Raju surface and corner cracks | **Read from the report** (NASA TM-85793, scanned pages) |
 | NASGRO 2.0 rate equation, Newman A0 to A3, arctan threshold | **Read from the paper** (NASA NTRS 19950008059) |
-| Everything else below | **From knowledge of the sources, not compared with printed copies.** Checked only as listed in section 9 |
+| Everything else below | Written from knowledge of the sources. What has since been compared or derived is listed under Source status; printed copies were mostly not read |
 
 ## 1. Load spectra and counting
 
@@ -28,7 +28,8 @@ filtering).
   point is dropped; otherwise `Y` is a full cycle and both its points are
   removed. The residue is counted as half cycles.
 * `FourPoint`: the inner range of four points is a full cycle when it is not
-  larger than either neighbour; residue as half cycles.
+  larger than either neighbour; residue as half cycles. This is not an ASTM
+  procedure.
 * `Repeating` (§5.4.5): the period is rearranged to start and end at the largest
   absolute value, then every counted range is a full cycle.
 
@@ -147,7 +148,12 @@ Transition life: `2Nt = (εf' E/σf')^(1/(b−c))`.
 | Tada | `(1 − 0.025λ² + 0.06λ⁴) √sec(πλ/2)` |
 | Isida fit (Brown and Srawley, ASTM STP 410), `λ ≤ 0.7` | `1 + 0.128λ − 0.288λ² + 1.525λ³` |
 | Koiter | `(1 − 0.5λ + 0.326λ²)/√(1−λ)` |
-| Irwin tangent (crude) | `√(tan(πλ/2)/(πλ/2))` |
+| Irwin tangent (unconservative) | `√(tan(πλ/2)/(πλ/2))` |
+
+The Irwin tangent factor is for a row of collinear cracks. For a single crack in
+a finite strip it is unconservative: 5 % low at `2a/W = 0.5`, 14 % low at 0.8.
+Use the Tada form, which is within 0.2 % of an independent strip solution up to
+0.8.
 
 **Single edge crack**, `λ = a/W`, ends free to rotate:
 
@@ -159,10 +165,14 @@ Transition life: `2Nt = (εf' E/σf')^(1/(b−c))`.
 * `(1.122 − 0.561λ − 0.205λ² + 0.471λ³ − 0.190λ⁴)/√(1−λ)`
 * `(1 + 0.122 cos⁴x) √(tan x / x)`, `x = πλ/2`
 
+The tangent form reads up to 2 % low; prefer the polynomial.
+
 **Through cracks at a hole** (Bowie 1956, Grandt's fit, *Int. J. Fracture* 11,
 1975), infinite plate, uniaxial tension, `l` from the hole edge, radius `r`:
 `K = σ√(πl) (A/(B + l/r) + C)`; one crack `A, B, C` = 0.8733, 0.3245, 0.6762;
-two cracks 0.6866, 0.2772, 0.9439.
+two cracks 0.6866, 0.2772, 0.9439. The fits are good to 2.5 % for `l/r` up to 5
+and 4 to 5 % low at `l/r = 100` (they tend to 0.6762 and 0.9439, where the exact
+limits are 0.7071 and 1).
 
 **Compounding**: `β = Π βi` (approximate). **Table**: linear in `a`, no
 extrapolation; use it for any solution not built in.
@@ -303,6 +313,7 @@ solutions, composite fatigue.
 | Walker = Paris at R = 0; Forman divergence; NASGRO → Paris | `walker_equals_paris_at_zero_ratio`, `forman_rate_diverges_at_kc`, `nasgro_reduces_to_paris` |
 | Closure: f = R at α = 5.845, Smax/σ0 = 1 (paper's statement) | `newman_closure_properties` |
 | Critical length round trip; R-curve tangency against analysis | `critical_length_round_trip`, `r_curve_tangency` |
+| Formula audit against independent solutions and documents | `audit_t01_` to `audit_t15_` (`tests/audit.rs`) |
 
 Hand recomputation. Paris, `C = 1e-11`, `m = 3`, `Δσ = 100`, `a` 0.001 → 0.01:
 `N = 2 (31.6228 − 10)/(1e-11 · 1e6 · 5.56833) = 776 636` cycles. Goodman,
@@ -314,7 +325,7 @@ Citations and details are in [`SOURCES.md`](SOURCES.md). A check covers the
 expression and coefficients, not the validity range or fitness for a given part.
 
 **Verified against a primary source:** Newman-Raju shape factor `Q`, surface and
-corner crack `M` and `g` functions, corner finite-width factor, bending
+corner crack `M` and `g` functions, surface and corner finite-width factors, bending
 multiplier `H` and the surface `a/t` limit; NASGRO 2.0 rate equation, Newman
 `A0` to `A3`, opening function and arctan threshold.
 
@@ -322,10 +333,14 @@ multiplier `H` and the surface `a/t` limit; NASGRO 2.0 rate equation, Newman
 crack; single edge crack polynomial; Neuber notch sensitivity, Kirsch, Inglis
 and Heywood; Basquin, Goodman, Gerber, Soderberg, Morrow, SWT, Walker mean
 stress and Miner; Coffin-Manson-Basquin and its Morrow, modified Morrow and SWT
-forms; Neuber rule and Glinka.
+forms; Neuber rule and Glinka; Forman law; the usual plastic zone coefficients;
+Feddersen centre crack factor; Peterson notch sensitivity; the cyclic
+Ramberg-Osgood curve; the ASTM E1049 counting examples (the standard itself was
+not read).
 
-**Not yet verified against a source:** surface crack finite-width factor; Forman
-law; the usual plastic zone coefficients; Feddersen, Tada, Isida and Irwin
-centre crack factors; single edge Tada and both double edge factors; Bowie hole
-fits; Peterson notch sensitivity; Pilkey polynomial; the cyclic Ramberg-Osgood
-curve; ASTM E1049 counting procedures.
+**Derived independently:** Tada and Isida centre crack factors; single edge Tada
+and both double edge factors; Bowie hole fits (for `l/r` up to 5); Pilkey
+polynomial (within 1.2 % up to `d/W = 0.8`).
+
+**Differs:** the Irwin tangent factor reads low for one crack in a strip
+(section 5). The number is unchanged.
