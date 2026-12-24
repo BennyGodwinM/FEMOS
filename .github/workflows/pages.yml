@@ -33,7 +33,7 @@ jobs:
           {
             printf -- '---\ntitle: API reference\nparent: Scripting\nnav_order: 1\n---\n\n'
             printf '{%% raw %%}\n'
-            sed 's#](SCRIPTING.md)#](https://github.com/BennyGodwinM/stressfield/blob/main/docs/SCRIPTING.md)#' docs/scripting-api.md
+            sed 's#](SCRIPTING.md)#](https://github.com/BennyGodwinM/FEMOS/blob/main/docs/SCRIPTING.md)#' docs/scripting-api.md
             printf '\n{%% endraw %%}\n'
           } > docs/guide/scripting/api.md
       - uses: actions/jekyll-build-pages@v1

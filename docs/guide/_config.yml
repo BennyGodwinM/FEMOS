@@ -1,7 +1,7 @@
 title: FEMOS User Guide
 description: User guide and theory manual for FEMOS (Finite Element Modelling for Open Solvers), a finite element pre/post-processor for Windows.
 url: https://bennygodwinm.github.io
-baseurl: /stressfield
+baseurl: /FEMOS
 
 # Just the Docs (MIT licence), fetched by GitHub Pages at build time.
 remote_theme: just-the-docs/just-the-docs@v0.10.0
@@ -20,7 +20,7 @@ heading_anchors: true
 color_scheme: light
 aux_links:
   "Source on GitHub":
-    - "https://github.com/BennyGodwinM/stressfield"
+    - "https://github.com/BennyGodwinM/FEMOS"
 footer_content: "FEMOS is pre-release software with no certification of any kind. Check every result."
 
 markdown: kramdown
