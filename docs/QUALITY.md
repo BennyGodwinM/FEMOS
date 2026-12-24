@@ -165,5 +165,5 @@ As of 2026-12-23. "Partial" means some of the item exists.
 | Scale | partial | see the open items in `docs/PERFORMANCE.md` |
 | Diagnosable | done | |
 | Engineering process | partial | a first release, version tags, signing; actions pinned by tag |
-| Usable in a company | partial | installer written but not released or tried on a clean PC; accessibility review |
+| Usable in a company | partial | installer written but not released or tried on a clean PC; accessibility: names and actions checked from outside by `tools/uia-smoke.ps1`, no review with a screen reader |
 | Scriptable | partial | solver runs, meshing, geometry and several calculators are not in the API |

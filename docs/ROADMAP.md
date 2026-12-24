@@ -840,3 +840,21 @@ unverified (F2, M5, P2) and 3 own choices (B3, M11, P8). The books and
 Robinson's papers themselves were not read. The lead read the Autodesk
 page through a separate fetch; the Verdict section rests on the
 worker's reading.
+
+Wider walk through the real program: `tools/uia-smoke.ps1` opens every
+menu (13 menus), opens and closes the dialogs and tool forms that need no
+file dialog, switches the panes off and on, runs two strength calculators
+and changes an input, runs a line in the Script pane, runs the cantilever
+and switches the result vector, all through Windows UI Automation
+patterns (no mouse, no keys). Lead's run on a fresh build: 95 passed, 0
+failed, 8 skipped (file dialogs, entries that are disabled without
+results, Gmsh meshing, picking from a list). Its first run found a defect
+in the program, now corrected in `app/src/input.rs`: a field without a
+name took the nearest label by position alone, so with two windows open
+or two panes side by side it could be announced under the label of
+another window, pane or log line; fields scrolled out of sight had an
+empty name; all 48 colour buttons of the preferences were called
+"Color"; a list could not be expanded by an accessibility client. Names
+now follow the layout (same layer, nearest scope first, nothing in
+between), and expand and collapse act. Not done: a review with a screen
+reader; the entries behind file dialogs; meshing a CAD file on screen.
