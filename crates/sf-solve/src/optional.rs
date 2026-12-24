@@ -50,8 +50,8 @@ pub const OPTIONAL_SOLVERS: &[OptionalSolver] = &[
                      Windows .msi) and set bin\\run_aster.bat here.",
         manifest_id: "code_aster",
         probe_args: "--version",
-        executable_names: &["run_aster.bat"],
-        translator: false,
+        executable_names: crate::aster::EXECUTABLE_NAMES,
+        translator: true,
     },
     OptionalSolver {
         key: "openradioss",

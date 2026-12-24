@@ -1,0 +1,138 @@
+=== export
+F comm study.comm D 1
+F mail study.mail D 20
+F mess study.mess R 6
+F resu study.resu R 8
+=== study.comm
+# Written by FEMOS from the Code_Aster documentation; never run by the authors.
+# PLATE CANTILEVER modes
+DEBUT()
+
+MA = LIRE_MAILLAGE(UNITE=20, FORMAT='ASTER')
+
+MO = AFFE_MODELE(
+    MAILLAGE=MA,
+    AFFE=(
+        _F(GROUP_MA=('P1',), PHENOMENE='MECANIQUE', MODELISATION='DKT'),
+    ),
+)
+
+CE = AFFE_CARA_ELEM(
+    MODELE=MO,
+    COQUE=(
+        _F(GROUP_MA='P1', EPAIS=2.0),
+    ),
+)
+
+MAT1 = DEFI_MATERIAU(ELAS=_F(E=210000.0, NU=0.3, RHO=7.85e-9))
+CM = AFFE_MATERIAU(
+    MAILLAGE=MA,
+    AFFE=(
+        _F(GROUP_MA=('P1',), MATER=MAT1),
+    ),
+)
+
+BC = AFFE_CHAR_MECA(
+    MODELE=MO,
+    DDL_IMPO=(
+        _F(GROUP_NO='C1', DX=0.0, DY=0.0, DZ=0.0, DRX=0.0, DRY=0.0, DRZ=0.0),
+    ),
+)
+
+MK = CALC_MATR_ELEM(OPTION='RIGI_MECA', MODELE=MO, CHAM_MATER=CM, CARA_ELEM=CE, CHARGE=BC)
+MM = CALC_MATR_ELEM(OPTION='MASS_MECA', MODELE=MO, CHAM_MATER=CM, CARA_ELEM=CE, CHARGE=BC)
+NU = NUME_DDL(MATR_RIGI=MK)
+KA = ASSE_MATRICE(MATR_ELEM=MK, NUME_DDL=NU)
+MA2 = ASSE_MATRICE(MATR_ELEM=MM, NUME_DDL=NU)
+
+MODES = CALC_MODES(
+    TYPE_RESU='DYNAMIQUE',
+    MATR_RIGI=KA,
+    MATR_MASS=MA2,
+    OPTION='PLUS_PETITE', CALC_FREQ=_F(NMAX_FREQ=6),
+    SOLVEUR_MODAL=_F(METHODE='SORENSEN'),
+    SOLVEUR=_F(METHODE='MUMPS'),
+)
+
+IMPR_RESU(
+    FORMAT='RESULTAT',
+    UNITE=8,
+    MODELE=MO,
+    RESU=(
+        _F(RESULTAT=MODES, NOM_CHAM='DEPL', TOUT_ORDRE='OUI'),
+    ),
+)
+
+FIN()
+=== study.mail
+TITRE
+ FEMOS model
+FINSF
+COOR_3D
+ N1 0.0 0.0 0.0
+ N2 20.0 0.0 0.0
+ N3 40.0 0.0 0.0
+ N4 60.0 0.0 0.0
+ N5 80.0 0.0 0.0
+ N6 100.0 0.0 0.0
+ N7 120.0 0.0 0.0
+ N8 140.0 0.0 0.0
+ N9 160.0 0.0 0.0
+ N10 180.0 0.0 0.0
+ N11 200.0 0.0 0.0
+ N12 0.0 20.0 0.0
+ N13 20.0 20.0 0.0
+ N14 40.0 20.0 0.0
+ N15 60.0 20.0 0.0
+ N16 80.0 20.0 0.0
+ N17 100.0 20.0 0.0
+ N18 120.0 20.0 0.0
+ N19 140.0 20.0 0.0
+ N20 160.0 20.0 0.0
+ N21 180.0 20.0 0.0
+ N22 200.0 20.0 0.0
+ N23 0.0 40.0 0.0
+ N24 20.0 40.0 0.0
+ N25 40.0 40.0 0.0
+ N26 60.0 40.0 0.0
+ N27 80.0 40.0 0.0
+ N28 100.0 40.0 0.0
+ N29 120.0 40.0 0.0
+ N30 140.0 40.0 0.0
+ N31 160.0 40.0 0.0
+ N32 180.0 40.0 0.0
+ N33 200.0 40.0 0.0
+FINSF
+QUAD4
+ E1 N1 N2 N13 N12
+ E2 N2 N3 N14 N13
+ E3 N3 N4 N15 N14
+ E4 N4 N5 N16 N15
+ E5 N5 N6 N17 N16
+ E6 N6 N7 N18 N17
+ E7 N7 N8 N19 N18
+ E8 N8 N9 N20 N19
+ E9 N9 N10 N21 N20
+ E10 N10 N11 N22 N21
+ E11 N12 N13 N24 N23
+ E12 N13 N14 N25 N24
+ E13 N14 N15 N26 N25
+ E14 N15 N16 N27 N26
+ E15 N16 N17 N28 N27
+ E16 N17 N18 N29 N28
+ E17 N18 N19 N30 N29
+ E18 N19 N20 N31 N30
+ E19 N20 N21 N32 N31
+ E20 N21 N22 N33 N32
+FINSF
+GROUP_MA
+ P1 E1 E2 E3 E4 E5 E6 E7 E8 E9 E10 E11 E12 E13 E14 E15 E16 E17 E18 E19 E20
+FINSF
+GROUP_NO
+ C1 N1 N12 N23
+FINSF
+FIN
+=== warning: stresses, strains and element forces are not yet read from Code_Aster: only displacements and reactions
+=== warning: DKT shells neglect transverse shear: choose DST or Q4GG to keep it
+=== warning: Code_Aster has no eigenvalue method LANCZOS: SORENSEN is used
+=== warning: Nastran control lines of the imported deck are left out

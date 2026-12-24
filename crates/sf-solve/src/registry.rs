@@ -8,8 +8,8 @@ use sf_model::{
 };
 
 use crate::{
-    CalculiX, Converted, Elmer, Error, Issue, JobSettings, Mystran, Nastran95, OptionalSolver,
-    SolverConfig, OPTIONAL_SOLVERS,
+    CalculiX, CodeAster, Converted, Elmer, Error, Issue, JobSettings, Mystran, Nastran95,
+    OptionalSolver, SolverConfig, OPTIONAL_SOLVERS,
 };
 
 /// An [`AnalysisKind`] without its numbers.
@@ -318,7 +318,7 @@ pub struct Registry {
 }
 
 impl Registry {
-    /// MYSTRAN, CalculiX, NASA NASTRAN-95 and Elmer (optional).
+    /// MYSTRAN, CalculiX, NASA NASTRAN-95, Elmer and code_aster (both optional).
     pub fn builtin() -> Registry {
         Registry {
             solvers: vec![
@@ -326,6 +326,7 @@ impl Registry {
                 Arc::new(CalculiX),
                 Arc::new(Nastran95),
                 Arc::new(Elmer),
+                Arc::new(CodeAster),
             ],
         }
     }

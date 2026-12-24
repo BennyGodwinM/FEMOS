@@ -53,7 +53,7 @@ count is now 12.
 | 3. Geometry and auto-meshing with Gmsh | partial: 2D geometry, simple solids, Gmsh (default) and built-in meshing done; general solid modelling not built |
 | 4. CAD import (STEP/IGES) through Gmsh's OpenCASCADE kernel | done through Gmsh (STEP, IGES, BREP); a built-in STEP reader as well; limits in `docs/GEOMETRY.md` |
 | 5. More analyses: buckling, nonlinear static, heat transfer, frequency and transient response, per solver capability | done for what MYSTRAN, CalculiX and NASTRAN-95 can do (`docs/SOLVERS.md`, "Analysis types"); direct frequency response through NASTRAN-95 only; not available: response spectrum, complex modes, contact |
-| 6. More solvers: NASTRAN-95 (built from NASA source), then Code_Aster, OpenRadioss, Elmer | partial: NASTRAN-95 built from NASA source and run, statics to heat transfer, no longer marked experimental (docs/SOLVERS.md); Elmer written, never run, marked experimental; Code_Aster translator in work; OpenRadioss not started |
+| 6. More solvers: NASTRAN-95 (built from NASA source), then Code_Aster, OpenRadioss, Elmer | partial: NASTRAN-95 built from NASA source and run, statics to heat transfer, no longer marked experimental (docs/SOLVERS.md); Elmer written, never run, marked experimental; Code_Aster written from the version 14 manuals, never run, marked experimental; OpenRadioss not started |
 | 7. User guide with theory, installer, GitHub repo, first release | partial: repository, CI and guide published; installer and release workflow written (`docs/RELEASING.md`), no release made |
 
 ## Stage 1 packages
@@ -814,8 +814,14 @@ inference only". It opens a window, so it is not part of CI.
 
 `tools/docs-check/check-docs.ps1` now skips `.claude` (agent worktrees).
 
-In work when this was written: Code_Aster translator (`crates/sf-aster`,
-a worker in a git worktree; written from the documentation, never run).
+Code_Aster translator (`crates/sf-aster`, run by
+`crates/sf-solve/src/aster.rs`): linear statics, modes, buckling (solids)
+and steady heat (solids); displacements, reactions, frequencies, buckling
+factors and temperatures read back; no stresses. Written from the version
+14 manuals while the current Windows installer is 17.4, and never run, so
+it carries the experimental badge. `docs/SOLVERS.md` lists what is
+unverified (keyword renames since 14, midside node order, listing layout,
+the sign of the buckling factor, how success is recognised).
 Asked of the owner, not answered yet: leave to download OpenCourant
 (350 MB) and Elmer 26.1 (124 MB) into `solvers/` to prove the optional
 translators on real runs. The explicit-dynamics translator waits for it.

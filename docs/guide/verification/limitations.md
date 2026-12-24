@@ -67,8 +67,10 @@ nav_order: 2
   (shear locking: refine, or use 20-node bricks). It carried an "experimental"
   mark until 2026-12-23; the checks that lifted it are in
   [`docs/SOLVERS.md`](https://github.com/BennyGodwinM/FEMOS/blob/main/docs/SOLVERS.md#nastran-95-the-evidence-behind-the-build).
-* **Elmer is marked experimental**: its translator was written from Elmer's
-  documentation and has not been run against the program.
+* **Elmer and Code_Aster are marked experimental**: each translator was written
+  from the program's documentation and has not been run against it. For
+  Code_Aster the manuals read are those of version 14, three major versions
+  behind the current installer.
 * **NASA NASTRAN-95** must be built from NASA's source
   ([`docs/NASTRAN95-BUILD.md`](https://github.com/BennyGodwinM/FEMOS/blob/main/docs/NASTRAN95-BUILD.md)).
   It runs static, modes, buckling, frequency response, transient and heat

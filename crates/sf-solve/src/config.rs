@@ -122,6 +122,12 @@ fn parent_dirs() -> Vec<PathBuf> {
     out
 }
 
+/// `%VARIABLE%/rest` with the variable of the environment put in.
+fn expand(name: &str) -> Option<PathBuf> {
+    let (variable, rest) = name.strip_prefix('%')?.split_once("%/")?;
+    Some(PathBuf::from(std::env::var_os(variable)?).join(rest))
+}
+
 /// The executable to run, as an absolute path, or a message saying where it
 /// was looked for.
 pub fn find_executable(def: &SolverDef, config: &SolverConfig) -> Result<PathBuf, String> {
@@ -164,6 +170,13 @@ pub fn find_named(
             if let Some(found) = names.iter().map(|n| folder.join(n)).find(|p| p.is_file()) {
                 return Ok(absolute(&found));
             }
+        }
+    }
+    // A name that starts with %VARIABLE% is the default installation of a
+    // program the user installs.
+    if config.search_standard {
+        if let Some(found) = names.iter().filter_map(|n| expand(n)).find(|p| p.is_file()) {
+            return Ok(absolute(&found));
         }
     }
     if config.search_path {

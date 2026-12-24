@@ -7,9 +7,9 @@ use sf_solve::{Maturity, Registry};
 /// and says so; a solver whose results have been checked is not. NASTRAN-95
 /// carried the mark until 2026-12-23 (docs/SOLVERS.md has what lifted it).
 #[test]
-fn only_the_never_run_translator_is_marked_experimental_with_its_reason() {
+fn only_the_never_run_translators_are_marked_experimental_with_their_reason() {
     for def in Registry::builtin().iter() {
-        if def.key == "elmer" {
+        if ["elmer", "code_aster"].contains(&def.key) {
             assert_eq!(def.maturity.badge(), Some("experimental"));
             let reason = def.maturity.reason().unwrap_or_default();
             assert!(reason.contains("has not been run"), "{reason}");

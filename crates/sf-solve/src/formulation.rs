@@ -107,6 +107,11 @@ static TABLE: &[Formulation] = &[
     entry!("calculix", Tria6, &[("S6", "6-node shell")], "S6"),
     entry!("mystran", Hexa8, PSOLID_IN, "IN=2"),
     entry!("mystran", Quad4, STRESS_AT, "CENTER"),
+    entry!("code_aster", Hexa20, sf_aster::HEXA20_CHOICES, "3D"),
+    entry!("code_aster", Tria3, sf_aster::SHELL_CHOICES, "DKT"),
+    entry!("code_aster", Quad4, sf_aster::SHELL_CHOICES, "DKT"),
+    entry!("code_aster", Bar, sf_aster::BEAM_CHOICES, "POU_D_E"),
+    entry!("code_aster", Beam, sf_aster::BEAM_CHOICES, "POU_D_E"),
 ];
 
 /// Every entry of one solver.

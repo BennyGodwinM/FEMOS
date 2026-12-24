@@ -24,6 +24,7 @@
 //! Nothing here is global: a [`Job`] owns everything it needs and can be moved
 //! to a background thread.
 
+mod aster;
 mod calculix;
 mod catalog;
 mod config;
@@ -42,6 +43,7 @@ mod process;
 mod promote;
 mod registry;
 
+pub use aster::{CodeAster, ASTER_NOT_INSTALLED};
 pub use calculix::{CalculiX, ALLOW_SPOOLES_LABEL};
 pub use catalog::{
     end_time, progress, AnalysisType, Progress, StartValues, DEFAULT_ANALYSIS_STEPS,

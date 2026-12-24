@@ -730,6 +730,113 @@ The VTU reader takes ASCII, inline base64 and appended (raw or base64) arrays, e
 32 or 64 bit headers; all forms are tested on small hand-made files (`crates/sf-elmer/tests/vtu.rs`). Elmer's own
 writer was read to produce raw appended data.
 
+## Code_Aster (optional solver): written, not yet run
+
+FEMOS shows an "experimental" badge on Code_Aster wherever it is offered or named, with the reason that the
+translator was written from the version 14 manuals and has not been run against the program. The badge goes when a
+real run reproduces a closed-form value for each analysis it offers.
+
+The translator (`crates/sf-aster`, run by `crates/sf-solve/src/aster.rs`) was written from the documentation on
+2026-12-23. **No Code_Aster executable was available, so nothing here has been run.** Treat every row and every
+keyword as untested.
+
+**The command documents read are those of version 14** (the official French manuals, mirrored at
+https://ericca.uqtr.ca/fr14.4/man_u/ ), while the current Windows installer is 17.4. Every keyword is therefore
+**unverified on 17.x**. In particular, later versions are believed to have renamed `ORIE_PEAU_3D` of `MODI_MAILLAGE`,
+which solid models with a pressure, heat flux or film use (unverified).
+
+### Where it comes from
+
+Code_Aster is not bundled and not downloaded: the user installs it (see [OPTIONAL-SOLVERS.md](OPTIONAL-SOLVERS.md)).
+FEMOS looks for `run_aster.bat` in the solver folders and then in the installer's default,
+`%LOCALAPPDATA%\code_aster\bin\run_aster.bat`; another installation is pointed at by setting its `bin\run_aster.bat`
+in Preferences > Solvers. Code_Aster has no unit system: the model's numbers must be consistent.
+
+### Capability matrix
+
+| Analysis | Commands | State |
+|---|---|---|
+| Linear static: solids, shells, bars, beams, rods | `MECA_STATIQUE`, `CALC_CHAMP` | written, not yet run |
+| Normal modes: the same | `CALC_MATR_ELEM`, `NUME_DDL`, `ASSE_MATRICE`, `CALC_MODES` | written, not yet run |
+| Linear buckling, solid models only | `MECA_STATIQUE`, `CREA_CHAMP`, `RIGI_GEOM`, `CALC_MODES` | written, not yet run |
+| Steady heat conduction, solid models only | `THER_LINEAIRE` | written, not yet run |
+| Buckling or heat with shells or beams | refused | geometric stiffness not confirmed; thermal shells not translated |
+| Transient, nonlinear, dynamic response, prestressed modes | refused | not translated |
+| Tria6, Quad8 shells | refused | `COQUE_3D` needs elements with a centre node |
+| Shear panels, springs, bushes, point masses, rigid and interpolation elements | refused | not translated |
+| Laminates, anisotropic materials, shell offsets and tapers, beam offsets, pins and tapers | refused | not translated |
+| Constraint equations, thermal stress, rotational velocity, radiation, nodal heat sources, `PARAM,WTMASS` | refused | not translated |
+| More than one subcase | refused: one analysis per subcase | not translated |
+
+Read back: displacements and rotations, reactions (statics), frequencies and mode shapes, buckling factors and shapes,
+temperatures. **No stresses, strains or element forces are read**, and there is no grid point force balance.
+
+| Element | Mesh keyword | Modelling (the first is the default) | Data |
+|---|---|---|---|
+| Tetra4/10, Penta6/15, Hexa8 | `TETRA4`/`TETRA10`, `PENTA6`/`PENTA15`, `HEXA8` | `3D` | |
+| Hexa20 | `HEXA20` | `3D`, `3D_SI` | |
+| Tria3, Quad4 | `TRIA3`, `QUAD4` | `DKT`, `DST`, `Q4GG` | `COQUE`: `EPAIS` |
+| Bar, Beam | `SEG2` | `POU_D_E`, `POU_D_T` | `POUTRE`: `A`, `IY`, `IZ`, `JX`; `ORIENTATION`: `VECT_Y` |
+| Rod | `SEG2` | `BARRE` (no torsion) | `BARRE`: `A` |
+
+The node order of the solids is FEMOS's (Nastran) order, unchanged: the figures of U3.01.00 show the same numbering.
+The beam's local y is FEMOS's plane 1, so `IZ` = I1, `IY` = I2, and for `POU_D_T` `AY` = 1/K1, `AZ` = 1/K2 (U4.42.01
+defines `AY` as the area divided by the sheared area).
+
+Choices: element modellings (Analysis Manager, *Element formulation*); equation solver `MUMPS` (default), `MULT_FRONT`, `LDLT`,
+`GCPC`; eigenvalue method `SORENSEN` (default), `TRI_DIAG`, `JACOBI`, `QZ`; lumped mass; processors; and the solver
+settings `time_limit` (s), `memory_limit` (MB) and `coef_rigi_drz`. The number of modes and the frequency band are
+those of the analysis. Lines of the analysis's extra text go into the command file unchanged, before `FIN()`; lines
+marked as Nastran executive, case or model control are left out with a warning.
+
+### Commands and keywords written, and where each was read
+
+The numbers are Code_Aster user documents. The study is three files: `<job>.export` (the deck), `study.comm` and
+`study.mail`; a run adds `study.mess` and `study.resu`.
+
+| Written | Document |
+|---|---|
+| Mesh file: `TITRE`, `COOR_3D`, element blocks `SEG2` ... `HEXA20`, `GROUP_MA`, `GROUP_NO`, `FINSF`, `FIN`; 80 columns, names of at most 8 characters | U3.01.00 |
+| Element blocks `TRIA6`, `QUAD8` (faces of loaded quadratic solids): order of the middle nodes | U3.01.00 names the blocks; the order is **unverified** |
+| `DEBUT()` | U4.11.01 |
+| `FIN()` | U4.11.02 |
+| `LIRE_MAILLAGE(UNITE=, FORMAT='ASTER')` | U4.21.01 |
+| `MODI_MAILLAGE(reuse=, MAILLAGE=, ORIE_PEAU_3D=_F(GROUP_MA=))` | U4.23.04 |
+| `AFFE_MODELE(MAILLAGE=, AFFE=_F(GROUP_MA=, PHENOMENE='MECANIQUE'/'THERMIQUE', MODELISATION=))` | U4.41.01 |
+| `AFFE_CARA_ELEM(MODELE=, COQUE=_F(GROUP_MA=, EPAIS=, COEF_RIGI_DRZ=), POUTRE=_F(SECTION='GENERALE', CARA=, VALE=), BARRE=_F(...), ORIENTATION=_F(CARA='VECT_Y', VALE=))` | U4.42.01 |
+| `DEFI_MATERIAU(ELAS=_F(E=, NU=, RHO=))`, `DEFI_MATERIAU(THER=_F(LAMBDA=))` | U4.43.01 |
+| `AFFE_MATERIAU(MAILLAGE=, AFFE=_F(GROUP_MA=, MATER=))` | U4.43.03 |
+| `AFFE_CHAR_MECA(MODELE=, DDL_IMPO=_F(GROUP_NO=, DX=...DRZ=), FORCE_NODALE=_F(GROUP_NO=, FX=...MZ=), PESANTEUR=_F(GRAVITE=, DIRECTION=))` | U4.44.01 |
+| `PRES_REP=_F(GROUP_MA=, PRES=)`, positive against the outward normal; `FORCE_COQUE=_F(GROUP_MA=, PRES=)`, positive against the element normal, so written with the sign changed | U4.44.01 |
+| `AFFE_CHAR_THER(MODELE=, TEMP_IMPO=_F(GROUP_NO=, TEMP=), FLUX_REP=_F(GROUP_MA=, FLUN=), ECHANGE=_F(GROUP_MA=, COEF_H=, TEMP_EXT=), SOURCE=_F(GROUP_MA=, SOUR=))` | U4.44.02 |
+| `SOLVEUR=_F(METHODE=)` | U4.50.01 |
+| `MECA_STATIQUE(MODELE=, CHAM_MATER=, CARA_ELEM=, EXCIT=_F(CHARGE=), SOLVEUR=)` | U4.51.01 |
+| `CALC_MODES(TYPE_RESU=, MATR_RIGI=, MATR_MASS=/MATR_RIGI_GEOM=, OPTION='PLUS_PETITE'/'BANDE', CALC_FREQ=_F(NMAX_FREQ=, FREQ=), CALC_CHAR_CRIT=_F(NMAX_CHAR_CRIT=), SOLVEUR_MODAL=_F(METHODE=), SOLVEUR=)` | U4.52.02 |
+| `THER_LINEAIRE(MODELE=, CHAM_MATER=, EXCIT=, SOLVEUR=)`, steady because no increment is given | U4.54.01 |
+| `CALC_MATR_ELEM(OPTION='RIGI_MECA'/'MASS_MECA'/'MASS_MECA_DIAG'/'RIGI_GEOM', ..., SIEF_ELGA=)` | U4.61.01 |
+| `NUME_DDL(MATR_RIGI=)` | U4.61.11 |
+| `ASSE_MATRICE(MATR_ELEM=, NUME_DDL=)` | U4.61.22 |
+| `CREA_CHAMP(TYPE_CHAM='ELGA_SIEF_R', OPERATION='EXTR', RESULTAT=, NOM_CHAM='SIEF_ELGA', INST=0.0)` | U4.72.04; the instant of a static result is **unverified** |
+| `CALC_CHAMP(reuse=, RESULTAT=, FORCE='REAC_NODA')` | U4.81.04 |
+| `IMPR_RESU(FORMAT='RESULTAT', UNITE=8, MODELE=, RESU=_F(RESULTAT=, NOM_CHAM=, GROUP_NO=, TOUT_ORDRE='OUI'))` | U4.91.01 |
+| `.export`: `F comm`/`mail` `... D 1`/`D 20`, `F mess`/`resu` `... R 6`/`R 8`, `P time_limit`, `P memory_limit`, `P ncpus`; `run_aster <job>.export` | U1.04.00 and the `run_aster` page of the developer guide |
+
+### Reading results
+
+| Item | Source |
+|---|---|
+| Heading `CHAMP AUX NOEUDS DE NOM SYMBOLIQUE <field>`, `NUMERO D'ORDRE`, column line `NOEUD ...`, one row per node | U1.05.00 section 4, U4.91.01 |
+| `NUME_MODE`, `FREQ` on the heading lines of a mode | U4.91.01 |
+| Rows and column lines that wrap; `CHAR_CRIT` on the heading of a buckling mode | **unverified** |
+| Buckling factor = minus `CHAR_CRIT` | **unverified** |
+| Messages `<A>` (alarm), `<S>` (exception), `<F>` (fatal) | U1.04.00, U4.11.01; their layout is **unverified** |
+| Success: exit code 0 and no `<S>` or `<F>` | **unverified** |
+| Version from the header line `Version x.y.z du <date>` | U1.05.00 |
+| `run_aster --version` for the version check of Preferences | **unverified** |
+
+The listing tests (`crates/sf-aster/tests/listing.rs`) use listings made by hand from that layout: Code_Aster wrote
+none of them. U4.91.01 says the layout of this format is not fixed.
+
 ## Grid point force balance (freebody)
 
 * **MYSTRAN 19.0.0**: `GPFORCE = ALL` is written when *Grid point forces* is ticked. The table

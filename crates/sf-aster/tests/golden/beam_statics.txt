@@ -1,0 +1,123 @@
+=== export
+F comm study.comm D 1
+F mail study.mail D 20
+F mess study.mess R 6
+F resu study.resu R 8
+=== study.comm
+# Written by FEMOS from the Code_Aster documentation; never run by the authors.
+# BEAM CANTILEVER static
+DEBUT()
+
+MA = LIRE_MAILLAGE(UNITE=20, FORMAT='ASTER')
+
+MO = AFFE_MODELE(
+    MAILLAGE=MA,
+    AFFE=(
+        _F(GROUP_MA=('P1',), PHENOMENE='MECANIQUE', MODELISATION='POU_D_E'),
+    ),
+)
+
+CE = AFFE_CARA_ELEM(
+    MODELE=MO,
+    POUTRE=(
+        _F(GROUP_MA='P1', SECTION='GENERALE', CARA=('A', 'IY', 'IZ', 'JX'), VALE=(800.0, 26666.67, 106666.7, 73241.6)),
+    ),
+    ORIENTATION=(
+        _F(GROUP_MA='B1', CARA='VECT_Y', VALE=(0.0, 0.0, 1.0)),
+    ),
+)
+
+MAT1 = DEFI_MATERIAU(ELAS=_F(E=210000.0, NU=0.3, RHO=7.85e-9))
+CM = AFFE_MATERIAU(
+    MAILLAGE=MA,
+    AFFE=(
+        _F(GROUP_MA=('P1',), MATER=MAT1),
+    ),
+)
+
+BC = AFFE_CHAR_MECA(
+    MODELE=MO,
+    DDL_IMPO=(
+        _F(GROUP_NO='C1', DX=0.0, DY=0.0, DZ=0.0, DRX=0.0, DRY=0.0, DRZ=0.0),
+    ),
+)
+
+LD = AFFE_CHAR_MECA(
+    MODELE=MO,
+    FORCE_NODALE=(
+        _F(GROUP_NO='F1', FZ=-100.0),
+    ),
+)
+
+RES = MECA_STATIQUE(
+    MODELE=MO,
+    CHAM_MATER=CM,
+    CARA_ELEM=CE,
+    EXCIT=(
+        _F(CHARGE=BC),
+        _F(CHARGE=LD),
+    ),
+    SOLVEUR=_F(METHODE='MUMPS'),
+)
+
+RES = CALC_CHAMP(reuse=RES, RESULTAT=RES, FORCE='REAC_NODA')
+
+IMPR_RESU(
+    FORMAT='RESULTAT',
+    UNITE=8,
+    MODELE=MO,
+    RESU=(
+        _F(RESULTAT=RES, NOM_CHAM='DEPL'),
+        _F(RESULTAT=RES, NOM_CHAM='REAC_NODA', GROUP_NO='SPC'),
+    ),
+)
+
+FIN()
+=== study.mail
+TITRE
+ FEMOS model
+FINSF
+COOR_3D
+ N1 0.0 0.0 0.0
+ N2 100.0 0.0 0.0
+ N3 200.0 0.0 0.0
+ N4 300.0 0.0 0.0
+ N5 400.0 0.0 0.0
+ N6 500.0 0.0 0.0
+ N7 600.0 0.0 0.0
+ N8 700.0 0.0 0.0
+ N9 800.0 0.0 0.0
+ N10 900.0 0.0 0.0
+ N11 1000.0 0.0 0.0
+FINSF
+SEG2
+ E1 N1 N2
+ E2 N2 N3
+ E3 N3 N4
+ E4 N4 N5
+ E5 N5 N6
+ E6 N6 N7
+ E7 N7 N8
+ E8 N8 N9
+ E9 N9 N10
+ E10 N10 N11
+FINSF
+GROUP_MA
+ P1 E1 E2 E3 E4 E5 E6 E7 E8 E9 E10
+FINSF
+GROUP_MA
+ B1 E1 E2 E3 E4 E5 E6 E7 E8 E9 E10
+FINSF
+GROUP_NO
+ C1 N1
+FINSF
+GROUP_NO
+ SPC N1
+FINSF
+GROUP_NO
+ F1 N11
+FINSF
+FIN
+=== warning: Code_Aster results are read without a grid point force balance: freebody displays are not available
+=== warning: stresses, strains and element forces are not yet read from Code_Aster: only displacements and reactions
+=== warning: Nastran control lines of the imported deck are left out

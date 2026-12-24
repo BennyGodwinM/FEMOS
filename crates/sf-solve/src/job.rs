@@ -183,14 +183,18 @@ pub fn options_text(analysis: &Analysis, solution: &SolutionOptions) -> String {
 
 /// The version in a line of a solver's banner.
 pub fn version_in(line: &str) -> Option<String> {
-    let rest = [
+    let tagged = [
         "MYSTRAN Version ",
         "CalculiX Version ",
         "This is Version ",
         "MAIN: Version: ",
     ]
     .iter()
-    .find_map(|tag| line.split_once(tag).map(|(_, rest)| rest))?;
+    .find_map(|tag| line.split_once(tag).map(|(_, rest)| rest));
+    let Some(rest) = tagged else {
+        // code_aster heads its files with "Version x.y.z du <date>".
+        return sf_aster::version(line);
+    };
     let word = rest.split_whitespace().next()?.trim_end_matches([',', '.']);
     (!word.is_empty() && word.starts_with(|c: char| c.is_ascii_digit())).then(|| word.to_string())
 }

@@ -2613,6 +2613,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sf-aster"
+version = "0.1.0"
+dependencies = [
+ "sf-model",
+ "sf-nastran",
+]
+
+[[package]]
 name = "sf-automesh"
 version = "0.1.0"
 dependencies = [
@@ -2784,6 +2792,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "sf-aster",
  "sf-calculix",
  "sf-elmer",
  "sf-f06",

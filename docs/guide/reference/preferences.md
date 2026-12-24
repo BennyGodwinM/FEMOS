@@ -125,12 +125,14 @@ installed*, *found at* a path, or a *version*.
 |---|---|
 | Executable | empty (not installed) |
 | Version arguments | Elmer `--version`, Code_Aster `--version`, OpenRadioss `-version` |
-| Extra arguments (Elmer) | empty |
+| Extra arguments (Elmer, Code_Aster) | empty |
 
 *Check version* asks before it runs the program, then records that it may run,
-the version it printed and the SHA-256 of the file. Code_Aster and OpenRadioss
-have no translator yet: they can be located, but analyses cannot be run on them.
-The Code_Aster and OpenRadioss arguments have not been tried against an installed
+the version it printed and the SHA-256 of the file. The Code_Aster translator has been written from the documentation and never run
+(see "Code_Aster" in the solver notes). Code_Aster's default installation,
+`%LOCALAPPDATA%\code_aster`, is found without setting a path. OpenRadioss has no
+translator yet: it can be located, but analyses cannot be run on it. The Code_Aster
+and OpenRadioss arguments have not been tried against an installed
 copy.
 
 | Setting (Gmsh) | Default |
