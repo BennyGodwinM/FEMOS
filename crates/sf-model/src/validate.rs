@@ -565,7 +565,13 @@ impl Check<'_> {
                     Load::DefaultTemperature { .. } => {}
                     Load::HeatSource { node, .. } => self.node_ref(L, id, node, "heat source"),
                     Load::HeatFlux { element, face, .. }
+                    | Load::Radiation { element, face, .. }
                     | Load::Convection { element, face, .. } => self.pressure(id, element, face),
+                    Load::HeatGeneration { element, .. } => {
+                        if !self.model.elements.contains_key(&element) {
+                            self.error(L, id, format!("heat generation refers to element {element}, which does not exist"));
+                        }
+                    }
                     Load::EnforcedDisplacement { node, .. } => {
                         self.node_ref(L, id, node, "enforced displacement")
                     }

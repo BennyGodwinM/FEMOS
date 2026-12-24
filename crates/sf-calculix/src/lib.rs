@@ -33,7 +33,27 @@ use std::fmt;
 
 pub use include::{IncludePolicy, ReadOptions};
 pub use reader::{read_inp, read_inp_file, read_inp_file_with, read_inp_with};
-pub use writer::{write_inp, write_inp_solver, DEFAULT_RETAINED_MODES};
+pub use writer::{
+    modal_damping_block, write_inp, write_inp_solver, DAMPING_MARK, DEFAULT_RETAINED_MODES,
+};
+
+/// The corner nodes of the face a load acts on: the named face of a solid, or
+/// every node of a shell.
+pub fn face_nodes(
+    element: &sf_model::Element,
+    face: Option<(sf_model::Id, sf_model::Id)>,
+) -> Option<Vec<sf_model::Id>> {
+    use sf_model::ElementKind::*;
+    if matches!(element.kind, Tria3 | Quad4 | Tria6 | Quad8) {
+        return Some(element.nodes.clone());
+    }
+    let at = order::face_from_pair(element.kind, &element.nodes, face?)?;
+    order::solid_faces(element.kind)
+        .get(at)?
+        .iter()
+        .map(|&i| element.nodes.get(i).copied())
+        .collect()
+}
 
 /// A model read from a deck, with everything the user should be told about.
 #[derive(Clone, Debug, Default)]
@@ -163,6 +183,10 @@ pub struct Options {
     pub write_groups: bool,
     /// Also request `*NODE PRINT` / `*EL PRINT` so a DAT file is produced.
     pub print_dat: bool,
+    /// Natural frequencies of the retained modes in cycles per time unit, in
+    /// mode order, for damping tabulated against frequency. Empty: the deck
+    /// gets the line [`DAMPING_MARK`] where the ratios belong.
+    pub mode_frequencies: Vec<f64>,
 }
 
 impl Default for Options {
@@ -178,6 +202,7 @@ impl Default for Options {
             precision: None,
             write_groups: true,
             print_dat: false,
+            mode_frequencies: Vec::new(),
         }
     }
 }

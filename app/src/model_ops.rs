@@ -491,12 +491,27 @@ pub fn dangling(m: &Model) -> Vec<String> {
                 Load::HeatSource { node, .. } => {
                     need(m.nodes.contains_key(node), from(), "node", *node)
                 }
-                Load::HeatFlux { element, .. } | Load::Convection { element, .. } => need(
+                Load::HeatFlux { element, .. }
+                | Load::Radiation { element, .. }
+                | Load::HeatGeneration { element, .. } => need(
                     m.elements.contains_key(element),
                     from(),
                     "element",
                     *element,
                 ),
+                Load::Convection {
+                    element, function, ..
+                } => {
+                    need(
+                        m.elements.contains_key(element),
+                        from(),
+                        "element",
+                        *element,
+                    );
+                    if let Some(f) = function {
+                        need(m.functions.contains_key(f), from(), "function", *f);
+                    }
+                }
                 Load::DefaultTemperature { .. } => {}
             }
         }

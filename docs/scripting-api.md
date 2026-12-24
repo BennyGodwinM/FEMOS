@@ -198,6 +198,48 @@ An empty load set.
 
     let loads = model.add_load_set("Tip load");
 
+### `model.add_function(title, domain, points) -> id`
+
+A table of [x, factor] pairs against "time", "frequency" or "temperature".
+
+    model.add_function("Ramp", "time", [[0.0, 0.0], [1.0, 1.0]]);
+
+### `model.add_heat_source(set, node, power) -> index`
+
+Heat put into a node.
+
+    model.add_heat_source(1, 3, 20.0);
+
+### `model.add_heat_generation(set, element, power) -> index`
+
+Heat generated in an element, per unit volume.
+
+    model.add_heat_generation(1, 4, 0.2);
+
+### `model.add_heat_flux(set, element, face, flux) -> index`
+
+Heat flux into a face. face: [node, node] of a solid; "top" or "bottom" of a shell.
+
+    model.add_heat_flux(1, 4, "top", 10.0);
+
+### `model.add_convection(set, element, face, coefficient, ambient) -> index`
+
+Convection from a face to an ambient temperature. face as in add_heat_flux.
+
+    model.add_convection(1, 4, "bottom", 0.05, 20.0);
+
+### `model.add_convection_table(set, element, face, function, ambient) -> index`
+
+Convection whose film coefficient is a function of the surface temperature.
+
+    model.add_convection_table(1, 4, "top", 2, 20.0);
+
+### `model.add_radiation(set, element, face, emissivity, ambient) -> index`
+
+Radiation from a face to an ambient temperature. face as in add_heat_flux.
+
+    model.add_radiation(1, 4, "top", 0.8, 20.0);
+
 ### `model.add_constraint_set(title) -> id`
 
 An empty constraint set.

@@ -6,7 +6,7 @@ use crate::entities::{self, Kind};
 use rhai::{ImmutableString, Map};
 use serde_json::json;
 use sf_model::validate::Severity;
-use sf_model::{edit, Model, Passthrough};
+use sf_model::{edit, Function, FunctionDomain, Load, Model, Passthrough};
 
 fn kind(name: &str) -> Fallible<Kind> {
     Kind::from_name(name).map_err(fail)
@@ -172,6 +172,36 @@ fn push_load(m: &mut Model, set: u32, load: Value) -> Result<i64, String> {
     let n = list.len();
     entities::put(m, Kind::LoadSet, &data)?;
     Ok(n as i64 - 1)
+}
+
+/// The face of a heat load: two nodes of a solid, or a surface of a shell.
+fn heat_face(face: &Dynamic) -> Fallible<(Option<(u32, u32)>, bool)> {
+    let value = json(face)?;
+    match value.as_str() {
+        Some("top") => return Ok((None, false)),
+        Some("bottom") => return Ok((None, true)),
+        _ => {}
+    }
+    let pair: (u32, u32) = serde_json::from_value(value)
+        .map_err(|_| fail("a face is [node, node], \"top\" or \"bottom\""))?;
+    Ok((Some(pair), false))
+}
+
+fn push_heat(m: &mut Model, set: u32, load: Load) -> Result<i64, String> {
+    let element = match &load {
+        Load::HeatFlux { element, .. }
+        | Load::Convection { element, .. }
+        | Load::Radiation { element, .. } => Some(*element),
+        _ => None,
+    };
+    if let Some(e) = element.filter(|e| !m.elements.contains_key(e)) {
+        return Err(format!("there is no element {e}"));
+    }
+    push_load(
+        m,
+        set,
+        serde_json::to_value(load).map_err(|e| e.to_string())?,
+    )
 }
 
 pub(crate) fn register<H: Host>(r: &mut Reg, ctx: &Ctx<H>) {
@@ -476,6 +506,182 @@ pub(crate) fn register<H: Host>(r: &mut Reg, ctx: &Ctx<H>) {
                     m,
                     Kind::LoadSet,
                     json!({"title": title.as_str(), "loads": []}),
+                )
+            })
+        }
+    );
+    f!(
+        "add_function(title, domain, points) -> id",
+        "A table of [x, factor] pairs against \"time\", \"frequency\" or \"temperature\".",
+        "model.add_function(\"Ramp\", \"time\", [[0.0, 0.0], [1.0, 1.0]]);",
+        |c, title: S, domain: S, points: Array| -> i64 {
+            let domain = match domain.as_str() {
+                "time" => FunctionDomain::Time,
+                "frequency" => FunctionDomain::Frequency,
+                "temperature" => FunctionDomain::Temperature,
+                other => {
+                    return Err(fail(format!(
+                        "\"{other}\" is not time, frequency or temperature"
+                    )))
+                }
+            };
+            let points: Vec<[f64; 2]> =
+                serde_json::from_value(json(&Dynamic::from_array(points))?).map_err(fail)?;
+            if points.is_empty() || points.windows(2).any(|w| w[1][0] < w[0][0]) {
+                return Err(fail("the first column must rise"));
+            }
+            change(&c, |m| {
+                let id = m
+                    .functions
+                    .keys()
+                    .next_back()
+                    .map_or(1, |i| i.saturating_add(1));
+                m.functions.insert(
+                    id,
+                    Function {
+                        id,
+                        title: title.to_string(),
+                        domain,
+                        points,
+                        ..Function::default()
+                    },
+                );
+                Ok(i64::from(id))
+            })
+        }
+    );
+    f!(
+        "add_heat_source(set, node, power) -> index",
+        "Heat put into a node.",
+        "model.add_heat_source(1, 3, 20.0);",
+        |c, set: i64, node: i64, p: Dynamic| -> i64 {
+            let (set, node, power) = (id(set)?, id(node)?, number(&p, "power")?);
+            change(&c, |m| {
+                if !m.nodes.contains_key(&node) {
+                    return Err(format!("there is no node {node}"));
+                }
+                push_load(
+                    m,
+                    set,
+                    json!({"HeatSource": {"node": node, "power": power}}),
+                )
+            })
+        }
+    );
+    f!(
+        "add_heat_generation(set, element, power) -> index",
+        "Heat generated in an element, per unit volume.",
+        "model.add_heat_generation(1, 4, 0.2);",
+        |c, set: i64, element: i64, p: Dynamic| -> i64 {
+            let (set, element, power) = (id(set)?, id(element)?, number(&p, "power")?);
+            change(&c, |m| {
+                if !m.elements.contains_key(&element) {
+                    return Err(format!("there is no element {element}"));
+                }
+                push_load(
+                    m,
+                    set,
+                    json!({"HeatGeneration": {"element": element, "power": power}}),
+                )
+            })
+        }
+    );
+    f!(
+        "add_heat_flux(set, element, face, flux) -> index",
+        "Heat flux into a face. face: [node, node] of a solid; \"top\" or \"bottom\" of a shell.",
+        "model.add_heat_flux(1, 4, \"top\", 10.0);",
+        |c, set: i64, element: i64, face: Dynamic, flux: Dynamic| -> i64 {
+            let (set, element, flux) = (id(set)?, id(element)?, number(&flux, "flux")?);
+            let (pair, bottom) = heat_face(&face)?;
+            change(&c, |m| {
+                push_heat(
+                    m,
+                    set,
+                    Load::HeatFlux {
+                        element,
+                        face: pair,
+                        flux,
+                        bottom,
+                    },
+                )
+            })
+        }
+    );
+    f!(
+        "add_convection(set, element, face, coefficient, ambient) -> index",
+        "Convection from a face to an ambient temperature. face as in add_heat_flux.",
+        "model.add_convection(1, 4, \"bottom\", 0.05, 20.0);",
+        |c, set: i64, element: i64, face: Dynamic, h: Dynamic, t: Dynamic| -> i64 {
+            let (set, element) = (id(set)?, id(element)?);
+            let (coefficient, ambient) = (number(&h, "coefficient")?, number(&t, "ambient")?);
+            let (pair, bottom) = heat_face(&face)?;
+            change(&c, |m| {
+                push_heat(
+                    m,
+                    set,
+                    Load::Convection {
+                        element,
+                        face: pair,
+                        coefficient,
+                        ambient,
+                        bottom,
+                        function: None,
+                    },
+                )
+            })
+        }
+    );
+    f!(
+        "add_convection_table(set, element, face, function, ambient) -> index",
+        "Convection whose film coefficient is a function of the surface temperature.",
+        "model.add_convection_table(1, 4, \"top\", 2, 20.0);",
+        |c, set: i64, element: i64, face: Dynamic, function: i64, t: Dynamic| -> i64 {
+            let (set, element, function) = (id(set)?, id(element)?, id(function)?);
+            let ambient = number(&t, "ambient")?;
+            let (pair, bottom) = heat_face(&face)?;
+            change(&c, |m| {
+                let Some(f) = m
+                    .functions
+                    .get(&function)
+                    .filter(|f| f.domain == FunctionDomain::Temperature)
+                else {
+                    return Err(format!("function {function} is not one of temperature"));
+                };
+                let coefficient = f.value(ambient).ok_or("the function has no points")?;
+                push_heat(
+                    m,
+                    set,
+                    Load::Convection {
+                        element,
+                        face: pair,
+                        coefficient,
+                        ambient,
+                        bottom,
+                        function: Some(function),
+                    },
+                )
+            })
+        }
+    );
+    f!(
+        "add_radiation(set, element, face, emissivity, ambient) -> index",
+        "Radiation from a face to an ambient temperature. face as in add_heat_flux.",
+        "model.add_radiation(1, 4, \"top\", 0.8, 20.0);",
+        |c, set: i64, element: i64, face: Dynamic, e: Dynamic, t: Dynamic| -> i64 {
+            let (set, element) = (id(set)?, id(element)?);
+            let (emissivity, ambient) = (number(&e, "emissivity")?, number(&t, "ambient")?);
+            let (pair, bottom) = heat_face(&face)?;
+            change(&c, |m| {
+                push_heat(
+                    m,
+                    set,
+                    Load::Radiation {
+                        element,
+                        face: pair,
+                        emissivity,
+                        ambient,
+                        bottom,
+                    },
                 )
             })
         }

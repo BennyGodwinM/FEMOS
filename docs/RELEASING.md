@@ -50,11 +50,22 @@ any `\Users\<name>\` path, as ASCII and UTF-16. `portable.ps1` and the workflow
 stop when it finds one. A file published by its maker and checked against its
 recorded hash (MYSTRAN) may hold the maker's own paths; it is listed, not failed.
 
-## The workflow has no NASTRAN-95
+## NASTRAN-95 in the workflow
 
-The runner does not build NASTRAN-95, so a package made by the workflow leaves it
-out (the run warns). A package made on a PC with `solvers\nastran95` built
-includes it with NASA's agreement, the modified source, patches and change log.
+Left out unless *build_nastran95* is ticked. The step then fetches NASA's
+source archive, checks it against the manifest and runs
+`tools\build-nastran95.ps1`, which installs nothing: **the runner must have an
+x86_64 MinGW-w64 gfortran, version 10 or later, on its PATH**. Whether
+`windows-latest` has one has not been tried. If it was asked for and cannot be
+built, the run fails. The draft's notes say whether NASTRAN-95 is included. A
+package made on a PC with `solvers\nastran95` built includes it with NASA's
+agreement, the modified source, patches and change log.
+
+## Release notes
+
+The notes of the draft are a template in the workflow. Keep its two statements:
+whether NASTRAN-95 is included, and that MYSTRAN's published executable is
+shipped unmodified and contains its publisher's own build paths.
 
 ## Moving the Rust toolchain
 

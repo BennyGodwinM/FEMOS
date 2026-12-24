@@ -228,11 +228,14 @@ fn need_face(m: &Model, element: Id, face: Option<(Id, Id)>, out: &mut Vec<Strin
         need(false, "element", element, out);
         return;
     };
-    if e.kind.shape() != topology::Shape::Solid {
-        out.push(format!(
-            "element {element}: surface heat loads are written for solid faces only"
-        ));
-        return;
+    match e.kind.shape() {
+        topology::Shape::Solid => {}
+        // The top or bottom surface of a shell needs no nodes.
+        topology::Shape::Surface => return,
+        _ => {
+            out.push(format!("element {element} has no surface for a heat load"));
+            return;
+        }
     }
     match face {
         None => out.push(format!(
@@ -307,6 +310,7 @@ pub fn load_problems(m: &Model, l: &Load) -> Vec<String> {
             element,
             face,
             flux,
+            ..
         } => {
             finite(&[*flux], "the flux", &mut out);
             need_face(m, *element, *face, &mut out);
@@ -316,9 +320,36 @@ pub fn load_problems(m: &Model, l: &Load) -> Vec<String> {
             face,
             coefficient,
             ambient,
+            function,
+            ..
         } => {
             finite(&[*coefficient, *ambient], "a convection value", &mut out);
             need_face(m, *element, *face, &mut out);
+            if let Some(f) = function {
+                need(m.functions.contains_key(f), "function", *f, &mut out);
+            }
+        }
+        Load::Radiation {
+            element,
+            face,
+            emissivity,
+            ambient,
+            ..
+        } => {
+            finite(&[*emissivity, *ambient], "a radiation value", &mut out);
+            if !(0.0..=1.0).contains(emissivity) {
+                out.push("an emissivity is between 0 and 1".into());
+            }
+            need_face(m, *element, *face, &mut out);
+        }
+        Load::HeatGeneration { element, power } => {
+            need(
+                m.elements.contains_key(element),
+                "element",
+                *element,
+                &mut out,
+            );
+            finite(&[*power], "the power per volume", &mut out);
         }
         Load::Gravity { cs, accel } => {
             need_cs(m, *cs, &mut out);

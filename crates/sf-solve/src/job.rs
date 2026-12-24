@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use sf_model::{Analysis, JobStatus, Model, Provenance, Results};
 
+use crate::passes;
 use crate::process::{self, Ended, Stream};
 use crate::{
     find_executable, has_errors, preflight_with, CheckRules, Converted, DeckText, Error, Issue,
@@ -390,17 +391,148 @@ impl Job {
         let Some(prepared) = self.prepared.clone() else {
             return outcome;
         };
-        outcome.deck_warnings = prepared.warnings;
-        outcome.deck_path = prepared.deck;
-        let files = prepared.files;
+        outcome.deck_warnings = prepared.warnings.clone();
+        outcome.deck_path = prepared.deck.clone();
+        let files = prepared.files.clone();
         let converted = prepared.converted.as_deref();
-        if let Err(message) = self.execute(&files, converted, &mut outcome, on_event, cancel) {
+        let ran = self
+            .fill_damping(&prepared, &mut outcome, on_event, cancel)
+            .and_then(|()| self.execute(&files, converted, &mut outcome, on_event, cancel))
+            .and_then(|()| self.film_passes(&prepared, &mut outcome, on_event, cancel));
+        if let Err(message) = ran {
             outcome.status.ok = false;
             outcome.status.errors.push(message);
         }
         outcome.files = list(&files.folder);
         outcome.duration = started.elapsed();
         outcome
+    }
+
+    /// Solves the modes and writes the modal damping of a table against
+    /// frequency into the deck, in place of its marker line. Other edits of the
+    /// deck are kept.
+    fn fill_damping(
+        &self,
+        prepared: &Prepared,
+        outcome: &mut JobOutcome,
+        on_event: &mut dyn FnMut(JobEvent),
+        cancel: &AtomicBool,
+    ) -> Result<(), String> {
+        if !passes::needs_frequencies(&self.analysis) {
+            return Ok(());
+        }
+        let deck = &prepared.deck;
+        let text = std::fs::read_to_string(deck).map_err(|e| format!("{}: {e}", deck.display()))?;
+        if !text.contains(sf_calculix::DAMPING_MARK) {
+            return Ok(());
+        }
+        let settings = JobSettings {
+            folder: prepared.files.folder.clone(),
+            name: Some("modes".into()),
+            overwrite: true,
+            ..self.settings.clone()
+        };
+        let mut job = Job {
+            solver: self.solver.clone(),
+            model: self.model.clone(),
+            analysis: passes::modes_of(&self.analysis),
+            config: self.config.clone(),
+            settings,
+            prepared: None,
+        };
+        let modes = job.run(on_event, cancel);
+        if !modes.status.ok {
+            outcome.end = modes.end;
+            return Err(format!(
+                "the modes the damping table is read at were not solved: {}",
+                modes.status.errors.join("; ")
+            ));
+        }
+        let frequencies = passes::frequencies(&modes.results);
+        let block = sf_calculix::modal_damping_block(
+            &self.model,
+            &self.analysis,
+            &frequencies,
+            self.settings.calculix.precision,
+        )
+        .ok_or("the damping table could not be read at the natural frequencies")?;
+        outcome
+            .deck_warnings
+            .retain(|w| !w.contains("NO modal damping"));
+        outcome.deck_warnings.push(format!(
+            "modal damping read from function {} at the frequencies {} Hz",
+            self.analysis
+                .settings
+                .frequency_damping
+                .map_or(0, |d| d.function),
+            frequencies
+                .iter()
+                .map(|f| format!("{f:.6}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+        std::fs::write(deck, text.replace(sf_calculix::DAMPING_MARK, &block))
+            .map_err(|e| format!("{}: {e}", deck.display()))
+    }
+
+    /// Solves again with the film coefficient at the surface temperature until
+    /// the two agree.
+    fn film_passes(
+        &self,
+        prepared: &Prepared,
+        outcome: &mut JobOutcome,
+        on_event: &mut dyn FnMut(JobEvent),
+        cancel: &AtomicBool,
+    ) -> Result<(), String> {
+        let mut films = passes::films(&self.model, &self.analysis);
+        if films.is_empty() || !outcome.status.ok {
+            return Ok(());
+        }
+        let settings = &self.analysis.settings;
+        let most = settings.film_passes.unwrap_or(crate::DEFAULT_FILM_PASSES);
+        let tolerance = settings
+            .film_tolerance
+            .unwrap_or(crate::DEFAULT_FILM_TOLERANCE);
+        let (mut relax, mut before) = (1.0, f64::INFINITY);
+        let mut pass = 1;
+        loop {
+            let change = passes::update(&self.model, &mut films, &outcome.results, relax)?;
+            if change <= tolerance {
+                outcome
+                    .deck_warnings
+                    .retain(|w| !w.contains("film coefficient is written at"));
+                outcome.deck_warnings.push(format!(
+                    "the film coefficient agrees with the surface temperature after {pass} solution(s), to {change:.1e}"
+                ));
+                return Ok(());
+            }
+            if pass >= most {
+                return Err(format!(
+                    "the film coefficient still changes by {change:.1e} after {pass} solutions (tolerance {tolerance:.1e}): allow more, or check the function"
+                ));
+            }
+            if change > before {
+                relax *= 0.5;
+            }
+            before = change;
+            pass += 1;
+            let model = passes::frozen(&self.model, &films);
+            let (deck, converted) =
+                deck_for(self.solver.as_ref(), &model, &self.analysis, &self.settings)
+                    .map_err(|e| e.to_string())?;
+            std::fs::write(&prepared.deck, &deck.text)
+                .map_err(|e| format!("{}: {e}", prepared.deck.display()))?;
+            self.execute(
+                &prepared.files,
+                converted.as_ref(),
+                outcome,
+                on_event,
+                cancel,
+            )?;
+            if !outcome.status.ok {
+                return Ok(());
+            }
+        }
     }
 
     fn execute(

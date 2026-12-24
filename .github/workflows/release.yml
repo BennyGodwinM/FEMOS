@@ -20,6 +20,11 @@ on:
         required: true
         type: boolean
         default: false
+      build_nastran95:
+        description: Build NASTRAN-95 from NASA's source and include it (the runner needs gfortran)
+        required: true
+        type: boolean
+        default: false
 
 # Read-only, except for the one job that creates the draft.
 permissions:
@@ -35,12 +40,15 @@ env:
   INPUT_VERSION: ${{ inputs.version }}
   INPUT_DRAFT: ${{ inputs.draft }}
   INPUT_CREATE: ${{ inputs.create_draft_release }}
+  INPUT_NASTRAN95: ${{ inputs.build_nastran95 }}
 
 jobs:
   build:
     name: Test and package
     runs-on: windows-latest
     timeout-minutes: 120
+    outputs:
+      nastran95: ${{ steps.package.outputs.nastran95 }}
     defaults:
       run:
         shell: powershell
@@ -89,6 +97,22 @@ jobs:
       - name: Fetch the bundled solvers (size and SHA-256 checked before unpacking)
         run: .\tools\package\fetch.ps1
 
+      # Optional. The build script installs and downloads nothing: gfortran 10
+      # or later for x86_64 MinGW-w64 must be on the runner's PATH, and NASA's
+      # source archive is fetched here and checked against the manifest.
+      - name: Build NASTRAN-95
+        if: ${{ inputs.build_nastran95 }}
+        run: |
+          . .\tools\package\common.ps1
+          $program = @((Get-Manifest).program | Where-Object { $_.id -eq 'nastran95' })[0]
+          $source = @($program.source)[0]
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          $zip = Join-Path $env:RUNNER_TEMP $source.file
+          (New-Object System.Net.WebClient).DownloadFile($source.url, $zip)
+          Assert-File $zip $source.sha256 $source.size 'NASTRAN-95 source'
+          .\tools\build-nastran95.ps1 -SourceZip $zip -BuildDir (Join-Path $env:RUNNER_TEMP 'n95-build')
+          if ($LASTEXITCODE -ne 0) { throw 'NASTRAN-95 was asked for and was not built' }
+
       - name: Test
         run: cargo test --workspace --locked --no-fail-fast
 
@@ -100,7 +124,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'clippy' }
 
       - name: Portable package
-        run: .\tools\package\portable.ps1 -RequireToolchain
+        id: package
+        run: |
+          .\tools\package\portable.ps1 -RequireToolchain
+          $built = Test-Path "dist\package\FEMOS-$($env:INPUT_VERSION)-win64\solvers\nastran95\nastran95.exe"
+          if ($env:INPUT_NASTRAN95 -eq 'true' -and -not $built) { throw 'NASTRAN-95 was asked for and is not in the package' }
+          $word = if ($built) { 'included' } else { 'not included' }
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "nastran95=$word" -Encoding ascii
 
       # portable.ps1 runs the same check; this step shows it on its own and fails
       # the run should the script ever stop doing so.
@@ -250,6 +280,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          NASTRAN95: ${{ needs.build.outputs.nastran95 }}
         run: |
           $ErrorActionPreference = 'Stop'
           foreach ($line in Get-Content release\SHA256SUMS.txt) {
@@ -262,7 +293,14 @@ jobs:
           $existing = gh release list --limit 200 --json tagName --jq '.[].tagName'
           if ($LASTEXITCODE -ne 0) { throw 'cannot list releases' }
           if ($existing -ccontains $tag) { throw "a release or draft $tag already exists" }
-          $notes = "Draft. Check docs/RELEASING.md before publishing. Built from $($env:GITHUB_SHA)."
+          # The release notes template; the person publishing adds what changed.
+          $notes = @(
+            "Draft. Check docs/RELEASING.md before publishing. Built from $($env:GITHUB_SHA).",
+            "",
+            "NASA NASTRAN-95: $($env:NASTRAN95.ToUpperInvariant()) in this package.",
+            "",
+            "MYSTRAN's executable is its publisher's own, shipped unmodified. It contains the publisher's build paths."
+          ) -join "`n"
           $files = (Get-ChildItem release -File).FullName
           gh release create $tag @files --draft --prerelease --target $env:GITHUB_SHA --title "FEMOS $($env:INPUT_VERSION)" --notes $notes
           if ($LASTEXITCODE -ne 0) { throw 'the draft was not created' }

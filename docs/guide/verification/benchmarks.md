@@ -58,6 +58,11 @@ was not read from a document: see the [audit list](../theory/audit.md).
 | Ramp load, half way, modal<!-- bench: Ramp over --> | 0.005025 | 0.005 | +0.51 |
 | Pinned beam frequency, Hz (recalled)<!-- bench: Pinned beam 1000 --> | 23.4775 | 23.4533 | +0.10 |
 | Same under axial tension, Hz (recalled)<!-- bench: axial tension P --> | 33.1847 | 33.1680 | +0.05 |
+| Radiating shell plate, equilibrium temperature<!-- bench: Radiating shell plate -->| 417.8410 | 417.7295 | +0.027 |
+| Shell fin with convection, mid span<!-- bench: Shell fin with convection -->| 35.6315 | 35.6292 | +0.006 |
+| Shell strip with uniform flux, free end<!-- bench: Shell strip, uniform flux -->| 47.7788 | 47.7778 | +0.002 |
+| Film coefficient against temperature, surface rise<!-- bench: Film coefficient rising -->| 39.2561 | 39.2572 | -0.003 |
+| Damping table, second resonance peak<!-- bench: second resonance peak -->| 0.062500 | 0.062500 | 0.000 |
 
 ## Stress concentration
 

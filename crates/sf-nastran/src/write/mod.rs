@@ -1,6 +1,7 @@
 //! Neutral model to deck text.
 
 mod card;
+mod dynamic;
 mod entities;
 mod flavor;
 mod foreign;
@@ -21,6 +22,8 @@ struct Writer<'a> {
     layout: Layout,
     out: String,
     warnings: Warnings,
+    /// The cards of a dynamic or heat analysis.
+    plan: Option<dynamic::Plan>,
 }
 
 /// Single-line form of free text.
@@ -60,6 +63,7 @@ pub(crate) fn write_solution(
         layout,
         out: String::new(),
         warnings: Warnings::default(),
+        plan: None,
     };
     notes.into_iter().for_each(|n| w.warnings.add(n));
     w.deck(analysis)?;
@@ -98,6 +102,9 @@ impl Writer<'_> {
         if !model.units.is_empty() {
             self.comment(&format!("FEMOS Units : {}", model.units));
         }
+        if let Some(a) = analysis {
+            self.plan = self.plan(a, method)?;
+        }
         match analysis {
             Some(a) => {
                 if a.title != model.title {
@@ -117,6 +124,11 @@ impl Writer<'_> {
             self.solution_data(a, method)?;
         }
         self.entities()?;
+        if let Some(cards) = self.plan.as_mut().map(|p| std::mem::take(&mut p.cards)) {
+            for e in &cards {
+                self.emit(e)?;
+            }
+        }
         let mut left_out = foreign::LeftOut::default();
         for p in &model.passthrough {
             if p.dialect == Dialect::Nastran {
@@ -179,11 +191,13 @@ impl Writer<'_> {
             AnalysisKind::Modes { .. } => (103, 3),
             AnalysisKind::Buckling { .. } => (105, 5),
             _ if has("SOL") => (0, 0),
-            _ => {
-                return Err(Error::Write(
-                    "only static, modes and buckling analyses can be written (or give an EXEC:SOL line)".into(),
-                ))
-            }
+            _ => match dynamic::solution(a).filter(|_| self.opts.flavor == crate::Flavor::Msc) {
+                Some(sol) => (sol, 0),
+                None => return Err(Error::Write(
+                    "this analysis cannot be written for this solver (or give an EXEC:SOL line)"
+                        .into(),
+                )),
+            },
         };
         let n95 = self.traits.rigid_formats;
         if n95 && !has("ID") {
@@ -242,6 +256,23 @@ impl Writer<'_> {
         }
         if o.grid_point_forces {
             self.line("GPFORCE = ALL");
+        }
+
+        if let Some(plan) = &self.plan {
+            let global = plan.global.clone();
+            let cases = plan.cases.clone();
+            global.iter().for_each(|l| self.line(l));
+            for s in &a.subcases {
+                self.line(&format!("SUBCASE {}", s.id));
+                if !s.title.is_empty() {
+                    let title = one_line(&s.title);
+                    self.line(&format!("  SUBTITLE = {title}"));
+                }
+                for l in cases.get(&s.id).into_iter().flatten() {
+                    self.line(&format!("  {l}"));
+                }
+            }
+            return Ok(());
         }
 
         let modes = matches!(a.kind, AnalysisKind::Modes { .. });

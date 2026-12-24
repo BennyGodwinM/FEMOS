@@ -557,18 +557,43 @@ pub enum Load {
         node: Id,
         power: f64,
     },
-    /// Heat into a solid face per unit area and time; `face` as for Pressure.
+    /// Heat into a solid face or a shell surface per unit area and time;
+    /// `face` as for Pressure. `bottom` picks the surface of a shell (against
+    /// its normal) and means nothing for a solid.
     HeatFlux {
         element: Id,
         face: Option<(Id, Id)>,
         flux: f64,
+        #[serde(default)]
+        bottom: bool,
     },
-    /// Film condition on a solid face: q = coefficient (ambient - T).
+    /// Film condition on a solid face or a shell surface:
+    /// q = coefficient (ambient - T). With a `function` of temperature the
+    /// coefficient is multiplied by its value at the surface temperature.
     Convection {
         element: Id,
         face: Option<(Id, Id)>,
         coefficient: f64,
         ambient: f64,
+        #[serde(default)]
+        bottom: bool,
+        #[serde(default)]
+        function: Option<Id>,
+    },
+    /// Radiation from a solid face or a shell surface to surroundings at
+    /// `ambient`: q = emissivity sigma ((ambient - zero)^4 - (T - zero)^4).
+    Radiation {
+        element: Id,
+        face: Option<(Id, Id)>,
+        emissivity: f64,
+        ambient: f64,
+        #[serde(default)]
+        bottom: bool,
+    },
+    /// Heat generated inside an element per unit volume and time.
+    HeatGeneration {
+        element: Id,
+        power: f64,
     },
 }
 
@@ -784,6 +809,8 @@ pub enum FunctionDomain {
     Time,
     /// Frequency in cycles per time unit.
     Frequency,
+    /// Temperature, for a film coefficient that depends on it.
+    Temperature,
 }
 
 /// A factor against time or frequency, joined point to point by straight lines
@@ -879,6 +906,40 @@ pub struct ModalDamping {
     pub ratio: f64,
 }
 
+/// What the values of a damping table against frequency are (TABDMP1 TYPE).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum DampingForm {
+    /// Fraction of critical damping (CRIT).
+    #[default]
+    Critical,
+    /// Quality factor Q; the critical ratio is 1 / (2 Q).
+    Q,
+    /// Structural damping G; the critical ratio is G / 2.
+    Structural,
+}
+
+impl DampingForm {
+    /// The fraction of critical damping a table value stands for.
+    pub fn critical_ratio(self, value: f64) -> f64 {
+        match self {
+            DampingForm::Critical => value,
+            DampingForm::Q if value > 0.0 => 0.5 / value,
+            DampingForm::Q => 0.0,
+            DampingForm::Structural => 0.5 * value,
+        }
+    }
+}
+
+/// Modal damping tabulated against frequency: each retained mode takes the
+/// value of the function at its own natural frequency.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FrequencyDamping {
+    /// A [`Function`] of frequency.
+    pub function: Id,
+    pub form: DampingForm,
+}
+
 /// Everything about an analysis beyond its [`AnalysisKind`]. `None` / empty
 /// means the solver's own default.
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
@@ -919,6 +980,20 @@ pub struct AnalysisSettings {
     pub initial_temperature: Option<f64>,
     /// Initial velocity of every node, basic system (direct transient).
     pub initial_velocity: Option<V3>,
+    /// Modal damping against frequency; takes the place of the ratios by mode
+    /// range and of the uniform ratio.
+    pub frequency_damping: Option<FrequencyDamping>,
+    /// Stefan-Boltzmann constant in the model's units, for radiation.
+    pub stefan_boltzmann: Option<f64>,
+    /// Absolute zero on the model's temperature scale, for radiation.
+    pub absolute_zero: Option<f64>,
+    /// Response frequencies listed one by one (Nastran FREQ, FREQ1, FREQ2),
+    /// rising. The range of the analysis kind spans them.
+    pub frequencies: Vec<f64>,
+    /// Most solver passes of a temperature-dependent film coefficient.
+    pub film_passes: Option<u32>,
+    /// Relative change of the film coefficient at which the passes stop.
+    pub film_tolerance: Option<f64>,
 }
 
 impl Load {
@@ -927,6 +1002,7 @@ impl Load {
         match *self {
             Load::Pressure { element, face, .. }
             | Load::HeatFlux { element, face, .. }
+            | Load::Radiation { element, face, .. }
             | Load::Convection { element, face, .. } => Some((element, face)),
             _ => None,
         }
@@ -937,6 +1013,7 @@ impl Load {
         match self {
             Load::Pressure { element, face, .. }
             | Load::HeatFlux { element, face, .. }
+            | Load::Radiation { element, face, .. }
             | Load::Convection { element, face, .. } => Some((element, face)),
             _ => None,
         }

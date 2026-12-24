@@ -15,6 +15,39 @@ const LOG_PIECES: u32 = 32;
 /// Modes retained by a modal solution when the analysis does not say.
 pub const DEFAULT_RETAINED_MODES: u32 = 20;
 
+/// Stands in the deck for the modal damping of a table against frequency until
+/// the natural frequencies are known.
+pub const DAMPING_MARK: &str = "** FEMOS: modal damping from a table against frequency";
+
+/// The `*MODAL DAMPING` card of an analysis whose damping is tabulated against
+/// frequency, one line for each mode: the table is read at the mode's own
+/// frequency. `None` when the analysis has no such table, or the function it
+/// names cannot be read.
+pub fn modal_damping_block(
+    model: &Model,
+    analysis: &Analysis,
+    frequencies: &[f64],
+    precision: Option<usize>,
+) -> Option<String> {
+    let s = &analysis.settings;
+    let table = s.frequency_damping?;
+    let function = model
+        .functions
+        .get(&table.function)
+        .filter(|f| f.domain == FunctionDomain::Frequency)?;
+    let extra = s.structural_damping.unwrap_or(0.0) / 2.0;
+    let mut out = String::from("*MODAL DAMPING");
+    for (i, &f) in frequencies.iter().enumerate() {
+        let ratio = table.form.critical_ratio(function.value(f)?) + extra;
+        let mode = i + 1;
+        out.push_str(&format!(
+            "\n{mode}, {mode}, {}",
+            super::real(ratio, precision)
+        ));
+    }
+    (!frequencies.is_empty()).then_some(out)
+}
+
 /// (node, dof) -> value
 type Values = BTreeMap<(Id, u8), f64>;
 
@@ -36,6 +69,10 @@ struct Loads {
     dflux: Faces<f64>,
     /// (coefficient, ambient temperature)
     film: Faces<(f64, f64)>,
+    /// (emissivity, ambient temperature)
+    radiate: Faces<(f64, f64)>,
+    /// Heat generated per unit volume.
+    body: BTreeMap<Id, f64>,
 }
 
 impl Loads {
@@ -49,7 +86,11 @@ impl Loads {
             || !self.spins.is_empty()
     }
     fn has_heat(&self) -> bool {
-        !self.cflux.is_empty() || !self.dflux.is_empty() || !self.film.is_empty()
+        !self.cflux.is_empty()
+            || !self.dflux.is_empty()
+            || !self.film.is_empty()
+            || !self.radiate.is_empty()
+            || !self.body.is_empty()
     }
 }
 
@@ -76,9 +117,10 @@ struct Written {
     cflux: bool,
     dflux: bool,
     film: bool,
+    radiate: bool,
 }
 
-fn is_heat(kind: &AnalysisKind) -> bool {
+pub(super) fn is_heat(kind: &AnalysisKind) -> bool {
     matches!(
         kind,
         AnalysisKind::SteadyHeat | AnalysisKind::TransientHeat { .. }
@@ -369,6 +411,21 @@ impl<'a> Writer<'a> {
             })
     }
 
+    /// The face of a heat load: a shell's surfaces are faces 1 (against the
+    /// normal) and 2.
+    fn heat_face(
+        &self,
+        plan: &Plan,
+        element: Id,
+        face: Option<(Id, Id)>,
+        bottom: bool,
+    ) -> Option<u8> {
+        match self.face_of(plan, element, face)? {
+            0 => Some(if bottom { 1 } else { 2 }),
+            f => Some(f),
+        }
+    }
+
     fn accumulate(&mut self, plan: &Plan, list: Vec<(f64, &'a Load)>) -> Loads {
         let mut out = Loads::default();
         let mut gravity: Option<V3> = None;
@@ -421,24 +478,64 @@ impl<'a> Writer<'a> {
                     element,
                     face,
                     flux,
-                } => match self.face_of(plan, *element, *face) {
-                    Some(f) if f > 0 => {
-                        *out.dflux.entry((*element, f)).or_default() += factor * flux
+                    bottom,
+                } => match self.heat_face(plan, *element, *face, *bottom) {
+                    Some(f) => *out.dflux.entry((*element, f)).or_default() += factor * flux,
+                    None => {
+                        self.count("heat fluxes without a matching element face are not written")
                     }
-                    _ => self.count("heat fluxes are written for solid element faces only"),
                 },
                 Load::Convection {
                     element,
                     face,
                     coefficient,
                     ambient,
-                } => match self.face_of(plan, *element, *face) {
-                    Some(f) if f > 0 => {
-                        out.film
-                            .insert((*element, f), (factor * coefficient, *ambient));
+                    bottom,
+                    function,
+                } => match self.heat_face(plan, *element, *face, *bottom) {
+                    Some(f) => {
+                        let mut h = factor * coefficient;
+                        if let Some(id) = function {
+                            let scale = self
+                                .model
+                                .functions
+                                .get(id)
+                                .filter(|g| g.domain == FunctionDomain::Temperature)
+                                .and_then(|g| g.value(*ambient));
+                            match scale {
+                                Some(v) => {
+                                    h *= v;
+                                    self.warn(format!("function {id}: the film coefficient is written at the ambient temperature; FEMOS repeats the solution with it at the surface temperature when it runs"));
+                                }
+                                None => self.warn(format!(
+                                    "function {id} is not a function of temperature; the film coefficient is written without it"
+                                )),
+                            }
+                        }
+                        out.film.insert((*element, f), (h, *ambient));
                     }
-                    _ => self.count("convection is written for solid element faces only"),
+                    None => self.count("convection without a matching element face is not written"),
                 },
+                Load::Radiation {
+                    element,
+                    face,
+                    emissivity,
+                    ambient,
+                    bottom,
+                } => match self.heat_face(plan, *element, *face, *bottom) {
+                    Some(f) => {
+                        out.radiate
+                            .insert((*element, f), (factor * emissivity, *ambient));
+                    }
+                    None => self.count("radiation without a matching element face is not written"),
+                },
+                Load::HeatGeneration { element, power } => {
+                    if plan.emitted.contains(element) {
+                        *out.body.entry(*element).or_default() += factor * power;
+                    } else {
+                        self.count("heat generation in missing elements is not written");
+                    }
+                }
                 Load::Gravity { cs, accel } => {
                     let at = [0.0; 3];
                     let basic = if *cs == 0 {
@@ -633,6 +730,18 @@ impl<'a> Writer<'a> {
             }
         };
         self.equations(plan, &equation_sets);
+        if loads
+            .iter()
+            .flat_map(StepLoads::all)
+            .any(|l| !l.radiate.is_empty())
+        {
+            if let (Some(zero), Some(sigma)) = (settings.absolute_zero, settings.stefan_boltzmann) {
+                let (zero, sigma) = (self.real(zero), self.real(sigma));
+                self.line(format!(
+                    "*PHYSICAL CONSTANTS, ABSOLUTE ZERO={zero}, STEFAN BOLTZMANN={sigma}"
+                ));
+            }
+        }
 
         if let (true, Some(values)) = (shared, boundaries.first()) {
             if !values.is_empty() {
@@ -854,11 +963,39 @@ impl<'a> Writer<'a> {
 
     fn modal_damping(&mut self, a: &Analysis, ratio: f64, modes: u32) {
         let s = &a.settings;
+        if let (Some(table), None) = (s.frequency_damping, s.rayleigh) {
+            let extra = s.structural_damping.unwrap_or(0.0);
+            if extra != 0.0 {
+                self.warn("structural damping G is solved as the viscous ratio G/2 of every mode: exact at each resonance, not away from it");
+            }
+            let block = modal_damping_block(
+                self.model,
+                a,
+                &self.opts.mode_frequencies,
+                self.opts.precision,
+            );
+            match block {
+                Some(b) => self.line(b),
+                None if self.opts.mode_frequencies.is_empty() => {
+                    self.line(DAMPING_MARK);
+                    self.warn("the damping table against frequency needs the natural frequencies: this deck holds NO modal damping; FEMOS solves the modes first and fills it in when it runs the analysis");
+                }
+                None => self.warn(format!(
+                    "function {} is not a function of frequency with points: no modal damping is written",
+                    table.function
+                )),
+            }
+            return;
+        }
         if let Some([alpha, beta]) = s.rayleigh {
             self.line("*MODAL DAMPING, RAYLEIGH");
             let line = self.reals(&[alpha, beta]);
             self.line(format!(",, {line}"));
-            if ratio != 0.0 || !s.damping_table.is_empty() || s.structural_damping.is_some() {
+            if ratio != 0.0
+                || !s.damping_table.is_empty()
+                || s.structural_damping.is_some()
+                || s.frequency_damping.is_some()
+            {
                 self.warn(
                     "Rayleigh damping is given, so the damping ratios and structural damping are not written".to_string(),
                 );
@@ -1144,11 +1281,15 @@ impl<'a> Writer<'a> {
                 }
             }
         }
-        if written.dflux || parts.iter().any(|p| !p.1.dflux.is_empty()) {
+        if written.dflux
+            || parts
+                .iter()
+                .any(|p| !p.1.dflux.is_empty() || !p.1.body.is_empty())
+        {
             let mut op = if written.dflux { ", OP=NEW" } else { "" };
             written.dflux = true;
             for &(function, l) in &parts {
-                if l.dflux.is_empty() && op.is_empty() {
+                if l.dflux.is_empty() && l.body.is_empty() && op.is_empty() {
                     continue;
                 }
                 self.line(format!("*DFLUX{op}{}", tail(function)));
@@ -1156,6 +1297,25 @@ impl<'a> Writer<'a> {
                 for (&(element, face), &q) in &l.dflux {
                     let q = self.real(q);
                     self.line(format!("{element}, S{face}, {q}"));
+                }
+                for (&element, &q) in &l.body {
+                    let q = self.real(q);
+                    self.line(format!("{element}, BF, {q}"));
+                }
+            }
+        }
+        if written.radiate || parts.iter().any(|p| !p.1.radiate.is_empty()) {
+            let mut op = if written.radiate { ", OP=NEW" } else { "" };
+            written.radiate = true;
+            for &(function, l) in &parts {
+                if l.radiate.is_empty() && op.is_empty() {
+                    continue;
+                }
+                self.line(format!("*RADIATE{op}{}", tail(function)));
+                op = "";
+                for (&(element, face), &(emissivity, ambient)) in &l.radiate {
+                    let line = self.reals(&[ambient, emissivity]);
+                    self.line(format!("{element}, R{face}, {line}"));
                 }
             }
         }

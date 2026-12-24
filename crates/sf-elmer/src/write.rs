@@ -455,7 +455,11 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
         );
         let thermal = matches!(
             load,
-            Load::HeatSource { .. } | Load::HeatFlux { .. } | Load::Convection { .. }
+            Load::HeatSource { .. }
+                | Load::HeatFlux { .. }
+                | Load::Convection { .. }
+                | Load::Radiation { .. }
+                | Load::HeatGeneration { .. }
         );
         if (heat && structural) || (!heat && thermal) {
             plan.warn("loads of the other physics are left out");
@@ -554,6 +558,7 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
                 element,
                 face,
                 flux,
+                ..
             } => {
                 if let Some(key) = on_face(&mut plan, element, face) {
                     faces.entry(key).or_default().flux += factor * flux;
@@ -564,7 +569,15 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
                 face,
                 coefficient,
                 ambient,
+                function,
+                ..
             } => {
+                if function.is_some() {
+                    plan.refuse(
+                        "a film coefficient that depends on temperature is not translated for Elmer",
+                        Some((EntityKind::Element, element)),
+                    );
+                }
                 if let Some(key) = on_face(&mut plan, element, face) {
                     let f = faces.entry(key).or_default();
                     f.coefficient += factor * coefficient;
@@ -591,6 +604,14 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
             Load::RotationalVelocity { .. } => {
                 plan.refuse("rotational velocity is not translated for Elmer", None);
             }
+            Load::Radiation { element, .. } => plan.refuse(
+                "radiation is not translated for Elmer",
+                Some((EntityKind::Element, element)),
+            ),
+            Load::HeatGeneration { element, .. } => plan.refuse(
+                "heat generation is not translated for Elmer",
+                Some((EntityKind::Element, element)),
+            ),
         }
     }
     nodal.retain(|_, v| *v != 0.0);

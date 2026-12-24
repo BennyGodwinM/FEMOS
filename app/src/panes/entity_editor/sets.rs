@@ -108,7 +108,7 @@ fn title(ui: &mut egui::Ui, value: &str) -> Option<String> {
     (t != value).then_some(t)
 }
 
-const LOAD_TYPES: [&str; 11] = [
+const LOAD_TYPES: [&str; 13] = [
     "Force",
     "Moment",
     "Pressure",
@@ -120,6 +120,8 @@ const LOAD_TYPES: [&str; 11] = [
     "Heat source",
     "Heat flux",
     "Convection",
+    "Radiation to ambient",
+    "Heat generation",
 ];
 
 fn type_index(l: &Load) -> usize {
@@ -135,6 +137,8 @@ fn type_index(l: &Load) -> usize {
         Load::HeatSource { .. } => 8,
         Load::HeatFlux { .. } => 9,
         Load::Convection { .. } => 10,
+        Load::Radiation { .. } => 11,
+        Load::HeatGeneration { .. } => 12,
     }
 }
 
@@ -176,12 +180,26 @@ pub fn of_type(index: usize, node: Id, element: Id) -> Load {
             element,
             face: None,
             flux: 0.0,
+            bottom: false,
         },
         10 => Load::Convection {
             element,
             face: None,
             coefficient: 0.0,
             ambient: 0.0,
+            bottom: false,
+            function: None,
+        },
+        11 => Load::Radiation {
+            element,
+            face: None,
+            emissivity: 1.0,
+            ambient: 0.0,
+            bottom: false,
+        },
+        12 => Load::HeatGeneration {
+            element,
+            power: 0.0,
         },
         _ => Load::RotationalVelocity {
             node,
@@ -203,7 +221,9 @@ fn place(m: &Model, l: &Load) -> (Id, Id) {
         | Load::HeatSource { node: n, .. } => node = Some(*n),
         Load::Pressure { element: e, .. }
         | Load::HeatFlux { element: e, .. }
-        | Load::Convection { element: e, .. } => element = Some(*e),
+        | Load::Convection { element: e, .. }
+        | Load::Radiation { element: e, .. }
+        | Load::HeatGeneration { element: e, .. } => element = Some(*e),
         Load::Gravity { .. } | Load::DefaultTemperature { .. } => {}
     }
     let shell = || {
@@ -224,6 +244,30 @@ pub fn first_face(m: &Model, element: Id) -> Option<(Id, Id)> {
     let face = e.kind.faces().first()?;
     let at = |i: usize| face.get(i).and_then(|&k| e.nodes.get(k)).copied();
     Some((at(0)?, at(face.len().saturating_sub(2).max(1))?))
+}
+
+/// Where on its element a heat load acts: the face of a solid, or one of the
+/// two surfaces of a shell.
+fn heat_face_rows(
+    ui: &mut egui::Ui,
+    m: &Model,
+    element: Id,
+    face: &mut Option<(Id, Id)>,
+    bottom: &mut bool,
+) {
+    let shell = m
+        .elements
+        .get(&element)
+        .is_some_and(|e| e.kind.shape() == topology::Shape::Surface);
+    if shell {
+        *face = None;
+        row(ui, "Surface", |ui| {
+            crate::theme::checkbox(ui, bottom, "bottom (against the normal)");
+        });
+    } else {
+        *bottom = false;
+        face_rows(ui, m, element, face);
+    }
 }
 
 /// The two nodes that pick the face of a solid.
@@ -326,25 +370,59 @@ pub fn load_fields(ui: &mut egui::Ui, l: &mut Load, ids: &Ids, m: &Model, target
                 element,
                 face,
                 flux,
+                bottom,
             } => {
                 if targets {
                     row(ui, "Element", |ui| id_field(ui, element));
                 }
                 number(ui, "Flux into the face", flux);
-                face_rows(ui, m, *element, face);
+                heat_face_rows(ui, m, *element, face, bottom);
             }
             Load::Convection {
                 element,
                 face,
                 coefficient,
                 ambient,
+                bottom,
+                function,
             } => {
                 if targets {
                     row(ui, "Element", |ui| id_field(ui, element));
                 }
                 number(ui, "Film coefficient", coefficient);
                 number(ui, "Ambient temperature", ambient);
-                face_rows(ui, m, *element, face);
+                let against: Vec<(u32, String)> = m
+                    .functions
+                    .values()
+                    .filter(|f| f.domain == FunctionDomain::Temperature)
+                    .map(|f| (f.id, f.title.clone()))
+                    .collect();
+                row(ui, "Against surface temperature", |ui| {
+                    let mut chosen = function.unwrap_or(0);
+                    id_picker(ui, "film-function", &mut chosen, &against, "0..Constant");
+                    *function = Some(chosen).filter(|&f| f != 0);
+                });
+                heat_face_rows(ui, m, *element, face, bottom);
+            }
+            Load::Radiation {
+                element,
+                face,
+                emissivity,
+                ambient,
+                bottom,
+            } => {
+                if targets {
+                    row(ui, "Element", |ui| id_field(ui, element));
+                }
+                number(ui, "Emissivity", emissivity);
+                number(ui, "Ambient temperature", ambient);
+                heat_face_rows(ui, m, *element, face, bottom);
+            }
+            Load::HeatGeneration { element, power } => {
+                if targets {
+                    row(ui, "Element", |ui| id_field(ui, element));
+                }
+                number(ui, "Power per volume", power);
             }
             Load::EnforcedDisplacement {
                 node,

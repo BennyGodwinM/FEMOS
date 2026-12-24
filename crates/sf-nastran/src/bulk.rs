@@ -1,5 +1,7 @@
 //! Bulk data cards to the neutral model.
 
+pub(crate) mod dynamic;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use sf_model::*;
@@ -272,7 +274,7 @@ pub(crate) fn import(lines: Vec<Line>, opts: &ReadOptions) -> Result<Imported, E
     };
 
     let head: &[Line] = begin.map_or(&[], |i| &lines[..i]);
-    let control = if head
+    let mut control = if head
         .iter()
         .any(|l| !l.code().trim().is_empty() && deck::include_rest(l.text).is_none())
     {
@@ -402,9 +404,19 @@ pub(crate) fn import(lines: Vec<Line>, opts: &ReadOptions) -> Result<Imported, E
 
     im.conrods(&conrods, &used_pids, &cards, &mut scratch)?;
 
+    // A MAT4 that only gives a film coefficient belongs to PCONV.
+    let mut film_materials = BTreeMap::new();
     for k in thermal {
         let v = view(&cards, k, &mut scratch);
         let mid = v.id(0)?;
+        let film = !im.model.materials.contains_key(&mid)
+            && v.blank(1..4)
+            && !v.text(4).is_empty()
+            && v.blank(5..v.len().max(5));
+        if film {
+            film_materials.insert(mid, (v.real(4)?, k));
+            continue;
+        }
         match im.model.materials.get_mut(&mid) {
             Some(m) if m.thermal.is_none() && v.blank(3..v.len().max(3)) => {
                 m.thermal = Some(Thermal {
@@ -423,8 +435,10 @@ pub(crate) fn import(lines: Vec<Line>, opts: &ReadOptions) -> Result<Imported, E
     let mut eigs: BTreeMap<Id, (Eig, usize)> = BTreeMap::new();
     let mut params: BTreeMap<String, String> = BTreeMap::new();
     let mut adds = Vec::new();
+    let mut later = Vec::new();
     for k in 0..cards.len() {
         match cards.name(k) {
+            name if dynamic::is_card(name) => later.push(k),
             "FORCE" | "MOMENT" | "PLOAD2" | "PLOAD4" | "GRAV" | "TEMP" | "TEMPD" | "SPCD"
             | "RFORCE" => im.load(view(&cards, k, &mut scratch))?,
             "LOAD" => im.combination(view(&cards, k, &mut scratch))?,
@@ -466,7 +480,23 @@ pub(crate) fn import(lines: Vec<Line>, opts: &ReadOptions) -> Result<Imported, E
         im.add_sets(view(&cards, k, &mut scratch))?;
     }
 
-    let analysis = control.map(|c| im.analysis(c, &mut eigs, params, &comments));
+    if let Some(c) = &mut control {
+        params.extend(std::mem::take(&mut c.params));
+    }
+    let (taken, used) = im.dynamic(
+        &cards,
+        &later,
+        &film_materials,
+        control.as_ref().map(|c| (c.solution, &c.cases[..])),
+        &mut eigs,
+        &mut params,
+    )?;
+    for &(_, k) in film_materials.values() {
+        if !used.contains(&k) {
+            im.unsupported(k, "MAT4: kept unchanged (film coefficient not used)");
+        }
+    }
+    let analysis = control.map(|c| im.analysis(c, &mut eigs, params, &comments, taken));
     for (_, (_, k)) in eigs {
         let name = cards.name(k);
         im.unsupported(
@@ -1896,6 +1926,7 @@ impl Import {
         eigs: &mut BTreeMap<Id, (Eig, usize)>,
         mut params: BTreeMap<String, String>,
         comments: &Comments,
+        taken: Option<dynamic::Taken>,
     ) -> (Analysis, String) {
         let title = c
             .title
@@ -1903,44 +1934,57 @@ impl Import {
             .or_else(|| comments.title.clone())
             .unwrap_or_default();
         let mut cases = c.cases;
-        let kind = match c.solution {
-            Solution::Static => {
-                if cases.iter().any(|e| e.method.is_some()) {
-                    self.warnings.add("METHOD ignored in a static analysis");
-                }
-                AnalysisKind::Static
-            }
-            solution => {
-                let methods: BTreeSet<Id> = cases.iter().filter_map(|e| e.method).collect();
-                if methods.len() > 1 {
-                    self.warnings.add("more than one METHOD: the first is used");
-                }
-                let sid = cases
-                    .iter()
-                    .find_map(|e| e.method)
-                    .or_else(|| eigs.keys().next().copied().filter(|_| eigs.len() == 1));
-                let eig = sid.and_then(|s| eigs.remove(&s)).map(|e| e.0);
-                if eig.is_none() {
-                    self.warnings
-                        .add("no eigenvalue extraction card found for the analysis");
-                }
-                let eig = eig.unwrap_or(Eig {
-                    count: 0,
-                    f_min: None,
-                    f_max: None,
-                    method: String::new(),
-                });
-                if solution == Solution::Modes {
-                    AnalysisKind::Modes {
-                        count: eig.count,
-                        f_min: eig.f_min,
-                        f_max: eig.f_max,
-                        method: eig.method,
+        let mut settings = AnalysisSettings::default();
+        let mut extra_lines = c.extra;
+        let mut subcases = None;
+        let mut solver = "mystran";
+        let kind = if let Some(taken) = taken {
+            settings = taken.settings;
+            extra_lines.extend(taken.extra);
+            subcases = Some(taken.subcases);
+            // MYSTRAN runs none of these.
+            solver = "calculix";
+            taken.kind
+        } else {
+            match c.solution {
+                Solution::Static => {
+                    if cases.iter().any(|e| e.method.is_some()) {
+                        self.warnings.add("METHOD ignored in a static analysis");
                     }
-                } else {
-                    // The extraction subcase carries no load of its own.
-                    cases.retain(|e| e.method.is_none() || e.subcase.load_set.is_some());
-                    AnalysisKind::Buckling { count: eig.count }
+                    AnalysisKind::Static
+                }
+                solution => {
+                    let methods: BTreeSet<Id> = cases.iter().filter_map(|e| e.method).collect();
+                    if methods.len() > 1 {
+                        self.warnings.add("more than one METHOD: the first is used");
+                    }
+                    let sid = cases
+                        .iter()
+                        .find_map(|e| e.method)
+                        .or_else(|| eigs.keys().next().copied().filter(|_| eigs.len() == 1));
+                    let eig = sid.and_then(|s| eigs.remove(&s)).map(|e| e.0);
+                    if eig.is_none() {
+                        self.warnings
+                            .add("no eigenvalue extraction card found for the analysis");
+                    }
+                    let eig = eig.unwrap_or(Eig {
+                        count: 0,
+                        f_min: None,
+                        f_max: None,
+                        method: String::new(),
+                    });
+                    if solution == Solution::Modes {
+                        AnalysisKind::Modes {
+                            count: eig.count,
+                            f_min: eig.f_min,
+                            f_max: eig.f_max,
+                            method: eig.method,
+                        }
+                    } else {
+                        // The extraction subcase carries no load of its own.
+                        cases.retain(|e| e.method.is_none() || e.subcase.load_set.is_some());
+                        AnalysisKind::Buckling { count: eig.count }
+                    }
                 }
             }
         };
@@ -1965,18 +2009,20 @@ impl Import {
         let analysis = Analysis {
             id: 1,
             title: comments.analysis.clone().unwrap_or_else(|| title.clone()),
-            solver: "mystran".to_string(),
+            solver: solver.to_string(),
             kind,
-            subcases: cases
-                .into_iter()
-                .map(|e| e.subcase)
-                .filter(|s| s.id != 0)
-                .collect(),
+            subcases: subcases.unwrap_or_else(|| {
+                cases
+                    .into_iter()
+                    .map(|e| e.subcase)
+                    .filter(|s| s.id != 0)
+                    .collect()
+            }),
             outputs: c.outputs,
             params,
-            extra_lines: c.extra,
+            extra_lines,
             solution: Default::default(),
-            settings: Default::default(),
+            settings,
         };
         (analysis, title)
     }

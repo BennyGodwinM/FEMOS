@@ -323,6 +323,9 @@ fn references(model: &mut Model, what: Numbered, f: &mut dyn FnMut(&mut Id)) {
                     }
                     | Load::Convection {
                         face: Some((a, b)), ..
+                    }
+                    | Load::Radiation {
+                        face: Some((a, b)), ..
                     } => {
                         f(a);
                         // A zero second node (wedge and tetra faces) is not a node.

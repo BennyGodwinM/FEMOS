@@ -160,12 +160,15 @@ fn heat_loads_and_transient_heat() {
                     element,
                     face,
                     flux: 2.0,
+                    bottom: false,
                 },
                 Load::Convection {
                     element,
                     face,
                     coefficient: 0.25,
                     ambient: 30.0,
+                    bottom: false,
+                    function: None,
                 },
             ];
             m.load_sets.insert(

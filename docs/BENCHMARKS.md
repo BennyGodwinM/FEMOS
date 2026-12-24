@@ -326,6 +326,31 @@ alpha = 1.2e-5. "Recalled" means the reference value or formula was not read fro
 The frequency response matches the closed form at all nine points to the digits printed. MYSTRAN 19.0.0 runs none of
 these types except thermal stress (see `SOLVERS.md`, "Analysis types").
 
+## Radiation, shell heat loads and damping tables
+
+Run by `cargo test -p sf-solve --test thermal -- --nocapture` (2026-12-23, CalculiX 2.24). Units N, mm, t, s, °C, mW;
+k = 45, sigma = 5.670374e-11 mW/(mm² K⁴), absolute zero -273.15.
+
+| Case | Solver | Result | Reference | Error % | Limit % |
+|---|---|---|---|---|---|
+| Radiating shell plate, q = 10 on one face, emissivity 0.8, ambient 20: T = (q/(eps sigma) + Ta^4)^(1/4) - 273.15 | CalculiX | 417.8410 | 417.7295 | +0.027 | 0.1 |
+| Radiating brick face, the same balance | CalculiX | 417.7300 | 417.7295 | 0.000 | 0.1 |
+| Shell fin with convection on both surfaces, insulated tip, mid span: cosh(m(L-x))/cosh(mL), m² = 2h/(kt) | CalculiX | 35.6315 | 35.6292 | +0.006 | 0.1 |
+| same fin, tip temperature | CalculiX | 25.7031 | 25.7006 | +0.010 | 0.1 |
+| Shell strip, uniform flux on one surface, free end: q L²/(2kt) above the held end | CalculiX | 47.7788 | 47.7778 | +0.002 | 0.05 |
+| Shell strip, heat generated in the volume, free end: g L²/(2k) | CalculiX | 47.7778 | 47.7778 | 0.000 | 0.05 |
+| Brick bar, heat generated in the volume, free end | CalculiX | 47.7778 | 47.7778 | 0.000 | 0.05 |
+| Film coefficient rising with the surface temperature, h = h0 (1 + u/100): rise u of the cooled face | CalculiX | 39.2561 | 39.2572 | -0.003 | 0.1 |
+| Two oscillators, damping ratio tabled against frequency (as ratio, Q and G): first resonance peak F/(2 zeta k) | CalculiX | 0.100000 | 0.100000 | 0.000 | 0.5 |
+| same, second resonance peak, its own ratio | CalculiX | 0.062500 | 0.062500 | 0.000 | 0.5 |
+| Same oscillators, step load in the modal transient, first overshoot | CalculiX | 0.018545 | 0.018545 | 0.000 | 0.5 |
+| same, second oscillator's overshoot | CalculiX | 0.004844 | 0.004848 | -0.081 | 0.5 |
+
+CalculiX has no film coefficient against temperature outside a user subroutine, so FEMOS repeats the steady solution
+with the coefficient of the last surface temperatures until it stops changing; a transient heat analysis with such a
+load is refused. A damping table is turned into one `*MODAL DAMPING` line for each mode, at that mode's own frequency,
+which a modes run finds first.
+
 ## Equilibrium
 
 Every static run ends with "applied load versus reactions" in the output

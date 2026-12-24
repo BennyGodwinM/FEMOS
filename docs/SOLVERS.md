@@ -259,6 +259,9 @@ solved and the result was checked; "refused" quotes the program.
 | Contact | not attempted: no nonlinear solution | ran (`*CONTACT PAIR`, surface to surface) | not modelled; extra deck lines only |
 | Heat transfer, steady | refused: `*ERROR 999: INCORRECT SOLUTION IN EXEC CONTROL. SHOULD BE 1, 3 or 31` (SOL 153) | ran (`*HEAT TRANSFER, STEADY STATE`, `*FILM`, `*CFLUX`, `*DFLUX`) | CalculiX |
 | Heat transfer, transient | refused (SOL 159, same text) | ran (`*HEAT TRANSFER`, `*AMPLITUDE`) | CalculiX |
+| Radiation to ambient; heat loads on shells | refused (no heat solution) | ran (`*RADIATE`, `*FILM`, `*DFLUX`) | CalculiX |
+| Film coefficient against temperature | refused (no heat solution) | ran by repeated steady solutions | CalculiX, steady only |
+| Modal damping tabled against frequency | refused (no dynamic solution) | ran (`*MODAL DAMPING` per mode) | CalculiX |
 | Coupled temperature-displacement | not attempted: no heat solution | ran | not offered |
 | Frequency response, modal | refused (SOL 111) | ran (`*STEADY STATE DYNAMICS` after `*FREQUENCY, STORAGE=YES`) | CalculiX |
 | Frequency response, direct | refused (SOL 108) | refused: `parameter not recognized: DIRECT`, then `cannot open eigenvalue file` | neither |
@@ -276,7 +279,11 @@ Things that matter for the decks:
   `*DAMPING, ALPHA=, BETA=` of the material, which springs and point masses do not have.
 * Structural damping G (modal solutions only) has no keyword of its own here: it is added to every
   mode's ratio as G/2 in `*MODAL DAMPING`, which is exact at each resonance and not away from it.
-  Modal damping tabled against frequency (TABDMP1) is not offered: the table here is by mode number.
+  Modal damping tabled against frequency (a ratio, Q or G, TABDMP1) is turned into one `*MODAL DAMPING` line per mode
+  at that mode's frequency, which a modes run finds first.
+* Radiation is `*RADIATE` with `*PHYSICAL CONSTANTS` (Stefan-Boltzmann constant and absolute zero in model units);
+  shell faces are `F1`/`F2`, `R1`/`R2`, `S1`/`S2` (bottom, top). `*FILM` has no table against temperature, so FEMOS
+  repeats a steady solution; a transient one is refused.
 * `*AMPLITUDE` is piecewise linear only; a function with a logarithmic axis is written as 32 straight
   pieces per segment.
 * The steady state `.frd` holds `DISP` and `DISPI` (real, imaginary) and the `.dat` two tables per frequency.

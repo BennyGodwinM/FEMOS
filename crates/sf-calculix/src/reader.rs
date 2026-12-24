@@ -1,5 +1,6 @@
 //! Model definition part of a deck: everything outside `*STEP`.
 
+mod heat;
 mod sections;
 mod steps;
 
@@ -158,6 +159,17 @@ struct State {
     centrif: Vec<(f64, V3, V3)>,
     temps: BTreeMap<Id, f64>,
     default_temp: Option<f64>,
+    enforced: BTreeMap<(Id, u8), f64>,
+    cflux: BTreeMap<Id, f64>,
+    /// (element, face 1..; 1 and 2 are the surfaces of a shell)
+    dflux: BTreeMap<(Id, u8), f64>,
+    body: BTreeMap<Id, f64>,
+    /// (coefficient, ambient temperature)
+    film: BTreeMap<(Id, u8), (f64, f64)>,
+    /// (emissivity, ambient temperature)
+    radiate: BTreeMap<(Id, u8), (f64, f64)>,
+    /// The amplitude, upper case, a load follows.
+    amps: BTreeMap<heat::Key, String>,
 }
 
 /// What the current step (or the model level) has already set.
@@ -166,6 +178,7 @@ struct Touched {
     cload: BTreeSet<(Id, u8)>,
     pressure: BTreeSet<(Id, u8)>,
     cleared: BTreeSet<&'static str>,
+    heat: BTreeSet<heat::Key>,
 }
 
 struct Reader {
@@ -196,6 +209,14 @@ struct Reader {
     transforms: Vec<(String, Id, usize)>,
     equations: Vec<Equation>,
     initial_temps: BTreeMap<Id, f64>,
+    /// `*INITIAL CONDITIONS, TYPE=VELOCITY` on all nodes.
+    initial_velocity: Option<V3>,
+    /// Upper-case name to the name, the points and the text of an amplitude.
+    amplitudes: BTreeMap<String, (String, Vec<[f64; 2]>, String)>,
+    /// Upper-case name of an amplitude in use to its function.
+    functions: BTreeMap<String, Id>,
+    absolute_zero: Option<f64>,
+    stefan_boltzmann: Option<f64>,
     base: State,
     /// The deck has a heat transfer step, so dof 11 means temperature.
     heat: bool,
@@ -272,6 +293,11 @@ impl Reader {
             transforms: Vec::new(),
             equations: Vec::new(),
             initial_temps: BTreeMap::new(),
+            initial_velocity: None,
+            amplitudes: BTreeMap::new(),
+            functions: BTreeMap::new(),
+            absolute_zero: None,
+            stefan_boltzmann: None,
             base: State::default(),
             heat: false,
             current_step: None,
@@ -439,6 +465,14 @@ impl Reader {
                     self.base = state;
                     r?;
                 }
+                "CFLUX" | "DFLUX" | "FILM" | "RADIATE" => {
+                    let mut state = std::mem::take(&mut self.base);
+                    let r = self.heat_block(b, &mut state, &mut touched);
+                    self.base = state;
+                    r?;
+                }
+                "AMPLITUDE" => self.amplitude(b)?,
+                "PHYSICAL CONSTANTS" => self.physical_constants(b)?,
                 "EQUATION" => self.equation(b)?,
                 "INITIAL CONDITIONS" => self.initial_conditions(b)?,
                 _ => self.keep(b),
@@ -981,6 +1015,27 @@ impl Reader {
     }
 
     fn initial_conditions(&mut self, b: &Block) -> Result<(), Error> {
+        if b.param("TYPE")
+            .is_some_and(|t| t.trim().eq_ignore_ascii_case("VELOCITY"))
+        {
+            // Only one velocity of every node can be held.
+            let mut velocity = [0.0; 3];
+            let mut whole = b.params.len() == 1;
+            for ref d in b.lines() {
+                let dof = b.int(d, 1)?;
+                if d.fields[0].eq_ignore_ascii_case("SF_NALL") && (1..=3).contains(&dof) {
+                    velocity[dof as usize - 1] = b.real(d, 2)?;
+                } else {
+                    whole = false;
+                }
+            }
+            if whole && self.initial_velocity.is_none() {
+                self.initial_velocity = Some(velocity);
+            } else {
+                self.keep(b);
+            }
+            return Ok(());
+        }
         if !b
             .param("TYPE")
             .is_some_and(|t| t.trim().eq_ignore_ascii_case("TEMPERATURE"))
@@ -999,6 +1054,15 @@ impl Reader {
     }
 
     fn finish(&mut self) {
+        let idle: Vec<String> = self
+            .amplitudes
+            .iter()
+            .filter(|(name, _)| !self.functions.contains_key(*name))
+            .map(|(_, a)| a.2.clone())
+            .collect();
+        for text in idle {
+            self.keep_text("AMPLITUDE", text);
+        }
         let used: BTreeSet<Id> = self
             .model
             .elements

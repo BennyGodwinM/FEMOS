@@ -502,6 +502,7 @@ impl CalculixExport {
             precision: self.precision,
             write_groups: self.write_groups,
             print_dat: self.print_dat,
+            mode_frequencies: Vec::new(),
         }
     }
 }

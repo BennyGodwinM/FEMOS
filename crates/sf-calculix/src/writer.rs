@@ -5,7 +5,7 @@ mod foreign;
 mod mesh;
 mod step;
 
-pub use step::DEFAULT_RETAINED_MODES;
+pub use step::{modal_damping_block, DAMPING_MARK, DEFAULT_RETAINED_MODES};
 
 use crate::{Error, Options, Written};
 use sf_model::coords::Frames;
@@ -38,6 +38,20 @@ pub fn write_inp_solver(
         {
             return Err(Error::Unsupported(
                 "a direct frequency response (CalculiX has only the modal one)".into(),
+            ));
+        }
+    }
+    if let Some(a) = analysis.filter(|a| step::is_heat(&a.kind)) {
+        let radiates = model
+            .load_sets
+            .values()
+            .flat_map(|s| &s.loads)
+            .any(|l| matches!(l, Load::Radiation { .. }));
+        let s = &a.settings;
+        if radiates && (s.stefan_boltzmann.is_none() || s.absolute_zero.is_none()) {
+            return Err(Error::Unsupported(
+                "radiation without the Stefan-Boltzmann constant and absolute zero of the analysis"
+                    .into(),
             ));
         }
     }

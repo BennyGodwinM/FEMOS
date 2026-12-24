@@ -205,6 +205,8 @@ pub fn load_type_name(l: &Load) -> &'static str {
         Load::HeatSource { .. } => "Heat Source",
         Load::HeatFlux { .. } => "Heat Flux",
         Load::Convection { .. } => "Convection",
+        Load::Radiation { .. } => "Radiation",
+        Load::HeatGeneration { .. } => "Heat Generation",
     }
 }
 
@@ -250,6 +252,19 @@ pub fn load_description(l: &Load) -> String {
             num(*coefficient),
             num(*ambient)
         ),
+        Load::Radiation {
+            element,
+            emissivity,
+            ambient,
+            ..
+        } => format!(
+            "Radiation from element {element}, emissivity {}, ambient {}",
+            num(*emissivity),
+            num(*ambient)
+        ),
+        Load::HeatGeneration { element, power } => {
+            format!("Heat generated in element {element} = {}", num(*power))
+        }
     }
 }
 

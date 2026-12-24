@@ -270,6 +270,8 @@ fn case(name: &str) -> (Model, Analysis) {
                     face: Some((*e.nodes.get(4)?, *e.nodes.get(6)?)),
                     coefficient: 0.05,
                     ambient: 20.0,
+                    bottom: false,
+                    function: None,
                 })
             }));
             m.load_sets.insert(

@@ -5,7 +5,10 @@
 use crate::charting::{plot, table};
 use crate::theme::space;
 use eframe::egui::{self, RichText};
-use sf_model::{Analysis, AnalysisKind, Function, FunctionDomain, Id, ModalDamping, Model};
+use sf_model::{
+    Analysis, AnalysisKind, DampingForm, FrequencyDamping, Function, FunctionDomain, Id,
+    ModalDamping, Model,
+};
 use sf_solve::{AnalysisType, Availability, SolverDef};
 use std::collections::BTreeSet;
 
@@ -136,13 +139,14 @@ fn load_functions(ui: &mut egui::Ui, model: &Model, a: &mut Analysis, domain: Fu
     let word = match domain {
         FunctionDomain::Time => "time",
         FunctionDomain::Frequency => "frequency",
+        FunctionDomain::Temperature => "temperature",
     };
     title(ui, &format!("Loads against {word}"));
     let name = |id: Option<Id>| match id.and_then(|id| model.functions.get(&id)) {
         Some(f) => format!("{}..{}", f.id, f.title),
         None => match domain {
             FunctionDomain::Time => "constant (applied at once)".to_string(),
-            FunctionDomain::Frequency => "constant".to_string(),
+            FunctionDomain::Frequency | FunctionDomain::Temperature => "constant".to_string(),
         },
     };
     let sets = used_load_sets(model, a);
@@ -178,7 +182,109 @@ fn load_functions(ui: &mut egui::Ui, model: &Model, a: &mut Analysis, domain: Fu
     }
 }
 
-fn damping(ui: &mut egui::Ui, a: &mut Analysis, modal: bool) {
+/// Modal damping from a function of frequency, and how its values are given.
+fn frequency_damping(ui: &mut egui::Ui, model: &Model, a: &mut Analysis) {
+    let name = |id: Option<Id>| match id.and_then(|id| model.functions.get(&id)) {
+        Some(f) => format!("{}..{}", f.id, f.title),
+        None => "none".to_string(),
+    };
+    let before = a.settings.frequency_damping;
+    let mut chosen = before.map(|d| d.function);
+    let mut form = before.map(|d| d.form).unwrap_or_default();
+    ui.label("Damping against frequency");
+    egui::ComboBox::from_id_salt("am-frequency-damping")
+        .width(200.0)
+        .selected_text(name(chosen))
+        .show_ui(ui, |ui| {
+            ui.selectable_value(&mut chosen, None, name(None));
+            for f in model
+                .functions
+                .values()
+                .filter(|f| f.domain == FunctionDomain::Frequency)
+            {
+                ui.selectable_value(&mut chosen, Some(f.id), name(Some(f.id)));
+            }
+        });
+    ui.end_row();
+    if chosen.is_some() {
+        let forms = [
+            (DampingForm::Critical, "critical damping ratio"),
+            (DampingForm::Q, "quality factor Q"),
+            (DampingForm::Structural, "structural damping G"),
+        ];
+        ui.label("Its values are");
+        egui::ComboBox::from_id_salt("am-damping-form")
+            .width(200.0)
+            .selected_text(forms.iter().find(|f| f.0 == form).map_or("", |f| f.1))
+            .show_ui(ui, |ui| {
+                for (value, text) in forms {
+                    ui.selectable_value(&mut form, value, text);
+                }
+            });
+        ui.end_row();
+    }
+    a.settings.frequency_damping = chosen.map(|function| FrequencyDamping { function, form });
+}
+
+/// The constants of radiation and the repeated solutions of a film
+/// coefficient against temperature.
+fn heat(ui: &mut egui::Ui, model: &Model, a: &mut Analysis, steady: bool) {
+    title(ui, "Radiation");
+    let units = model.units.clone();
+    grid(ui, "am-radiation", |ui| {
+        let s = &mut a.settings;
+        optional(
+            ui,
+            "Absolute zero",
+            &mut s.absolute_zero,
+            -273.15,
+            "not set",
+        );
+        let zero = s.absolute_zero.unwrap_or(-273.15);
+        let fits = sf_solve::stefan_boltzmann_for(&units, zero);
+        optional(
+            ui,
+            "Stefan-Boltzmann constant",
+            &mut s.stefan_boltzmann,
+            fits.unwrap_or(sf_solve::STEFAN_BOLTZMANN_SI),
+            "not set",
+        );
+        if let Some(value) = fits {
+            ui.label("");
+            if ui.button("Use the values of the model units").clicked() {
+                s.absolute_zero = Some(zero);
+                s.stefan_boltzmann = Some(value);
+            }
+            ui.end_row();
+        }
+    });
+    if sf_solve::stefan_boltzmann_for(&units, -273.15).is_none() {
+        ui.weak("The model's units do not say which constant fits: give both values.");
+    }
+    if !steady {
+        return;
+    }
+    title(ui, "Film coefficient against temperature");
+    grid(ui, "am-film", |ui| {
+        let s = &mut a.settings;
+        optional_whole(
+            ui,
+            "Most solutions",
+            &mut s.film_passes,
+            sf_solve::DEFAULT_FILM_PASSES,
+            &sf_solve::DEFAULT_FILM_PASSES.to_string(),
+        );
+        optional(
+            ui,
+            "Relative change to stop at",
+            &mut s.film_tolerance,
+            sf_solve::DEFAULT_FILM_TOLERANCE,
+            &format!("{}", sf_solve::DEFAULT_FILM_TOLERANCE),
+        );
+    });
+}
+
+fn damping(ui: &mut egui::Ui, model: &Model, a: &mut Analysis, modal: bool) {
     title(ui, "Damping");
     grid(ui, "am-damping", |ui| {
         if modal {
@@ -194,6 +300,7 @@ fn damping(ui: &mut egui::Ui, a: &mut Analysis, modal: bool) {
                 0.02,
                 "none",
             );
+            frequency_damping(ui, model, a);
         }
         ui.label("Rayleigh, C = alpha M + beta K");
         let mut on = a.settings.rayleigh.is_some();
@@ -352,6 +459,7 @@ pub fn settings(ui: &mut egui::Ui, model: &Model, a: &mut Analysis) {
         }
         T::SteadyHeat => {
             ui.weak("Fixed temperatures are nodal temperatures of the load set, or constraints on degree of freedom 1.");
+            heat(ui, model, a, true);
         }
         T::TransientHeat => {
             title(ui, "Time");
@@ -384,6 +492,7 @@ pub fn settings(ui: &mut egui::Ui, model: &Model, a: &mut Analysis) {
                 );
             });
             load_functions(ui, model, a, FunctionDomain::Time);
+            heat(ui, model, a, false);
         }
         T::FrequencyModal | T::FrequencyDirect => {
             title(ui, "Frequencies");
@@ -415,7 +524,18 @@ pub fn settings(ui: &mut egui::Ui, model: &Model, a: &mut Analysis) {
                     "solver default",
                 );
             });
-            damping(ui, a, modal);
+            if !a.settings.frequencies.is_empty() {
+                ui.horizontal(|ui| {
+                    ui.label(format!(
+                        "Solved at {} listed frequencies instead.",
+                        a.settings.frequencies.len()
+                    ));
+                    if ui.small_button("Clear the list").clicked() {
+                        a.settings.frequencies.clear();
+                    }
+                });
+            }
+            damping(ui, model, a, modal);
             load_functions(ui, model, a, FunctionDomain::Frequency);
         }
         T::TransientModal | T::TransientDirect => {
@@ -472,7 +592,7 @@ pub fn settings(ui: &mut egui::Ui, model: &Model, a: &mut Analysis) {
                 });
                 ui.end_row();
             });
-            damping(ui, a, modal);
+            damping(ui, model, a, modal);
             load_functions(ui, model, a, FunctionDomain::Time);
         }
     }
@@ -524,6 +644,9 @@ pub fn functions(
         if ui.button("New function of frequency").clicked() {
             new = Some(FunctionDomain::Frequency);
         }
+        if ui.button("New function of temperature").clicked() {
+            new = Some(FunctionDomain::Temperature);
+        }
         if let Some(domain) = new {
             let id = functions
                 .keys()
@@ -560,11 +683,13 @@ pub fn functions(
             ui.label("Against");
             ui.selectable_value(&mut f.domain, FunctionDomain::Time, "time");
             ui.selectable_value(&mut f.domain, FunctionDomain::Frequency, "frequency");
+            ui.selectable_value(&mut f.domain, FunctionDomain::Temperature, "temperature");
             remove = ui.button("Delete").clicked();
         });
         let against = match f.domain {
             FunctionDomain::Time => "Time",
             FunctionDomain::Frequency => "Frequency",
+            FunctionDomain::Temperature => "Temperature",
         };
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {

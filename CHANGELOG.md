@@ -8,6 +8,14 @@ All notable changes to FEMOS (formerly Stressfield) are recorded here. The forma
 
 ### Added
 
+- Modal damping from a function of frequency (ratio, Q or G) for frequency
+  response and modal transient (CalculiX).
+- Radiation to ambient, film coefficient against temperature (steady), heat
+  flux and heat generation on shells and solids.
+- Dynamic and heat definitions are imported from Nastran and CalculiX decks and
+  written back; the MSC export flavour writes them as Nastran cards.
+- Script functions for heat loads, radiation and functions.
+- Optional NASTRAN-95 build in the release workflow.
 - Structural damping coefficient G for modal frequency response and transient
   runs (CalculiX), solved as the ratio G/2 of every mode.
 - Functions can have logarithmic axes and can be read from a CSV file.

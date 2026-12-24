@@ -304,6 +304,7 @@ pub(crate) fn check_data(model: &Model, analysis: &Analysis, out: &mut Vec<Issue
             }
         }
     }
+    crate::passes::check(model, analysis, out);
     let used = |pid: u32| model.elements.values().any(|e| e.pid == pid);
     for m in model.materials.values() {
         let referenced = model

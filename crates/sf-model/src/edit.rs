@@ -102,6 +102,8 @@ fn load_node(load: &Load) -> Option<Id> {
         Load::Pressure { .. }
         | Load::HeatFlux { .. }
         | Load::Convection { .. }
+        | Load::Radiation { .. }
+        | Load::HeatGeneration { .. }
         | Load::Gravity { .. }
         | Load::DefaultTemperature { .. } => None,
     }
@@ -459,6 +461,9 @@ fn remap_node_refs(model: &mut Model, map: &BTreeMap<Id, Id>) {
             }
             | Load::Convection {
                 face: Some((a, b)), ..
+            }
+            | Load::Radiation {
+                face: Some((a, b)), ..
             } => {
                 fix(a);
                 fix(b);
@@ -466,6 +471,8 @@ fn remap_node_refs(model: &mut Model, map: &BTreeMap<Id, Id>) {
             Load::Pressure { face: None, .. }
             | Load::HeatFlux { face: None, .. }
             | Load::Convection { face: None, .. }
+            | Load::Radiation { face: None, .. }
+            | Load::HeatGeneration { .. }
             | Load::Gravity { .. }
             | Load::DefaultTemperature { .. } => {}
         }

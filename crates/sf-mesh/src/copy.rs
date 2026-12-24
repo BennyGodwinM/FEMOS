@@ -133,6 +133,8 @@ impl Ctx<'_> {
             Load::Pressure { .. }
             | Load::HeatFlux { .. }
             | Load::Convection { .. }
+            | Load::Radiation { .. }
+            | Load::HeatGeneration { .. }
             | Load::Gravity { .. }
             | Load::DefaultTemperature { .. } => {}
         }
@@ -404,7 +406,9 @@ pub fn copy(
                             Some(m) => ctx.load(m, l)?,
                             None => continue,
                         },
-                        Load::HeatFlux { .. } | Load::Convection { .. } => {
+                        Load::HeatFlux { .. }
+                        | Load::Convection { .. }
+                        | Load::Radiation { .. } => {
                             let mut copy = l.clone();
                             let Some((element, face)) = copy.face_target_mut() else {
                                 continue;
@@ -417,6 +421,13 @@ pub fn copy(
                             *face = face.map(|(a, b)| (f(a), f(b)));
                             copy
                         }
+                        Load::HeatGeneration { element, power } => match element_map.get(element) {
+                            Some(&element) => Load::HeatGeneration {
+                                element,
+                                power: *power,
+                            },
+                            None => continue,
+                        },
                         Load::Pressure {
                             element,
                             pressure,

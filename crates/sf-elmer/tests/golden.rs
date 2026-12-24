@@ -211,12 +211,15 @@ fn plate_heat_conduction() {
             element: 1,
             face: Some((1, 7)),
             flux: 5.0,
+            bottom: false,
         },
         Load::Convection {
             element: 4,
             face: Some((top[4], top[6])),
             coefficient: 0.025,
             ambient: 20.0,
+            bottom: false,
+            function: None,
         },
         Load::HeatSource {
             node: 3,

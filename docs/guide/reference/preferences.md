@@ -158,6 +158,15 @@ copy.
 | CalculiX buckling: request that many and report the lowest | on | |
 | CalculiX buckling: otherwise warn when fewer are asked for | on | |
 | Applied load versus reactions: flag above | 1000 ppm (0.1 %); 0 turns the check off | 0 to 1,000,000 ppm |
+
+Settings held by each analysis (Analysis Manager, *Setup*):
+
+| Setting | Default |
+|---|---|
+| Damping against frequency | none; values read as a critical ratio |
+| Stefan-Boltzmann constant, absolute zero | not set: a radiating run is refused until both are given; a button fills them from the model units |
+| Film coefficient against temperature: most solutions | 30 |
+| Film coefficient against temperature: relative change to stop at | 0.0001 |
 | Ask before cancelling jobs when closing | on | |
 
 *Restore defaults* keeps the list of trusted programs.

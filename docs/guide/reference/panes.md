@@ -19,7 +19,8 @@ nav_order: 2
 
 The **Analysis Manager** is a window, not a pane, with five tabs: *Setup* (title,
 solver, type, subcases, output requests, solution method and the fields of the
-chosen type), *Functions* (tables of value against time or frequency used by
+chosen type; among them damping against frequency, the constants of radiation
+and the passes of a film coefficient against temperature), *Functions* (tables of value against time, frequency or temperature used by
 loads), *Extra deck text*, *Deck preview* and *Jobs / Monitor*.
 
 **Charting** (*Model > Analysis > Charting...*, or *Chart...* in the

@@ -399,6 +399,9 @@ pub fn apply(model: &mut Model, plan: &MergePlan) -> Result<Report> {
                 }
                 | Load::Convection {
                     face: Some((a, b)), ..
+                }
+                | Load::Radiation {
+                    face: Some((a, b)), ..
                 } => {
                     fix(a);
                     fix(b);
@@ -406,6 +409,8 @@ pub fn apply(model: &mut Model, plan: &MergePlan) -> Result<Report> {
                 Load::Pressure { face: None, .. }
                 | Load::HeatFlux { face: None, .. }
                 | Load::Convection { face: None, .. }
+                | Load::Radiation { face: None, .. }
+                | Load::HeatGeneration { .. }
                 | Load::Gravity { .. }
                 | Load::DefaultTemperature { .. } => {}
             }

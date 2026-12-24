@@ -68,6 +68,12 @@ impl Writer<'_> {
             self.title("Material", m.id, &m.title);
             self.material(m)?;
         }
+        let dynamic = self
+            .plan
+            .as_ref()
+            .map(|p| p.dynamic_sets.clone())
+            .unwrap_or_default();
+        let planned = self.plan.is_some();
         for set in model.load_sets.values() {
             if set.loads.is_empty() {
                 self.warnings.add("an empty load set was not written");
@@ -75,15 +81,25 @@ impl Writer<'_> {
             }
             self.title("Load Set", set.id, &set.title);
             for load in &set.loads {
+                if dynamic.contains(&set.id)
+                    && matches!(load, Load::Force { .. } | Load::Moment { .. })
+                {
+                    continue;
+                }
                 match self.load_entry(set.id, load) {
                     Some(e) => self.emit(&e)?,
+                    // The heat solution writes them with their surfaces.
+                    None if planned => {}
                     None => self
                         .warnings
-                        .add("heat loads are not written: MYSTRAN has no heat transfer solution"),
+                        .add("heat loads on faces are written only with a heat analysis"),
                 }
             }
         }
         for c in model.load_combinations.values() {
+            if dynamic.contains(&c.id) {
+                continue;
+            }
             self.title("Load Combination", c.id, &c.title);
             let mut e = Entry::new("LOAD");
             e.id(c.id).real(c.scale);
@@ -99,6 +115,16 @@ impl Writer<'_> {
             }
             self.title("Constraint Set", set.id, &set.title);
             self.constraints(set)?;
+        }
+        let added = self
+            .plan
+            .as_ref()
+            .map(|p| p.spcs.clone())
+            .unwrap_or_default();
+        for (set, spc) in added {
+            let mut e = Entry::new("SPC");
+            e.id(set).id(spc.node).dofs(spc.dofs).real(spc.value);
+            self.emit(&e)?;
         }
         Ok(())
     }
@@ -208,9 +234,16 @@ impl Writer<'_> {
                 e.id(sid).opt_id(*node).id(*cs).real(*omega).vector(*axis);
                 e
             }
-            Load::HeatSource { .. } | Load::HeatFlux { .. } | Load::Convection { .. } => {
-                return None
+            Load::HeatSource { node, power } => {
+                let mut e = Entry::new("SLOAD");
+                e.id(sid).id(*node).real(*power);
+                e
             }
+            // Heat temperatures are constraints; the rest belongs to faces.
+            Load::HeatFlux { .. }
+            | Load::Convection { .. }
+            | Load::Radiation { .. }
+            | Load::HeatGeneration { .. } => return None,
         })
     }
 

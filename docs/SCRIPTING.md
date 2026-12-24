@@ -275,7 +275,7 @@ Every command of the menus and toolbars and the script functions that do the sam
 | `Command::ToggleView` | `app.show` |
 | `Command::PickKind` | `app.command` |
 | `Command::UseTool` | excluded: a mouse tool: picking with the pointer is app.select |
-| `Command::NewDraft` | `model.add_element`, `model.add_force`, `model.add_pressure`, `model.add_spc` |
+| `Command::NewDraft` | `model.add_element`, `model.add_force`, `model.add_pressure`, `model.add_heat_source`, `model.add_heat_flux`, `model.add_heat_generation`, `model.add_convection`, `model.add_convection_table`, `model.add_radiation`, `model.add_function`, `model.add_spc` |
 | `Command::Post` | see its actions below |
 | `Command::Geometry` | see its actions below |
 | `Command::Gmsh` | see its actions below |

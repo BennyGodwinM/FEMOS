@@ -18,12 +18,32 @@ pub(crate) enum Solution {
     Static,
     Modes,
     Buckling,
+    Frequency { direct: bool },
+    Transient { direct: bool },
+    Heat,
+    TransientHeat,
+}
+
+impl Solution {
+    pub(crate) fn dynamic_or_heat(self) -> bool {
+        !matches!(
+            self,
+            Solution::Static | Solution::Modes | Solution::Buckling
+        )
+    }
 }
 
 #[derive(Default)]
 pub(crate) struct CaseEntry {
     pub subcase: Subcase,
     pub method: Option<Id>,
+    /// Dynamic and transient selections.
+    pub dload: Option<Id>,
+    pub frequency: Option<Id>,
+    pub tstep: Option<Id>,
+    pub sdamping: Option<Id>,
+    /// Initial temperature set.
+    pub initial: Option<Id>,
 }
 
 pub(crate) struct Control {
@@ -48,6 +68,11 @@ struct Scope {
     mpc: Option<Id>,
     temperature: Option<Id>,
     method: Option<Id>,
+    dload: Option<Id>,
+    frequency: Option<Id>,
+    tstep: Option<Id>,
+    sdamping: Option<Id>,
+    initial: Option<Id>,
 }
 
 impl Scope {
@@ -58,6 +83,11 @@ impl Scope {
             && self.spc.is_none()
             && self.mpc.is_none()
             && self.temperature.is_none()
+            && self.dload.is_none()
+            && self.frequency.is_none()
+            && self.tstep.is_none()
+            && self.sdamping.is_none()
+            && self.initial.is_none()
     }
 
     fn entry(&self, id: Id, global: &Scope) -> CaseEntry {
@@ -77,6 +107,11 @@ impl Scope {
                 temperature_set: self.temperature.or(global.temperature),
             },
             method: self.method.or(global.method),
+            dload: self.dload.or(global.dload),
+            frequency: self.frequency.or(global.frequency),
+            tstep: self.tstep.or(global.tstep),
+            sdamping: self.sdamping.or(global.sdamping),
+            initial: self.initial.or(global.initial),
         }
     }
 }
@@ -273,6 +308,12 @@ pub(crate) fn parse(
                 Some("101" | "1" | "SESTATIC" | "SESTATICS") => Solution::Static,
                 Some("103" | "3" | "SEMODES") => Solution::Modes,
                 Some("105" | "5" | "SEBUCKL") => Solution::Buckling,
+                Some("108" | "8" | "SEDFREQ") => Solution::Frequency { direct: true },
+                Some("109" | "9" | "SEDTRAN") => Solution::Transient { direct: true },
+                Some("111" | "11" | "SEMFREQ") => Solution::Frequency { direct: false },
+                Some("112" | "12" | "SEMTRAN") => Solution::Transient { direct: false },
+                Some("153") => Solution::Heat,
+                Some("159") => Solution::TransientHeat,
                 other => {
                     let other = other.unwrap_or("(none)");
                     warnings.add(format!(
@@ -368,6 +409,18 @@ pub(crate) fn parse(
             scope.mpc = Some(id_value()?);
         } else if matches(&word, "METHOD") && paren.is_empty() {
             scope.method = Some(id_value()?);
+        } else if control.solution.dynamic_or_heat() && matches(&word, "DLOAD") {
+            scope.dload = Some(id_value()?);
+        } else if control.solution.dynamic_or_heat() && matches(&word, "FREQUENCY") {
+            scope.frequency = Some(id_value()?);
+        } else if control.solution.dynamic_or_heat() && word == "TSTEP" {
+            scope.tstep = Some(id_value()?);
+        } else if control.solution.dynamic_or_heat() && matches(&word, "SDAMPING") {
+            scope.sdamping = Some(id_value()?);
+        } else if control.solution == Solution::TransientHeat
+            && (word == "IC" || (matches(&word, "TEMPERATURE") && paren.starts_with("INIT")))
+        {
+            scope.initial = Some(id_value()?);
         } else if matches(&word, "TEMPERATURE")
             && !paren.starts_with("INIT")
             && !paren.starts_with("MAT")
@@ -448,8 +501,8 @@ pub(crate) fn parse(
         } else if global.method.is_some() {
             // Only METHOD: remember it without inventing a load case.
             control.cases.push(CaseEntry {
-                subcase: Subcase::default(),
                 method: global.method,
+                ..CaseEntry::default()
             });
         }
     } else {

@@ -36,7 +36,9 @@ before running it.
 | Elements | CONROD, CROD, CBAR, CBEAM, CBUSH, CELAS1, CELAS2, CONM2, CTRIA3, CQUAD4, CTRIA6, CQUAD8, CSHEAR, CTETRA, CPENTA, CHEXA, RBE2, RBE3, BAROR, BEAMOR |
 | Loads and constraints | FORCE, MOMENT, PLOAD2, PLOAD4, GRAV, TEMP, TEMPD, SPCD, RFORCE, LOAD, SPC, SPC1, MPC, SPCADD, MPCADD |
 | Solution | EIGRL, EIGR, EIGB, PARAM, INCLUDE |
-| Executive and case control | SOL 101, 103, 105; CEND, TITLE, SUBTITLE, LABEL, SUBCASE, LOAD, SPC, MPC, METHOD, TEMPERATURE, PARAM, SET, DISPLACEMENT, SPCFORCES, OLOAD, STRESS, STRAIN, FORCE, ESE |
+| Dynamics | FREQ, FREQ1, FREQ2, TSTEP (one segment), TABLED1, TABLED2, TABDMP1, DAREA, DLOAD, RLOAD1, RLOAD2 (no delay or phase), TLOAD1; PARAM G, ALPHA1, ALPHA2 |
+| Heat | CHBDYE, CHBDYG, CONV with PCONV and a MAT4 film coefficient, RADBC with RADM, QBDY3, QVOL, TEMPBC, SLOAD; PARAM TABS, SIGMA |
+| Executive and case control | SOL 101, 103, 105, 108, 109, 111, 112, 153, 159; CEND, TITLE, SUBTITLE, LABEL, SUBCASE, LOAD, SPC, MPC, METHOD, TEMPERATURE, DLOAD, FREQUENCY, TSTEP, SDAMPING, IC, PARAM, SET, DISPLACEMENT, SPCFORCES, OLOAD, STRESS, STRAIN, FORCE, ESE |
 
 Other lines are kept unchanged. Parts of some cards are also kept unchanged, for
 example the `UM`/`ALPHA` fields of RBE3 and the location fields of CBUSH.
@@ -51,14 +53,21 @@ example the `UM`/`ALPHA` fields of RBE3 and the location fields of CBUSH.
 | Element types | T3D2, B31/B31R, B32/B32R, S3, S4/S4R, S6, S8/S8R, C3D4, C3D10, C3D6, C3D15, C3D8/R/I, C3D20/R, SPRINGA, SPRING1, SPRING2, MASS, DCOUP3D |
 | Materials | *MATERIAL, *ELASTIC (isotropic, ENGINEERING CONSTANTS), *DENSITY, *EXPANSION, *CONDUCTIVITY, *SPECIFIC HEAT, *ORIENTATION, *TRANSFORM |
 | Sections and coupling | *SOLID SECTION, *SHELL SECTION, *BEAM SECTION (RECT, CIRC, PIPE, BOX), *SPRING, *MASS, *SURFACE, *RIGID BODY, *DISTRIBUTING COUPLING, *COUPLING with *KINEMATIC or *DISTRIBUTING |
-| Loads and constraints | *BOUNDARY (also ENCASTRE, PINNED, XSYMM, YSYMM, ZSYMM), *CLOAD, *DLOAD (P, GRAV, CENTRIF), *TEMPERATURE, *EQUATION, *INITIAL CONDITIONS |
+| Loads and constraints | *BOUNDARY (also ENCASTRE, PINNED, XSYMM, YSYMM, ZSYMM), *CLOAD, *DLOAD (P, GRAV, CENTRIF), *TEMPERATURE, *EQUATION, *INITIAL CONDITIONS, *AMPLITUDE (name and value pairs) |
+| Heat and dynamics | *CFLUX, *DFLUX (faces and BF), *FILM, *RADIATE, *PHYSICAL CONSTANTS, *HEAT TRANSFER, *FREQUENCY with *MODAL DYNAMIC or *STEADY STATE DYNAMICS, *DYNAMIC, *MODAL DAMPING, *DAMPING (the same on every material) |
 | Steps and output | *STEP, *END STEP, *STATIC, *FREQUENCY, *BUCKLE, *NODE FILE, *EL FILE, *NODE PRINT, *EL PRINT |
 
 Not supported (kept as text or warned): face-based coupling surfaces, *MPC,
-*AMPLITUDE, dynamic and heat flux keywords, line loads, anisotropic elasticity.
-FEMOS writes dynamic, plasticity and heat decks but does not yet read those
-keywords back. A beam
-element reads back as a bar.
+explicit dynamics, user subroutines, line loads, plasticity and anisotropic
+elasticity. A beam element reads back as a bar.
+
+## Dynamic and heat definitions
+
+A card is taken into the model only when the model holds everything it says:
+phases, delays that differ between points, TLOAD2 and the like stay as text and
+are listed in the import report. Analyses read from a Nastran deck of SOL 108
+to 159 are set to CalculiX, as MYSTRAN runs none of them. FEMOS writes these
+Nastran cards with the MSC export flavour only.
 
 ## Results
 

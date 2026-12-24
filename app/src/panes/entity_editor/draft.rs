@@ -315,7 +315,9 @@ fn on(load: &Load, target: Id) -> Load {
         | Load::HeatSource { node, .. } => *node = target,
         Load::Pressure { element, .. }
         | Load::HeatFlux { element, .. }
-        | Load::Convection { element, .. } => *element = target,
+        | Load::Convection { element, .. }
+        | Load::Radiation { element, .. }
+        | Load::HeatGeneration { element, .. } => *element = target,
         Load::Gravity { .. } | Load::DefaultTemperature { .. } => {}
     }
     l

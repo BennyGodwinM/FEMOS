@@ -36,6 +36,7 @@ mod mystran;
 mod nastran95;
 mod optional;
 mod options;
+mod passes;
 mod preflight;
 mod process;
 mod promote;
@@ -66,6 +67,9 @@ pub use optional::{
     optional_solver, optional_state, probe, OptionalSolver, OptionalState, OPTIONAL_SOLVERS,
 };
 pub use options::{MassFormulation, SolutionOptions};
+pub use passes::{
+    stefan_boltzmann_for, DEFAULT_FILM_PASSES, DEFAULT_FILM_TOLERANCE, STEFAN_BOLTZMANN_SI,
+};
 pub use preflight::{
     has_errors, preflight, preflight_with, CheckRules, Issue, CALCULIX_FEW_BUCKLING_MODES,
     CALCULIX_MIN_BUCKLING_MODES, MYSTRAN_SOLID_BUCKLING,

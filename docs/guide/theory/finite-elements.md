@@ -46,7 +46,9 @@ triangles, and not a 2D anisotropic (MAT2) material.
 | Thermal stress | yes (temperature load) | yes (temperature load) |
 | Prestressed modes | no | yes |
 | Nonlinear static: large displacement, plasticity | no | yes |
-| Heat transfer, steady and transient | no | yes |
+| Heat transfer, steady and transient, with convection, radiation, shell and volume loads | no | yes |
+| Film coefficient against temperature | no | steady only |
+| Modal damping tabled against frequency | no | yes |
 | Frequency response, modal | no | yes |
 | Transient response, modal and direct | no | yes |
 | Frequency response (direct), response spectrum, complex modes | no | no |
@@ -60,23 +62,48 @@ The evidence behind each entry is in
 [`docs/SOLVERS.md`](https://github.com/BennyGodwinM/FEMOS/blob/main/docs/SOLVERS.md),
 and the check values in [Benchmarks](../verification/benchmarks.md).
 
-The CalculiX deck **reader** does not read dynamic, plasticity and similar
-keywords back into the model; an imported deck keeps them as text.
+The deck readers take frequency, transient, heat, film, radiation and damping
+definitions back into analyses, loads and functions (see [Files](../reference/files.md)).
+What the model cannot hold, plasticity among it, is kept as text and listed in
+the import report.
 
 ## Damping and time or frequency functions
 
 A modal frequency response or transient run takes a viscous damping ratio for
-every mode, a table of ratios by mode number, or Rayleigh coefficients.
+every mode, a table of ratios by mode number, a function of frequency, or
+Rayleigh coefficients.
 **Structural damping G** adds G/2 to every ratio. A structurally damped mode and
 a viscous mode with ratio G/2 give the same amplitude at resonance,
-F/(k G); away from resonance they differ. Damping tabled against frequency is not
-offered.
+F/(k G); away from resonance they differ.
+
+**Damping against frequency** takes a function of frequency whose values are a
+critical damping ratio, a quality factor Q (ratio 1/(2Q)) or a structural
+damping G (ratio G/2). FEMOS finds the natural frequencies first and gives each
+mode the value of the table at its own frequency.
 
 A function (Analysis Manager, Functions) scales a load against time or
 frequency. Its points can be typed or read from a CSV file (heading lines are
 skipped), and either axis can be logarithmic. A half-sine pulse one natural
 period long on an undamped oscillator reproduces Duhamel's integral to 0.01 %
 at the peak (see [Benchmarks](../verification/benchmarks.md)).
+
+## Heat loads and radiation
+
+Convection and radiation act on a face of a solid or on either surface of a
+shell; a flux acts on a face, and heat generation is per unit volume. A face
+radiating to an ambient at T_a loses eps sigma (T^4 - T_a^4) on the absolute
+scale, so the Stefan-Boltzmann constant and absolute zero are settings of the
+analysis in the units of the model; the Analysis Manager offers the values that
+fit the units label, and a run is refused where they are missing or do not fit.
+A plate heated with a flux q and radiating from one side settles at
+(q/(eps sigma) + T_a^4)^(1/4). A thin fin losing heat from both surfaces
+follows cosh(m(L - x))/cosh(mL) with m^2 = 2h/(kt).
+
+A film coefficient can be a function of the surface temperature. CalculiX has
+no such table, so a steady solution is repeated with the coefficient of the last
+temperatures until it stops changing (the number of solutions and the change to
+stop at are settings); transient heat is refused. The check values are in
+[Benchmarks](../verification/benchmarks.md).
 
 ## Shells in CalculiX
 

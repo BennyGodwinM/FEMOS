@@ -739,3 +739,24 @@ for file dialogs, Gmsh meshing, strength checks, Script pane; lead's own
 re-run of the NASTRAN-95 patch comparison; brick stiffness (-14%);
 stage 5 gaps (structural damping, tables, radiation, shell heat loads);
 Code_Aster and OpenRadioss-fork translators; 66-item formula audit.
+
+### Addendum 9 (2026-12-23): repository renamed, release readiness, stage 5 gaps closed
+Repository is now BennyGodwinM/FEMOS (owner: "Rename it to Femos", then
+"FEMOS"); guide at https://bennygodwinm.github.io/FEMOS/ (old guide
+address returns 404; old repository address redirects). Local folder name
+unchanged.
+Commits: 2f4ca5d deterministic tests, accessibility, NASTRAN-95
+experimental; cbac24b guide base address; aab1986 package privacy check,
+pinned toolchain (run local cargo with
+RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnullvm or rustup downloads a
+duplicate 1.100.1), docs check in CI; this commit: damping tables,
+radiation, temperature-dependent film, shell heat loads, deck import of
+dynamic and thermal definitions (CalculiX only; MYSTRAN refuses).
+Next package (agreed with session 1): prove FEMOS's Nastran dynamic and
+heat cards against NASTRAN-95's own parser (check NASA's manual first:
+rigid formats for frequency/transient response and the HEAT approach are
+recalled, not verified); state the COSMIC-dialect limit.
+Still open: see Addendum 8 list; plus Nastran dynamic/heat cards unproven
+against a real solver; release workflow's NASTRAN-95 step never run;
+installer never compiled; CalculiX and Gmsh source hashes missing (the
+workflow refuses to draft until recorded).

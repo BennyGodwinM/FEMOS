@@ -102,7 +102,9 @@ pub fn for_load(load: &Load) -> Icon {
         | Load::DefaultTemperature { .. }
         | Load::HeatSource { .. }
         | Load::HeatFlux { .. }
-        | Load::Convection { .. } => Icon::Temperature,
+        | Load::Convection { .. }
+        | Load::Radiation { .. }
+        | Load::HeatGeneration { .. } => Icon::Temperature,
         Load::EnforcedDisplacement { .. } => Icon::NodalConstraint,
     }
 }
