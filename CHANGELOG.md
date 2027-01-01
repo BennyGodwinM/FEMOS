@@ -8,6 +8,12 @@ All notable changes to FEMOS (formerly Stressfield) are recorded here. The forma
 
 ### Added
 
+- OpenRadioss / OpenCourant as an optional solver for transient analysis by
+  explicit integration: solids and 3- and 4-node shells, with displacements,
+  velocities, rotations, reactions and stresses read back.
+- A "Plasticity" switch in the settings of a transient analysis: on, the
+  materials follow their yield curves (OpenRadioss only; the other solvers
+  refuse the analysis rather than run it as linear).
 - Modal damping from a function of frequency (ratio, Q or G) for frequency
   response and modal transient (CalculiX).
 - Radiation to ambient, film coefficient against temperature (steady), heat

@@ -239,6 +239,34 @@ pub fn read_results(
                     ));
                 }
             }
+            for (given, face) in [
+                ("2delem_plastic_strain_upper", "Top"),
+                ("2delem_plastic_strain_lower", "Bot"),
+            ] {
+                if array.components == 1 && name == given {
+                    let shells: BTreeMap<Id, usize> = elements
+                        .iter()
+                        .filter(|e| turns.contains_key(e.0))
+                        .map(|(&id, &i)| (id, i))
+                        .collect();
+                    vectors.push(vector(
+                        names::plate(face, names::PLASTIC_STRAIN),
+                        Quantity::Strain,
+                        Location::Element,
+                        &shells,
+                        |i| array.values.get(i).copied(),
+                    ));
+                }
+            }
+            if array.components == 1 && name == "3delem_plastic_strain" {
+                vectors.push(vector(
+                    names::solid(names::PLASTIC_STRAIN),
+                    Quantity::Strain,
+                    Location::Element,
+                    &elements,
+                    |i| array.values.get(i).copied(),
+                ));
+            }
             if array.components == 1 && name == "3delem_von_mises" {
                 vectors.push(vector(
                     names::solid(names::VON_MISES_STRESS),

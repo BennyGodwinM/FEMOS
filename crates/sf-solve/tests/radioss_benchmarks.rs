@@ -964,6 +964,256 @@ fn a_pulled_strip_is_stiffer_in_bending() {
     );
 }
 
+/// Plasticity, asked for in the analysis: the bar pulled past its yield
+/// stress along a straight hardening line, held, then let go. Under the load
+/// the strain is sigma / E + (sigma - yield) / H and the bar thins at half
+/// the plastic strain; let go, the plastic strain stays.
+#[test]
+fn bar_yields_along_its_curve_and_keeps_the_plastic_strain() {
+    let Some(config) = config("openradioss") else {
+        return;
+    };
+    let (n, nu, yield_stress, hardening, sigma) = (10, 0.3, 200.0, E / 10.0, 305.0);
+    let plastic = (sigma - yield_stress) / hardening;
+    let force = sigma * SIDE * SIDE;
+    for kind in [
+        ElementKind::Hexa8,
+        ElementKind::Tetra4,
+        ElementKind::Tetra10,
+    ] {
+        // Constant-strain tetrahedra are stiff and uneven in plastic flow,
+        // which keeps the volume: the known weakness of the element.
+        let limit = match kind {
+            ElementKind::Hexa8 => 0.05,
+            ElementKind::Tetra10 => 0.3,
+            _ => 2.0,
+        };
+        let (mut m, _) = bar_of(kind, n, nu);
+        m.materials.get_mut(&1).unwrap().plastic =
+            vec![[yield_stress, 0.0], [yield_stress + 0.1 * hardening, 0.1]];
+        hold_planes(&mut m);
+        for node in tip(n) {
+            load(
+                &mut m,
+                Load::Force {
+                    node,
+                    cs: 0,
+                    vector: [force / 4.0, 0.0, 0.0],
+                },
+            );
+        }
+        // Up in one period, held to 40 (the yielding bar is soft and heavily
+        // damped: it creeps to its place), down by 41, left until 50.
+        let t = period();
+        m.functions.insert(
+            7,
+            Function {
+                id: 7,
+                title: "up, hold, down".into(),
+                domain: FunctionDomain::Time,
+                points: vec![[0.0, 0.0], [t, 1.0], [40.0 * t, 1.0], [41.0 * t, 0.0]],
+                ..Function::default()
+            },
+        );
+        let mut a = job(t, 50);
+        a.settings.load_functions.insert(1, 7);
+        a.settings.rayleigh = Some([2.0 * (2.0 * PI / t), 0.0]);
+        a.settings.plasticity = true;
+        a.outputs.stress = true;
+        let outcome = run(&config, &m, &a);
+        // Away from the loaded end, where the forces on the nodes leave a
+        // local plastic strain of their own: the row and the elements at
+        // mid length.
+        let per_brick = m.elements.len() as Id / n;
+        let all: Vec<Id> = ((n / 2 - 1) * per_brick + 1..=(n / 2 + 1) * per_brick).collect();
+        let half: [Id; 4] = tip(n / 2);
+        let loaded = &outcome.results.sets[40];
+        check(
+            &format!("yielding bar, {kind:?}, under the load: displacement at mid length"),
+            mean(loaded, names::T1, &half),
+            0.5 * LENGTH * (sigma / E + plastic),
+            limit,
+        );
+        check(
+            &format!("yielding bar, {kind:?}, under the load: contraction at mid length"),
+            mean(loaded, names::T2, &[4 * (n / 2) + 3]),
+            -SIDE * (nu * sigma / E + 0.5 * plastic),
+            limit,
+        );
+        check(
+            &format!("yielding bar, {kind:?}, under the load: plastic strain"),
+            mean(loaded, &names::solid(names::PLASTIC_STRAIN), &all),
+            plastic,
+            limit,
+        );
+        check(
+            &format!("yielding bar, {kind:?}, under the load: von Mises stress"),
+            mean(loaded, &names::solid(names::VON_MISES_STRESS), &all),
+            sigma,
+            limit,
+        );
+        let free = outcome.results.sets.last().unwrap();
+        check(
+            &format!("yielding bar, {kind:?}, let go: displacement at mid length"),
+            mean(free, names::T1, &half),
+            0.5 * LENGTH * plastic,
+            limit,
+        );
+        check(
+            &format!("yielding bar, {kind:?}, let go: plastic strain"),
+            mean(free, &names::solid(names::PLASTIC_STRAIN), &all),
+            plastic,
+            limit,
+        );
+    }
+}
+
+/// The same for shells, which yield at points through their thickness: the
+/// strip pulled past its yield stress in its plane, held, then let go.
+#[test]
+fn shells_yield_along_the_curve() {
+    let Some(config) = config("openradioss") else {
+        return;
+    };
+    let (n, nu, yield_stress, hardening, sigma) = (10, 0.3, 200.0, E / 10.0, 305.0);
+    let plastic = (sigma - yield_stress) / hardening;
+    let force = sigma * SIDE * THICK;
+    for kind in [ElementKind::Quad4, ElementKind::Tria3] {
+        let mut m = strip(kind, n, nu);
+        m.materials.get_mut(&1).unwrap().plastic =
+            vec![[yield_stress, 0.0], [yield_stress + 0.1 * hardening, 0.1]];
+        for node in m.nodes.values_mut() {
+            let mut dofs = vec![3, 4, 5, 6];
+            if node.xyz[0].abs() < 1e-6 {
+                dofs.push(1);
+            }
+            if node.xyz[1].abs() < 1e-6 {
+                dofs.push(2);
+            }
+            for d in dofs {
+                node.permanent_spc = node.permanent_spc.with(d);
+            }
+        }
+        for (node, share) in row(n) {
+            load(
+                &mut m,
+                Load::Force {
+                    node,
+                    cs: 0,
+                    vector: [share * force, 0.0, 0.0],
+                },
+            );
+        }
+        let t = period();
+        m.functions.insert(
+            7,
+            Function {
+                id: 7,
+                title: "up, hold, down".into(),
+                domain: FunctionDomain::Time,
+                points: vec![[0.0, 0.0], [t, 1.0], [40.0 * t, 1.0], [41.0 * t, 0.0]],
+                ..Function::default()
+            },
+        );
+        let mut a = job(t, 50);
+        a.settings.load_functions.insert(1, 7);
+        a.settings.rayleigh = Some([2.0 * (2.0 * PI / t), 0.0]);
+        a.settings.plasticity = true;
+        a.outputs.stress = true;
+        let outcome = run(&config, &m, &a);
+        let limit = if kind == ElementKind::Quad4 { 0.3 } else { 2.0 };
+        let loaded = &outcome.results.sets[40];
+        check(
+            &format!("yielding strip, {kind:?}, under the load: displacement at mid length"),
+            mean(loaded, names::T1, &row_ids(n / 2)),
+            0.5 * LENGTH * (sigma / E + plastic),
+            limit,
+        );
+        check(
+            &format!("yielding strip, {kind:?}, under the load: contraction at mid length"),
+            mean(loaded, names::T2, &[3 * (n / 2) + 3]),
+            -SIDE * (nu * sigma / E + 0.5 * plastic),
+            limit,
+        );
+        let free = outcome.results.sets.last().unwrap();
+        check(
+            &format!("yielding strip, {kind:?}, let go: displacement at mid length"),
+            mean(free, names::T1, &row_ids(n / 2)),
+            0.5 * LENGTH * plastic,
+            limit,
+        );
+        let middle: Vec<Id> = {
+            let per = m.elements.len() as Id / n;
+            ((n / 2 - 1) * per + 1..=(n / 2 + 1) * per).collect()
+        };
+        for face in ["Top", "Bot"] {
+            check(
+                &format!("yielding strip, {kind:?}, let go: plastic strain, {face}"),
+                mean(free, &names::plate(face, names::PLASTIC_STRAIN), &middle),
+                plastic,
+                limit,
+            );
+        }
+    }
+}
+
+/// Which surface yields: a strip pulled to three quarters of its yield stress
+/// and bent so that the side of its normal is pulled further yields on that
+/// side (Top) and not on the other.
+#[test]
+fn a_pulled_and_bent_strip_yields_on_the_stretched_side() {
+    let Some(config) = config("openradioss") else {
+        return;
+    };
+    let n = 20;
+    let (pull, bend) = (150.0, 100.0);
+    for kind in [ElementKind::Quad4, ElementKind::Tria3] {
+        let mut m = strip(kind, n, 0.0);
+        m.materials.get_mut(&1).unwrap().plastic = vec![[200.0, 0.0], [2300.0, 0.1]];
+        for node in row_ids(0) {
+            hold(&mut m, node, &[1, 2, 3, 4, 5, 6], 0.0);
+        }
+        let force = pull * SIDE * THICK;
+        let moment = bend * SIDE * THICK * THICK / 6.0;
+        for (node, share) in row(n) {
+            load(
+                &mut m,
+                Load::Force {
+                    node,
+                    cs: 0,
+                    vector: [share * force, 0.0, 0.0],
+                },
+            );
+            load(
+                &mut m,
+                Load::Moment {
+                    node,
+                    cs: 0,
+                    vector: [0.0, share * moment, 0.0],
+                },
+            );
+        }
+        let mut a = settling_over(&mut m, 8, bending_period());
+        a.settings.plasticity = true;
+        a.outputs.stress = true;
+        let outcome = run(&config, &m, &a);
+        let set = outcome.results.sets.last().unwrap();
+        let largest = |face: &str| {
+            let v = set
+                .vector(&names::plate(face, names::PLASTIC_STRAIN))
+                .unwrap();
+            v.values.iter().copied().fold(0.0, f64::max)
+        };
+        println!(
+            "BENCH openradioss pulled and bent strip, {kind:?}: largest plastic strain, top {:e}, bottom {:e}",
+            largest("Top"),
+            largest("Bot")
+        );
+        assert!(largest("Top") > 1e-5, "{kind:?}");
+        assert_eq!(largest("Bot"), 0.0, "{kind:?}");
+    }
+}
+
 /// What the translator cannot run is refused before anything is written.
 #[test]
 fn what_is_not_translated_is_refused() {

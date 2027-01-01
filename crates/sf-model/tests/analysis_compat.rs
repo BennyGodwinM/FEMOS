@@ -22,6 +22,7 @@ fn a_file_without_the_new_fields_loads_with_the_defaults() {
         ..Analysis::default()
     };
     a.settings.rayleigh = Some([1.0, 2.0]);
+    a.settings.plasticity = true;
     a.settings.load_functions.insert(3, 4);
     model.analyses.insert(1, a);
     model.functions.insert(

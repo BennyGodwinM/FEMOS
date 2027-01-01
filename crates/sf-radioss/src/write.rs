@@ -306,6 +306,7 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
     // Materials: one for each material in use.
     let mut materials: BTreeMap<Id, String> = BTreeMap::new();
     let mut part_material: Vec<Id> = Vec::new();
+    let mut yield_curves: Id = 0;
     // Thickness and shear factor of the parts that are shells.
     let mut part_shell: Vec<Option<(f64, f64)>> = Vec::new();
     for &(pid, kind) in &parts {
@@ -384,13 +385,58 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
                 Some((EntityKind::Material, mid)),
             );
         }
-        if !m.plastic.is_empty() {
-            plan.warn("plasticity curves are left out: the materials are written as elastic");
+        let curve = settings.plasticity && !m.plastic.is_empty();
+        if !m.plastic.is_empty() && !settings.plasticity {
+            plan.warn(
+                "yield curves are left out, as plasticity is off in the analysis: the materials \
+                 are written as elastic",
+            );
+        }
+        if curve {
+            let rising = m.plastic.windows(2).all(|w| w[1][1] > w[0][1]);
+            let sound = m.plastic.iter().all(|p| p[0] > 0.0 && p[0].is_finite());
+            if m.plastic[0][1] != 0.0 || !rising || !sound {
+                plan.refuse(
+                    format!(
+                        "material {mid}: the yield curve must start at zero plastic strain, with \
+                         rising strains and stresses above zero"
+                    ),
+                    Some((EntityKind::Material, mid)),
+                );
+            }
         }
         if matches!(m.data, MaterialData::Isotropic { ge, .. } if ge != 0.0) {
             plan.warn("structural damping of materials is ignored");
         }
         match m.data.isotropic_constants() {
+            Some(c) if curve => {
+                // Tabulated yield stress against plastic strain (LAW36), one
+                // curve: no strain rate. Radioss extends a curve along its
+                // last slope, FEMOS holds the last stress: a point is added.
+                yield_curves += 1;
+                let function =
+                    model.functions.keys().max().copied().unwrap_or(0) + 1 + yield_curves;
+                let mut text = format!(
+                    "/MAT/LAW36/{mid}\n{}\n{}\n{}{}\n{}{}{}\n\n{}\n{}\n{}\n",
+                    title(&format!("material {mid} {}", m.title)),
+                    num(rho),
+                    num(c.e),
+                    num(c.nu),
+                    int(1),
+                    int(0),
+                    num(0.0),
+                    int(function),
+                    num(1.0),
+                    num(0.0)
+                );
+                let _ = writeln!(text, "/FUNCT/{function}\nyield curve of material {mid}");
+                let last = m.plastic[m.plastic.len() - 1];
+                for [stress, strain] in m.plastic.iter().copied().chain([[last[0], last[1] + 1.0]])
+                {
+                    let _ = writeln!(text, "{}{}", num(strain), num(stress));
+                }
+                materials.insert(mid, text);
+            }
             Some(c) => {
                 let text = format!(
                     "/MAT/LAW1/{mid}\n{}\n{}\n{}{}\n",
@@ -679,9 +725,26 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
             // thickness (N 0: exact for an elastic plate), strains kept.
             // The numerical damping Dn of these elements is switched off as
             // the bulk viscosity of the solids is (0 would mean the default).
+            // A shell that may yield takes five points through its thickness,
+            // keeps its thickness (Ithick 2: small strain, as the solids; with
+            // Ithick 1 the strip of the benchmarks thinned and stretched 0.7 %
+            // more) and returns to the
+            // yield surface by iteration (Iplas 1: the default is a cheaper
+            // approximation in plane stress).
+            let yields = settings.plasticity
+                && model
+                    .materials
+                    .get(&part_material[i])
+                    .is_some_and(|m| !m.plastic.is_empty());
+            let points = if yields { 5 } else { 0 };
+            let tail = if yields {
+                format!("{:10}{}{}", "", int(2), int(1))
+            } else {
+                String::new()
+            };
             let _ = writeln!(
                 s,
-                "/PROP/SHELL/{n}\n{}\n{}{}{}\n{}{}{}{}{}\n{}{}{}{}",
+                "/PROP/SHELL/{n}\n{}\n{}{}{}\n{}{}{}{}{}\n{}{}{}{}{}",
                 title(&format!("property {pid} {}", kind.name())),
                 int(24),
                 int(1),
@@ -691,10 +754,11 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
                 num(0.0),
                 num(0.0),
                 num(1e-20),
-                int(0),
+                int(points),
                 int(1),
                 num(thickness),
-                num(shear_ratio)
+                num(shear_ratio),
+                tail
             );
         } else {
             let _ = writeln!(
@@ -907,6 +971,12 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
     }
     if analysis.outputs.stress {
         e.push_str("/ANIM/ELEM/VONM\n/ANIM/BRICK/TENS/STRESS\n");
+        if settings.plasticity {
+            e.push_str("/ANIM/ELEM/EPSP\n");
+            if shells {
+                e.push_str("/ANIM/SHELL/EPSP/UPPER\n/ANIM/SHELL/EPSP/LOWER\n");
+            }
+        }
         if shells {
             e.push_str("/ANIM/SHELL/TENS/STRESS/UPPER\n/ANIM/SHELL/TENS/STRESS/LOWER\n");
         }

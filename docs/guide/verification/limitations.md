@@ -82,7 +82,11 @@ nav_order: 2
   2026-10-11 on closed forms (`docs/BENCHMARKS.md`). The time step of the
   analysis is only the interval between kept states; the solver picks its own
   stable step, so a fine or stiff mesh makes a long run. No contact, failure,
-  plasticity, laminates, prescribed motion or thermal loads; damping
+  laminates, prescribed motion or thermal loads. Plasticity (isotropic
+  hardening along the yield curve) is solved only when it is switched on in
+  the analysis; the other solvers then refuse the analysis, as they run it as
+  linear. Constant-strain elements (4-node tetrahedra, 3-node shells) are
+  about 1 % off in plastic flow; damping
   ratios are not applied (Rayleigh damping is); results are displacements,
   velocities, rotations of shell nodes, reaction forces and moments, and
   stresses (one value an element; shells on their top and bottom surfaces, in

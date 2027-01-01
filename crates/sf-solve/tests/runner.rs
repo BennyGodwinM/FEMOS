@@ -364,3 +364,43 @@ fn a_new_solver_is_one_registration() {
     registry.register(Arc::new(Mystran));
     assert_eq!(registry.iter().count(), 6);
 }
+
+/// Plasticity in a transient analysis is a nonlinear solution: the solvers
+/// that run the analysis as linear refuse it instead of leaving the curves out.
+#[test]
+fn plasticity_in_a_transient_is_refused_by_linear_solvers() {
+    let registry = Registry::builtin();
+    let mut a = Analysis {
+        id: 1,
+        kind: AnalysisKind::Transient {
+            time_step: 1e-3,
+            steps: 10,
+            damping: 0.0,
+        },
+        ..Analysis::default()
+    };
+    a.settings.plasticity = true;
+    let refused = |key: &str, a: &Analysis| {
+        let solver = registry.get(key).unwrap();
+        preflight_with(
+            solver.as_ref(),
+            &Model::default(),
+            a,
+            &SolverConfig::default(),
+            &JobSettings::default(),
+        )
+        .iter()
+        .any(|i| i.message.contains("plasticity in a transient analysis"))
+    };
+    for def in registry.iter() {
+        assert_eq!(
+            refused(def.key, &a),
+            def.key != "openradioss",
+            "{}",
+            def.key
+        );
+    }
+    // The switch means nothing outside a transient analysis.
+    a.kind = AnalysisKind::Static;
+    assert!(!refused("calculix", &a));
+}

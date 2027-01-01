@@ -144,6 +144,19 @@ pub fn preflight_with(
             analysis.solver, def.name
         )));
     }
+    if analysis.settings.plasticity
+        && matches!(analysis.kind, sf_model::AnalysisKind::Transient { .. })
+        && def.key != crate::radioss::KEY
+    {
+        out.push(
+            Issue::error(format!(
+                "plasticity in a transient analysis is solved by OpenRadioss only: {} runs it \
+                 as a linear analysis. Switch plasticity off in the analysis, or pick that solver",
+                def.name
+            ))
+            .on(EntityKind::Analysis, analysis.id),
+        );
+    }
     let family = AnalysisFamily::of(&analysis.kind);
     if !def.analyses.contains(&family) {
         out.push(

@@ -476,6 +476,12 @@ text), so 0.0001% is the floor.
 | Clamped strip, moment of 100 on its end: surface stress 6M/(b t²), worst value, top and bottom, 4-node; 3-node | ±2.400000; ±2.400002 | ±2.4 | 0.0000; +0.0001 | 0.01 |
 | same: rotation of the end M L/(EI); moment at the root, both kinds | 4.57143e-4; -100.000 | 4.571428571e-4; -100 | +0.00003; 0.0000 | 0.1 |
 | Clamped strip both pulled by 500 and bent by 100 on its end, 4-node: moment at the root M / cosh(kL), k² = P/(EI). A linear solver gives -100: the solver is not linear | -89.5677 | -89.56727 | +0.0005 | 0.05 |
+| Plasticity on. Bar, yield 200, hardening E/10, pulled to 305, held, let go; 8-node bricks, at mid length: displacement under the load; contraction; plastic strain; von Mises; displacement let go | 0.322618; -2.93613e-2; 4.99963e-3; 304.993; 0.249999 | 0.3226190; -2.935714e-2; 5e-3; 305; 0.25 | -0.0005; +0.014; -0.007; -0.002; -0.0002 | 0.05 |
+| same, 10-node tetrahedra | 0.322320; -2.93273e-2; 4.99867e-3; 304.970; 0.249701 | the same | -0.093; -0.10; -0.027; -0.010; -0.12 | 0.3 |
+| same, 4-node tetrahedra (constant strain: stiff and uneven in plastic flow) | 0.320780; -2.89693e-2; 4.94866e-3; 303.922; 0.248164 | the same | -0.57; -1.32; -1.03; -0.35; -0.73 | 2 |
+| Plasticity on. Strip of 4-node shells pulled the same way, at mid length: displacement under the load; contraction; displacement let go; plastic strain of either surface | 0.322512; -2.92986e-2; 0.249893; 4.99829e-3 | 0.3226190; -2.935714e-2; 0.25; 5e-3 | -0.033; -0.20; -0.043; -0.034 | 0.3 |
+| same, 3-node shells | 0.321208; -2.90096e-2; 0.248585; 4.96760e-3 | the same | -0.44; -1.18; -0.57; -0.65 | 2 |
+| Plasticity on. Clamped strip pulled to 150 and bent to 100 more on the top surface (yield 200): largest plastic strain, top; bottom, 4-node; 3-node | 4.49e-4; 0 and 4.57e-4; 0 | above 0; exactly 0 | | pass or fail |
 
 The pressure cases are lower by 0.0029% because the pressure follows the face and the face has contracted:
 2 nu sigma/E = 2.86e-5. The wave cases are limited by the mesh and by the sampling (the peak of a triangle wave falls

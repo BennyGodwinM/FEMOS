@@ -978,6 +978,10 @@ pub struct AnalysisSettings {
     pub frequency_bias: Option<f64>,
     /// Uniform temperature of the initial state.
     pub initial_temperature: Option<f64>,
+    /// Transient: the materials follow their yield curves (a nonlinear
+    /// solution). Off, a transient analysis is linear and the curves are left
+    /// out. Only a solver that integrates explicitly takes it.
+    pub plasticity: bool,
     /// Initial velocity of every node, basic system (direct transient).
     pub initial_velocity: Option<V3>,
     /// Modal damping against frequency; takes the place of the ratios by mode

@@ -573,6 +573,13 @@ pub fn settings(ui: &mut egui::Ui, model: &Model, a: &mut Analysis) {
                         "fixed step",
                     );
                 }
+                ui.label("Plasticity");
+                crate::theme::checkbox(ui, &mut s.plasticity, "follow the yield curves")
+                    .on_hover_text(
+                        "Off, a transient analysis is linear. On, the materials yield along \
+                         their curves: OpenRadioss only.",
+                    );
+                ui.end_row();
                 ui.label("Initial velocity");
                 ui.horizontal(|ui| {
                     let mut on = s.initial_velocity.is_some();

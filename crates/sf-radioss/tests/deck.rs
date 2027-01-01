@@ -345,3 +345,54 @@ fn the_shell_deck_is_the_kept_one() {
         .to_string()
         .contains("3- and 4-node"));
 }
+
+/// Plasticity is written only when the analysis asks for it: a tabulated
+/// material with its yield curve, held at its last stress.
+#[test]
+fn yield_curves_are_written_when_the_analysis_asks() {
+    let (mut m, mut a) = model();
+    m.materials.get_mut(&3).unwrap().plastic = vec![[250.0, 0.0], [400.0, 0.1]];
+    let off = sf_radioss::write(&m, &a).unwrap();
+    assert!(off.starter.contains("/MAT/LAW1/3\n"));
+    assert!(off.warnings.iter().any(|w| w.contains("plasticity is off")));
+    assert!(!off.engine.contains("EPSP"));
+
+    a.settings.plasticity = true;
+    let on = sf_radioss::write(&m, &a).unwrap();
+    assert!(!on.warnings.iter().any(|w| w.contains("plasticity")));
+    assert!(on.engine.lines().any(|l| l == "/ANIM/ELEM/EPSP"));
+    let from = on.starter.find("/MAT/LAW36/3\n").unwrap();
+    let to = on.starter[from..].find("/PROP").unwrap();
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/yield_curve.txt");
+    if std::env::var_os("UPDATE_GOLDEN").is_some() {
+        std::fs::write(&path, &on.starter[from..from + to]).unwrap();
+    }
+    let kept = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace("\r\n", "\n");
+    assert_eq!(
+        &on.starter[from..from + to],
+        kept,
+        "run with UPDATE_GOLDEN=1 if the change is meant"
+    );
+
+    // A material without a curve stays elastic; a bad curve is refused.
+    let mut plain = m.clone();
+    plain.materials.get_mut(&3).unwrap().plastic.clear();
+    assert!(sf_radioss::write(&plain, &a)
+        .unwrap()
+        .starter
+        .contains("/MAT/LAW1/3\n"));
+    for bad in [
+        vec![[250.0, 0.01], [400.0, 0.1]],
+        vec![[250.0, 0.0], [400.0, 0.0]],
+        vec![[0.0, 0.0], [400.0, 0.1]],
+    ] {
+        let mut wrong = m.clone();
+        wrong.materials.get_mut(&3).unwrap().plastic = bad;
+        assert!(sf_radioss::write(&wrong, &a)
+            .unwrap_err()
+            .to_string()
+            .contains("yield curve"));
+    }
+}

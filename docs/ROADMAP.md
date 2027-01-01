@@ -975,10 +975,14 @@ shells, turned from the solver's own axes (found by experiment, see
 `docs/SOLVERS.md`) into the element coordinate system. Found on the way: the
 solver is geometrically nonlinear even here (a benchmark shows it), which the
 limitations page now says.
-Not done, in the order I would take them: plasticity (`/MAT/LAW2` or
-`LAW36` from the plastic curves), which needs a decision first: FEMOS runs a
-transient analysis as linear and other translators leave the yield curve out
-of it on purpose; strains; stress components at nodes; laminates;
+Then, on the decision of the user (2027-01-01): a switch "plasticity" in the
+settings of a transient analysis (`AnalysisSettings::plasticity`, off by
+default, a checkbox in the analysis dialog). On, OpenRadioss writes
+`/MAT/LAW36` from the yield curves and every other solver refuses the
+analysis before the run; off, the curves are left out with a warning, as
+before. Benchmarked on a bar and a strip pulled past yield.
+Not done, in the order I would take them: strains; stress components at
+nodes; laminates; plastic bending against a closed form;
 a bending-wave benchmark; contact (`/INTER/TYPE7`), rigid
 walls, failure and erosion, with the model and the interface they need;
 the time-history file; a run from the program's own window; an installed

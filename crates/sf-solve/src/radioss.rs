@@ -18,6 +18,9 @@ use crate::{
 };
 
 /// Why OpenRadioss cannot run when no Starter is set or found.
+/// Key of this solver in the registry.
+pub(crate) const KEY: &str = "openradioss";
+
 pub const RADIOSS_NOT_INSTALLED: &str = "not installed: unpack the OpenCourant release \
      (https://github.com/OpenCourant/OpenCourant/releases) or an OpenRadioss release and set \
      its exec\\starter_win64.exe in Preferences > Solvers";
@@ -36,7 +39,7 @@ pub(crate) const EXECUTABLE_NAMES: &[&str] = &[
 pub struct Radioss;
 
 static DEF: SolverDef = SolverDef {
-    key: "openradioss",
+    key: KEY,
     name: "OpenRadioss / OpenCourant",
     maturity: Maturity::Established,
     // Only decides which passthrough text an export keeps; none suits it.
