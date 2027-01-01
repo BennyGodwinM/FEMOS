@@ -11,6 +11,8 @@ pub mod record;
 pub mod run;
 
 #[cfg(test)]
+mod calc_tests;
+#[cfg(test)]
 mod coverage;
 #[cfg(test)]
 mod object_tests;

@@ -159,7 +159,7 @@ fn a_script_for_a_newer_api_does_not_run_at_all() {
         let e = result.unwrap_err();
         assert_eq!((e.kind, e.line), (ErrorKind::Version, Some(1)));
         assert!(
-            e.message.contains("needs scripting API") && e.message.contains("provides API 1.2"),
+            e.message.contains("needs scripting API") && e.message.contains("provides API 1.3"),
             "{e}"
         );
         assert!(host.model.nodes.is_empty());

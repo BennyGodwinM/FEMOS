@@ -854,3 +854,53 @@ fn a_large_model_runs_and_cancels() {
     progress.cancel.store(true, Ordering::Relaxed);
     assert_eq!(run(&d, &model, &big, &progress).unwrap_err(), "cancelled");
 }
+
+/// The two rules that used to be fixed: the default is what was fixed, and the
+/// alternatives are the crates'.
+#[test]
+fn wrinkling_and_compressive_mean_are_inputs_with_the_old_rule_as_default() {
+    let wrinkling = |changes: &[(&str, &str)], allowable: f64| {
+        let o = calculate(Calculator::Sandwich, changes);
+        let line = text(&o, "Wrinkling face 1");
+        assert!(line.contains(&format_number(allowable)), "{line}");
+    };
+    let honeycomb = (70000.0f64 * 310.0 * 0.5 / 12.0).sqrt();
+    wrinkling(&[], 0.82 * honeycomb);
+    wrinkling(
+        &[("wrinkle_honeycomb", "Rounded (k = 0.82)")],
+        0.82 * honeycomb,
+    );
+    wrinkling(
+        &[("wrinkle_honeycomb", "Theoretical (k = 0.816)")],
+        (2.0f64 / 3.0).sqrt() * honeycomb,
+    );
+    let solid = (70000.0f64 * 310.0 * 140.0).cbrt();
+    wrinkling(&[("cell", ""), ("gy", "140")], 0.5 * solid);
+    for (choice, k) in [
+        ("Hoff-Mautner design (k = 0.5)", 0.5),
+        ("Allen (k = 0.78)", 0.78),
+        ("Williams (k = 0.825)", 0.825),
+        ("Hoff-Mautner theory (k = 0.91)", 0.91),
+    ] {
+        wrinkling(
+            &[("cell", ""), ("gy", "140"), ("wrinkle_solid", choice)],
+            k * solid,
+        );
+    }
+
+    // Mean -100, amplitude 100, Goodman with Su = 400.
+    let amplitude = |compressive: Option<&str>| {
+        let mut changes = vec![
+            ("history", "0 -200"),
+            ("counting", "Repeating history"),
+            ("mean", "Goodman"),
+            ("strength", "400"),
+        ];
+        changes.extend(compressive.map(|c| ("compressive", c)));
+        text(&calculate(Calculator::Fatigue, &changes), "200, -100, 1")
+    };
+    assert!(amplitude(None).starts_with("80,"), "{}", amplitude(None));
+    assert_eq!(amplitude(None), amplitude(Some("Use the equation")));
+    let ignored = amplitude(Some("Ignore (take as zero)"));
+    assert!(ignored.starts_with("100,"), "{ignored}");
+}

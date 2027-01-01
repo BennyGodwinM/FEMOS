@@ -13,7 +13,7 @@ use crate::tools::{self, Dialog};
 use crate::{charting, geometry, solve};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 use sf_model::{Id, Model};
 use std::path::Path;
 
@@ -1040,17 +1040,10 @@ fn calculator(s: &mut AppState, function: &str, args: &[Value]) -> Answer {
         "list" => Ok(Value::Array(
             ops::CALCULATORS.iter().map(|c| json!(c.key())).collect(),
         )),
-        "fields" => {
-            let out: Map<String, Value> = named(args)?
-                .example()
-                .iter()
-                .map(|(k, v)| (k.to_string(), json!(v)))
-                .collect();
-            Ok(Value::Object(out))
-        }
+        "fields" => Ok(Value::Object(named(args)?.describe())),
         "run" => {
             let c = named(args)?;
-            let values = ops::strings(arg(args, 1))?;
+            let values = c.read(arg(args, 1))?;
             let out = c.run(&values)?;
             Ok(json!({
                 "steps": steps(&out.steps),

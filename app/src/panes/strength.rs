@@ -798,7 +798,7 @@ fn field_rows(
                     changes.push((f.key.clone(), if on { "yes" } else { "no" }.to_string()));
                 }
             }
-            FieldKind::Number => {
+            FieldKind::Number | FieldKind::Text => {
                 let mut text = current.clone();
                 let hint = f
                     .from_model

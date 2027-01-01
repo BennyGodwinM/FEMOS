@@ -4,7 +4,7 @@ FEMOS runs scripts that do what the menus do: build geometry and meshes,
 connect and load them, define analyses, run the solvers, read and calculate
 results, run the strength checks and write reports. The functions are listed in
 [scripting-api.md](scripting-api.md), which is generated from the code. This is
-scripting API **1.1**.
+scripting API **1.3**.
 
 ## The language
 
@@ -139,7 +139,15 @@ The first line states the version of the script functions the file needs:
   is still accepted and means the same. The recorder writes `// femos-api:`.
   Function and object names did not change.
 - A script that declares `1.x` runs in every later `1.y`. Scripts written for
-  1.0 run unchanged in 1.1, which only adds.
+  1.0 run unchanged in 1.1, which only adds; 1.2 adds the recording of
+  post-processing, data table and preferences.
+- One exception, in 1.3: `calc.run` now refuses an input name it does not
+  know, a choice that is not allowed and a value of the wrong kind, where it
+  used to pass them over, and each entry of `calc.fields` is a map (`value`,
+  `default_value`, `unit`, `label`, `kind`, `choices`) where it was a text.
+  `calc.run(name, calc.fields(name))` works as before. A script that relied on
+  a misspelt name being ignored was getting an answer for inputs it did not
+  mean.
 - A program that offers an older version than a script needs refuses to run it
   and says which version it has.
 - A new function or a new optional key raises the minor number. Removing or

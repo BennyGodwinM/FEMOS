@@ -228,6 +228,8 @@ impl CheckDef {
 #[derive(Clone, PartialEq, Debug)]
 pub enum FieldKind {
     Number,
+    /// Typed in like a number, but kept as text.
+    Text,
     Choice(&'static [&'static str]),
     Flag,
 }
@@ -240,6 +242,9 @@ pub struct Field {
     pub key: String,
     pub label: String,
     pub kind: FieldKind,
+    /// What the number measures, for scripts; "-" has no dimension. Only the
+    /// calculators say.
+    pub unit: &'static str,
     pub default: Cow<'static, str>,
     /// A value from the model that is used when the field is left blank.
     pub from_model: Option<String>,
@@ -258,6 +263,7 @@ impl Field {
             key: key.into(),
             label: label.into(),
             kind: FieldKind::Number,
+            unit: "",
             default,
             from_model: None,
         }
@@ -274,6 +280,7 @@ impl Field {
             key: key.into(),
             label: label.into(),
             kind: FieldKind::Choice(options),
+            unit: "",
             default,
             from_model: None,
         }
@@ -285,6 +292,7 @@ impl Field {
             key: key.into(),
             label: label.into(),
             kind: FieldKind::Flag,
+            unit: "",
             default,
             from_model: None,
         }

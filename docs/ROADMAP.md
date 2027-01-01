@@ -875,3 +875,26 @@ functions they use were missing and are added (`metallic.ramberg_point`,
 `metallic.ramberg_from_yield_and_ultimate`, `fatigue.sn_life`). Found by
 reading, to be corrected next: `calc.run` ignores a misspelt input name
 and a misspelt choice falls back to a default without a word.
+
+### Addendum 11 (2026-12-31, lead session 5): calc.run takes nothing silently
+Session 4 stopped with this package written but not committed; session 5
+found it in the working tree, ran the gates and finished the documents.
+`calc.run` refuses an unknown input name (listing the names there are), a
+choice that is not allowed (listing the allowed ones) and a value of the
+wrong kind. `calc.fields` gives every input the pane can show, not only
+the worked example's, each with value, default, unit, label, kind and
+choices; its entries can be passed back to `calc.run` as they are, and an
+entry left at its default is left out so that defaults which follow another
+input (the Huth constants) still follow it. Two rules that were fixed in
+the pane are now inputs with the old rule as default: the wrinkling
+coefficient (solid and honeycomb core) and whether a compressive mean
+stress is used in fatigue. A bonded joint with one allowable says which
+margin was left out. Tests: `app/src/script/calc_tests.rs`, one more in
+`app/src/checks/tests.rs`. Scripting API is 1.3; the change of what
+`calc.fields` returns is the one exception to "1.x runs in every 1.y" and
+is said in `docs/SCRIPTING.md`.
+Lead's run: app 338 passed, workspace clippy and format clean, docs check
+OK. Not run by session 5: the whole workspace test suite (solver crates
+untouched) and the on-screen walk `tools/uia-smoke.ps1` (the pane gained
+three inputs; their names on screen are not checked).
+Still open: the lists of Addendum 8 to 10, unchanged.

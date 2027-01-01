@@ -1,6 +1,6 @@
 <!-- Generated from crates/sf-script. Do not edit: run `cargo test -p sf-script` with SF_SCRIPT_BLESS=1. -->
 
-# FEMOS scripting API 1.2
+# FEMOS scripting API 1.3
 
 Overview, sandbox and command line: [SCRIPTING.md](SCRIPTING.md). Examples: `examples/scripts/`.
 
@@ -1844,13 +1844,13 @@ The calculators of the Strength Checks pane.
 
 ### `calc.fields(name) -> map`
 
-A calculator's inputs with example values.
+Every input of a calculator, by name: value (the worked example's, else the default), default_value, unit, label, kind (number, text or choice) and choices.
 
     print(calc.fields("column"));
 
 ### `calc.run(name, values) -> map`
 
-Runs a calculator: steps, warnings and stiffness.
+Runs a calculator: steps, warnings and stiffness. The values are plain (#{length: 600}) or the entries of calc.fields; an input left out takes its default. An unknown input name, a choice that is not allowed or a value of the wrong kind is an error that lists what is allowed.
 
     let r = calc.run("column", calc.fields("column"));
 

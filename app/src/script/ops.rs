@@ -611,6 +611,7 @@ pub fn check_literal(def: &CheckDef) -> Value {
 pub fn field(f: &Field) -> Value {
     let (kind, choices) = match f.kind {
         FieldKind::Number => ("number", Vec::new()),
+        FieldKind::Text => ("text", Vec::new()),
         FieldKind::Choice(c) => ("choice", c.to_vec()),
         FieldKind::Flag => ("flag", Vec::new()),
     };
