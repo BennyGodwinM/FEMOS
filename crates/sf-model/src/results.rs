@@ -327,6 +327,13 @@ pub mod names {
     pub const CF2: &str = "T2 Constraint Force";
     pub const CF3: &str = "T3 Constraint Force";
     pub const CF_TOTAL: &str = "Total Constraint Force";
+    /// Velocity of a node in the basic system, and its magnitude.
+    pub const VELOCITY: [&str; 4] = [
+        "T1 Velocity",
+        "T2 Velocity",
+        "T3 Velocity",
+        "Total Velocity",
+    ];
     pub const CM1: &str = "R1 Constraint Moment";
     pub const CM2: &str = "R2 Constraint Moment";
     pub const CM3: &str = "R3 Constraint Moment";

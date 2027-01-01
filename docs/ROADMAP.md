@@ -963,8 +963,11 @@ What the first real runs found, all corrected before the commit: missing
 units, the 2023-only function-type field of `/CLOAD` and `/PLOAD`, the
 Starter's `TERMINATION WITH WARNING`, no state at the end of the run, the
 `/TETRA10` layout. Details in `docs/SOLVERS.md`.
-Not done, in the order I would take them: velocities and stress
-components in the results (the converter can give them); shells
+Done since (same day): velocities, reaction forces and the six stress
+components are read and benchmarked (a bar turned 30 degrees shows the
+components are in the basic system).
+Not done, in the order I would take them: strains; stress
+components at nodes; shells
 (`/SHELL`, `/PROP/SHELL`); plasticity (`/MAT/LAW2` or `LAW36` from the
 plastic curves); a bending-wave benchmark; contact (`/INTER/TYPE7`), rigid
 walls, failure and erosion, with the model and the interface they need;

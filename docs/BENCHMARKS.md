@@ -459,6 +459,13 @@ text), so 0.0001% is the floor.
 | same, time of the first return through zero: 2 L/c | 3.867397e-5 | 3.866830867e-5 | +0.015 | 0.1 |
 | 1000 N put on the end at once, 40 bricks, two periods: mean end displacement F L/(E A) | 4.75590e-3 | 4.761904762e-3 | -0.13 | 0.5 |
 | same, largest end displacement: twice the static one | 9.45745e-3 | 9.523809524e-3 | -0.70 | 1.5 |
+| Settled tension, both ways: reactions along x added up, against minus the load | -1000.00; -999.972 | -1000 | 0.0000; -0.0028 | 0.01 |
+| Settled tension, both ways: axial stress of the element at mid length | 10.0000; 9.99971 | 10 | 0.0000; -0.0029 | 0.01 |
+| Bar turned 30 degrees about z, pulled by pressure, bricks: sigma_xx, sigma_yy, sigma_xy at mid length (sigma c², sigma s², sigma s c) | 7.50000; 2.50000; 4.33013 | 7.5; 2.5; 4.330127019 | 0.0000; 0.0000; +0.0001 | 0.03 |
+| same, 4-node tetrahedra | 7.49956; 2.50032; 4.33041 | the same | -0.0058; +0.0127; +0.0065 | 0.03 |
+| same, 10-node tetrahedra | 7.49984; 2.50001; 4.33009 | the same | -0.0021; +0.0003; -0.0009 | 0.03 |
+| Stopped bar: velocity of the end at an eighth of the period (the wave has not arrived: v0) | 1000.00 | 1000 | 0.0000 | 2 |
+| same, at half the period (-v0; the front of the wave rings on the mesh) | -975.924 | -1000 | -2.41 | 5 |
 
 The pressure cases are lower by 0.0029% because the pressure follows the face and the face has contracted:
 2 nu sigma/E = 2.86e-5. The wave cases are limited by the mesh and by the sampling (the peak of a triangle wave falls

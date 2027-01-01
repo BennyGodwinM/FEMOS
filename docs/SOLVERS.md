@@ -765,7 +765,7 @@ step. There is no separate analysis type.
 | Loads | forces on nodes (`/CLOAD`), pressure on solid faces (`/SURF/SEG` + `/PLOAD`), gravity (`/GRAV`), each following the time function of its load set (`/FUNCT`) or constant from time zero. Moments, thermal loads, rotational velocity and pressure with a direction vector are refused |
 | Initial state | one initial velocity for all nodes that are not fully held (`/INIVEL/TRA`) |
 | Damping | Rayleigh, C = alpha M + beta K (`/DAMP`). Damping ratios and structural damping are not applied, with a warning |
-| Results | displacement at each kept state; von Mises stress by element when stresses are asked for. No velocities, no stress components, no reaction forces, no time-history file reading |
+| Results | at each kept state: displacement and velocity of the nodes; reaction forces when constraint forces are asked for; von Mises stress and the six stress components in the basic system, one value an element, when stresses are asked for. No strains, no time-history file reading |
 | Not modelled | contact, failure and erosion, rate-dependent materials, rigid bodies, time-step control (mass scaling), several subcases in one run |
 
 ### Keywords written, and how each was confirmed
@@ -787,7 +787,9 @@ remembered. All are fixed format 2022: fields of 10 characters, numbers of 20.
 | `/FUNCT`: the function's points, with a point added on each side | Radioss extends a curve along its end slopes where FEMOS holds the end values; seen in the ramp of the settled cases |
 | `/INIVEL/TRA` | stopped bar |
 | `/DAMP` (alpha, beta) | the settled cases |
-| Engine: `/RUN/femos/1` with the end time, `/ANIM/DT`, `/ANIM/VECT/DISP`, `/ANIM/ELEM/VONM`, `/TFILE`, `/PRINT/-100` | every case |
+| Engine: `/RUN/femos/1` with the end time, `/ANIM/DT`, `/ANIM/VECT/DISP`, `/ANIM/VECT/VEL`, `/TFILE`, `/PRINT/-100` | every case |
+| Engine: `/ANIM/VECT/FREAC` (read as `Reaction_Forces`, the force of the support on the model) | settled tension: the reactions along x add up to minus the load |
+| Engine: `/ANIM/ELEM/VONM`, `/ANIM/BRICK/TENS/STRESS` (read as `3DELEM_Von_Mises` and the symmetric tensor `3DELEM_Stress`, for tetrahedra too) | the bar turned by 30 degrees: the components are those of the basic system |
 
 Card fields the 2022 format does not have (the function type of `/CLOAD` and `/PLOAD`, added in 2023) draw "WARNING
 ID 100214, unsupported field exists" when written as 0; they are left blank.

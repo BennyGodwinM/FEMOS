@@ -240,6 +240,21 @@ fn stopped_bar_sends_the_wave_of_the_closed_form() {
         0.5 * period(),
         0.1,
     );
+    // Until the wave reaches it the tip still moves at v0; after that, and
+    // until the wave is back, at -v0.
+    let speed = history(&outcome, names::VELOCITY[0], &tip(n));
+    check(
+        "stopped bar, tip velocity at an eighth of the period",
+        speed[10].1,
+        v0,
+        2.0,
+    );
+    check(
+        "stopped bar, tip velocity at half the period",
+        speed[40].1,
+        -v0,
+        5.0,
+    );
 }
 
 /// A force put on the tip at once: the tip swings between zero and twice the
@@ -318,6 +333,7 @@ fn bar_settles_in_tension_by_nodal_forces_and_by_pressure() {
         }
         let mut a = settling(&mut m, 8);
         a.outputs.stress = true;
+        a.outputs.constraint_forces = true;
         let outcome = run(&config, &m, &a);
         let set = outcome.results.sets.last().unwrap();
         check(
@@ -337,6 +353,21 @@ fn bar_settles_in_tension_by_nodal_forces_and_by_pressure() {
         check(
             &format!("settled tension by {way}, von Mises stress at mid length"),
             mean(set, &names::solid(names::VON_MISES_STRESS), &[n / 2]),
+            sigma,
+            0.01,
+        );
+        // The support pulls back with the whole load; nothing else is held along x.
+        let root = nodes_at_x(&m, 0.0);
+        let reaction = mean(set, names::CF1, &root) * root.len() as f64;
+        check(
+            &format!("settled tension by {way}, reaction along x"),
+            reaction,
+            -force,
+            0.01,
+        );
+        check(
+            &format!("settled tension by {way}, axial stress at mid length"),
+            mean(set, &names::solid(names::X_NORMAL_STRESS), &[n / 2]),
             sigma,
             0.01,
         );
@@ -430,6 +461,77 @@ fn bar_settles_under_its_own_weight() {
         RHO * g * LENGTH * LENGTH * 0.375 / E,
         0.01,
     );
+}
+
+/// The bar turned by 30 degrees about z and pulled along its axis: the stress
+/// components are those of the basic system, sigma c^2, sigma s^2 and
+/// sigma s c, for bricks and for tetrahedra.
+#[test]
+fn stress_components_are_in_the_basic_system() {
+    let Some(config) = config("openradioss") else {
+        return;
+    };
+    let (n, sigma, angle) = (10, 10.0, PI / 6.0);
+    let (s, c) = angle.sin_cos();
+    for kind in [
+        ElementKind::Hexa8,
+        ElementKind::Tetra4,
+        ElementKind::Tetra10,
+    ] {
+        let (mut m, end) = bar_of(kind, n, 0.0);
+        hold_root(&mut m);
+        for node in m.nodes.values_mut() {
+            let [x, y, z] = node.xyz;
+            node.xyz = [c * x - s * y, s * x + c * y, z];
+        }
+        for (element, face) in end {
+            load(
+                &mut m,
+                Load::Pressure {
+                    element,
+                    pressure: -sigma,
+                    face: Some(face),
+                    direction: None,
+                },
+            );
+        }
+        let mut a = settling(&mut m, 8);
+        a.outputs.stress = true;
+        let outcome = run(&config, &m, &a);
+        let set = outcome.results.sets.last().unwrap();
+        // The elements of the two middle bricks.
+        let per_brick = m.elements.len() as Id / n;
+        let middle: Vec<Id> = ((n / 2 - 1) * per_brick + 1..=(n / 2 + 1) * per_brick).collect();
+        for (name, reference) in [
+            (names::X_NORMAL_STRESS, sigma * c * c),
+            (names::Y_NORMAL_STRESS, sigma * s * s),
+            (names::XY_SHEAR_STRESS, sigma * s * c),
+            (names::VON_MISES_STRESS, sigma),
+        ] {
+            check(
+                &format!("turned bar, {kind:?}, {name} at mid length"),
+                mean(set, &names::solid(name), &middle),
+                reference,
+                0.03,
+            );
+        }
+        for name in [
+            names::Z_NORMAL_STRESS,
+            names::YZ_SHEAR_STRESS,
+            names::ZX_SHEAR_STRESS,
+        ] {
+            let value = mean(set, &names::solid(name), &middle);
+            assert!(value.abs() < 1e-4 * sigma, "{kind:?} {name}: {value}");
+        }
+        let u = mean(set, names::T1, &tip(n / 2));
+        let v = mean(set, names::T2, &tip(n / 2));
+        check(
+            &format!("turned bar, {kind:?}, displacement along the axis at mid length"),
+            c * u + s * v,
+            sigma * 0.5 * LENGTH / E,
+            0.01,
+        );
+    }
 }
 
 /// What the translator cannot run is refused before anything is written.

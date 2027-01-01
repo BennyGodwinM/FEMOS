@@ -82,8 +82,9 @@ nav_order: 2
   analysis is only the interval between kept states; the solver picks its own
   stable step, so a fine or stiff mesh makes a long run. No contact, failure,
   plasticity, shells, prescribed motion, moments or thermal loads; damping
-  ratios are not applied (Rayleigh damping is); results are displacements and,
-  on request, von Mises stress by element. Pressure follows the deformed face.
+  ratios are not applied (Rayleigh damping is); results are displacements,
+  velocities, reaction forces and stresses (one value an element), no strains.
+  Pressure follows the deformed face.
 * **NASA NASTRAN-95** must be built from NASA's source
   ([`docs/NASTRAN95-BUILD.md`](https://github.com/BennyGodwinM/FEMOS/blob/main/docs/NASTRAN95-BUILD.md)).
   It runs static, modes, buckling, frequency response, transient and heat

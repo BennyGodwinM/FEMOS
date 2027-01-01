@@ -753,9 +753,12 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
     let mut e = String::new();
     let _ = writeln!(e, "/RUN/{ROOT}/1\n{stop:.15E}");
     let _ = writeln!(e, "/ANIM/DT\n0 {time_step:.15E}");
-    e.push_str("/ANIM/VECT/DISP\n");
+    e.push_str("/ANIM/VECT/DISP\n/ANIM/VECT/VEL\n");
+    if analysis.outputs.constraint_forces {
+        e.push_str("/ANIM/VECT/FREAC\n");
+    }
     if analysis.outputs.stress {
-        e.push_str("/ANIM/ELEM/VONM\n");
+        e.push_str("/ANIM/ELEM/VONM\n/ANIM/BRICK/TENS/STRESS\n");
     }
     let _ = writeln!(e, "/TFILE\n{:.15E}", time_step / 10.0);
     e.push_str("/PRINT/-100\n");

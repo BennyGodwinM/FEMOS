@@ -73,31 +73,49 @@ pub fn read_results(
             return Err(format!("state {number} names no node of the model"));
         }
         let mut vectors = Vec::new();
-        if let Some(d) = Grid::find(&grid.point_data, "Displacement").filter(|a| a.components == 3)
-        {
-            let get = |i: usize, k: usize| d.values.get(i * 3 + k).copied();
-            for (k, name) in [names::T1, names::T2, names::T3].into_iter().enumerate() {
+        // Three components and their length, for each kind of nodal vector.
+        let mut nodal = |array: &str, names: [&str; 4], quantity: Quantity, factor: f64| {
+            let Some(a) = Grid::find(&grid.point_data, array).filter(|a| a.components == 3) else {
+                return false;
+            };
+            let get = |i: usize, k: usize| a.values.get(i * 3 + k).map(|v| factor * v);
+            for (k, name) in names[..3].iter().enumerate() {
                 vectors.push(vector(
-                    name.into(),
-                    Quantity::Displacement,
+                    (*name).into(),
+                    quantity,
                     Location::Node,
                     &nodes,
                     |i| get(i, k),
                 ));
             }
             vectors.push(vector(
-                names::T_TOTAL.into(),
-                Quantity::Displacement,
+                names[3].into(),
+                quantity,
                 Location::Node,
                 &nodes,
                 |i| Some(get(i, 0)?.hypot(get(i, 1)?).hypot(get(i, 2)?)),
             ));
-        } else {
+            true
+        };
+        let moved = nodal(
+            "Displacement",
+            [names::T1, names::T2, names::T3, names::T_TOTAL],
+            Quantity::Displacement,
+            1.0,
+        );
+        if !moved {
             return Err(format!("state {number} holds no displacement"));
         }
+        nodal("Velocity", names::VELOCITY, Quantity::Other, 1.0);
+        nodal(
+            "Reaction_Forces",
+            [names::CF1, names::CF2, names::CF3, names::CF_TOTAL],
+            Quantity::ConstraintForce,
+            REACTION_SIGN,
+        );
         for array in &grid.cell_data {
             let name = array.name.to_ascii_lowercase();
-            if array.components == 1 && name.contains("von") && name.contains("mises") {
+            if array.components == 1 && name.ends_with("von_mises") {
                 vectors.push(vector(
                     names::solid(names::VON_MISES_STRESS),
                     Quantity::Stress,
@@ -105,6 +123,25 @@ pub fn read_results(
                     &elements,
                     |i| array.values.get(i).copied(),
                 ));
+            }
+            // A symmetric tensor, row by row, in the basic system.
+            if array.components == 9 && name.ends_with("_stress") {
+                for (what, at) in [
+                    (names::X_NORMAL_STRESS, 0),
+                    (names::Y_NORMAL_STRESS, 4),
+                    (names::Z_NORMAL_STRESS, 8),
+                    (names::XY_SHEAR_STRESS, 1),
+                    (names::YZ_SHEAR_STRESS, 5),
+                    (names::ZX_SHEAR_STRESS, 2),
+                ] {
+                    vectors.push(vector(
+                        names::solid(what),
+                        Quantity::Stress,
+                        Location::Element,
+                        &elements,
+                        |i| array.values.get(i * 9 + at).copied(),
+                    ));
+                }
             }
         }
         sets.push(ResultSet {
@@ -127,3 +164,7 @@ pub fn read_results(
     }
     Ok((Results { sets }, warnings))
 }
+
+/// The solver's reaction is taken as it is written; the settled bar of the
+/// benchmarks shows its sense.
+const REACTION_SIGN: f64 = 1.0;
