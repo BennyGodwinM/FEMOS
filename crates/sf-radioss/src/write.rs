@@ -981,6 +981,12 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
             e.push_str("/ANIM/SHELL/TENS/STRESS/UPPER\n/ANIM/SHELL/TENS/STRESS/LOWER\n");
         }
     }
+    if analysis.outputs.strain {
+        e.push_str("/ANIM/BRICK/TENS/STRAIN\n");
+        if shells {
+            e.push_str("/ANIM/SHELL/TENS/STRAIN/UPPER\n/ANIM/SHELL/TENS/STRAIN/LOWER\n");
+        }
+    }
     let _ = writeln!(e, "/TFILE\n{:.15E}", time_step / 10.0);
     e.push_str("/PRINT/-100\n");
     for line in &analysis.extra_lines {

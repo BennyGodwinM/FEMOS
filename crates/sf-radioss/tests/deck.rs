@@ -236,6 +236,7 @@ fn what_cannot_be_written_is_refused_with_its_reason() {
 #[test]
 fn the_shell_deck_is_the_kept_one() {
     let (mut m, mut a) = model();
+    a.outputs.strain = true;
     m.elements.clear();
     m.load_sets.get_mut(&1).unwrap().loads = vec![
         Load::Moment {
@@ -302,6 +303,9 @@ fn the_shell_deck_is_the_kept_one() {
         "/ANIM/VECT/DROT",
         "/ANIM/SHELL/TENS/STRESS/UPPER",
         "/ANIM/SHELL/TENS/STRESS/LOWER",
+        "/ANIM/BRICK/TENS/STRAIN",
+        "/ANIM/SHELL/TENS/STRAIN/UPPER",
+        "/ANIM/SHELL/TENS/STRAIN/LOWER",
     ] {
         assert!(written.engine.lines().any(|l| l == line), "{line}");
     }

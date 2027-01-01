@@ -343,6 +343,7 @@ fn bar_settles_in_tension_by_nodal_forces_and_by_pressure() {
         }
         let mut a = settling(&mut m, 8);
         a.outputs.stress = true;
+        a.outputs.strain = true;
         a.outputs.constraint_forces = true;
         let outcome = run(&config, &m, &a);
         let set = outcome.results.sets.last().unwrap();
@@ -507,6 +508,7 @@ fn stress_components_are_in_the_basic_system() {
         }
         let mut a = settling(&mut m, 8);
         a.outputs.stress = true;
+        a.outputs.strain = true;
         let outcome = run(&config, &m, &a);
         let set = outcome.results.sets.last().unwrap();
         // The elements of the two middle bricks.
@@ -517,6 +519,19 @@ fn stress_components_are_in_the_basic_system() {
             (names::Y_NORMAL_STRESS, sigma * s * s),
             (names::XY_SHEAR_STRESS, sigma * s * c),
             (names::VON_MISES_STRESS, sigma),
+        ] {
+            check(
+                &format!("turned bar, {kind:?}, {name} at mid length"),
+                mean(set, &names::solid(name), &middle),
+                reference,
+                0.03,
+            );
+        }
+        let strain = sigma / E;
+        for (name, reference) in [
+            ("X Normal Strain", strain * c * c),
+            ("Y Normal Strain", strain * s * s),
+            ("XY Tensor Shear Strain", strain * s * c),
         ] {
             check(
                 &format!("turned bar, {kind:?}, {name} at mid length"),
@@ -804,6 +819,31 @@ fn worst_plate_stress(m: &Model, set: &ResultSet, face: &str, sigma: f64) -> f64
     sigma + worst * sigma.signum()
 }
 
+/// The same for strains: the principal strains `p1` along x and `p2` along
+/// y, in the axes of each element, with the tensor shear. A value to set
+/// against `p1`.
+fn worst_plate_strain(m: &Model, set: &ResultSet, face: &str, p1: f64, p2: f64) -> f64 {
+    let positions = m.node_positions();
+    let mut worst = 0f64;
+    for e in m.elements.values() {
+        let [x, y, _] = sf_model::topology::shell_frame(e, &positions).unwrap();
+        for (what, reference) in [
+            ("X Normal Strain", p1 * x[0] * x[0] + p2 * x[1] * x[1]),
+            ("Y Normal Strain", p1 * y[0] * y[0] + p2 * y[1] * y[1]),
+            (
+                "XY Tensor Shear Strain",
+                p1 * x[0] * y[0] + p2 * x[1] * y[1],
+            ),
+            ("MajorPrn Strain", p1.max(p2)),
+            ("MinorPrn Strain", p1.min(p2)),
+        ] {
+            let value = mean(set, &names::plate(face, what), &[e.id]);
+            worst = worst.max((value - reference).abs());
+        }
+    }
+    p1 + worst * p1.signum()
+}
+
 /// Stresses of shells are given in the axes of each element: a skewed mesh in
 /// even tension has one stress, whose components differ from element to
 /// element with the direction of its axes.
@@ -847,6 +887,7 @@ fn shell_stresses_are_in_the_axes_of_each_element() {
         }
         let mut a = settling(&mut m, 8);
         a.outputs.stress = true;
+        a.outputs.strain = true;
         let outcome = run(&config, &m, &a);
         let set = outcome.results.sets.last().unwrap();
         for face in ["Top", "Bot"] {
@@ -854,6 +895,12 @@ fn shell_stresses_are_in_the_axes_of_each_element() {
                 &format!("skewed shells in tension, {kind:?}, {face}: worst stress component"),
                 worst_plate_stress(&m, set, face, sigma),
                 sigma,
+                0.01,
+            );
+            check(
+                &format!("skewed shells in tension, {kind:?}, {face}: worst strain component"),
+                worst_plate_strain(&m, set, face, sigma / E, -nu * sigma / E),
+                sigma / E,
                 0.01,
             );
         }
@@ -888,6 +935,7 @@ fn bent_strip_has_the_stresses_and_rotation_of_the_beam() {
         }
         let mut a = settling_over(&mut m, 8, bending_period());
         a.outputs.stress = true;
+        a.outputs.strain = true;
         a.outputs.constraint_forces = true;
         let outcome = run(&config, &m, &a);
         let set = outcome.results.sets.last().unwrap();
@@ -903,6 +951,14 @@ fn bent_strip_has_the_stresses_and_rotation_of_the_beam() {
             -sigma,
             0.01,
         );
+        for (face, sign) in [("Top", 1.0), ("Bot", -1.0)] {
+            check(
+                &format!("bent strip, {kind:?}: {face} surface, worst strain component"),
+                worst_plate_strain(&m, set, face, sign * sigma / E, 0.0),
+                sign * sigma / E,
+                0.01,
+            );
+        }
         check(
             &format!("bent strip, {kind:?}: rotation of the end about y"),
             mean(set, names::R2, &row_ids(n)),
@@ -1020,6 +1076,7 @@ fn bar_yields_along_its_curve_and_keeps_the_plastic_strain() {
         a.settings.rayleigh = Some([2.0 * (2.0 * PI / t), 0.0]);
         a.settings.plasticity = true;
         a.outputs.stress = true;
+        a.outputs.strain = true;
         let outcome = run(&config, &m, &a);
         // Away from the loaded end, where the forces on the nodes leave a
         // local plastic strain of their own: the row and the elements at
@@ -1120,6 +1177,7 @@ fn shells_yield_along_the_curve() {
         a.settings.rayleigh = Some([2.0 * (2.0 * PI / t), 0.0]);
         a.settings.plasticity = true;
         a.outputs.stress = true;
+        a.outputs.strain = true;
         let outcome = run(&config, &m, &a);
         let limit = if kind == ElementKind::Quad4 { 0.3 } else { 2.0 };
         let loaded = &outcome.results.sets[40];
@@ -1196,6 +1254,7 @@ fn a_pulled_and_bent_strip_yields_on_the_stretched_side() {
         let mut a = settling_over(&mut m, 8, bending_period());
         a.settings.plasticity = true;
         a.outputs.stress = true;
+        a.outputs.strain = true;
         let outcome = run(&config, &m, &a);
         let set = outcome.results.sets.last().unwrap();
         let largest = |face: &str| {

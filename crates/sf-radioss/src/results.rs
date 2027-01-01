@@ -32,6 +32,33 @@ fn vector(
     }
 }
 
+const PLATE_STRESSES: [&str; 6] = [
+    names::X_NORMAL_STRESS,
+    names::Y_NORMAL_STRESS,
+    names::XY_SHEAR_STRESS,
+    names::MAJOR_PRINCIPAL_STRESS,
+    names::MINOR_PRINCIPAL_STRESS,
+    names::VON_MISES_STRESS,
+];
+
+/// Strain names as the CalculiX reader gives them.
+const PLATE_STRAINS: [&str; 5] = [
+    "X Normal Strain",
+    "Y Normal Strain",
+    "XY Tensor Shear Strain",
+    "MajorPrn Strain",
+    "MinorPrn Strain",
+];
+
+const SOLID_STRAINS: [&str; 6] = [
+    "X Normal Strain",
+    "Y Normal Strain",
+    "Z Normal Strain",
+    "XY Tensor Shear Strain",
+    "YZ Tensor Shear Strain",
+    "ZX Tensor Shear Strain",
+];
+
 /// The axes OpenRadioss gives the stresses of a shell in, `[x, y]` in basic.
 /// Two directions in the element (the first two sides of a triangle from its
 /// first node; the lines joining the middles of opposite sides of a
@@ -200,13 +227,16 @@ pub fn read_results(
         );
         for array in &grid.cell_data {
             let name = array.name.to_ascii_lowercase();
-            // Shells: the stress of a surface in the solver's own element axes.
-            let face = match name.as_str() {
-                "2delem_stress_(upper)" => Some("Top"),
-                "2delem_stress_(lower)" => Some("Bot"),
+            // Shells: the stress or strain (with tensor shear) of a surface,
+            // in the solver's own element axes.
+            let surface = match name.as_str() {
+                "2delem_stress_(upper)" => Some(("Top", false)),
+                "2delem_stress_(lower)" => Some(("Bot", false)),
+                "2delem_strain_(upper)" => Some(("Top", true)),
+                "2delem_strain_(lower)" => Some(("Bot", true)),
                 _ => None,
             };
-            if let (9, Some(face)) = (array.components, face) {
+            if let (9, Some((face, strain))) = (array.components, surface) {
                 let rows: BTreeMap<Id, [f64; 6]> = elements
                     .iter()
                     .filter_map(|(&id, &i)| {
@@ -219,20 +249,16 @@ pub fn read_results(
                     continue;
                 }
                 let index: BTreeMap<Id, usize> = rows.keys().map(|&id| (id, id as usize)).collect();
-                for (k, what) in [
-                    names::X_NORMAL_STRESS,
-                    names::Y_NORMAL_STRESS,
-                    names::XY_SHEAR_STRESS,
-                    names::MAJOR_PRINCIPAL_STRESS,
-                    names::MINOR_PRINCIPAL_STRESS,
-                    names::VON_MISES_STRESS,
-                ]
-                .into_iter()
-                .enumerate()
-                {
+                // Von Mises is a measure of stress: strains go without it.
+                let (labels, quantity): (&[&str], _) = if strain {
+                    (&PLATE_STRAINS, Quantity::Strain)
+                } else {
+                    (&PLATE_STRESSES, Quantity::Stress)
+                };
+                for (k, what) in labels.iter().enumerate() {
                     vectors.push(vector(
                         names::plate(face, what),
-                        Quantity::Stress,
+                        quantity,
                         Location::Element,
                         &index,
                         |id| rows.get(&(id as Id)).map(|r| r[k]),
@@ -289,6 +315,19 @@ pub fn read_results(
                     vectors.push(vector(
                         names::solid(what),
                         Quantity::Stress,
+                        Location::Element,
+                        &elements,
+                        |i| array.values.get(i * 9 + at).copied(),
+                    ));
+                }
+            }
+            // The same for strains, whose shear is the tensor one (half the
+            // engineering shear), as the turned bar of the benchmarks shows.
+            if array.components == 9 && name == "3delem_strain" {
+                for (what, at) in SOLID_STRAINS.into_iter().zip([0, 4, 8, 1, 5, 2]) {
+                    vectors.push(vector(
+                        names::solid(what),
+                        Quantity::Strain,
                         Location::Element,
                         &elements,
                         |i| array.values.get(i * 9 + at).copied(),

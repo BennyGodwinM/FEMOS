@@ -90,7 +90,8 @@ nav_order: 2
   ratios are not applied (Rayleigh damping is); results are displacements,
   velocities, rotations of shell nodes, reaction forces and moments, and
   stresses (one value an element; shells on their top and bottom surfaces, in
-  element axes); no strains. The solver is not linear: it follows the
+  element axes), strains the same way with the tensor shear. The solver is
+  not linear: it follows the
   deformed shape, so a pull stiffens a shell in bending and pressure follows
   the face, where the other solvers run this analysis as linear.
 * **NASA NASTRAN-95** must be built from NASA's source

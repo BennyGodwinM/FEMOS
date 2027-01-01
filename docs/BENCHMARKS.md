@@ -482,6 +482,10 @@ text), so 0.0001% is the floor.
 | Plasticity on. Strip of 4-node shells pulled the same way, at mid length: displacement under the load; contraction; displacement let go; plastic strain of either surface | 0.322512; -2.92986e-2; 0.249893; 4.99829e-3 | 0.3226190; -2.935714e-2; 0.25; 5e-3 | -0.033; -0.20; -0.043; -0.034 | 0.3 |
 | same, 3-node shells | 0.321208; -2.90096e-2; 0.248585; 4.96760e-3 | the same | -0.44; -1.18; -0.57; -0.65 | 2 |
 | Plasticity on. Clamped strip pulled to 150 and bent to 100 more on the top surface (yield 200): largest plastic strain, top; bottom, 4-node; 3-node | 4.49e-4; 0 and 4.57e-4; 0 | above 0; exactly 0 | | pass or fail |
+| Strains. Bar turned by 30 degrees, 8-node bricks, at mid length: x; y; xy (tensor shear) | 3.57143e-5; 1.19048e-5; 2.06197e-5 | 3.571429e-5; 1.190476e-5; 2.061965e-5 | 0.0000; +0.0003; +0.0002 | 0.03 |
+| same, 4-node; 10-node tetrahedra: worst of the three | | the same | +0.013; -0.002 | 0.03 |
+| Strains of shells, worst of the five values of either surface over all elements: skewed strip in tension, 4-node; 3-node | 4.76191e-5; 4.76198e-5 | 4.761905e-5 | +0.0002; +0.0015 | 0.01 |
+| same: bent strip, top and bottom, 4-node; 3-node | ±1.14286e-5 | ±1.142857e-5 | +0.0003; 0.0000 | 0.01 |
 
 The pressure cases are lower by 0.0029% because the pressure follows the face and the face has contracted:
 2 nu sigma/E = 2.86e-5. The wave cases are limited by the mesh and by the sampling (the peak of a triangle wave falls

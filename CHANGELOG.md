@@ -10,7 +10,7 @@ All notable changes to FEMOS (formerly Stressfield) are recorded here. The forma
 
 - OpenRadioss / OpenCourant as an optional solver for transient analysis by
   explicit integration: solids and 3- and 4-node shells, with displacements,
-  velocities, rotations, reactions and stresses read back.
+  velocities, rotations, reactions, stresses and strains read back.
 - A "Plasticity" switch in the settings of a transient analysis: on, the
   materials follow their yield curves (OpenRadioss only; the other solvers
   refuse the analysis rather than run it as linear).

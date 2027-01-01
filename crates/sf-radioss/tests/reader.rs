@@ -17,7 +17,9 @@ fn state(time: f64, shift: f64) -> String {
          CELL_DATA 1\nSCALARS ELEMENT_ID int 1\nLOOKUP_TABLE default\n9\n\
          SCALARS 3DELEM_Von_Mises float 1\nLOOKUP_TABLE default\n11\n\
          SCALARS 2DELEM_Von_Mises float 1\nLOOKUP_TABLE default\n99\n\
-         TENSORS 3DELEM_Stress float\n1 4 6\n4 2 5\n6 5 3\n"
+         TENSORS 3DELEM_Stress float\n1 4 6\n4 2 5\n6 5 3\n\
+         SCALARS 3DELEM_Plastic_Strain float 1\nLOOKUP_TABLE default\n0.25\n\
+         TENSORS 3DELEM_Strain float\n.1 .4 .6\n.4 .2 .5\n.6 .5 .3\n"
     )
 }
 
@@ -87,6 +89,17 @@ fn states_become_result_sets_on_the_ids_of_the_model() {
     ] {
         assert_eq!(at(&names::solid(name), 9), value, "{name}");
     }
+    assert_eq!(at(&names::solid(names::PLASTIC_STRAIN), 9), 0.25);
+    for (name, value) in [
+        ("X Normal Strain", 0.1),
+        ("Y Normal Strain", 0.2),
+        ("Z Normal Strain", 0.3),
+        ("XY Tensor Shear Strain", 0.4),
+        ("YZ Tensor Shear Strain", 0.5),
+        ("ZX Tensor Shear Strain", 0.6),
+    ] {
+        assert_eq!(at(&names::solid(name), 9), value, "{name}");
+    }
 }
 
 #[test]
@@ -152,7 +165,9 @@ fn shell_results_come_in_the_axes_of_the_element() {
          VECTORS Reaction_Moments float\n0 -2 0\n0 0 0\n0 0 0\n\
          CELL_DATA 1\nSCALARS ELEMENT_ID int 1\nLOOKUP_TABLE default\n9\n\
          TENSORS 2DELEM_Stress_(upper) float\n{xx} {xy} 0\n{xy} {yy} 0\n0 0 0\n\
-         TENSORS 2DELEM_Stress_(lower) float\n-{xx} -{xy} 0\n-{xy} -{yy} 0\n0 0 0\n"
+         TENSORS 2DELEM_Stress_(lower) float\n-{xx} -{xy} 0\n-{xy} -{yy} 0\n0 0 0\n\
+         TENSORS 2DELEM_Strain_(upper) float\n{xx} {xy} 0\n{xy} {yy} 0\n0 0 0\n\
+         SCALARS 2DELEM_Plastic_Strain_Upper float 1\nLOOKUP_TABLE default\n0.5\n"
     );
     let (results, _) = sf_radioss::read_results(&[&text], &m, &a).unwrap();
     let set = &results.sets[0];
@@ -160,6 +175,18 @@ fn shell_results_come_in_the_axes_of_the_element() {
     assert_eq!(at(names::R2, 7), 3.0);
     assert_eq!(at(names::R_TOTAL, 7), 5.0);
     assert_eq!(at(names::CM2, 3), -2.0);
+    assert_eq!(at(&names::plate("Top", names::PLASTIC_STRAIN), 9), 0.5);
+    for (what, reference) in [
+        ("X Normal Strain", 10.0),
+        ("Y Normal Strain", 0.0),
+        ("XY Tensor Shear Strain", 0.0),
+        ("MajorPrn Strain", 10.0),
+        ("MinorPrn Strain", 0.0),
+    ] {
+        let value = at(&names::plate("Top", what), 9);
+        assert!((value - reference).abs() < 1e-12, "{what}: {value}");
+    }
+    assert!(set.vector("Plate Top VonMises Strain").is_none());
     for (face, sign) in [("Top", 1.0), ("Bot", -1.0)] {
         for (what, reference) in [
             (names::X_NORMAL_STRESS, 10.0 * sign),

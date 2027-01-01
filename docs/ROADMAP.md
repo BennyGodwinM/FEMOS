@@ -981,7 +981,9 @@ default, a checkbox in the analysis dialog). On, OpenRadioss writes
 `/MAT/LAW36` from the yield curves and every other solver refuses the
 analysis before the run; off, the curves are left out with a warning, as
 before. Benchmarked on a bar and a strip pulled past yield.
-Not done, in the order I would take them: strains; stress components at
+Then strains (solids in the basic system, shells on their two surfaces in
+element axes, tensor shear), each on a closed form.
+Not done, in the order I would take them: stress components at
 nodes; laminates; plastic bending against a closed form;
 a bending-wave benchmark; contact (`/INTER/TYPE7`), rigid
 walls, failure and erosion, with the model and the interface they need;
