@@ -24,6 +24,11 @@ and of the post-processing (averaging, extremes, totals).
   plasticity), steady and transient heat transfer, modal frequency response and
   modal and direct transient response
   ([what each solver can run](../theory/finite-elements.md#analysis-types)).
+* With the optional OpenRadioss / OpenCourant solver, transient response by
+  explicit integration of solids and 3- and 4-node shells. Switch
+  **Plasticity** on in the analysis and the materials follow their yield
+  curves; the other solvers run a transient analysis as linear and refuse it
+  then ([limits](../verification/limitations.md)).
 * Hand-built meshes, 2D geometry and simple solids, meshing with Gmsh or a
   built-in mesher, STEP/IGES/BREP import through Gmsh.
 * Contours, deformed shapes, animation, charts, tables, strength margins, HTML

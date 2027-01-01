@@ -82,7 +82,8 @@ fn every_object_builds_its_part_of_a_model() {
         print(copy.elements.len() == made.elements.len());
         print(mesh.check(#{kind: "free_edges"}).lines.len() > 0);
         let a = analysis.add("modes", #{title: "m"});
-        analysis.update(a, #{settings: #{modes: 4}});
+        analysis.update(a, #{settings: #{modes: 4, plasticity: true}});
+        print(analysis.get(a).settings.plasticity);
         print(analysis.get(a).type);
         analysis.set_type(a, "static");
         print(analysis.get(a).type);
@@ -111,7 +112,10 @@ fn every_object_builds_its_part_of_a_model() {
     );
     assert_eq!(
         out,
-        ["true", "true", "true", "modes", "static", "1", "13", "true", "1", "true", "2", "true"]
+        [
+            "true", "true", "true", "true", "modes", "static", "1", "13", "true", "1", "true", "2",
+            "true"
+        ]
     );
     assert_eq!(s.settings.analysis.parallel_jobs, 2);
     // One undo step for all of it.

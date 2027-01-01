@@ -1025,9 +1025,13 @@ shell (0.7 %), `Ithick 2` is written; the Engine sometimes adds a state
 at the end of the run.
 Next, in order: plastic bending of a strip against the closed form of a
 rectangular section with straight hardening (top and bottom plastic
-strain); a bending-wave benchmark; the plasticity switch in the script API
-and the guide's analysis page (neither has it yet); stress at nodes;
+strain); a bending-wave benchmark;
+stress at nodes;
 laminates; then contact (`/INTER/TYPE7`), which needs a model decision
 from the owner (how contact pairs are stored and shown) before any code;
 a run of Elmer and OpenRadioss from the program's own window; the open
 lists of Addendum 8 to 10 and 12.
+Addendum (same day, still session 5; the app refused to start session 6
+from a turn the owner did not begin): scripts already take the switch
+(`analysis.update(a, #{settings: #{plasticity: true}})`, now in a test) and
+the guide's scope page names it.
