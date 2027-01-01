@@ -990,3 +990,44 @@ walls, failure and erosion, with the model and the interface they need;
 the time-history file; a run from the program's own window; an installed
 OpenRadioss (only OpenCourant was at hand); the installer's entry.
 Still open: the lists of Addendum 8 to 10 and 12.
+
+### HAND-OVER 5 (2027-01-01): from lead session 5 to lead session 6
+State: `main` at the commit of this section, pushed; working tree clean.
+Last full-workspace run (before the strains commit): 1097 passed, 0 failed,
+8 ignored; after it the touched crates (`sf-model`, `sf-radioss`,
+`sf-solve`): 181 passed. Format, lint and the docs check clean.
+Done by session 5: `calc.run` strict (7300da8); Elmer run against 26.1
+(ca6f4c8); the OpenRadioss / OpenCourant translator (e082e58) with
+velocities, reactions, stress components (d323a1a), shells (fc53bc0),
+shell rotations, reaction moments and surface stresses (b06e410),
+plasticity behind `AnalysisSettings::plasticity` (b2bb310), strains
+(7e88841). Details in Addendum 13 above and in `docs/SOLVERS.md`,
+"OpenRadioss / OpenCourant".
+Owner decisions of this session: download OpenCourant and Elmer into the
+git-ignored `solvers/`; plasticity as an explicit switch on the analysis
+that other solvers refuse (not always-on, not left out); "use your
+recommendations to continue the work" (2027-01-01): go down the list
+without asking, stop only for what is hard to reverse or outward-facing
+beyond the FEMOS repository.
+How to work here: cargo needs `RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnullvm`;
+solver benchmarks are `cargo test -p sf-solve --test radioss_benchmarks --
+--nocapture --test-threads 1 <filter>`; `SF_KEEP_RUNS=1` keeps and prints a
+run's folder, to look at what the solver wrote; goldens with
+`UPDATE_GOLDEN=1 cargo test -p sf-radioss`. No Python on the machine. Git
+has no identity: copy author and committer from `git log -1`. A full
+workspace test run takes about 12 minutes: run it in the background.
+Facts found by experiment that are easy to lose: the solver's shell axes
+(`solver_axes` in `crates/sf-radioss/src/results.rs`); it is geometrically
+nonlinear always; forces on nodes leave local plastic strain where they
+enter, so plastic benchmarks measure at mid length; constant-strain
+elements are about 1 % off in plastic flow; `Ithick 1` thins a yielding
+shell (0.7 %), `Ithick 2` is written; the Engine sometimes adds a state
+at the end of the run.
+Next, in order: plastic bending of a strip against the closed form of a
+rectangular section with straight hardening (top and bottom plastic
+strain); a bending-wave benchmark; the plasticity switch in the script API
+and the guide's analysis page (neither has it yet); stress at nodes;
+laminates; then contact (`/INTER/TYPE7`), which needs a model decision
+from the owner (how contact pairs are stored and shown) before any code;
+a run of Elmer and OpenRadioss from the program's own window; the open
+lists of Addendum 8 to 10 and 12.
