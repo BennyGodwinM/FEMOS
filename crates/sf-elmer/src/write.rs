@@ -52,6 +52,10 @@ const SHELL: &str = "shells are not translated for Elmer: its ShellSolver needs 
                      and a set-up of its own that could not be checked without the executable";
 const LINE: &str = "rods, bars and beams are not translated for Elmer";
 
+/// Said when a lumped mass is asked for.
+pub const LUMPED_MASS: &str = "the consistent mass is used: a lumped mass matrix stops the eigen \
+                               solver of Elmer 26.1 (DNAUPD, info -9999)";
+
 /// Most problems listed.
 const MAX: usize = 20;
 
@@ -828,8 +832,10 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
             count.max(1)
         );
     }
+    // `Lumped Mass Matrix = Logical True` stops the eigen solver of Elmer 26.1
+    // (DNAUPD, info -9999), on a bar and on a cantilever alike: not written.
     if analysis.solution.mass == Some(MassFormulation::Lumped) {
-        sif.push_str("  Lumped Mass Matrix = Logical True\n");
+        plan.warn(LUMPED_MASS);
     }
     sif.push_str(
         "  Linear System Solver = \"Direct\"\n  Linear System Direct Method = \"Umfpack\"\n  \
@@ -858,7 +864,17 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
             ids_text.join(" ")
         );
     }
-    for line in &analysis.extra_lines {
+    // Lines marked as Nastran executive, case or model control belong to that
+    // dialect (ElmerSolver stops at them); every other line is the user's.
+    let nastran = |l: &&String| {
+        ["EXEC:", "CASE:", "MODEL:"]
+            .iter()
+            .any(|p| l.starts_with(p))
+    };
+    if analysis.extra_lines.iter().any(|l| nastran(&l)) {
+        plan.warn("Nastran control lines of the imported deck are left out");
+    }
+    for line in analysis.extra_lines.iter().filter(|l| !nastran(l)) {
         sif.push_str(line);
         sif.push('\n');
     }

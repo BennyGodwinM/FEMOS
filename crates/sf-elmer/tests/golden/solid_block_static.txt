@@ -67,7 +67,6 @@ Boundary Condition 4
   Displacement 3 Load = Real -6.25
 End
 
-CASE:ECHO = UNSORT
 === mesh/mesh.header
 99 40 0
 1
@@ -215,3 +214,4 @@ CASE:ECHO = UNSORT
 40 1 808 54 55 66 65 87 88 99 98
 === mesh/mesh.boundary
 === warning: Elmer gives no grid point force balance: freebody displays are not available
+=== warning: Nastran control lines of the imported deck are left out

@@ -53,7 +53,7 @@ count is now 12.
 | 3. Geometry and auto-meshing with Gmsh | partial: 2D geometry, simple solids, Gmsh (default) and built-in meshing done; general solid modelling not built |
 | 4. CAD import (STEP/IGES) through Gmsh's OpenCASCADE kernel | done through Gmsh (STEP, IGES, BREP); a built-in STEP reader as well; limits in `docs/GEOMETRY.md` |
 | 5. More analyses: buckling, nonlinear static, heat transfer, frequency and transient response, per solver capability | done for what MYSTRAN, CalculiX and NASTRAN-95 can do (`docs/SOLVERS.md`, "Analysis types"); direct frequency response through NASTRAN-95 only; not available: response spectrum, complex modes, contact |
-| 6. More solvers: NASTRAN-95 (built from NASA source), then Code_Aster, OpenRadioss, Elmer | partial: NASTRAN-95 built from NASA source and run, statics to heat transfer, no longer marked experimental (docs/SOLVERS.md); Elmer written, never run, marked experimental; Code_Aster written from the version 14 manuals, never run, marked experimental; OpenRadioss not started |
+| 6. More solvers: NASTRAN-95 (built from NASA source), then Code_Aster, OpenRadioss, Elmer | partial: NASTRAN-95 built from NASA source and run, statics to heat transfer, no longer marked experimental (docs/SOLVERS.md); Elmer run against 26.1 on closed forms, no longer marked experimental (solids only); Code_Aster written from the version 14 manuals, never run, marked experimental; OpenRadioss not started |
 | 7. User guide with theory, installer, GitHub repo, first release | partial: repository, CI and guide published; installer and release workflow written (`docs/RELEASING.md`), no release made |
 
 ## Stage 1 packages
@@ -898,3 +898,37 @@ OK. Not run by session 5: the whole workspace test suite (solver crates
 untouched) and the on-screen walk `tools/uia-smoke.ps1` (the pane gained
 three inputs; their names on screen are not checked).
 Still open: the lists of Addendum 8 to 10, unchanged.
+
+### Addendum 12 (2026-12-31, lead session 5): Elmer run for real, label lifted
+Owner's leave given on 2026-12-31 ("Yes") to download OpenCourant and Elmer
+26.1 into `solvers/`. Both are there (`solvers/elmer`, flattened so that
+`bin/ElmerSolver.exe` is found; `solvers/openradioss/OpenCourant`; the
+archives in `solvers/_downloads`; all ignored by git). OpenCourant's size
+and SHA-256 equal the published ones. Elmer's are recorded in
+`tools/package/third-party.toml` and `docs/SOLVERS.md`.
+
+Elmer: `crates/sf-solve/tests/elmer_benchmarks.rs` (six tests, skipped
+without the executable) compares with closed forms that are exact for the
+mesh: tension by nodal forces and by pressure, own weight, three axial
+modes, steady conduction with flux, film and nodal power, transient
+cooling, and a patch test in each of the six solid kinds for statics and
+for heat. Table in `docs/BENCHMARKS.md`, "Elmer". The first real runs
+found three defects, all corrected: Nastran control lines of an imported
+deck were written into the input file (ElmerSolver stopped); stresses
+are six arrays `stress_xx`... and were not read; `Lumped Mass Matrix`
+stops the eigen solver of 26.1, so it is not written, the choice is shown
+as not available and asking for it warns. The experimental label is off
+Elmer and now marks Code_Aster only.
+Not done for Elmer: the installer's file list (status stays `pending`, so
+nothing is fetched); a run from the program's own window; a bending mode
+against beam theory; reaction forces; shells.
+OpenCourant: runs on this PC. `tools/opencourant-smoke.ps1` writes a bar
+deck, runs Starter, Engine and `th_to_csv` and compares the tip's wave with
+the closed form (+0.42% in time, -4.65% in peak; lead's run). Facts in
+`docs/OPTIONAL-SOLVERS.md`, "Run here". There is still no translator and
+no explicit analysis type in FEMOS: that is the next package of stage 6
+and a large one (analysis kind with end time and output interval, initial
+velocities, time-history and animation reading, a results view over many
+states; contact and failure after that). Start from the smoke deck.
+Still open: the lists of Addendum 8 to 10, less "a real Elmer run" and
+"Elmer download hash".

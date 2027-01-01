@@ -1,9 +1,8 @@
 //! VTU files and the log into FEMOS's results.
 //!
-//! The array names (`displacement`, `temperature`, `vonmises`, `stress`, with
-//! `EigenMode<n>` appended for modes) follow the variable names of
-//! `StressSolve.F90` and `VtuOutputSolver.F90`; unverified without the
-//! executable. Names are matched without regard to case.
+//! The array names are those ElmerSolver 26.1 writes: `displacement`,
+//! `temperature`, `vonmises` and `stress_xx` to `stress_xz`, with
+//! `EigenMode<n>` appended for modes. Names are matched without regard to case.
 
 use std::collections::BTreeMap;
 
@@ -143,7 +142,24 @@ fn vectors_of(array: &vtu::Array, base: &str, nodes: &BTreeMap<Id, usize>) -> Ve
             nodes,
             |p| get(p, 0),
         ),
-        // Component order xx, yy, zz, xy, yz, xz (StressSolve.F90, IND).
+        // What ElmerSolver 26.1 writes: one array per component.
+        "stress_xx" | "stress_yy" | "stress_zz" | "stress_xy" | "stress_yz" | "stress_xz"
+            if c == 1 =>
+        {
+            let what = match base {
+                "stress_xx" => names::X_NORMAL_STRESS,
+                "stress_yy" => names::Y_NORMAL_STRESS,
+                "stress_zz" => names::Z_NORMAL_STRESS,
+                "stress_xy" => names::XY_SHEAR_STRESS,
+                "stress_yz" => names::YZ_SHEAR_STRESS,
+                _ => names::ZX_SHEAR_STRESS,
+            };
+            vector(&mut out, names::solid(what), Quantity::Stress, nodes, |p| {
+                get(p, 0)
+            });
+        }
+        // One array of six, should a build write it so: xx, yy, zz, xy, yz, xz
+        // (StressSolve.F90, IND).
         "stress" if c == 6 => {
             let what = [
                 names::X_NORMAL_STRESS,

@@ -640,32 +640,43 @@ http://hillyuan.blogspot.com/2016/04/build-nasa-nstrain-95-in-windows-by.html,
 https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-gcc-fortran, https://winlibs.com/,
 https://api.github.com/repos/brechtsanders/winlibs_mingw/releases/tags/16.2.0posix-23.1.3-14.0.0-ucrt-r3
 
-## Elmer (optional solver): written, not yet run
-
-FEMOS shows an "experimental" badge on Elmer wherever it is offered or named, with the reason that the translator
-was written from Elmer's documentation and has not been run against the program. The badge goes when a real run
-reproduces a closed-form value for each analysis it offers.
+## Elmer (optional solver): run against Elmer 26.1
 
 The translator (`crates/sf-elmer`, run by `crates/sf-solve/src/elmer.rs`) was written from the documentation on
-2026-12-23. **No ElmerSolver executable was available, so nothing here has been run.** Treat every row and every
-keyword as untested; the runner test in `crates/sf-solve/tests/elmer.rs` skips with a message until an executable is
-present.
+2026-12-23 and carried an "experimental" badge until a real run reproduced a closed-form value for each analysis it
+offers. That was done on 2026-12-31 with the official Windows build of Elmer 26.1
+(`ElmerFEM-nogui-nompi-Windows-AMD64-rel26.1.zip`, compiled 2026-01-20; the program calls itself `Version: 9.0`):
+`crates/sf-solve/tests/elmer_benchmarks.rs`, table in [BENCHMARKS.md](BENCHMARKS.md), "Elmer". The badge is off; to
+put it back, set `maturity` in `crates/sf-solve/src/elmer.rs`. The tests skip, with a message, when no
+`ElmerSolver.exe` is under `solvers/elmer` (CI has none, so CI does not repeat these runs).
+
+What the first real runs found, all corrected:
+
+* Control lines of an imported Nastran deck (`ECHO = UNSORT`) were appended to the input file, and ElmerSolver
+  stopped at them ("Unknown input section name"). They are left out now, with a warning.
+* Stresses arrive as six arrays `stress_xx` ... `stress_xz`, not as one array of six; the reader found none.
+* `Lumped Mass Matrix = Logical True` stops the eigen solver ("Error with DNAUPD, info = -9999"), on a bar held to
+  axial motion and on a plain cantilever alike, while the same files without the line run. The keyword is no longer
+  written: the Analysis Manager shows the choice as not available, and an analysis that still asks for it gets the
+  consistent mass and a warning. Why Elmer fails was not looked into.
 
 ### Where it comes from
 
-Elmer is not in the package. It is an install-time download pinned by our own SHA-256, which is **not yet recorded**:
-`tools/package/third-party.toml` lists the archive with an empty hash and status `pending`, so `fetch.ps1` refuses it
-and the installer shows it greyed. Until then the user installs it and sets `ElmerSolver.exe` in Preferences >
-Solvers.
+Elmer is not in the package. The archive was downloaded from CSC's server on 2026-12-31: 129,530,276 bytes, SHA-256
+`8ce866cc6ff16a842f01edc1dc56c9a801cdd758210ec02cf1353398e6839455` (CSC publishes none; this pins what was run here
+and proves nothing about the file's origin). `tools/package/third-party.toml` records both but keeps the status
+`pending`, because the list of files to unpack is not written: `fetch.ps1` fetches nothing and the installer shows
+Elmer greyed. Until then the user unpacks the archive and sets `bin\ElmerSolver.exe` in Preferences > Solvers. The
+archive holds one top folder with `bin`, `lib`, `share` and `stripped_gfortran`.
 
 ### Capability matrix
 
 | Analysis | Elmer translator | State |
 |---|---|---|
-| Linear static, solids (Tetra4/10, Penta6/15, Hexa8/20) | `StressSolve` | written, not yet run |
-| Normal modes, solids | `StressSolve`, `Eigen Analysis` | written, not yet run |
-| Heat transfer, steady, solids | `HeatSolve` | written, not yet run |
-| Heat transfer, transient, solids | `HeatSolve`, BDF 2 | written, not yet run |
+| Linear static, solids (Tetra4/10, Penta6/15, Hexa8/20) | `StressSolve` | run: exact on uniform tension in all six kinds; own weight |
+| Normal modes, solids | `StressSolve`, `Eigen Analysis` | run: three axial modes of a bar, consistent mass; no lumped mass |
+| Heat transfer, steady, solids | `HeatSolve` | run: exact with flux, film and nodal power; all six kinds with flux |
+| Heat transfer, transient, solids | `HeatSolve`, BDF 2 | run: cooling through a weak film, 0.07% at two time constants |
 | Shells, rods, bars, beams, springs, masses, rigid and interpolation elements | refused by the check | not translated |
 | Buckling, prestressed modes, nonlinear, dynamic response | refused | not translated |
 | Thermal stress, moments, rotational velocity, constraint equations, anisotropic materials | refused | not translated |
@@ -686,7 +697,7 @@ branch `devel`, read on 2026-12-23.
 | Element codes 504, 510, 706, 715, 808, 820, 303, 306, 404, 408 | SM appendix D |
 | Node order of the volume elements (715 differs from Nastran in its midside order) | src `fem/src/elements.def` |
 | `Header`: `Mesh DB` | SM 2.2 |
-| `Header`: `Results Directory` | **unverified** |
+| `Header`: `Results Directory` | accepted by 26.1; the VTU files still went to the mesh folder |
 | `Coordinate System`, `Coordinate Mapping`, `Simulation Type`, `Steady State Max Iterations`, `Output Intervals`, `Post File` | SM 2.2, 5.2; MM 1.3, 63.2 |
 | `Max Output Level = 5` (for the eigenvalue lines) | src `EigenSolve.F90` prints them at level 4; keyword not looked up in SM |
 | `Timestepping Method`, `BDF Order`, `Timestep Sizes`, `Timestep Intervals` | SM 6.3; MM 1.3 |
@@ -696,7 +707,7 @@ branch `devel`, read on 2026-12-23.
 | `Eigen System Select` | SM 7.3 |
 | `Procedure = "HeatSolve" "HeatSolver"`, `Variable = "Temperature"`, `Heat Conductivity`, `Heat Capacity`, `Temperature`, `Heat Flux BC`, `Heat Flux`, `Heat Transfer Coefficient`, `External Temperature` | MM 1.3 |
 | `Linear System Solver = "Direct"`, `Linear System Direct Method = "Umfpack"` | SM 4.6 |
-| `Lumped Mass Matrix` | SM 6.3 (listed for time integration; its effect on the eigen analysis is **unverified**) |
+| `Lumped Mass Matrix` | SM 6.3 (listed for time integration). **No longer written**: it stops the eigen solver of 26.1 (see above) |
 | `Steady State Convergence Tolerance` | SM 5.2; MM 1.3 |
 | `Target Nodes` | SM 8.1 |
 | `Displacement i Load`, `Temperature Load` | SM 12.1 |
@@ -706,7 +717,8 @@ branch `devel`, read on 2026-12-23.
 * **Nodal forces and point heat sources.** SM 12.1 sets a right-hand-side entry with `<variable> Load`, given "as
   the Dirichlet conditions" are; SM 8.1 sets conditions on single nodes with `Target Nodes`. The translator combines
   the two: `Displacement 3 Load = Real F` in a boundary condition with `Target Nodes`. SM shows the `Load` form in a
-  `Body Force` section, so its use with `Target Nodes` is **unverified without the executable**.
+  `Body Force` section; with `Target Nodes` it gave the exact displacement and temperature in 26.1 (nodal forces
+  on a bar in tension, nodal power on a conducting bar).
 * `Target Nodes` refers to Elmer's node numbering; nodes are written as 1..N in the order of their FEMOS ids.
 * **Pressure** is written as traction components `Force 1..3` along the inward face normal computed by FEMOS, so
   it does not depend on Elmer's sign of `Normal Force`.
@@ -719,11 +731,11 @@ branch `devel`, read on 2026-12-23.
 |---|---|
 | `ElmerSolver <job>.sif`, `--version` | src `ElmerSolver.F90` |
 | Success: `Elmer Solver: ALL DONE` in the console output | src `ElmerSolver.F90` |
-| Error lines starting `ERROR::` | **unverified** |
-| `ELMER_HOME` set to the parent of `bin` | **unverified** |
-| Output `case_t0001.vtu`, ..., in the job folder or the mesh folder | src `VtuOutputSolver.F90` (naming); the folder is **unverified** |
-| Mode arrays named `<field> EigenMode<n>` | src `VtuOutputSolver.F90` |
-| Field names `displacement`, `vonmises`, `stress` (xx, yy, zz, xy, yz, xz), `temperature` | src `StressSolve.F90`; **unverified** in an output file |
+| Error lines starting `ERROR::` | seen from 26.1 |
+| `ELMER_HOME` set to the parent of `bin` | without it 26.1 prints "Caught LUA error" lines (it looks where it was built) and still ends; with it the runs are clean |
+| Output `case_t0001.vtu`, ..., in the job folder or the mesh folder | src `VtuOutputSolver.F90` (naming); 26.1 writes into the mesh folder |
+| Mode arrays named `<field> EigenMode<n>` | src `VtuOutputSolver.F90`; read from 26.1 |
+| Field names `displacement`, `vonmises`, `stress_xx` ... `stress_xz`, `temperature` | as written by 26.1 (one array of six named `stress` is also taken) |
 | Eigenvalue lines `EigenSolve: n: real imaginary`; frequency = sqrt(value) / 2 pi | src `EigenSolve.F90` |
 
 The VTU reader takes ASCII, inline base64 and appended (raw or base64) arrays, each plain or zlib compressed, with

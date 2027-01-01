@@ -2,8 +2,8 @@
 //!
 //! The closing banner `*** Elmer Solver: ALL DONE ***`, the `Version: ` line and
 //! the eigenvalue lines were read in `fem/src/ElmerSolver.F90` and
-//! `EigenSolve.F90`. The shape of error lines (`ERROR::`) is unverified without
-//! the executable.
+//! `EigenSolve.F90`; error lines start with `ERROR::` (seen from 26.1). The 26.1
+//! build calls itself `Version: 9.0`.
 
 use sf_model::JobStatus;
 

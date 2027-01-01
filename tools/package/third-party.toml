@@ -383,11 +383,11 @@ url = ""
 id = "elmer"
 name = "Elmer FEM"
 group = "optional"
-# Install-time download. It stays "pending" until the archive has been downloaded
-# once from the address below and its size and SHA-256 recorded here together
-# with the files to unpack; fetch.ps1 fetches nothing without a matching hash.
+# Install-time download. The archive was downloaded from the address below on
+# 2026-12-31 and its size and SHA-256 recorded. It stays "pending" until the
+# files to unpack are listed here as well; fetch.ps1 fetches nothing before.
 status = "pending"
-note = "SHA-256 to be recorded at first verified download: CSC publishes no checksum, so FEMOS pins its own. Until then nothing is fetched."
+note = "CSC publishes no checksum, so FEMOS pins its own (recorded 2026-12-31). Not fetched yet: the list of files to unpack is not written."
 version = "26.1"
 licence = "GPL-2.0-or-later and LGPL-2.1"
 dir = "elmer"
@@ -396,4 +396,5 @@ url = "https://www.elmerfem.org/"
   [[program.download]]
   file = "ElmerFEM-nogui-nompi-Windows-AMD64-rel26.1.zip"
   url = "https://www.nic.funet.fi/pub/sci/physics/elmer/bin/windows/rel26.1/ElmerFEM-nogui-nompi-Windows-AMD64-rel26.1.zip"
-  sha256 = ""
+  size = 129530276
+  sha256 = "8ce866cc6ff16a842f01edc1dc56c9a801cdd758210ec02cf1353398e6839455"

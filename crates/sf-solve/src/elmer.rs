@@ -1,7 +1,8 @@
 //! Elmer FEM. The dialect is in `sf-elmer`; this module says how the program is
 //! run. Elmer is an optional solver (see [`crate::OptionalSolver`]).
 //!
-//! **Written, not yet run**: no ElmerSolver executable was available.
+//! Run against ElmerSolver 26.1 (the Windows build of 2026-01-20) on 2026-12-31:
+//! `tests/elmer_benchmarks.rs` holds a closed form for each analysis offered.
 
 use std::path::PathBuf;
 
@@ -15,13 +16,8 @@ use crate::{
 
 /// Why Elmer cannot run when no executable is set or found.
 pub const ELMER_NOT_INSTALLED: &str =
-    "not installed: get the Elmer 26.1 Windows build (fetched by the FEMOS installer once \
-     its hash is recorded, or from https://www.elmerfem.org/) and set ElmerSolver.exe in \
-     Preferences > Solvers";
-
-/// Why the solver is marked experimental.
-const NEVER_RUN: &str = "the translator was written from Elmer's documentation and has not been \
-    run against the program";
+    "not installed: get the Elmer 26.1 Windows build from https://www.elmerfem.org/ (the \
+     FEMOS installer does not fetch it yet) and set ElmerSolver.exe in Preferences > Solvers";
 
 /// The Elmer solver.
 #[derive(Clone, Copy, Debug, Default)]
@@ -32,7 +28,7 @@ use AnalysisFamily::{Modes, Static, SteadyHeat, TransientHeat};
 static DEF: SolverDef = SolverDef {
     key: "elmer",
     name: "Elmer FEM",
-    maturity: Maturity::Experimental { reason: NEVER_RUN },
+    maturity: Maturity::Established,
     // Only decides which passthrough text an export keeps; none suits Elmer.
     dialect: Dialect::Nastran,
     analyses: &[Static, Modes, SteadyHeat, TransientHeat],
@@ -49,12 +45,15 @@ static DEF: SolverDef = SolverDef {
         label: "Lumped mass",
         description: "Lumped Mass Matrix = True.",
         families: &[Modes],
-        availability: Availability::Available,
+        availability: Availability::NeedsOtherBuild(
+            "the eigen solver of Elmer 26.1 stops with \"Error with DNAUPD, info = -9999\" \
+             when the mass matrix is lumped",
+        ),
     }],
 };
 
 /// The VTU files of a run, in the order of their numbers. ElmerSolver may put
-/// them in the job folder or in the mesh folder.
+/// them in the job folder or in the mesh folder (26.1: the mesh folder).
 fn vtu_files(files: &RunFiles) -> Vec<PathBuf> {
     let prefix = sf_elmer::OUTPUT_BASE;
     let mut out: Vec<PathBuf> = [files.folder.clone(), files.folder.join("mesh")]
@@ -125,8 +124,9 @@ impl Solver for Elmer {
         Vec::new()
     }
 
-    /// `ELMER_HOME` for an installation laid out as `<home>/bin/ElmerSolver`
-    /// (unverified without the executable).
+    /// `ELMER_HOME` for an installation laid out as `<home>/bin/ElmerSolver`.
+    /// Without it ElmerSolver 26.1 looks for its Lua files where it was built
+    /// and prints "Caught LUA error" lines; the run still ends.
     fn forced_environment(
         &self,
         config: &SolverConfig,

@@ -67,10 +67,14 @@ nav_order: 2
   (shear locking: refine, or use 20-node bricks). It carried an "experimental"
   mark until 2026-12-23; the checks that lifted it are in
   [`docs/SOLVERS.md`](https://github.com/BennyGodwinM/FEMOS/blob/main/docs/SOLVERS.md#nastran-95-the-evidence-behind-the-build).
-* **Elmer and Code_Aster are marked experimental**: each translator was written
-  from the program's documentation and has not been run against it. For
-  Code_Aster the manuals read are those of version 14, three major versions
-  behind the current installer.
+* **Code_Aster is marked experimental**: the translator was written from the
+  program's documentation and has not been run against it. The manuals read
+  are those of version 14, three major versions behind the current installer.
+* **Elmer** carried the same mark until 2026-12-31, when Elmer 26.1 reproduced
+  a closed form for each analysis offered and for each solid element kind
+  (`docs/BENCHMARKS.md`, "Elmer"). Solids only; no lumped mass (the eigen
+  solver of Elmer 26.1 stops with it, so the consistent mass is used and a
+  warning says so); no reaction forces.
 * **NASA NASTRAN-95** must be built from NASA's source
   ([`docs/NASTRAN95-BUILD.md`](https://github.com/BennyGodwinM/FEMOS/blob/main/docs/NASTRAN95-BUILD.md)).
   It runs static, modes, buckling, frequency response, transient and heat

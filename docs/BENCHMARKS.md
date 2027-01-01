@@ -399,6 +399,39 @@ with the coefficient of the last surface temperatures until it stops changing; a
 load is refused. A damping table is turned into one `*MODAL DAMPING` line for each mode, at that mode's own frequency,
 which a modes run finds first.
 
+## Elmer
+
+Run by `cargo test -p sf-solve --test elmer_benchmarks -- --nocapture` (2026-12-31, Elmer 26.1, the Windows build
+compiled 2026-01-20). A bar 100 long, 10 square; E = 210000, rho = 7.85e-9, k = 45, c = 4.6e8. Every case but the
+last is exact for the mesh, so the limit is round-off and a difference would be the translator's. "All six kinds"
+are Tetra4, Tetra10, Penta6, Penta15, Hexa8 and Hexa20, the bar cut into each.
+
+| Case | Result | Reference | Error % | Limit % |
+|---|---|---|---|---|
+| Tension, 1000 N as forces on the end nodes, nu = 0.3: end displacement F L/(E A) | 4.761904762e-3 | 4.761904762e-3 | 0.000 | 1e-6 |
+| same, contraction of the section: nu sigma s/E | -1.428571429e-4 | -1.428571429e-4 | 0.000 | 1e-6 |
+| same, axial and von Mises stress at mid length | 10.00000000 | 10.00000000 | 0.000 | 1e-6 |
+| Tension by a pressure of -10 on the end face: the same three values | the same | the same | 0.000 | 1e-6 |
+| All six kinds, tension by pressure: end displacement, contraction, axial stress over all nodes | 4.761904762e-3, -1.428571429e-4, 10.00000000 | the same | 0.000 | 1e-6 |
+| All six kinds, conduction from 100 with a flux of 9 into the end: T0 + q L/k | 120.0000000 | 120.0000000 | 0.000 | 1e-6 |
+| Own weight along the axis, a = 9.81e6, nu = 0: rho a L²/(2E) | 1.833535714e-3 | 1.833535714e-3 | 0.000 | 1e-6 |
+| Axial mode 1 of the bar held to axial motion, 8 elements, consistent mass: the discrete chain, Hz | 12951.26613 | 12951.26656 | 0.000 | 1e-4 |
+| same, mode 2 | 39354.43816 | 39354.43849 | 0.000 | 1e-4 |
+| same, mode 3 | 67269.50602 | 67269.50347 | 0.000 | 1e-4 |
+| Conduction from 100, film 0.5 to 20 on the end: (k T0/L + h Ta)/(k/L + h) | 57.89473684 | 57.89473684 | 0.000 | 1e-6 |
+| Conduction from 100, 600 mW on the end nodes: T0 + P L/(k A) | 113.3333333 | 113.3333333 | 0.000 | 1e-6 |
+| Cooling from 100 through a film to 20 on one end, Biot number 0.001, 50 steps a time constant: excess at one time constant, (Ti - Ta) exp(-1) | 29.44451923 | 29.43035529 | +0.048 | 0.2 |
+| same, at two time constants | 10.83412153 | 10.82682266 | +0.067 | 0.2 |
+
+The chain of linear elements has omega² = 6 c² (1 - cos kappa h)/(h² (2 + cos kappa h)), kappa = (2j - 1) pi/(2L),
+c² = E/rho, with the consistent mass; the continuous bar gives 12930.5, 38791.5 and 64652.4 Hz. A lumped mass would
+give 12909.7, 38233.1 and 62087.1 Hz (0.3%, 2.9% and 7.7% lower), so the run shows that Elmer's mass is the
+consistent one. Asking for a lumped
+mass gives the same three frequencies and a warning (Elmer 26.1 cannot lump in an eigen analysis, see
+[SOLVERS.md](SOLVERS.md)). The cooling case is compared with the lumped body, so its error holds the Biot number and
+the time stepping. Not covered: a frequency of a bending mode against beam theory, more than one material, and
+models of a size where the direct solver matters.
+
 ## Equilibrium
 
 Every static run ends with "applied load versus reactions" in the output

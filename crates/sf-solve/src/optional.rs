@@ -29,15 +29,15 @@ pub struct OptionalSolver {
 }
 
 /// Elmer, code_aster and OpenRadioss (or its community fork OpenCourant). The
-/// executable names and version arguments of the last two are unverified: the
-/// user picks the file.
+/// executable name and version argument of code_aster are unverified: the user
+/// picks the file. OpenCourant's `starter_win64.exe -version` runs but prints
+/// a build date and no version number (docs/OPTIONAL-SOLVERS.md, "Run here").
 pub const OPTIONAL_SOLVERS: &[OptionalSolver] = &[
     OptionalSolver {
         key: "elmer",
         name: "Elmer FEM",
-        how_to_get: "Get the Elmer 26.1 Windows build: the FEMOS installer fetches it once \
-                     its hash is recorded, or download it from https://www.elmerfem.org/. Then set \
-                     ElmerSolver.exe here.",
+        how_to_get: "Get the Elmer 26.1 Windows build from https://www.elmerfem.org/ (the FEMOS \
+                     installer does not fetch it yet) and set bin\\ElmerSolver.exe here.",
         manifest_id: "elmer",
         probe_args: "--version",
         executable_names: &["ElmerSolver.exe", "bin/ElmerSolver.exe", "ElmerSolver"],

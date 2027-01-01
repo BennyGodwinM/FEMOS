@@ -138,6 +138,35 @@ and a private repository, so **deleted or made private is undetermined**; press 
   * Contains Starter and Engine (single and double precision, SMP and Intel MPI), the converters and a launcher; set
     `OPENCOURANT_PATH`, `RAD_CFG_PATH`, `PATH`, `KMP_STACKSIZE` [V22a][V23]. No admin rights for single-node runs.
 
+### Run here (2026-12-31)
+
+The release above was downloaded (size and SHA-256 as published) and unpacked to `solvers/openradioss/OpenCourant`.
+`tools/opencourant-smoke.ps1` writes a small deck, runs Starter, Engine and `th_to_csv` and compares with a closed
+form; it passed on this PC. What that showed:
+
+* Executables in `exec\`: `starter_win64.exe`, `engine_win64.exe` (and `_sp`, `_impi`, `_impi_sp`),
+  `anim_to_vtk_win64.exe`, `th_to_csv_win64.exe`. So the converters have the names of the download page, not those
+  of the fork's `Tools` README.
+* `starter_win64.exe -version` prints "OpenCourant Starter", build date Oct 11 2026 and a reader id
+  (`20260918_f907fe76`), but **no version number** with a dot, so FEMOS's probe reports the program as found without
+  a version.
+* Environment used: `OPENCOURANT_PATH`, `RAD_CFG_PATH = <home>\hm_cfg_files`, `RAD_H3D_PATH`, `KMP_STACKSIZE = 400m`,
+  and `extlib\hm_reader\win64` and `extlib\intelOneAPI_runtime\win64` on `PATH`. Which of these are needed was not
+  separated.
+* `starter_win64.exe -i bar_0000.rad -np 1` wrote `bar_0000.out` and the restart `bar_0000_0001.rst`;
+  `engine_win64.exe -i bar_0001.rad` wrote `bar_0001.out`, animation files `barA001`... and the time history
+  `barT01`; `th_to_csv_win64.exe barT01` wrote `barT01.csv` (time, 23 global values, then the requested variables).
+  Both programs end with `NORMAL TERMINATION` and exit code 0. The Starter took about 10 s on this small deck, the
+  Engine 0.05 s.
+* The deck: format 2022 keywords `/BEGIN`, `/MAT/LAW1`, `/PROP/SOLID` (Isolid 14), `/PART`, `/NODE`, `/BRICK`,
+  `/GRNOD/NODE`, `/BCS`, `/INIVEL/TRA`, `/TH/NODE`; engine file `/RUN`, `/TFILE`, `/ANIM/DT`, `/ANIM/VECT/DISP`,
+  `/PRINT`. Written from memory of the Radioss format and accepted without an error or warning.
+* Result: a bar held at one end, started at 1000 mm/s, eight bricks: tip back through zero at 3.88314e-5 s against
+  2 L/c = 3.86683e-5 (+0.42%); peak 1.84354e-2 mm against v0 L/c = 1.93342e-2 (-4.65%, the lumped mesh rounds the
+  corner of the triangular wave).
+
+FEMOS still has **no translator** for this solver, and no explicit analysis type to translate.
+
 ### Formats
 
 * Input: `Name_0000.rad` (Starter), `Name_0001.rad` (Engine), ASCII [V22]; the Starter also reads LS-DYNA `.k`/`.key`
