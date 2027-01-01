@@ -1,0 +1,118 @@
+==== femos_0000.rad
+#RADIOSS STARTER
+# Written by FEMOS.
+/BEGIN
+femos
+      2022         0
+                  kg                   m                   s
+                  kg                   m                   s
+/TITLE
+one brick, one tetrahedron
+/MAT/LAW1/3
+material 3 STEEL
+   7.850000000000E-9
+              210000                 0.3
+/PROP/SOLID/1
+property 5 Hexa8
+        14         1
+               1E-20               1E-20
+
+/PART/1
+property 5 Hexa8
+         1         3
+/PROP/SOLID/2
+property 5 Tetra4
+         0         1
+               1E-20               1E-20
+
+/PART/2
+property 5 Tetra4
+         2         3
+/NODE
+         1                   0                   0                   0
+         2                   1                   0                   0
+         3                   1                   1                   0
+         4                   0                   1                   0
+         5                   0                   0                   1
+         6                   1                   0                   1
+         7                   1                   1                   1
+         8                   0                   1                   1
+         9                   0                   0                   2
+/BRICK/1
+         1         1         2         3         4         5         6         7         8
+/TETRA4/2
+         2         5         6         8         9
+/GRNOD/NODE/1
+all nodes
+         1         2         3         4         5         6         7         8         9
+/GRNOD/NODE/2
+held
+         3
+/BCS/1
+held 001
+   001 000         0         2
+/GRNOD/NODE/3
+held
+         4
+/BCS/2
+held 101
+   101 000         0         3
+/GRNOD/NODE/4
+held
+         2
+/BCS/3
+held 011
+   011 000         0         4
+/GRNOD/NODE/5
+held
+         1
+/BCS/4
+held 111
+   111 000         0         5
+/FUNCT/4
+function 4
+                   0                   0
+   1.000000000000E-5                   0
+   2.000000000000E-5                   1
+             1.00004                   1
+/GRNOD/NODE/6
+loaded
+         9
+/CLOAD/1
+force
+         4         Y         0         0         6                             1                 2.5
+/GRNOD/NODE/7
+loaded
+         9
+/CLOAD/2
+force
+         4         Z         0         0         7                             1                  -4
+/SURF/SEG/1
+pressure
+         1         2         3         7         6
+/PLOAD/1
+pressure
+         1         4         0         0         0                             1                 -12
+/GRAV/1
+gravity
+         4         Z         0         0         1                             1               -9810
+/GRNOD/NODE/8
+moving
+         2         3         4         5         6         7         8         9
+/INIVEL/TRA/1
+initial velocity
+                   0                   0                -100         8         0
+/DAMP/1
+Rayleigh
+                  50                   0         1         0                   0                   0
+/END
+==== femos_0001.rad
+/RUN/femos/1
+4.500000000000000E-5
+/ANIM/DT
+0 1.000000000000000E-5
+/ANIM/VECT/DISP
+/ANIM/ELEM/VONM
+/TFILE
+1.000000000000000E-6
+/PRINT/-100

@@ -1,0 +1,9 @@
+[package]
+name = "sf-radioss"
+description = "OpenRadioss / OpenCourant translator: Starter and Engine input writer, animation (VTK) result reader"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sf-model.workspace = true

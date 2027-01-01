@@ -15,7 +15,7 @@ use crate::passes;
 use crate::process::{self, Ended, Stream};
 use crate::{
     find_executable, has_errors, preflight_with, CheckRules, Converted, DeckText, Error, Issue,
-    Registry, RunFiles, SolutionOptions, Solver, SolverConfig,
+    NextProgram, Registry, RunFiles, SolutionOptions, Solver, SolverConfig,
 };
 
 /// Everything about a job that is not the model, the analysis or the solver.
@@ -562,16 +562,9 @@ impl Job {
             .map(|a| a.replace("{job}", &files.job))
             .chain(self.config.extra_args.clone())
             .collect();
-        let shown = std::iter::once(program.display().to_string())
-            .chain(arguments.clone())
-            .collect::<Vec<_>>()
-            .join(" ");
-        let mut command = Command::new(&program);
-        command.args(&arguments).current_dir(&files.folder);
         let solver = self.solver.as_ref();
         let mut environment = run_environment(solver, &self.config, &self.settings);
         solver.localise(files, &mut environment)?;
-        command.envs(environment);
 
         outcome.log_path = files.file("log");
         let log = File::create(&outcome.log_path)
@@ -584,44 +577,95 @@ impl Job {
             .and_then(|s| Duration::try_from_secs_f64(s).ok());
         // Events come from two callbacks, never at the same time.
         let events = std::cell::RefCell::new(on_event);
-        let ended = process::run(
-            command,
-            cancel,
-            timeout,
-            &mut |pid| {
-                (events.borrow_mut())(JobEvent::Started {
-                    pid,
-                    command: shown.clone(),
-                })
-            },
-            &mut |stream, line| {
-                // The log is a convenience: a full disk shows up in the results.
-                let _ = writeln!(log, "{line}");
-                if stream == Stream::Out {
-                    stdout.push_str(&line);
-                    stdout.push('\n');
-                }
-                (events.borrow_mut())(JobEvent::Output { stream, line });
-            },
-        )
-        .map_err(|e| format!("cannot run {}: {e}", program.display()))?;
-        let _ = log.flush();
-
-        match ended {
-            Ended::Cancelled => {
+        // The solver's own program, then whatever it says comes next.
+        let mut stage = NextProgram {
+            program: program.clone(),
+            arguments,
+            output: None,
+        };
+        let mut done = 0;
+        loop {
+            if cancel.load(Ordering::SeqCst) {
                 outcome.end = JobEnd::Cancelled;
                 return Err("cancelled by the user".to_string());
             }
-            Ended::TimedOut => {
-                outcome.end = JobEnd::TimedOut;
-                return Err(format!(
-                    "stopped after the time limit of {} s",
-                    self.config.timeout_seconds.unwrap_or_default()
-                ));
+            let shown = std::iter::once(stage.program.display().to_string())
+                .chain(stage.arguments.clone())
+                .collect::<Vec<_>>()
+                .join(" ");
+            let mut command = Command::new(&stage.program);
+            command
+                .args(&stage.arguments)
+                .current_dir(&files.folder)
+                .envs(&environment);
+            let mut captured = match &stage.output {
+                Some(path) => Some(BufWriter::new(
+                    File::create(path).map_err(|e| format!("{}: {e}", path.display()))?,
+                )),
+                None => None,
+            };
+            let mut capture_failed = None;
+            let ended = process::run(
+                command,
+                cancel,
+                timeout,
+                &mut |pid| {
+                    (events.borrow_mut())(JobEvent::Started {
+                        pid,
+                        command: shown.clone(),
+                    })
+                },
+                &mut |stream, line| {
+                    if let (Stream::Out, Some(file)) = (stream, captured.as_mut()) {
+                        if let Err(e) = writeln!(file, "{line}") {
+                            capture_failed.get_or_insert(e);
+                        }
+                        return;
+                    }
+                    // The log is a convenience: a full disk shows up in the results.
+                    let _ = writeln!(log, "{line}");
+                    if stream == Stream::Out {
+                        stdout.push_str(&line);
+                        stdout.push('\n');
+                    }
+                    (events.borrow_mut())(JobEvent::Output { stream, line });
+                },
+            )
+            .map_err(|e| format!("cannot run {}: {e}", stage.program.display()))?;
+            let _ = log.flush();
+            if let Some(mut file) = captured {
+                if let Err(e) = file.flush() {
+                    capture_failed.get_or_insert(e);
+                }
             }
-            Ended::Exited(status) => {
-                outcome.end = JobEnd::Completed;
-                outcome.exit_code = status.and_then(|s| s.code());
+            if let (Some(e), Some(path)) = (capture_failed, &stage.output) {
+                return Err(format!("{}: {e}", path.display()));
+            }
+
+            match ended {
+                Ended::Cancelled => {
+                    outcome.end = JobEnd::Cancelled;
+                    return Err("cancelled by the user".to_string());
+                }
+                Ended::TimedOut => {
+                    outcome.end = JobEnd::TimedOut;
+                    return Err(format!(
+                        "stopped after the time limit of {} s",
+                        self.config.timeout_seconds.unwrap_or_default()
+                    ));
+                }
+                Ended::Exited(status) => {
+                    outcome.end = JobEnd::Completed;
+                    outcome.exit_code = status.and_then(|s| s.code());
+                }
+            }
+            done += 1;
+            if outcome.exit_code != Some(0) {
+                break;
+            }
+            match solver.next_program(files, &self.config, done)? {
+                Some(next) => stage = next,
+                None => break,
             }
         }
         outcome.status = self.solver.status(files, &stdout, outcome.exit_code);

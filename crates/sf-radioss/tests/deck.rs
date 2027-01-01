@@ -1,0 +1,232 @@
+//! The deck of a small model, against a kept copy: a change of a card shows up
+//! here before it reaches a solver. `UPDATE_GOLDEN=1 cargo test -p sf-radioss`
+//! rewrites the copy. The cards themselves are proven by the runs of
+//! `crates/sf-solve/tests/radioss_benchmarks.rs`.
+
+#![allow(clippy::unwrap_used)]
+
+use std::path::Path;
+
+use sf_model::*;
+
+/// One brick and one 4-node tetrahedron on its top, with every kind of load
+/// and setting the translator writes.
+fn model() -> (Model, Analysis) {
+    let mut m = Model {
+        title: "one brick, one tetrahedron".into(),
+        ..Model::default()
+    };
+    m.materials.insert(
+        3,
+        Material {
+            id: 3,
+            title: "STEEL".into(),
+            data: MaterialData::Isotropic {
+                e: Some(210000.0),
+                g: None,
+                nu: Some(0.3),
+                rho: 7.85e-9,
+                alpha: 0.0,
+                tref: 0.0,
+                ge: 0.0,
+                allowables: [0.0; 3],
+            },
+            plastic: Vec::new(),
+            thermal: None,
+        },
+    );
+    m.properties.insert(
+        5,
+        Property {
+            id: 5,
+            title: "block".into(),
+            data: PropertyData::Solid {
+                mid: 3,
+                material_cs: None,
+            },
+        },
+    );
+    let corners = [
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [1.0, 1.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.0, 0.0, 1.0],
+        [1.0, 0.0, 1.0],
+        [1.0, 1.0, 1.0],
+        [0.0, 1.0, 1.0],
+        [0.0, 0.0, 2.0],
+    ];
+    for (id, xyz) in (1..).zip(corners) {
+        m.nodes.insert(
+            id,
+            Node {
+                id,
+                xyz,
+                ..Node::default()
+            },
+        );
+    }
+    for (id, kind, nodes) in [
+        (1, ElementKind::Hexa8, (1..=8).collect::<Vec<Id>>()),
+        (2, ElementKind::Tetra4, vec![5, 6, 8, 9]),
+    ] {
+        m.elements.insert(
+            id,
+            Element {
+                id,
+                kind,
+                pid: 5,
+                nodes,
+                extra: ElementExtra::None,
+            },
+        );
+    }
+    let spc = |node, dofs: &[u8]| Spc {
+        node,
+        dofs: dofs.iter().fold(Dofs::NONE, |d, &k| d.with(k)),
+        value: 0.0,
+    };
+    m.constraint_sets.insert(
+        1,
+        ConstraintSet {
+            id: 1,
+            spcs: vec![
+                spc(1, &[1, 2, 3]),
+                spc(2, &[2, 3]),
+                spc(3, &[3]),
+                spc(4, &[1, 3]),
+            ],
+            ..ConstraintSet::default()
+        },
+    );
+    m.load_sets.insert(
+        1,
+        LoadSet {
+            id: 1,
+            title: "loads".into(),
+            loads: vec![
+                Load::Force {
+                    node: 9,
+                    cs: 0,
+                    vector: [0.0, 2.5, -4.0],
+                },
+                Load::Pressure {
+                    element: 1,
+                    pressure: 12.0,
+                    face: Some((2, 7)),
+                    direction: None,
+                },
+                Load::Gravity {
+                    cs: 0,
+                    accel: [0.0, 0.0, -9810.0],
+                },
+            ],
+        },
+    );
+    m.functions.insert(
+        4,
+        Function {
+            id: 4,
+            title: "ramp".into(),
+            domain: FunctionDomain::Time,
+            points: vec![[1e-5, 0.0], [2e-5, 1.0]],
+            ..Function::default()
+        },
+    );
+    let mut a = Analysis {
+        id: 1,
+        title: "explicit".into(),
+        solver: "openradioss".into(),
+        kind: AnalysisKind::Transient {
+            time_step: 1e-5,
+            steps: 4,
+            damping: 0.0,
+        },
+        subcases: vec![Subcase {
+            id: 1,
+            load_set: Some(1),
+            constraint_set: Some(1),
+            ..Subcase::default()
+        }],
+        ..Analysis::default()
+    };
+    a.settings.load_functions.insert(1, 4);
+    a.settings.initial_velocity = Some([0.0, 0.0, -100.0]);
+    a.settings.rayleigh = Some([50.0, 0.0]);
+    a.outputs.stress = true;
+    (m, a)
+}
+
+#[test]
+fn the_deck_is_the_kept_one() {
+    let (m, a) = model();
+    let written = sf_radioss::write(&m, &a).unwrap();
+    assert!(written.warnings.is_empty(), "{:?}", written.warnings);
+    assert_eq!(written.states, 5);
+    let text = format!(
+        "==== {}\n{}==== {}\n{}",
+        sf_radioss::STARTER_FILE,
+        written.starter,
+        sf_radioss::ENGINE_FILE,
+        written.engine
+    );
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/brick_and_tetrahedron.txt");
+    if std::env::var_os("UPDATE_GOLDEN").is_some() {
+        std::fs::write(&path, &text).unwrap();
+    }
+    let kept = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace("\r\n", "\n");
+    assert_eq!(
+        text, kept,
+        "run with UPDATE_GOLDEN=1 if the change is meant"
+    );
+    // No line is longer than the format's 100 characters.
+    assert!(text.lines().all(|l| l.len() <= 100));
+}
+
+#[test]
+fn what_cannot_be_written_is_refused_with_its_reason() {
+    let (m, a) = model();
+    let refused =
+        |m: &Model, a: &Analysis| -> String { sf_radioss::write(m, a).unwrap_err().to_string() };
+    let mut other = a.clone();
+    other.kind = AnalysisKind::Static;
+    assert!(refused(&m, &other).contains("direct transient"));
+    let mut other = a.clone();
+    other.kind = AnalysisKind::Transient {
+        time_step: 0.0,
+        steps: 4,
+        damping: 0.0,
+    };
+    assert!(refused(&m, &other).contains("positive"));
+    let mut shell = m.clone();
+    shell.elements.get_mut(&2).unwrap().kind = ElementKind::Tria3;
+    assert!(refused(&shell, &a).contains("shells"));
+    let mut massless = m.clone();
+    if let MaterialData::Isotropic { rho, .. } = &mut massless.materials.get_mut(&3).unwrap().data {
+        *rho = 0.0;
+    }
+    assert!(refused(&massless, &a).contains("density"));
+    let mut moved = m.clone();
+    moved.constraint_sets.get_mut(&1).unwrap().spcs[0].value = 0.1;
+    assert!(refused(&moved, &a).contains("prescribed"));
+    let mut moment = m.clone();
+    moment
+        .load_sets
+        .get_mut(&1)
+        .unwrap()
+        .loads
+        .push(Load::Moment {
+            node: 9,
+            cs: 0,
+            vector: [1.0, 0.0, 0.0],
+        });
+    assert!(refused(&moment, &a).contains("moments"));
+    let mut other = a.clone();
+    other.settings.load_functions.insert(1, 99);
+    assert!(refused(&m, &other).contains("function 99"));
+    // An empty model is refused, not a panic.
+    assert!(sf_radioss::write(&Model::default(), &a).is_err());
+}

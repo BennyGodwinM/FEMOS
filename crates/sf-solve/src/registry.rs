@@ -9,7 +9,7 @@ use sf_model::{
 
 use crate::{
     CalculiX, CodeAster, Converted, Elmer, Error, Issue, JobSettings, Mystran, Nastran95,
-    OptionalSolver, SolverConfig, OPTIONAL_SOLVERS,
+    OptionalSolver, Radioss, SolverConfig, OPTIONAL_SOLVERS,
 };
 
 /// An [`AnalysisKind`] without its numbers.
@@ -232,6 +232,18 @@ pub trait Solver: Send + Sync {
         Vec::new()
     }
 
+    /// The program to run once `done` programs of this run have ended with exit
+    /// code 0 (the solver's own is the first), or `None` when the run is over.
+    /// It runs in the job folder with the environment of the first.
+    fn next_program(
+        &self,
+        _files: &RunFiles,
+        _config: &SolverConfig,
+        _done: usize,
+    ) -> Result<Option<NextProgram>, String> {
+        Ok(None)
+    }
+
     /// The copy of the model that is solved in place of it, if the choices ask
     /// for one. [`Solver::write_deck`] and [`Solver::read_results`] are then
     /// given that copy. See [`crate::deck_for`].
@@ -265,6 +277,15 @@ pub trait Solver: Send + Sync {
     ) -> Result<(Results, Vec<String>), String> {
         self.read_results(files, model)
     }
+}
+
+/// A program of a run that takes more than one.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct NextProgram {
+    pub program: PathBuf,
+    pub arguments: Vec<String>,
+    /// The file that takes what the program prints, in place of the log.
+    pub output: Option<PathBuf>,
 }
 
 /// More eigenvalues were asked of the solver than the analysis asks for.
@@ -318,7 +339,8 @@ pub struct Registry {
 }
 
 impl Registry {
-    /// MYSTRAN, CalculiX, NASA NASTRAN-95, Elmer and code_aster (both optional).
+    /// MYSTRAN, CalculiX, NASA NASTRAN-95, and the optional Elmer, OpenRadioss
+    /// and code_aster.
     pub fn builtin() -> Registry {
         Registry {
             solvers: vec![
@@ -326,6 +348,7 @@ impl Registry {
                 Arc::new(CalculiX),
                 Arc::new(Nastran95),
                 Arc::new(Elmer),
+                Arc::new(Radioss),
                 Arc::new(CodeAster),
             ],
         }

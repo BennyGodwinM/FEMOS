@@ -432,6 +432,41 @@ mass gives the same three frequencies and a warning (Elmer 26.1 cannot lump in a
 the time stepping. Not covered: a frequency of a bending mode against beam theory, more than one material, and
 models of a size where the direct solver matters.
 
+## OpenRadioss / OpenCourant
+
+Run by `cargo test -p sf-solve --test radioss_benchmarks -- --nocapture` (2026-12-31, OpenCourant, the Windows build
+of 2026-10-11). The bar of the Elmer cases: 100 long, 10 square, E = 210000, rho = 7.85e-9; c = sqrt(E/rho) =
+5.172e6, period of the first axial mode T = 4 L/c = 7.734e-5. The solver integrates explicitly and has no static
+solution: the "settled" cases ramp the load over one period and hold it for seven more, with mass damping
+alpha = 2 omega1 (critical for the first axial mode), and the root and the planes y = 0 and z = 0 held as planes of
+symmetry. Their end state is the static one and is exact for the mesh. The results carry six digits (the converter's
+text), so 0.0001% is the floor.
+
+| Case | Result | Reference | Error % | Limit % |
+|---|---|---|---|---|
+| Settled tension, 1000 N as forces on the end nodes, nu = 0.3, 10 bricks: end displacement F L/(E A) | 4.76191e-3 | 4.761904762e-3 | +0.0001 | 0.01 |
+| same, contraction of the section: nu sigma s/E | -1.42857e-4 | -1.428571429e-4 | -0.0001 | 0.01 |
+| same, von Mises stress of the element at mid length | 10.0000 | 10.00000000 | 0.0000 | 0.01 |
+| Settled tension by a pressure of -10 on the end face: end displacement | 4.76177e-3 | 4.761904762e-3 | -0.0028 | 0.01 |
+| same, contraction; von Mises stress | -1.42853e-4; 9.99971 | -1.428571429e-4; 10 | -0.0029 | 0.01 |
+| 4-node tetrahedra, settled tension by pressure: displacement at mid length; contraction | 2.38088e-3; -1.42853e-4 | 2.380952381e-3; -1.428571429e-4 | -0.0030; -0.0029 | 0.01 |
+| 10-node tetrahedra, the same | 2.38087e-3; -1.42857e-4 | the same | -0.0034; -0.0001 | 0.01 |
+| Settled own weight along the axis, a = 1e7, nu = 0: end displacement rho a L²/(2E) | 1.86905e-3 | 1.869047619e-3 | +0.0001 | 0.01 |
+| same, at mid length: 3 rho a L²/(8E) | 1.40179e-3 | 1.401785714e-3 | +0.0003 | 0.01 |
+| Bar moving at 1000, its end stopped, 100 bricks, 80 states a period: largest end displacement v0 L/c | 1.92181e-2 | 1.933415433e-2 | -0.60 | 1.5 |
+| same, largest return, half a period later | -1.91661e-2 | -1.933415433e-2 | -0.87 | 2 |
+| same, largest distance of the end's history from the triangle wave, as a share of the peak | 4.7e-5 | 0 | 0.24 | 1 |
+| same, time of the first return through zero: 2 L/c | 3.867397e-5 | 3.866830867e-5 | +0.015 | 0.1 |
+| 1000 N put on the end at once, 40 bricks, two periods: mean end displacement F L/(E A) | 4.75590e-3 | 4.761904762e-3 | -0.13 | 0.5 |
+| same, largest end displacement: twice the static one | 9.45745e-3 | 9.523809524e-3 | -0.70 | 1.5 |
+
+The pressure cases are lower by 0.0029% because the pressure follows the face and the face has contracted:
+2 nu sigma/E = 2.86e-5. The wave cases are limited by the mesh and by the sampling (the peak of a triangle wave falls
+between states and the lumped chain rounds it); they became much closer when the solver's artificial bulk viscosity
+was switched off for this elastic analysis (largest return -3.7% with the default, -0.9% without). Not covered: a
+bending wave or frequency, more than one material or part, Rayleigh damping proportional to stiffness, loads in a
+coordinate system other than the basic one, and anything the translator refuses (`docs/SOLVERS.md`).
+
 ## Equilibrium
 
 Every static run ends with "applied load versus reactions" in the output

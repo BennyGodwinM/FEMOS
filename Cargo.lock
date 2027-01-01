@@ -2760,6 +2760,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sf-radioss"
+version = "0.1.0"
+dependencies = [
+ "sf-model",
+]
+
+[[package]]
 name = "sf-scene"
 version = "0.1.0"
 dependencies = [
@@ -2802,6 +2809,7 @@ dependencies = [
  "sf-model",
  "sf-n95",
  "sf-nastran",
+ "sf-radioss",
  "windows-sys 0.61.2",
 ]
 

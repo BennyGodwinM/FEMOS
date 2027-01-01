@@ -742,6 +742,71 @@ The VTU reader takes ASCII, inline base64 and appended (raw or base64) arrays, e
 32 or 64 bit headers; all forms are tested on small hand-made files (`crates/sf-elmer/tests/vtu.rs`). Elmer's own
 writer was read to produce raw appended data.
 
+## OpenRadioss / OpenCourant (optional solver): explicit dynamics, run against OpenCourant
+
+The translator (`crates/sf-radioss`, run by `crates/sf-solve/src/radioss.rs`) was written on 2026-12-31 against the
+OpenCourant Windows release (build of 2026-10-11; see [OPTIONAL-SOLVERS.md](OPTIONAL-SOLVERS.md), "Run here") and
+every card it writes was run: `crates/sf-solve/tests/radioss_benchmarks.rs`, table in
+[BENCHMARKS.md](BENCHMARKS.md), "OpenRadioss / OpenCourant". The tests skip, with a message, when no Starter is under
+`solvers/openradioss` (CI has none, so CI does not repeat these runs). An existing OpenRadioss should take the same
+files; none was at hand to try.
+
+It runs FEMOS's **direct transient analysis by explicit integration**: the time step of the analysis is the interval
+between the states that are kept, the number of steps their count; the solver chooses its own (much smaller) stable
+step. There is no separate analysis type.
+
+### Capability matrix
+
+| Item | State |
+|---|---|
+| Elements | 8-node brick (`/BRICK`, fully integrated, Isolid 14), 4-node and 10-node tetrahedron (`/TETRA4`, `/TETRA10`). Shells, wedges, 20-node bricks, bars, springs, masses and rigid elements are refused |
+| Material | isotropic elastic with density (`/MAT/LAW1`). No density is refused (no mass, no explicit solution); plasticity curves are left out with a warning |
+| Constraints | zero translations in basic directions (`/BCS`); a node with an output coordinate system only if all three are held. Non-zero prescribed displacements and constraint equations are refused |
+| Loads | forces on nodes (`/CLOAD`), pressure on solid faces (`/SURF/SEG` + `/PLOAD`), gravity (`/GRAV`), each following the time function of its load set (`/FUNCT`) or constant from time zero. Moments, thermal loads, rotational velocity and pressure with a direction vector are refused |
+| Initial state | one initial velocity for all nodes that are not fully held (`/INIVEL/TRA`) |
+| Damping | Rayleigh, C = alpha M + beta K (`/DAMP`). Damping ratios and structural damping are not applied, with a warning |
+| Results | displacement at each kept state; von Mises stress by element when stresses are asked for. No velocities, no stress components, no reaction forces, no time-history file reading |
+| Not modelled | contact, failure and erosion, rate-dependent materials, rigid bodies, time-step control (mass scaling), several subcases in one run |
+
+### Keywords written, and how each was confirmed
+
+The cards of `/CLOAD`, `/PLOAD`, `/GRAV` and `/DAMP` follow the format descriptions that ship with the solver
+(`hm_cfg_files/config/CFG/radioss*/LOADS`, `DAMP`); the others were written from the Radioss input format as
+remembered. All are fixed format 2022: fields of 10 characters, numbers of 20.
+
+| Card | Confirmed by |
+|---|---|
+| `/BEGIN` with `kg m s` as input and as work units | a deck without units is refused (error 574, "UNIT NOT DEFINED"). The same system twice converts nothing, so the numbers stay in the model's own consistent units |
+| `/MAT/LAW1` (rho; E, nu) | settled tension: displacement and contraction |
+| `/PROP/SOLID`: Isolid 14 for bricks, Ismstr 1 (small strain), q_a = q_b = 1e-20 | the default bulk viscosity (1.1, 0.05) took 3.7% off the reflected wave of the stopped bar; switched off it is 0.9%. A value of 0 means the default |
+| `/BRICK`, `/TETRA4`; `/TETRA10` with the id on a line of its own and the ten nodes on the next, midside nodes in Nastran's order | settled tension in each kind. Ten nodes on two lines after the id gave error 489 (negative sub-volume) |
+| `/BCS` with `/GRNOD/NODE`, one group per combination of held directions | every case |
+| `/CLOAD`, one per direction and value | settled tension by forces |
+| `/PLOAD` on `/SURF/SEG`, the corner nodes of the face in FEMOS's order seen from outside; FEMOS pressure times -1 | settled tension by a negative pressure gives a positive displacement. The pressure follows the face: on the contracted area the force is lower by 2 nu sigma/E |
+| `/GRAV` on all nodes, one per direction | settled own weight |
+| `/FUNCT`: the function's points, with a point added on each side | Radioss extends a curve along its end slopes where FEMOS holds the end values; seen in the ramp of the settled cases |
+| `/INIVEL/TRA` | stopped bar |
+| `/DAMP` (alpha, beta) | the settled cases |
+| Engine: `/RUN/femos/1` with the end time, `/ANIM/DT`, `/ANIM/VECT/DISP`, `/ANIM/ELEM/VONM`, `/TFILE`, `/PRINT/-100` | every case |
+
+Card fields the 2022 format does not have (the function type of `/CLOAD` and `/PLOAD`, added in 2023) draw "WARNING
+ID 100214, unsupported field exists" when written as 0; they are left blank.
+
+### Running and reading results
+
+| Item | Seen |
+|---|---|
+| Three programs, one after the other: `starter -i femos_0000.rad -np 1`, `engine -i femos_0001.rad`, then `anim_to_vtk femosA###` once for each state, its output kept as `femosA###.vtk` | the job runner asks the solver for the next program after each one that ends with exit code 0 (`Solver::next_program`) |
+| The Starter takes its input only as `<root>_0000.rad` | `-i job.rad` gives "WRONG RADIOSS INPUT FILE NAME". The deck is `<job>.rad` in the job folder and is copied to `femos_0000.rad` just before the run, so an edited deck is what runs |
+| Engine and converter are found beside the Starter, by the same name with `engine` or `anim_to_vtk` in place of `starter` | `exec\engine_win64.exe`, `exec\anim_to_vtk_win64.exe` |
+| Environment: `OPENRADIOSS_PATH`, `OPENCOURANT_PATH`, `RAD_CFG_PATH`, `RAD_H3D_PATH`, the two `extlib` folders in front of `PATH`; `OMP_NUM_THREADS` (the thread choice, default 1), `KMP_STACKSIZE = 400m` | which of them are needed was not separated |
+| Success: each of Starter and Engine prints `NORMAL TERMINATION`; the Starter prints `TERMINATION WITH WARNING` instead when it has warnings | lines with `ERROR` fail the run, `WARNING ID` lines are shown |
+| A state is written at the first cycle at or after each multiple of the interval, and none when the run ends | the Engine is run half an interval past the end, so the last state exists. The time shown for a state is the one its file carries, not the multiple |
+| The converter writes legacy ASCII VTK: the time in a `TIME` field, `NODE_ID` and `ELEMENT_ID` arrays, `Displacement` vectors, element scalars | numbers have six digits, which bounds what a comparison can show |
+
+A run that keeps many states starts the converter as many times (about 0.05 s each here). Not tried: a run from the
+program's own window, models of a size where the Starter's domain decomposition matters, more than one thread.
+
 ## Code_Aster (optional solver): written, not yet run
 
 FEMOS shows an "experimental" badge on Code_Aster wherever it is offered or named, with the reason that the

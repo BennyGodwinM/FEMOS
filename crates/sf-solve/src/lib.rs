@@ -41,6 +41,7 @@ mod passes;
 mod preflight;
 mod process;
 mod promote;
+mod radioss;
 mod registry;
 
 pub use aster::{CodeAster, ASTER_NOT_INSTALLED};
@@ -78,9 +79,10 @@ pub use preflight::{
 };
 pub use process::Stream;
 pub use promote::{Converted, QUADRATIC_SHELLS_DEFAULT};
+pub use radioss::{Radioss, RADIOSS_NOT_INSTALLED};
 pub use registry::{
-    AnalysisFamily, Availability, DeckText, Maturity, MethodField, MethodOption, RaisedModes,
-    Registry, RunFiles, Solver, SolverDef,
+    AnalysisFamily, Availability, DeckText, Maturity, MethodField, MethodOption, NextProgram,
+    RaisedModes, Registry, RunFiles, Solver, SolverDef,
 };
 pub use sf_calculix::DEFAULT_RETAINED_MODES;
 pub use sf_model::validate::Severity;

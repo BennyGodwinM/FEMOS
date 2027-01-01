@@ -3,6 +3,7 @@
 
 #![allow(dead_code, clippy::unwrap_used)]
 
+pub mod bar;
 pub mod lock;
 
 use std::path::{Path, PathBuf};

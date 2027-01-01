@@ -53,7 +53,7 @@ count is now 12.
 | 3. Geometry and auto-meshing with Gmsh | partial: 2D geometry, simple solids, Gmsh (default) and built-in meshing done; general solid modelling not built |
 | 4. CAD import (STEP/IGES) through Gmsh's OpenCASCADE kernel | done through Gmsh (STEP, IGES, BREP); a built-in STEP reader as well; limits in `docs/GEOMETRY.md` |
 | 5. More analyses: buckling, nonlinear static, heat transfer, frequency and transient response, per solver capability | done for what MYSTRAN, CalculiX and NASTRAN-95 can do (`docs/SOLVERS.md`, "Analysis types"); direct frequency response through NASTRAN-95 only; not available: response spectrum, complex modes, contact |
-| 6. More solvers: NASTRAN-95 (built from NASA source), then Code_Aster, OpenRadioss, Elmer | partial: NASTRAN-95 built from NASA source and run, statics to heat transfer, no longer marked experimental (docs/SOLVERS.md); Elmer run against 26.1 on closed forms, no longer marked experimental (solids only); Code_Aster written from the version 14 manuals, never run, marked experimental; OpenRadioss not started |
+| 6. More solvers: NASTRAN-95 (built from NASA source), then Code_Aster, OpenRadioss, Elmer | partial: NASTRAN-95 built from NASA source and run, statics to heat transfer, no longer marked experimental (docs/SOLVERS.md); Elmer run against 26.1 on closed forms, no longer marked experimental (solids only); Code_Aster written from the version 14 manuals, never run, marked experimental; OpenRadioss / OpenCourant: the direct transient analysis of elastic solids by explicit integration, run against OpenCourant on closed forms (no contact, failure or plasticity yet) |
 | 7. User guide with theory, installer, GitHub repo, first release | partial: repository, CI and guide published; installer and release workflow written (`docs/RELEASING.md`), no release made |
 
 ## Stage 1 packages
@@ -932,3 +932,42 @@ velocities, time-history and animation reading, a results view over many
 states; contact and failure after that). Start from the smoke deck.
 Still open: the lists of Addendum 8 to 10, less "a real Elmer run" and
 "Elmer download hash".
+
+### Addendum 13 (2026-12-31, lead session 5): OpenRadioss / OpenCourant translator, explicit dynamics
+Owner's go-ahead given on 2026-12-31 ("Yes") for the explicit translator.
+New crate `crates/sf-radioss` (Starter and Engine writer, legacy VTK
+reader, console verdict) and `crates/sf-solve/src/radioss.rs`. Solver key
+`openradioss`, not marked experimental: every card written was run
+against OpenCourant (build of 2026-10-11) and compared with a closed form
+in `crates/sf-solve/tests/radioss_benchmarks.rs` (five cases on the
+solver, skipped without it; table in `docs/BENCHMARKS.md`).
+Design decisions, so that they are not re-argued:
+* No new analysis kind. The solver offers the existing direct transient
+  analysis; its time step is the interval between kept states and the
+  solver picks its own stable step. Initial velocity, time functions of
+  load sets and Rayleigh damping are the fields the model already had.
+* The job runner can run a chain of programs: `Solver::next_program` is
+  asked after each program that ends with exit code 0 (Starter, Engine,
+  then `anim_to_vtk` once for each state, its output captured to a file).
+  Other solvers are untouched by it.
+* Fixed root name `femos`: the Starter takes only `<root>_0000.rad`, so
+  the deck `<job>.rad` is copied to `femos_0000.rad` before the run.
+* Units line `kg m s` twice (a deck without units is refused): identity,
+  the numbers stay in the model's units.
+* The artificial bulk viscosity is switched off (it took 3.7% off a
+  reflected elastic wave; 0.9% without). When contact and impact come,
+  this must become a setting.
+* The bar builders of the Elmer benchmarks moved to
+  `crates/sf-solve/tests/common/bar.rs`, shared by both suites.
+What the first real runs found, all corrected before the commit: missing
+units, the 2023-only function-type field of `/CLOAD` and `/PLOAD`, the
+Starter's `TERMINATION WITH WARNING`, no state at the end of the run, the
+`/TETRA10` layout. Details in `docs/SOLVERS.md`.
+Not done, in the order I would take them: velocities and stress
+components in the results (the converter can give them); shells
+(`/SHELL`, `/PROP/SHELL`); plasticity (`/MAT/LAW2` or `LAW36` from the
+plastic curves); a bending-wave benchmark; contact (`/INTER/TYPE7`), rigid
+walls, failure and erosion, with the model and the interface they need;
+the time-history file; a run from the program's own window; an installed
+OpenRadioss (only OpenCourant was at hand); the installer's entry.
+Still open: the lists of Addendum 8 to 10 and 12.

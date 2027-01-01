@@ -165,7 +165,11 @@ form; it passed on this PC. What that showed:
   2 L/c = 3.86683e-5 (+0.42%); peak 1.84354e-2 mm against v0 L/c = 1.93342e-2 (-4.65%, the lumped mesh rounds the
   corner of the triangular wave).
 
-FEMOS still has **no translator** for this solver, and no explicit analysis type to translate.
+Since the same day FEMOS has a translator (`crates/sf-radioss`): it runs the direct transient analysis on solids by
+explicit integration and was checked against closed forms on this installation. What it writes, what it refuses
+and what the runs showed is in [SOLVERS.md](SOLVERS.md), "OpenRadioss / OpenCourant"; the numbers are in
+[BENCHMARKS.md](BENCHMARKS.md). Contact, failure and rate-dependent materials, the reason to want this solver, are
+not modelled yet.
 
 ### Formats
 

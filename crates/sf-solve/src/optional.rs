@@ -61,8 +61,8 @@ pub const OPTIONAL_SOLVERS: &[OptionalSolver] = &[
                      OpenRadioss, and set its Starter executable here.",
         manifest_id: "openradioss",
         probe_args: "-version",
-        executable_names: &["starter_win64.exe"],
-        translator: false,
+        executable_names: crate::radioss::EXECUTABLE_NAMES,
+        translator: true,
     },
 ];
 
