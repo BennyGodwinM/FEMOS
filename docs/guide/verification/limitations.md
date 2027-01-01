@@ -84,9 +84,11 @@ nav_order: 2
   stable step, so a fine or stiff mesh makes a long run. No contact, failure,
   plasticity, laminates, prescribed motion or thermal loads; damping
   ratios are not applied (Rayleigh damping is); results are displacements,
-  velocities, reaction forces and, for solids only, stresses (one value an
-  element); no shell stresses, rotations or strains.
-  Pressure follows the deformed face.
+  velocities, rotations of shell nodes, reaction forces and moments, and
+  stresses (one value an element; shells on their top and bottom surfaces, in
+  element axes); no strains. The solver is not linear: it follows the
+  deformed shape, so a pull stiffens a shell in bending and pressure follows
+  the face, where the other solvers run this analysis as linear.
 * **NASA NASTRAN-95** must be built from NASA's source
   ([`docs/NASTRAN95-BUILD.md`](https://github.com/BennyGodwinM/FEMOS/blob/main/docs/NASTRAN95-BUILD.md)).
   It runs static, modes, buckling, frequency response, transient and heat

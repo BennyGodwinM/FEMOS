@@ -110,3 +110,67 @@ fn what_cannot_be_read_says_why() {
     assert_eq!(results.sets.len(), 1);
     assert_eq!(warnings.len(), 1);
 }
+
+/// A triangle whose own x axis (along its first side) is not the solver's:
+/// the stress of a surface is turned into the element's axes.
+#[test]
+fn shell_results_come_in_the_axes_of_the_element() {
+    let (mut m, a) = model();
+    m.elements.clear();
+    for (id, xyz) in [(3, [0.0; 3]), (7, [10.0, 0.0, 0.0]), (8, [10.0, 5.0, 0.0])] {
+        m.nodes.insert(
+            id,
+            Node {
+                id,
+                xyz,
+                ..Node::default()
+            },
+        );
+    }
+    m.elements.insert(
+        9,
+        Element {
+            id: 9,
+            kind: ElementKind::Tria3,
+            pid: 1,
+            nodes: vec![3, 7, 8],
+            extra: ElementExtra::None,
+        },
+    );
+    // Tension of 10 along x, in axes turned by -31.717 degrees (the solver's
+    // for this triangle).
+    let angle = 0.5 * 0.5f64.atan() - std::f64::consts::FRAC_PI_4;
+    let (s, c) = angle.sin_cos();
+    let (xx, yy, xy) = (10.0 * c * c, 10.0 * s * s, -10.0 * s * c);
+    let text = format!(
+        "# vtk DataFile Version 3.0\nvtk output\nASCII\nDATASET UNSTRUCTURED_GRID\n\
+         FIELD FieldData 1\nTIME 1 1 double\n0\n\
+         POINTS 3 float\n0 0 0\n10 0 0\n10 5 0\nCELLS 1 4\n3 0 1 2\nCELL_TYPES 1\n5\n\
+         POINT_DATA 3\nSCALARS NODE_ID int 1\nLOOKUP_TABLE default\n3\n7\n8\n\
+         VECTORS Displacement float\n0 0 0\n0 0 0\n0 0 0\n\
+         VECTORS Rotational_DOF float\n0 0 0\n0 3 4\n0 0 0\n\
+         VECTORS Reaction_Moments float\n0 -2 0\n0 0 0\n0 0 0\n\
+         CELL_DATA 1\nSCALARS ELEMENT_ID int 1\nLOOKUP_TABLE default\n9\n\
+         TENSORS 2DELEM_Stress_(upper) float\n{xx} {xy} 0\n{xy} {yy} 0\n0 0 0\n\
+         TENSORS 2DELEM_Stress_(lower) float\n-{xx} -{xy} 0\n-{xy} -{yy} 0\n0 0 0\n"
+    );
+    let (results, _) = sf_radioss::read_results(&[&text], &m, &a).unwrap();
+    let set = &results.sets[0];
+    let at = |name: &str, id: Id| set.vector(name).unwrap().get(id).unwrap();
+    assert_eq!(at(names::R2, 7), 3.0);
+    assert_eq!(at(names::R_TOTAL, 7), 5.0);
+    assert_eq!(at(names::CM2, 3), -2.0);
+    for (face, sign) in [("Top", 1.0), ("Bot", -1.0)] {
+        for (what, reference) in [
+            (names::X_NORMAL_STRESS, 10.0 * sign),
+            (names::Y_NORMAL_STRESS, 0.0),
+            (names::XY_SHEAR_STRESS, 0.0),
+            (names::MAJOR_PRINCIPAL_STRESS, 10.0 * f64::max(sign, 0.0)),
+            (names::MINOR_PRINCIPAL_STRESS, 10.0 * f64::min(sign, 0.0)),
+            (names::VON_MISES_STRESS, 10.0),
+        ] {
+            let value = at(&names::plate(face, what), 9);
+            assert!((value - reference).abs() < 1e-12, "{face} {what}: {value}");
+        }
+    }
+}

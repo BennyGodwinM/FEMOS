@@ -127,7 +127,12 @@ fn run(config: &SolverConfig, model: &Model, analysis: &Analysis) -> JobOutcome 
             "state {k} at {time}, asked at {asked}"
         );
     }
-    let _ = std::fs::remove_dir_all(folder);
+    // SF_KEEP_RUNS keeps the folder of a run, to look at what the solver wrote.
+    if std::env::var_os("SF_KEEP_RUNS").is_some() {
+        println!("KEPT {}", folder.display());
+    } else {
+        let _ = std::fs::remove_dir_all(folder);
+    }
     outcome
 }
 
@@ -773,6 +778,190 @@ fn clamped_plate_strip_bends_as_the_beam() {
             );
         }
     }
+}
+
+/// The largest difference between the stress of a surface of the shells and
+/// a stress `sigma` along x, in the axes of each element, as a value to set
+/// against `sigma`.
+fn worst_plate_stress(m: &Model, set: &ResultSet, face: &str, sigma: f64) -> f64 {
+    let positions = m.node_positions();
+    let mut worst = 0f64;
+    for e in m.elements.values() {
+        let [x, y, _] = sf_model::topology::shell_frame(e, &positions).unwrap();
+        let (c, s) = (x[0], y[0]);
+        for (what, reference) in [
+            (names::X_NORMAL_STRESS, sigma * c * c),
+            (names::Y_NORMAL_STRESS, sigma * s * s),
+            (names::XY_SHEAR_STRESS, sigma * c * s),
+            (names::MAJOR_PRINCIPAL_STRESS, sigma.max(0.0)),
+            (names::MINOR_PRINCIPAL_STRESS, sigma.min(0.0)),
+            (names::VON_MISES_STRESS, sigma.abs()),
+        ] {
+            let value = mean(set, &names::plate(face, what), &[e.id]);
+            worst = worst.max((value - reference).abs());
+        }
+    }
+    sigma + worst * sigma.signum()
+}
+
+/// Stresses of shells are given in the axes of each element: a skewed mesh in
+/// even tension has one stress, whose components differ from element to
+/// element with the direction of its axes.
+#[test]
+fn shell_stresses_are_in_the_axes_of_each_element() {
+    let Some(config) = config("openradioss") else {
+        return;
+    };
+    let (n, nu, force) = (10, 0.3, 500.0);
+    let sigma = force / (SIDE * THICK);
+    for kind in [ElementKind::Quad4, ElementKind::Tria3] {
+        let mut m = strip(kind, n, nu);
+        for node in m.nodes.values_mut() {
+            let mut dofs = vec![3, 4, 5, 6];
+            if node.xyz[0].abs() < 1e-6 {
+                dofs.push(1);
+            }
+            if node.xyz[1].abs() < 1e-6 {
+                dofs.push(2);
+            }
+            for d in dofs {
+                node.permanent_spc = node.permanent_spc.with(d);
+            }
+        }
+        // The nodes inside the strip are moved, each row its own way.
+        for i in 1..n {
+            let node = m.nodes.get_mut(&(3 * i + 2)).unwrap();
+            let way = if i % 2 == 0 { 1.0 } else { -1.0 };
+            node.xyz[0] += 2.5 * way;
+            node.xyz[1] += 0.3 * f64::from(i) - 1.5;
+        }
+        for (node, share) in row(n) {
+            load(
+                &mut m,
+                Load::Force {
+                    node,
+                    cs: 0,
+                    vector: [share * force, 0.0, 0.0],
+                },
+            );
+        }
+        let mut a = settling(&mut m, 8);
+        a.outputs.stress = true;
+        let outcome = run(&config, &m, &a);
+        let set = outcome.results.sets.last().unwrap();
+        for face in ["Top", "Bot"] {
+            check(
+                &format!("skewed shells in tension, {kind:?}, {face}: worst stress component"),
+                worst_plate_stress(&m, set, face, sigma),
+                sigma,
+                0.01,
+            );
+        }
+    }
+}
+
+/// Bending of shells: the strip under a moment on its end has the stress
+/// 6 M / (b t^2) on its surfaces, pulled on the side of its normal, the
+/// rotation M L / (E I) at its end, and the moment back at its root.
+#[test]
+fn bent_strip_has_the_stresses_and_rotation_of_the_beam() {
+    let Some(config) = config("openradioss") else {
+        return;
+    };
+    let (n, moment) = (20, 100.0);
+    let inertia = SIDE * THICK.powi(3) / 12.0;
+    let sigma = 6.0 * moment / (SIDE * THICK * THICK);
+    for kind in [ElementKind::Quad4, ElementKind::Tria3] {
+        let mut m = strip(kind, n, 0.0);
+        for node in row_ids(0) {
+            hold(&mut m, node, &[1, 2, 3, 4, 5, 6], 0.0);
+        }
+        for (node, share) in row(n) {
+            load(
+                &mut m,
+                Load::Moment {
+                    node,
+                    cs: 0,
+                    vector: [0.0, share * moment, 0.0],
+                },
+            );
+        }
+        let mut a = settling_over(&mut m, 8, bending_period());
+        a.outputs.stress = true;
+        a.outputs.constraint_forces = true;
+        let outcome = run(&config, &m, &a);
+        let set = outcome.results.sets.last().unwrap();
+        check(
+            &format!("bent strip, {kind:?}: top surface, worst stress component"),
+            worst_plate_stress(&m, set, "Top", sigma),
+            sigma,
+            0.01,
+        );
+        check(
+            &format!("bent strip, {kind:?}: bottom surface, worst stress component"),
+            worst_plate_stress(&m, set, "Bot", -sigma),
+            -sigma,
+            0.01,
+        );
+        check(
+            &format!("bent strip, {kind:?}: rotation of the end about y"),
+            mean(set, names::R2, &row_ids(n)),
+            moment * LENGTH / (E * inertia),
+            0.1,
+        );
+        check(
+            &format!("bent strip, {kind:?}: moment at the root about y"),
+            mean(set, names::CM2, &row_ids(0)) * 3.0,
+            -moment,
+            0.1,
+        );
+    }
+}
+
+/// The solver follows the deformed shape even in this analysis, which the
+/// implicit solvers run as linear: a pull along the strip stiffens it against
+/// a moment on its end. The moment at the root is M / cosh(k L) with
+/// k^2 = P / (E I), not M.
+#[test]
+fn a_pulled_strip_is_stiffer_in_bending() {
+    let Some(config) = config("openradioss") else {
+        return;
+    };
+    let (n, force, moment) = (20, 500.0, 100.0);
+    let inertia = SIDE * THICK.powi(3) / 12.0;
+    let k = (force / (E * inertia)).sqrt();
+    let mut m = strip(ElementKind::Quad4, n, 0.0);
+    for node in row_ids(0) {
+        hold(&mut m, node, &[1, 2, 3, 4, 5, 6], 0.0);
+    }
+    for (node, share) in row(n) {
+        load(
+            &mut m,
+            Load::Force {
+                node,
+                cs: 0,
+                vector: [share * force, 0.0, 0.0],
+            },
+        );
+        load(
+            &mut m,
+            Load::Moment {
+                node,
+                cs: 0,
+                vector: [0.0, share * moment, 0.0],
+            },
+        );
+    }
+    let mut a = settling_over(&mut m, 8, bending_period());
+    a.outputs.constraint_forces = true;
+    let outcome = run(&config, &m, &a);
+    let set = outcome.results.sets.last().unwrap();
+    check(
+        "pulled strip: moment at the root about y",
+        mean(set, names::CM2, &row_ids(0)) * 3.0,
+        -moment / (k * LENGTH).cosh(),
+        0.05,
+    );
 }
 
 /// What the translator cannot run is refused before anything is written.

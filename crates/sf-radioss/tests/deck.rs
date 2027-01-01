@@ -297,10 +297,14 @@ fn the_shell_deck_is_the_kept_one() {
         );
     }
     let written = sf_radioss::write(&m, &a).unwrap();
-    assert_eq!(
-        written.warnings,
-        ["stresses of shells are not read yet: only solid elements get them"]
-    );
+    assert!(written.warnings.is_empty(), "{:?}", written.warnings);
+    for line in [
+        "/ANIM/VECT/DROT",
+        "/ANIM/SHELL/TENS/STRESS/UPPER",
+        "/ANIM/SHELL/TENS/STRESS/LOWER",
+    ] {
+        assert!(written.engine.lines().any(|l| l == line), "{line}");
+    }
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/plate.txt");
     if std::env::var_os("UPDATE_GOLDEN").is_some() {
         std::fs::write(&path, &written.starter).unwrap();

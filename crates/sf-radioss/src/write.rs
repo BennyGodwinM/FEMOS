@@ -713,6 +713,19 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
             int(part_material[i])
         );
     }
+    if parts.iter().any(|p| is_shell(p.1)) {
+        // Idrot 1: the rotations of the nodes are kept, to be written.
+        let _ = writeln!(
+            s,
+            "/IOFLAG\n{}{:20}{}{}{}{}",
+            int(0),
+            "",
+            int(0),
+            int(0),
+            int(0),
+            int(1)
+        );
+    }
     s.push_str("/NODE\n");
     for &id in &used {
         let p = positions.get(&id).copied().unwrap_or_default();
@@ -882,14 +895,21 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
     let _ = writeln!(e, "/RUN/{ROOT}/1\n{stop:.15E}");
     let _ = writeln!(e, "/ANIM/DT\n0 {time_step:.15E}");
     e.push_str("/ANIM/VECT/DISP\n/ANIM/VECT/VEL\n");
+    let shells = parts.iter().any(|p| is_shell(p.1));
+    if shells {
+        e.push_str("/ANIM/VECT/DROT\n");
+    }
     if analysis.outputs.constraint_forces {
         e.push_str("/ANIM/VECT/FREAC\n");
-    }
-    if analysis.outputs.stress && parts.iter().any(|p| is_shell(p.1)) {
-        plan.warn("stresses of shells are not read yet: only solid elements get them");
+        if shells {
+            e.push_str("/ANIM/VECT/MREAC\n");
+        }
     }
     if analysis.outputs.stress {
         e.push_str("/ANIM/ELEM/VONM\n/ANIM/BRICK/TENS/STRESS\n");
+        if shells {
+            e.push_str("/ANIM/SHELL/TENS/STRESS/UPPER\n/ANIM/SHELL/TENS/STRESS/LOWER\n");
+        }
     }
     let _ = writeln!(e, "/TFILE\n{:.15E}", time_step / 10.0);
     e.push_str("/PRINT/-100\n");

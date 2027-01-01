@@ -27,6 +27,8 @@ property 5 Tria3
 /PART/2
 property 5 Tria3
          2         3
+/IOFLAG
+         0                             0         0         0         1
 /NODE
          1                   0                   0                   0
          2                   1                   0                   0

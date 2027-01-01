@@ -765,7 +765,8 @@ step. There is no separate analysis type.
 | Loads | forces on nodes and moments on shell nodes (`/CLOAD`), pressure on solid faces and on shells (`/SURF/SEG` + `/PLOAD`), gravity (`/GRAV`), each following the time function of its load set (`/FUNCT`) or constant from time zero. Moments on nodes of solids only, thermal loads, rotational velocity and pressure with a direction vector are refused |
 | Initial state | one initial velocity for all nodes that are not fully held (`/INIVEL/TRA`) |
 | Damping | Rayleigh, C = alpha M + beta K (`/DAMP`). Damping ratios and structural damping are not applied, with a warning |
-| Results | at each kept state: displacement and velocity of the nodes; reaction forces when constraint forces are asked for; von Mises stress and the six stress components in the basic system, one value an element, when stresses are asked for, for solid elements only (shells: a warning, none read). No rotations, no strains, no time-history file reading |
+| Results | at each kept state: displacement and velocity of the nodes, and the rotation of the nodes of shells; reaction forces (and reaction moments on shell nodes) when constraint forces are asked for; when stresses are asked for, one value an element: for solids von Mises stress and the six components in the basic system; for shells, on the top surface (the side of the normal) and the bottom one, the components x, y and xy in the element coordinate system, the two principal values and von Mises. No stress at the middle surface of shells, no strains, no time-history file reading |
+| Linearity | none: the solver follows the deformed shape, whatever the analysis says. A pull stiffens a shell against bending as in a large-displacement analysis (shown by a benchmark), and pressure follows the face. Results agree with a linear solver only while displacements and rotations are small and stresses are far below what would buckle or stiffen the part |
 | Not modelled | contact, failure and erosion, rate-dependent materials, rigid bodies, time-step control (mass scaling), several subcases in one run |
 
 ### Keywords written, and how each was confirmed
@@ -788,6 +789,10 @@ remembered. All are fixed format 2022: fields of 10 characters, numbers of 20.
 | `/BCS` with the rotations in the second triple (`111 111`) | clamped strip |
 | `/CLOAD` with `XX`, `YY`, `ZZ` for moments | strip under a moment on its end: the deflection has the sign and size of beam theory |
 | `/PLOAD` on shells: the element's nodes as the segment, FEMOS pressure times +1 | strip under pressure: a positive pressure moves it along its normal |
+| Starter `/IOFLAG` with Idrot 1, Engine `/ANIM/VECT/DROT` (read as `Rotational_DOF`); without Idrot the Engine warns and writes none | strip under a moment: the rotation of its end |
+| Engine `/ANIM/VECT/MREAC` (read as `Reaction_Moments`) | the same strip: the moment at its root |
+| Engine `/ANIM/SHELL/TENS/STRESS/UPPER` and `/LOWER` (read as `2DELEM_Stress_(upper)`, `(lower)`: xx, xy, yy in the first two rows). Upper is the side of the normal. The axes are the solver's own, not the element coordinate system: two directions of the element (the first two sides of a triangle from its first node; the lines joining the middles of opposite sides of a quadrilateral), made perpendicular evenly about the line that halves their angle. The reader turns the stress into the element coordinate system | found on a strip turned by 30 degrees; confirmed on a skewed mesh in even tension, where every component of every element is within 0.0015 % |
+| `2DELEM_Von_Mises` is not read: in a strip both pulled and bent it held the value of the pull alone. Von Mises of each surface is worked out from its components | |
 | `/GRAV` on all nodes, one per direction | settled own weight |
 | `/FUNCT`: the function's points, with a point added on each side | Radioss extends a curve along its end slopes where FEMOS holds the end values; seen in the ramp of the settled cases |
 | `/INIVEL/TRA` | stopped bar |

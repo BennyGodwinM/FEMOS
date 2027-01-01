@@ -472,12 +472,16 @@ text), so 0.0001% is the floor.
 | same, 3-node shells | 1.52388e-1 | 1.526095238e-1 | -0.145 | 0.3 |
 | same strip, moment of 100 about y on its end: -M L²/(2EI), both kinds | -2.28571e-2 | -2.285714286e-2 | -0.0002 | 0.3 |
 | same strip, pressure of 0.01 along the normal: q L⁴/(8EI) + q L²/(2 kappa G A), 4-node; 3-node | 5.72571e-2; 5.71939e-2 | 5.725714286e-2 | -0.0001; -0.110 | 0.3 |
+| Strip with its inner nodes moved (skewed elements), settled tension of 10: worst of the six stress values of either surface over all elements, each in its element's axes, 4-node; 3-node | 10.00002; 10.00015 | 10 | +0.0002; +0.0015 | 0.01 |
+| Clamped strip, moment of 100 on its end: surface stress 6M/(b t²), worst value, top and bottom, 4-node; 3-node | ±2.400000; ±2.400002 | ±2.4 | 0.0000; +0.0001 | 0.01 |
+| same: rotation of the end M L/(EI); moment at the root, both kinds | 4.57143e-4; -100.000 | 4.571428571e-4; -100 | +0.00003; 0.0000 | 0.1 |
+| Clamped strip both pulled by 500 and bent by 100 on its end, 4-node: moment at the root M / cosh(kL), k² = P/(EI). A linear solver gives -100: the solver is not linear | -89.5677 | -89.56727 | +0.0005 | 0.05 |
 
 The pressure cases are lower by 0.0029% because the pressure follows the face and the face has contracted:
 2 nu sigma/E = 2.86e-5. The wave cases are limited by the mesh and by the sampling (the peak of a triangle wave falls
 between states and the lumped chain rounds it); they became much closer when the solver's artificial bulk viscosity
 was switched off for this elastic analysis (largest return -3.7% with the default, -0.9% without). Not covered: a
-bending wave or frequency, stresses and rotations of shells, a curved shell, more than one material or part,
+bending wave or frequency, a curved or warped shell (stresses were checked on flat ones), more than one material or part,
 Rayleigh damping proportional to stiffness, loads in a
 coordinate system other than the basic one, and anything the translator refuses (`docs/SOLVERS.md`).
 

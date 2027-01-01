@@ -970,12 +970,16 @@ Done since (same day): 3- and 4-node shells of a plain plate, with
 rotations in the constraints, moments and pressure on shells; benchmarked
 in tension and in bending (`docs/BENCHMARKS.md`). The Engine sometimes adds
 a state where the run ends; the reader drops it.
-Not done, in the order I would take them: shell stresses and rotations
-(the converter writes `2DELEM_...` arrays whose frame is not established);
-strains; stress
-components at nodes; laminates;
-plasticity (`/MAT/LAW2` or `LAW36` from the
-plastic curves); a bending-wave benchmark; contact (`/INTER/TYPE7`), rigid
+Then: rotations, reaction moments and the stresses of the two surfaces of
+shells, turned from the solver's own axes (found by experiment, see
+`docs/SOLVERS.md`) into the element coordinate system. Found on the way: the
+solver is geometrically nonlinear even here (a benchmark shows it), which the
+limitations page now says.
+Not done, in the order I would take them: plasticity (`/MAT/LAW2` or
+`LAW36` from the plastic curves), which needs a decision first: FEMOS runs a
+transient analysis as linear and other translators leave the yield curve out
+of it on purpose; strains; stress components at nodes; laminates;
+a bending-wave benchmark; contact (`/INTER/TYPE7`), rigid
 walls, failure and erosion, with the model and the interface they need;
 the time-history file; a run from the program's own window; an installed
 OpenRadioss (only OpenCourant was at hand); the installer's entry.
