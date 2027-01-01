@@ -203,7 +203,7 @@ fn what_cannot_be_written_is_refused_with_its_reason() {
     assert!(refused(&m, &other).contains("positive"));
     let mut shell = m.clone();
     shell.elements.get_mut(&2).unwrap().kind = ElementKind::Tria3;
-    assert!(refused(&shell, &a).contains("shells"));
+    assert!(refused(&shell, &a).contains("not a shell property"));
     let mut massless = m.clone();
     if let MaterialData::Isotropic { rho, .. } = &mut massless.materials.get_mut(&3).unwrap().data {
         *rho = 0.0;
@@ -223,10 +223,121 @@ fn what_cannot_be_written_is_refused_with_its_reason() {
             cs: 0,
             vector: [1.0, 0.0, 0.0],
         });
-    assert!(refused(&moment, &a).contains("moments"));
+    assert!(refused(&moment, &a).contains("on no shell"));
     let mut other = a.clone();
     other.settings.load_functions.insert(1, 99);
     assert!(refused(&m, &other).contains("function 99"));
     // An empty model is refused, not a panic.
     assert!(sf_radioss::write(&Model::default(), &a).is_err());
+}
+
+/// One quadrilateral and one triangle, clamped on an edge, with a moment and
+/// a pressure: the cards that only shells have.
+#[test]
+fn the_shell_deck_is_the_kept_one() {
+    let (mut m, mut a) = model();
+    m.elements.clear();
+    m.load_sets.get_mut(&1).unwrap().loads = vec![
+        Load::Moment {
+            node: 3,
+            cs: 0,
+            vector: [0.0, 7.0, 0.0],
+        },
+        Load::Pressure {
+            element: 2,
+            pressure: 0.5,
+            face: None,
+            direction: None,
+        },
+    ];
+    m.constraint_sets.get_mut(&1).unwrap().spcs = vec![
+        Spc {
+            node: 1,
+            dofs: (1..=6).fold(Dofs::NONE, |d, k| d.with(k)),
+            value: 0.0,
+        },
+        Spc {
+            node: 4,
+            dofs: Dofs::NONE.with(3).with(4),
+            value: 0.0,
+        },
+    ];
+    m.properties.insert(
+        5,
+        Property {
+            id: 5,
+            title: "plate".into(),
+            data: PropertyData::Shell {
+                mid: 3,
+                thickness: 0.25,
+                mid_bend: Some(3),
+                bend_ratio: 1.0,
+                mid_shear: Some(3),
+                shear_ratio: 5.0 / 6.0,
+                nsm: 0.0,
+                z1: None,
+                z2: None,
+                mid_coupling: None,
+            },
+        },
+    );
+    for (id, kind, nodes) in [
+        (1, ElementKind::Quad4, vec![1, 2, 3, 4]),
+        (2, ElementKind::Tria3, vec![5, 6, 7]),
+    ] {
+        m.elements.insert(
+            id,
+            Element {
+                id,
+                kind,
+                pid: 5,
+                nodes,
+                extra: ElementExtra::None,
+            },
+        );
+    }
+    let written = sf_radioss::write(&m, &a).unwrap();
+    assert_eq!(
+        written.warnings,
+        ["stresses of shells are not read yet: only solid elements get them"]
+    );
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/plate.txt");
+    if std::env::var_os("UPDATE_GOLDEN").is_some() {
+        std::fs::write(&path, &written.starter).unwrap();
+    }
+    let kept = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace("\r\n", "\n");
+    assert_eq!(
+        written.starter, kept,
+        "run with UPDATE_GOLDEN=1 if the change is meant"
+    );
+
+    // What a shell may not have.
+    a.outputs.stress = false;
+    let mut thick = m.clone();
+    if let PropertyData::Shell { bend_ratio, .. } = &mut thick.properties.get_mut(&5).unwrap().data
+    {
+        *bend_ratio = 2.0;
+    }
+    assert!(sf_radioss::write(&thick, &a)
+        .unwrap_err()
+        .to_string()
+        .contains("plain plate"));
+    let mut offset = m.clone();
+    offset.elements.get_mut(&1).unwrap().extra = ElementExtra::Shell {
+        material_angle: MaterialAngle::Theta(0.0),
+        z_offset: 0.1,
+        corner_thickness: None,
+    };
+    assert!(sf_radioss::write(&offset, &a)
+        .unwrap_err()
+        .to_string()
+        .contains("offsets"));
+    let mut curved = m.clone();
+    curved.elements.get_mut(&2).unwrap().kind = ElementKind::Tria6;
+    assert!(sf_radioss::write(&curved, &a)
+        .unwrap_err()
+        .to_string()
+        .contains("3- and 4-node"));
 }

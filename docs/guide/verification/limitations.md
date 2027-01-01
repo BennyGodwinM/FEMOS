@@ -76,14 +76,16 @@ nav_order: 2
   solver of Elmer 26.1 stops with it, so the consistent mass is used and a
   warning says so); no reaction forces.
 * **OpenRadioss / OpenCourant** runs one thing: the direct transient analysis
-  of solid elements (8-node bricks, 4- and 10-node tetrahedra) of elastic
+  of solid elements (8-node bricks, 4- and 10-node tetrahedra) and of 3- and
+  4-node shells of a plain plate property, of elastic
   material, integrated explicitly. It was run against the OpenCourant build of
   2026-10-11 on closed forms (`docs/BENCHMARKS.md`). The time step of the
   analysis is only the interval between kept states; the solver picks its own
   stable step, so a fine or stiff mesh makes a long run. No contact, failure,
-  plasticity, shells, prescribed motion, moments or thermal loads; damping
+  plasticity, laminates, prescribed motion or thermal loads; damping
   ratios are not applied (Rayleigh damping is); results are displacements,
-  velocities, reaction forces and stresses (one value an element), no strains.
+  velocities, reaction forces and, for solids only, stresses (one value an
+  element); no shell stresses, rotations or strains.
   Pressure follows the deformed face.
 * **NASA NASTRAN-95** must be built from NASA's source
   ([`docs/NASTRAN95-BUILD.md`](https://github.com/BennyGodwinM/FEMOS/blob/main/docs/NASTRAN95-BUILD.md)).

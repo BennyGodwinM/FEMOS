@@ -53,7 +53,7 @@ count is now 12.
 | 3. Geometry and auto-meshing with Gmsh | partial: 2D geometry, simple solids, Gmsh (default) and built-in meshing done; general solid modelling not built |
 | 4. CAD import (STEP/IGES) through Gmsh's OpenCASCADE kernel | done through Gmsh (STEP, IGES, BREP); a built-in STEP reader as well; limits in `docs/GEOMETRY.md` |
 | 5. More analyses: buckling, nonlinear static, heat transfer, frequency and transient response, per solver capability | done for what MYSTRAN, CalculiX and NASTRAN-95 can do (`docs/SOLVERS.md`, "Analysis types"); direct frequency response through NASTRAN-95 only; not available: response spectrum, complex modes, contact |
-| 6. More solvers: NASTRAN-95 (built from NASA source), then Code_Aster, OpenRadioss, Elmer | partial: NASTRAN-95 built from NASA source and run, statics to heat transfer, no longer marked experimental (docs/SOLVERS.md); Elmer run against 26.1 on closed forms, no longer marked experimental (solids only); Code_Aster written from the version 14 manuals, never run, marked experimental; OpenRadioss / OpenCourant: the direct transient analysis of elastic solids by explicit integration, run against OpenCourant on closed forms (no contact, failure or plasticity yet) |
+| 6. More solvers: NASTRAN-95 (built from NASA source), then Code_Aster, OpenRadioss, Elmer | partial: NASTRAN-95 built from NASA source and run, statics to heat transfer, no longer marked experimental (docs/SOLVERS.md); Elmer run against 26.1 on closed forms, no longer marked experimental (solids only); Code_Aster written from the version 14 manuals, never run, marked experimental; OpenRadioss / OpenCourant: the direct transient analysis of elastic solids and shells by explicit integration, run against OpenCourant on closed forms (no contact, failure or plasticity yet) |
 | 7. User guide with theory, installer, GitHub repo, first release | partial: repository, CI and guide published; installer and release workflow written (`docs/RELEASING.md`), no release made |
 
 ## Stage 1 packages
@@ -966,9 +966,15 @@ Starter's `TERMINATION WITH WARNING`, no state at the end of the run, the
 Done since (same day): velocities, reaction forces and the six stress
 components are read and benchmarked (a bar turned 30 degrees shows the
 components are in the basic system).
-Not done, in the order I would take them: strains; stress
-components at nodes; shells
-(`/SHELL`, `/PROP/SHELL`); plasticity (`/MAT/LAW2` or `LAW36` from the
+Done since (same day): 3- and 4-node shells of a plain plate, with
+rotations in the constraints, moments and pressure on shells; benchmarked
+in tension and in bending (`docs/BENCHMARKS.md`). The Engine sometimes adds
+a state where the run ends; the reader drops it.
+Not done, in the order I would take them: shell stresses and rotations
+(the converter writes `2DELEM_...` arrays whose frame is not established);
+strains; stress
+components at nodes; laminates;
+plasticity (`/MAT/LAW2` or `LAW36` from the
 plastic curves); a bending-wave benchmark; contact (`/INTER/TYPE7`), rigid
 walls, failure and erosion, with the model and the interface they need;
 the time-history file; a run from the program's own window; an installed

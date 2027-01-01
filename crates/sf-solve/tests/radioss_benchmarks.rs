@@ -55,19 +55,24 @@ fn job(time_step: f64, steps: u32) -> Analysis {
 /// critical for the first mode: at the end of `periods` the bar is at rest in
 /// its static state.
 fn settling(m: &mut Model, periods: u32) -> Analysis {
+    settling_over(m, periods, period())
+}
+
+/// [`settling`] for a first mode of another period.
+fn settling_over(m: &mut Model, periods: u32, period: f64) -> Analysis {
     m.functions.insert(
         7,
         Function {
             id: 7,
             title: "ramp".into(),
             domain: FunctionDomain::Time,
-            points: vec![[0.0, 0.0], [period(), 1.0]],
+            points: vec![[0.0, 0.0], [period, 1.0]],
             ..Function::default()
         },
     );
-    let mut a = job(period() / 4.0, 4 * periods);
+    let mut a = job(period / 4.0, 4 * periods);
     a.settings.load_functions.insert(1, 7);
-    a.settings.rayleigh = Some([2.0 * (2.0 * PI / period()), 0.0]);
+    a.settings.rayleigh = Some([2.0 * (2.0 * PI / period), 0.0]);
     a
 }
 
@@ -531,6 +536,242 @@ fn stress_components_are_in_the_basic_system() {
             sigma * 0.5 * LENGTH / E,
             0.01,
         );
+    }
+}
+
+const THICK: f64 = 5.0;
+
+/// The bar as a plate strip in the plane z = 0: `n` elements along x, two
+/// across, `SIDE` wide, `THICK` thick, in quadrilaterals or in triangles.
+/// Row `i` holds the nodes `3 i + 1 ..= 3 i + 3` at y = 0, SIDE / 2, SIDE.
+fn strip(kind: ElementKind, n: u32, nu: f64) -> Model {
+    let mut m = bar(1, nu);
+    m.nodes.clear();
+    m.elements.clear();
+    m.properties.insert(
+        1,
+        Property {
+            id: 1,
+            title: String::new(),
+            data: PropertyData::Shell {
+                mid: 1,
+                thickness: THICK,
+                mid_bend: Some(1),
+                bend_ratio: 1.0,
+                mid_shear: Some(1),
+                shear_ratio: 5.0 / 6.0,
+                nsm: 0.0,
+                z1: None,
+                z2: None,
+                mid_coupling: None,
+            },
+        },
+    );
+    for i in 0..=n {
+        for j in 0..3 {
+            let id = 3 * i + j + 1;
+            let xyz = [
+                LENGTH * f64::from(i) / f64::from(n),
+                0.5 * SIDE * f64::from(j),
+                0.0,
+            ];
+            m.nodes.insert(
+                id,
+                Node {
+                    id,
+                    xyz,
+                    ..Node::default()
+                },
+            );
+        }
+    }
+    for i in 0..n {
+        for j in 0..2 {
+            let a = 3 * i + j + 1;
+            let quad = [a, a + 3, a + 4, a + 1];
+            let pieces: Vec<Vec<Id>> = if kind == ElementKind::Quad4 {
+                vec![quad.to_vec()]
+            } else {
+                vec![
+                    vec![quad[0], quad[1], quad[2]],
+                    vec![quad[0], quad[2], quad[3]],
+                ]
+            };
+            for nodes in pieces {
+                let id = m.elements.len() as Id + 1;
+                m.elements.insert(
+                    id,
+                    Element {
+                        id,
+                        kind,
+                        pid: 1,
+                        nodes,
+                        extra: ElementExtra::None,
+                    },
+                );
+            }
+        }
+    }
+    m
+}
+
+/// The three nodes of row `i`, and the share of an even edge load each takes.
+fn row(i: u32) -> [(Id, f64); 3] {
+    [(3 * i + 1, 0.25), (3 * i + 2, 0.5), (3 * i + 3, 0.25)]
+}
+
+fn row_ids(i: u32) -> [Id; 3] {
+    [3 * i + 1, 3 * i + 2, 3 * i + 3]
+}
+
+/// Period of the first bending mode of the clamped strip.
+fn bending_period() -> f64 {
+    let radius = THICK / 12f64.sqrt();
+    2.0 * PI * LENGTH * LENGTH / (3.516015 * wave_speed() * radius)
+}
+
+/// Shells in their plane: the strip pulled along x settles at sigma L / E with
+/// the contraction nu sigma b / E, in quadrilaterals and in triangles.
+#[test]
+fn shells_settle_in_tension() {
+    let Some(config) = config("openradioss") else {
+        return;
+    };
+    let (n, nu, force) = (10, 0.3, 500.0);
+    let sigma = force / (SIDE * THICK);
+    for kind in [ElementKind::Quad4, ElementKind::Tria3] {
+        let mut m = strip(kind, n, nu);
+        // The plane stays a plane; the root and the edge y = 0 are lines of symmetry.
+        let nodes: Vec<(Id, [f64; 3])> = m.nodes.values().map(|n| (n.id, n.xyz)).collect();
+        for (id, xyz) in nodes {
+            let mut dofs = vec![3, 4, 5, 6];
+            if xyz[0].abs() < 1e-6 {
+                dofs.push(1);
+            }
+            if xyz[1].abs() < 1e-6 {
+                dofs.push(2);
+            }
+            hold(&mut m, id, &dofs, 0.0);
+        }
+        for (node, share) in row(n) {
+            load(
+                &mut m,
+                Load::Force {
+                    node,
+                    cs: 0,
+                    vector: [share * force, 0.0, 0.0],
+                },
+            );
+        }
+        let mut a = settling(&mut m, 8);
+        a.outputs.constraint_forces = true;
+        let outcome = run(&config, &m, &a);
+        let set = outcome.results.sets.last().unwrap();
+        check(
+            &format!("shells in tension, {kind:?}, end displacement"),
+            mean(set, names::T1, &row_ids(n)),
+            sigma * LENGTH / E,
+            0.01,
+        );
+        check(
+            &format!("shells in tension, {kind:?}, contraction"),
+            mean(set, names::T2, &[3 * n + 3]),
+            -nu * sigma * SIDE / E,
+            0.01,
+        );
+        let reaction = mean(set, names::CF1, &row_ids(0)) * 3.0;
+        check(
+            &format!("shells in tension, {kind:?}, reaction along x"),
+            reaction,
+            -force,
+            0.01,
+        );
+    }
+}
+
+/// Shells in bending: the clamped strip under a force on its end, a moment on
+/// its end and a pressure over it, settled. References: beam theory with the
+/// shear deflection, nu = 0.
+#[test]
+fn clamped_plate_strip_bends_as_the_beam() {
+    let Some(config) = config("openradioss") else {
+        return;
+    };
+    let n = 20;
+    let inertia = SIDE * THICK.powi(3) / 12.0;
+    let shear = (5.0 / 6.0) * (0.5 * E) * SIDE * THICK;
+    let (force, moment, pressure) = (10.0, 100.0, 0.01);
+    let line = pressure * SIDE;
+    let cases = [
+        (
+            "force on the end",
+            force * LENGTH.powi(3) / (3.0 * E * inertia) + force * LENGTH / shear,
+        ),
+        (
+            "moment on the end",
+            -moment * LENGTH * LENGTH / (2.0 * E * inertia),
+        ),
+        (
+            "pressure",
+            line * LENGTH.powi(4) / (8.0 * E * inertia) + line * LENGTH * LENGTH / (2.0 * shear),
+        ),
+    ];
+    for kind in [ElementKind::Quad4, ElementKind::Tria3] {
+        for (what, reference) in cases {
+            let mut m = strip(kind, n, 0.0);
+            for node in row_ids(0) {
+                hold(&mut m, node, &[1, 2, 3, 4, 5, 6], 0.0);
+            }
+            match what {
+                "force on the end" => {
+                    for (node, share) in row(n) {
+                        load(
+                            &mut m,
+                            Load::Force {
+                                node,
+                                cs: 0,
+                                vector: [0.0, 0.0, share * force],
+                            },
+                        );
+                    }
+                }
+                "moment on the end" => {
+                    for (node, share) in row(n) {
+                        load(
+                            &mut m,
+                            Load::Moment {
+                                node,
+                                cs: 0,
+                                vector: [0.0, share * moment, 0.0],
+                            },
+                        );
+                    }
+                }
+                _ => {
+                    let ids: Vec<Id> = m.elements.keys().copied().collect();
+                    for element in ids {
+                        load(
+                            &mut m,
+                            Load::Pressure {
+                                element,
+                                pressure,
+                                face: None,
+                                direction: None,
+                            },
+                        );
+                    }
+                }
+            }
+            let a = settling_over(&mut m, 8, bending_period());
+            let outcome = run(&config, &m, &a);
+            let set = outcome.results.sets.last().unwrap();
+            check(
+                &format!("plate strip, {kind:?}, {what}: end deflection"),
+                mean(set, names::T3, &row_ids(n)),
+                reference,
+                0.3,
+            );
+        }
     }
 }
 

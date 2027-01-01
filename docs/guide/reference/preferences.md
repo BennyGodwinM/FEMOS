@@ -133,7 +133,7 @@ the version it printed and the SHA-256 of the file. The Code_Aster translator ha
 `%LOCALAPPDATA%\code_aster`, is found without setting a path. For OpenRadioss
 (or its fork OpenCourant) set the Starter, `exec\starter_win64.exe`: the Engine
 and the result converter are taken from the same folder. It runs the direct
-transient analysis on solid elements by explicit integration (see "OpenRadioss /
+transient analysis on solid and shell elements by explicit integration (see "OpenRadioss /
 OpenCourant" in the solver notes); its `-version` prints a build date and no
 version number, so it shows as *found*. The Code_Aster arguments have not been
 tried against an installed copy.

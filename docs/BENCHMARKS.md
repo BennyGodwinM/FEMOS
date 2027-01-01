@@ -466,12 +466,19 @@ text), so 0.0001% is the floor.
 | same, 10-node tetrahedra | 7.49984; 2.50001; 4.33009 | the same | -0.0021; +0.0003; -0.0009 | 0.03 |
 | Stopped bar: velocity of the end at an eighth of the period (the wave has not arrived: v0) | 1000.00 | 1000 | 0.0000 | 2 |
 | same, at half the period (-v0; the front of the wave rings on the mesh) | -975.924 | -1000 | -2.41 | 5 |
+| Plate strip 100 by 10, 5 thick, 4-node shells, 10 along, nu = 0.3, settled tension of 500: end displacement; contraction; reaction | 4.76190e-3; -1.42857e-4; -500.000 | 4.761904762e-3; -1.428571429e-4; -500 | -0.0001; -0.0001; 0.0000 | 0.01 |
+| same, 3-node shells | 4.76191e-3; -1.42852e-4; -500.000 | the same | 0.0000; -0.0036; 0.0000 | 0.01 |
+| Strip clamped at one end, 20 along, nu = 0, settled under 10 on its end, 4-node shells: end deflection P L³/(3EI) + P L/(kappa G A) | 1.52514e-1 | 1.526095238e-1 | -0.063 | 0.3 |
+| same, 3-node shells | 1.52388e-1 | 1.526095238e-1 | -0.145 | 0.3 |
+| same strip, moment of 100 about y on its end: -M L²/(2EI), both kinds | -2.28571e-2 | -2.285714286e-2 | -0.0002 | 0.3 |
+| same strip, pressure of 0.01 along the normal: q L⁴/(8EI) + q L²/(2 kappa G A), 4-node; 3-node | 5.72571e-2; 5.71939e-2 | 5.725714286e-2 | -0.0001; -0.110 | 0.3 |
 
 The pressure cases are lower by 0.0029% because the pressure follows the face and the face has contracted:
 2 nu sigma/E = 2.86e-5. The wave cases are limited by the mesh and by the sampling (the peak of a triangle wave falls
 between states and the lumped chain rounds it); they became much closer when the solver's artificial bulk viscosity
 was switched off for this elastic analysis (largest return -3.7% with the default, -0.9% without). Not covered: a
-bending wave or frequency, more than one material or part, Rayleigh damping proportional to stiffness, loads in a
+bending wave or frequency, stresses and rotations of shells, a curved shell, more than one material or part,
+Rayleigh damping proportional to stiffness, loads in a
 coordinate system other than the basic one, and anything the translator refuses (`docs/SOLVERS.md`).
 
 ## Equilibrium

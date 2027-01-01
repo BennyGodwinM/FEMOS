@@ -146,7 +146,7 @@ impl Solver for Radioss {
                 }
                 _ => true,
             })
-            .filter(|r| r.message != "there is no solid element to solve")
+            .filter(|r| r.message != "there is no solid or shell element to solve")
             .map(|r| {
                 let issue = Issue::error(r.message);
                 match r.entity {

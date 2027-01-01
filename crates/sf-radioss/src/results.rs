@@ -115,7 +115,9 @@ pub fn read_results(
         );
         for array in &grid.cell_data {
             let name = array.name.to_ascii_lowercase();
-            if array.components == 1 && name.ends_with("von_mises") {
+            // Solid elements only: what the shell arrays (2DELEM_...) hold has
+            // not been established.
+            if array.components == 1 && name == "3delem_von_mises" {
                 vectors.push(vector(
                     names::solid(names::VON_MISES_STRESS),
                     Quantity::Stress,
@@ -125,7 +127,7 @@ pub fn read_results(
                 ));
             }
             // A symmetric tensor, row by row, in the basic system.
-            if array.components == 9 && name.ends_with("_stress") {
+            if array.components == 9 && name == "3delem_stress" {
                 for (what, at) in [
                     (names::X_NORMAL_STRESS, 0),
                     (names::Y_NORMAL_STRESS, 4),
@@ -153,7 +155,18 @@ pub fn read_results(
             grid_forces: Vec::new(),
         });
     }
-    if let sf_model::AnalysisKind::Transient { steps, .. } = analysis.kind {
+    if let sf_model::AnalysisKind::Transient {
+        time_step, steps, ..
+    } = analysis.kind
+    {
+        // The Engine may add a state where the run ends, half an interval past
+        // the last one asked for (see the writer): it is not one of them.
+        let past = (f64::from(steps) + 0.5) * time_step * (1.0 - 1e-6);
+        while sets.len() as u64 > u64::from(steps) + 1
+            && matches!(sets.last().map(|s| &s.kind), Some(ResultKind::Step { time }) if *time >= past)
+        {
+            sets.pop();
+        }
         if sets.len() as u64 != u64::from(steps) + 1 {
             warnings.push(format!(
                 "{} states were written where {} were asked for (time zero included)",

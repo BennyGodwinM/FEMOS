@@ -1,0 +1,84 @@
+#RADIOSS STARTER
+# Written by FEMOS.
+/BEGIN
+femos
+      2022         0
+                  kg                   m                   s
+                  kg                   m                   s
+/TITLE
+one brick, one tetrahedron
+/MAT/LAW1/3
+material 3 STEEL
+   7.850000000000E-9
+              210000                 0.3
+/PROP/SHELL/1
+property 5 Quad4
+        24         1        30
+                   0                   0                   0                   0  1.000000000000E-20
+         0         1                0.25  0.8333333333333334
+/PART/1
+property 5 Quad4
+         1         3
+/PROP/SHELL/2
+property 5 Tria3
+        24         1        30
+                   0                   0                   0                   0  1.000000000000E-20
+         0         1                0.25  0.8333333333333334
+/PART/2
+property 5 Tria3
+         2         3
+/NODE
+         1                   0                   0                   0
+         2                   1                   0                   0
+         3                   1                   1                   0
+         4                   0                   1                   0
+         5                   0                   0                   1
+         6                   1                   0                   1
+         7                   1                   1                   1
+/SHELL/1
+         1         1         2         3         4
+/SH3N/2
+         2         5         6         7
+/GRNOD/NODE/1
+all nodes
+         1         2         3         4         5         6         7
+/GRNOD/NODE/2
+held
+         4
+/BCS/1
+held 001 100
+   001 100         0         2
+/GRNOD/NODE/3
+held
+         1
+/BCS/2
+held 111 111
+   111 111         0         3
+/FUNCT/4
+function 4
+                   0                   0
+   1.000000000000E-5                   0
+   2.000000000000E-5                   1
+             1.00004                   1
+/GRNOD/NODE/4
+loaded
+         3
+/CLOAD/1
+force
+         4        YY         0         0         4                             1                   7
+/SURF/SEG/1
+pressure
+         1         5         6         7
+/PLOAD/1
+pressure
+         1         4         0         0         0                             1                 0.5
+/GRNOD/NODE/5
+moving
+         2         3         4         5         6         7
+/INIVEL/TRA/1
+initial velocity
+                   0                   0                -100         5         0
+/DAMP/1
+Rayleigh
+                  50                   0         1         0                   0                   0
+/END

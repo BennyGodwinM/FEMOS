@@ -9,8 +9,8 @@ use std::fmt::Write as _;
 use sf_model::coords::Frames;
 use sf_model::validate::EntityKind;
 use sf_model::{
-    Analysis, AnalysisKind, Dofs, Element, ElementKind, FunctionDomain, Id, Load, MaterialData,
-    Model, PropertyData, Subcase, V3,
+    Analysis, AnalysisKind, Dofs, Element, ElementExtra, ElementKind, FunctionDomain, Id, Load,
+    MaterialData, Model, PropertyData, Subcase, V3,
 };
 
 /// Root name of the run: the solver takes it from the file names.
@@ -22,10 +22,8 @@ pub const ENGINE_FILE: &str = "femos_0001.rad";
 
 /// Element kinds this translator refuses, with the reason.
 pub const UNSUPPORTED_ELEMENTS: &[(ElementKind, &str)] = &[
-    (ElementKind::Tria3, SHELL),
-    (ElementKind::Quad4, SHELL),
-    (ElementKind::Tria6, SHELL),
-    (ElementKind::Quad8, SHELL),
+    (ElementKind::Tria6, OTHER_SHELL),
+    (ElementKind::Quad8, OTHER_SHELL),
     (ElementKind::Penta6, OTHER_SOLID),
     (ElementKind::Penta15, OTHER_SOLID),
     (ElementKind::Hexa20, OTHER_SOLID),
@@ -40,7 +38,7 @@ pub const UNSUPPORTED_ELEMENTS: &[(ElementKind, &str)] = &[
     (ElementKind::Interp, NOT),
 ];
 
-const SHELL: &str = "shells are not translated for OpenRadioss yet";
+const OTHER_SHELL: &str = "only 3- and 4-node shells are translated for OpenRadioss";
 const OTHER_SOLID: &str = "only 8-node bricks and 4- and 10-node tetrahedra are translated for \
                            OpenRadioss";
 const NOT: &str = "not translated for OpenRadioss";
@@ -189,6 +187,10 @@ pub fn refusals(model: &Model, analysis: &Analysis) -> Vec<Refusal> {
     }
 }
 
+fn is_shell(kind: ElementKind) -> bool {
+    matches!(kind, ElementKind::Quad4 | ElementKind::Tria3)
+}
+
 /// Key of a group of nodes that share a load or a constraint.
 type Bits = u64;
 
@@ -242,11 +244,15 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
     let mut parts: Vec<(Id, ElementKind)> = Vec::new();
     let mut elements: Vec<(&Element, usize)> = Vec::new();
     let mut used: BTreeSet<Id> = BTreeSet::new();
+    // Nodes of shells: the ones that have rotations.
+    let mut turning: BTreeSet<Id> = BTreeSet::new();
     for e in model.elements.values() {
         let count = match e.kind {
             ElementKind::Hexa8 => 8,
             ElementKind::Tetra4 => 4,
             ElementKind::Tetra10 => 10,
+            ElementKind::Quad4 => 4,
+            ElementKind::Tria3 => 3,
             _ => {
                 let reason = UNSUPPORTED_ELEMENTS
                     .iter()
@@ -274,30 +280,89 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
                 parts.len() - 1
             }
         };
+        if is_shell(e.kind) {
+            turning.extend(e.nodes.iter().take(count));
+            if let ElementExtra::Shell {
+                z_offset,
+                corner_thickness,
+                ..
+            } = e.extra
+            {
+                if z_offset != 0.0 || corner_thickness.is_some() {
+                    plan.refuse(
+                        "shell offsets and corner thicknesses are not translated for OpenRadioss",
+                        Some((EntityKind::Element, e.id)),
+                    );
+                }
+            }
+        }
         used.extend(e.nodes.iter().take(count));
         elements.push((e, part + 1));
     }
     if elements.is_empty() {
-        plan.refuse("there is no solid element to solve", None);
+        plan.refuse("there is no solid or shell element to solve", None);
     }
 
     // Materials: one for each material in use.
     let mut materials: BTreeMap<Id, String> = BTreeMap::new();
     let mut part_material: Vec<Id> = Vec::new();
-    for &(pid, _) in &parts {
-        let mid = match model.properties.get(&pid).map(|p| &p.data) {
-            Some(PropertyData::Solid { mid, material_cs }) => {
+    // Thickness and shear factor of the parts that are shells.
+    let mut part_shell: Vec<Option<(f64, f64)>> = Vec::new();
+    for &(pid, kind) in &parts {
+        let data = model.properties.get(&pid).map(|p| &p.data);
+        let mid = match data {
+            Some(PropertyData::Solid { mid, material_cs }) if !is_shell(kind) => {
                 if material_cs.is_some_and(|c| c != 0) {
                     plan.warn("material coordinate systems are ignored for isotropic materials");
                 }
+                part_shell.push(None);
                 *mid
+            }
+            Some(&PropertyData::Shell {
+                mid,
+                thickness,
+                mid_bend,
+                bend_ratio,
+                mid_shear,
+                shear_ratio,
+                nsm,
+                mid_coupling,
+                ..
+            }) if is_shell(kind) => {
+                let plain = mid_bend.is_none_or(|m| m == mid)
+                    && mid_shear.is_none_or(|m| m == mid)
+                    && mid_coupling.is_none()
+                    && bend_ratio == 1.0
+                    && nsm == 0.0;
+                if !plain || thickness.is_nan() || thickness <= 0.0 {
+                    plan.refuse(
+                        format!(
+                            "property {pid}: only a plain plate of one material and a positive \
+                             thickness is translated for OpenRadioss (no separate bending, shear \
+                             or coupling material, bending ratio 1, no non-structural mass)"
+                        ),
+                        Some((EntityKind::Property, pid)),
+                    );
+                }
+                if mid_shear.is_none() {
+                    plan.warn(
+                        "shells without a transverse shear material are solved with shear \
+                         flexibility all the same: OpenRadioss shells always have it",
+                    );
+                }
+                part_shell.push(Some((thickness, shear_ratio)));
+                mid
             }
             _ => {
                 plan.refuse(
-                    format!("property {pid} is not a solid property"),
+                    format!(
+                        "property {pid} is not a {} property",
+                        if is_shell(kind) { "shell" } else { "solid" }
+                    ),
                     Some((EntityKind::Property, pid)),
                 );
                 part_material.push(0);
+                part_shell.push(None);
                 continue;
             }
         };
@@ -343,17 +408,19 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
         }
     }
 
-    // Constraints: nodes by the translations held.
+    // Constraints: nodes by the directions held, translations in the bits
+    // 0 to 2 and (for the nodes of shells) rotations in the bits 3 to 5.
     let mut held: BTreeMap<Id, u8> = BTreeMap::new();
     let mut hold = |plan: &mut Plan, node: Id, dofs: Dofs, value: f64| {
         if !used.contains(&node) {
             if model.nodes.contains_key(&node) {
-                plan.warn("constraints on nodes of no solid element are left out");
+                plan.warn("constraints on nodes of no translated element are left out");
             }
             return;
         }
-        let translations = (1..=3).filter(|&d| dofs.has(d)).count();
-        if translations == 0 {
+        let last = if turning.contains(&node) { 6 } else { 3 };
+        let bits = (1..=last).fold(0u8, |b, d| b | (u8::from(dofs.has(d)) << (d - 1)));
+        if bits == 0 {
             return;
         }
         if value != 0.0 {
@@ -364,17 +431,18 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
             return;
         }
         let out_cs = model.nodes.get(&node).map_or(0, |x| x.out_cs);
-        if out_cs != 0 && translations < 3 {
+        let partly = |triple: u8| triple != 0 && triple != 0b111;
+        if out_cs != 0 && (partly(bits & 0b111) || partly(bits >> 3)) {
             plan.refuse(
                 format!(
                     "node {node} is constrained in coordinate system {out_cs}: only basic \
-                     directions (or all three translations) can be written for OpenRadioss"
+                     directions (or all three translations, all three rotations) can be written \
+                     for OpenRadioss"
                 ),
                 Some((EntityKind::Node, node)),
             );
             return;
         }
-        let bits = (1..=3).fold(0u8, |b, d| b | (u8::from(dofs.has(d)) << (d - 1)));
         *held.entry(node).or_default() |= bits;
     };
     let constraints = subcase
@@ -419,15 +487,29 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
                         }
                     }
                     _ => plan.refuse(
-                        format!("the force on node {node} is on no solid element"),
+                        format!("the force on node {node} is on no translated element"),
                         Some((EntityKind::Node, node)),
                     ),
                 }
             }
-            Load::Moment { node, .. } => plan.refuse(
-                "moments cannot be applied to solid elements: they have no rotations",
-                Some((EntityKind::Node, node)),
-            ),
+            Load::Moment { node, cs, vector } => {
+                let at = positions.get(&node).copied();
+                let basic = at.and_then(|p| frames.vector_to_basic(cs, p, vector));
+                match (turning.contains(&node), basic) {
+                    (true, Some(v)) => {
+                        for (d, v) in v.into_iter().enumerate() {
+                            *nodal_sum.entry((function, node, d + 3)).or_default() += factor * v;
+                        }
+                    }
+                    _ => plan.refuse(
+                        format!(
+                            "the moment on node {node} is on no shell: solid elements have no \
+                             rotations"
+                        ),
+                        Some((EntityKind::Node, node)),
+                    ),
+                }
+            }
             Load::Pressure {
                 element,
                 pressure,
@@ -442,6 +524,11 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
                     continue;
                 }
                 let found = model.elements.get(&element).and_then(|e| {
+                    if is_shell(e.kind) {
+                        // The whole element, its nodes in their own order.
+                        let count = if e.kind == ElementKind::Quad4 { 4 } else { 3 };
+                        return Some((e.kind, e.nodes.get(..count)?.to_vec()));
+                    }
                     let index = face.and_then(|f| face_of(e, f))?;
                     let corners = e.kind.faces().get(index)?;
                     corners
@@ -458,7 +545,12 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
                                  of each face: the total force is right, its spread is not",
                             );
                         }
-                        let p = factor * pressure;
+                        let sign = if is_shell(kind) {
+                            SHELL_PRESSURE_SIGN
+                        } else {
+                            PRESSURE_SIGN
+                        };
+                        let p = sign * factor * pressure;
                         if p != 0.0 {
                             pressures
                                 .entry((function, p.to_bits()))
@@ -581,13 +673,38 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
         // (q_a 1.1, q_b 0.05 by default) is for shocks: it took 3.7 % off a
         // reflected elastic wave, so it is switched off (0 would mean the default).
         let isolid = if kind == ElementKind::Hexa8 { 14 } else { 0 };
-        let _ = writeln!(
-            s,
-            "/PROP/SOLID/{n}\n{}\n{}{}\n               1E-20               1E-20\n",
-            title(&format!("property {pid} {}", kind.name())),
-            int(isolid),
-            int(1)
-        );
+        if let Some((thickness, shear_ratio)) = part_shell[i] {
+            // QEPH quadrilaterals (Ishell 24) and DKT18 triangles (Ish3n 30),
+            // small strain (Ismstr 1), global integration through the
+            // thickness (N 0: exact for an elastic plate), strains kept.
+            // The numerical damping Dn of these elements is switched off as
+            // the bulk viscosity of the solids is (0 would mean the default).
+            let _ = writeln!(
+                s,
+                "/PROP/SHELL/{n}\n{}\n{}{}{}\n{}{}{}{}{}\n{}{}{}{}",
+                title(&format!("property {pid} {}", kind.name())),
+                int(24),
+                int(1),
+                int(30),
+                num(0.0),
+                num(0.0),
+                num(0.0),
+                num(0.0),
+                num(1e-20),
+                int(0),
+                int(1),
+                num(thickness),
+                num(shear_ratio)
+            );
+        } else {
+            let _ = writeln!(
+                s,
+                "/PROP/SOLID/{n}\n{}\n{}{}\n               1E-20               1E-20\n",
+                title(&format!("property {pid} {}", kind.name())),
+                int(isolid),
+                int(1)
+            );
+        }
         let _ = writeln!(
             s,
             "/PART/{n}\n{}\n{}{}",
@@ -606,6 +723,8 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
         let keyword = match kind {
             ElementKind::Hexa8 => "BRICK",
             ElementKind::Tetra4 => "TETRA4",
+            ElementKind::Quad4 => "SHELL",
+            ElementKind::Tria3 => "SH3N",
             _ => "TETRA10",
         };
         let _ = writeln!(s, "/{keyword}/{n}");
@@ -619,6 +738,12 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
                 }
                 ElementKind::Tetra4 => {
                     let _ = writeln!(s, "{}{}", int(e.id), field(0..4));
+                }
+                ElementKind::Quad4 => {
+                    let _ = writeln!(s, "{}{}", int(e.id), field(0..4));
+                }
+                ElementKind::Tria3 => {
+                    let _ = writeln!(s, "{}{}", int(e.id), field(0..3));
                 }
                 _ => {
                     // The id on a line of its own, then the ten nodes.
@@ -643,12 +768,15 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
     }
     for (n, (bits, nodes)) in (1..).zip(&by_pattern) {
         let g = grnod(&mut s, "held", &mut nodes.iter().copied());
-        let code: String = (0..3)
-            .map(|d| if bits & (1 << d) != 0 { '1' } else { '0' })
-            .collect();
+        let code = |from: u8| -> String {
+            (from..from + 3)
+                .map(|d| if bits & (1 << d) != 0 { '1' } else { '0' })
+                .collect()
+        };
+        let (tra, rot) = (code(0), code(3));
         let _ = writeln!(
             s,
-            "/BCS/{n}\nheld {code}\n   {code} 000{}{}",
+            "/BCS/{n}\nheld {tra} {rot}\n   {tra} {rot}{}{}",
             int(0),
             int(g)
         );
@@ -667,7 +795,7 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
             s,
             "/CLOAD/{n}\nforce\n{}{:>10}{}{}{}          {}{}",
             int(fid(function)),
-            ["X", "Y", "Z"][d],
+            ["X", "Y", "Z", "XX", "YY", "ZZ"][d],
             int(0),
             int(0),
             int(g),
@@ -692,7 +820,7 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
             int(0),
             int(0),
             num(1.0),
-            num(PRESSURE_SIGN * f64::from_bits(bits))
+            num(f64::from_bits(bits))
         );
     }
     let mut n = 0;
@@ -719,7 +847,7 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
         let moving: Vec<Id> = used
             .iter()
             .copied()
-            .filter(|n| held.get(n).copied().unwrap_or(0) != 0b111)
+            .filter(|n| held.get(n).copied().unwrap_or(0) & 0b111 != 0b111)
             .collect();
         let g = grnod(&mut s, "moving", &mut moving.into_iter());
         let _ = writeln!(
@@ -757,6 +885,9 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
     if analysis.outputs.constraint_forces {
         e.push_str("/ANIM/VECT/FREAC\n");
     }
+    if analysis.outputs.stress && parts.iter().any(|p| is_shell(p.1)) {
+        plan.warn("stresses of shells are not read yet: only solid elements get them");
+    }
     if analysis.outputs.stress {
         e.push_str("/ANIM/ELEM/VONM\n/ANIM/BRICK/TENS/STRESS\n");
     }
@@ -788,6 +919,11 @@ pub fn write(model: &Model, analysis: &Analysis) -> Result<Written, Error> {
 /// Radioss takes a positive value as a pull, hence the sign (shown by the bar
 /// in tension of the benchmarks).
 const PRESSURE_SIGN: f64 = -1.0;
+
+/// A positive FEMOS pressure on a shell acts along its normal (the right-hand
+/// rule on its nodes), and so does a positive value on a segment with the
+/// nodes in that order (shown by the plate of the benchmarks).
+const SHELL_PRESSURE_SIGN: f64 = 1.0;
 
 #[cfg(test)]
 mod tests {

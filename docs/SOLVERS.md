@@ -759,13 +759,13 @@ step. There is no separate analysis type.
 
 | Item | State |
 |---|---|
-| Elements | 8-node brick (`/BRICK`, fully integrated, Isolid 14), 4-node and 10-node tetrahedron (`/TETRA4`, `/TETRA10`). Shells, wedges, 20-node bricks, bars, springs, masses and rigid elements are refused |
+| Elements | 8-node brick (`/BRICK`, fully integrated, Isolid 14), 4-node and 10-node tetrahedron (`/TETRA4`, `/TETRA10`), 4-node and 3-node shell (`/SHELL`, QEPH; `/SH3N`, DKT18) of a plain plate property: one material, bending ratio 1, no offset, no corner thicknesses, no non-structural mass. 6- and 8-node shells, laminates, wedges, 20-node bricks, bars, springs, masses and rigid elements are refused |
 | Material | isotropic elastic with density (`/MAT/LAW1`). No density is refused (no mass, no explicit solution); plasticity curves are left out with a warning |
-| Constraints | zero translations in basic directions (`/BCS`); a node with an output coordinate system only if all three are held. Non-zero prescribed displacements and constraint equations are refused |
-| Loads | forces on nodes (`/CLOAD`), pressure on solid faces (`/SURF/SEG` + `/PLOAD`), gravity (`/GRAV`), each following the time function of its load set (`/FUNCT`) or constant from time zero. Moments, thermal loads, rotational velocity and pressure with a direction vector are refused |
+| Constraints | zero translations in basic directions, and zero rotations of shell nodes (`/BCS`); a node with an output coordinate system only if all three of a kind are held. Rotations of nodes that only solids use are left out. Non-zero prescribed displacements and constraint equations are refused |
+| Loads | forces on nodes and moments on shell nodes (`/CLOAD`), pressure on solid faces and on shells (`/SURF/SEG` + `/PLOAD`), gravity (`/GRAV`), each following the time function of its load set (`/FUNCT`) or constant from time zero. Moments on nodes of solids only, thermal loads, rotational velocity and pressure with a direction vector are refused |
 | Initial state | one initial velocity for all nodes that are not fully held (`/INIVEL/TRA`) |
 | Damping | Rayleigh, C = alpha M + beta K (`/DAMP`). Damping ratios and structural damping are not applied, with a warning |
-| Results | at each kept state: displacement and velocity of the nodes; reaction forces when constraint forces are asked for; von Mises stress and the six stress components in the basic system, one value an element, when stresses are asked for. No strains, no time-history file reading |
+| Results | at each kept state: displacement and velocity of the nodes; reaction forces when constraint forces are asked for; von Mises stress and the six stress components in the basic system, one value an element, when stresses are asked for, for solid elements only (shells: a warning, none read). No rotations, no strains, no time-history file reading |
 | Not modelled | contact, failure and erosion, rate-dependent materials, rigid bodies, time-step control (mass scaling), several subcases in one run |
 
 ### Keywords written, and how each was confirmed
@@ -783,6 +783,11 @@ remembered. All are fixed format 2022: fields of 10 characters, numbers of 20.
 | `/BCS` with `/GRNOD/NODE`, one group per combination of held directions | every case |
 | `/CLOAD`, one per direction and value | settled tension by forces |
 | `/PLOAD` on `/SURF/SEG`, the corner nodes of the face in FEMOS's order seen from outside; FEMOS pressure times -1 | settled tension by a negative pressure gives a positive displacement. The pressure follows the face: on the contracted area the force is lower by 2 nu sigma/E |
+| `/PROP/SHELL`: Ishell 24 (QEPH), Ismstr 1, Ish3n 30 (DKT18); Dn = 1e-20 (numerical damping off, as the bulk viscosity of the solids); N 0 (global integration through the thickness), Istrain 1, thickness, shear factor. Layout of format 2020 in `hm_cfg_files/config/CFG/radioss2020/PROP/prop_p1_shell.cfg` | strip in tension and in bending, both element kinds |
+| `/SHELL` (id, four nodes), `/SH3N` (id, three nodes) | the same |
+| `/BCS` with the rotations in the second triple (`111 111`) | clamped strip |
+| `/CLOAD` with `XX`, `YY`, `ZZ` for moments | strip under a moment on its end: the deflection has the sign and size of beam theory |
+| `/PLOAD` on shells: the element's nodes as the segment, FEMOS pressure times +1 | strip under pressure: a positive pressure moves it along its normal |
 | `/GRAV` on all nodes, one per direction | settled own weight |
 | `/FUNCT`: the function's points, with a point added on each side | Radioss extends a curve along its end slopes where FEMOS holds the end values; seen in the ramp of the settled cases |
 | `/INIVEL/TRA` | stopped bar |
@@ -803,7 +808,7 @@ ID 100214, unsupported field exists" when written as 0; they are left blank.
 | Engine and converter are found beside the Starter, by the same name with `engine` or `anim_to_vtk` in place of `starter` | `exec\engine_win64.exe`, `exec\anim_to_vtk_win64.exe` |
 | Environment: `OPENRADIOSS_PATH`, `OPENCOURANT_PATH`, `RAD_CFG_PATH`, `RAD_H3D_PATH`, the two `extlib` folders in front of `PATH`; `OMP_NUM_THREADS` (the thread choice, default 1), `KMP_STACKSIZE = 400m` | which of them are needed was not separated |
 | Success: each of Starter and Engine prints `NORMAL TERMINATION`; the Starter prints `TERMINATION WITH WARNING` instead when it has warnings | lines with `ERROR` fail the run, `WARNING ID` lines are shown |
-| A state is written at the first cycle at or after each multiple of the interval, and none when the run ends | the Engine is run half an interval past the end, so the last state exists. The time shown for a state is the one its file carries, not the multiple |
+| A state is written at the first cycle at or after each multiple of the interval; where the run ends, in some runs and not in others | the Engine is run half an interval past the end, so the last state asked for exists; a state at that later end is dropped by the reader. The time shown for a state is the one its file carries, not the multiple |
 | The converter writes legacy ASCII VTK: the time in a `TIME` field, `NODE_ID` and `ELEMENT_ID` arrays, `Displacement` vectors, element scalars | numbers have six digits, which bounds what a comparison can show |
 
 A run that keeps many states starts the converter as many times (about 0.05 s each here). Not tried: a run from the

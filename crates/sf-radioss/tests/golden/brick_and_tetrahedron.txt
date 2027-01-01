@@ -49,25 +49,25 @@ all nodes
 held
          3
 /BCS/1
-held 001
+held 001 000
    001 000         0         2
 /GRNOD/NODE/3
 held
          4
 /BCS/2
-held 101
+held 101 000
    101 000         0         3
 /GRNOD/NODE/4
 held
          2
 /BCS/3
-held 011
+held 011 000
    011 000         0         4
 /GRNOD/NODE/5
 held
          1
 /BCS/4
-held 111
+held 111 000
    111 000         0         5
 /FUNCT/4
 function 4
